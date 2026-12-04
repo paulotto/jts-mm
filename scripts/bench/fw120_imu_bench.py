@@ -19,6 +19,12 @@ Run it ON THE RECORDER PI, from the repository root, with the recorder's Python:
 Needs: HAT on the Pi, both IMUs on their cables, both cameras connected (a take records them as
 usual; no electrodes needed, the EMG contact check is switched off for these takes), the Debug
 Probe on J_SWD1 for flashing (skip with --skip-flash if 1.2.0 is already on the HAT).
+--shield-off: the shields of the IMU cables are not connected on the bench; takes a and c only,
+with that noted in the report (take b, shield disconnected, is then what take a measures).
+--imu-only: no cameras needed. The test config lists no camera (the trigger still runs into
+nothing), the selftest uses that config, and findings of the integrity check (which also checks
+the cameras and the frame timing) are listed as notes instead of warnings: this mode tests the
+IMU path only, the camera and sEMG paths of 1.2.0 are tested separately on the full rig.
 
 Steps (each prints PASS/WARN/FAIL; a FAIL stops the script, rerun skips what is done with flags):
   1. checkout and Python: firmware/jtsmm/include/jtsmm/version.h says 1.2.0, the Python imports
@@ -72,6 +78,13 @@ TAKES = {
     "b": "Disconnect the SHIELD of the jaw-IMU cable (signal wires stay connected).",
     "c": "Shield connected again. During the take, MOVE the jaw-IMU cable and its connector by "
          "hand (bend, pull lightly, wiggle the plug), the whole time.",
+}
+# --shield-off: the shields of the IMU cables are not connected on this bench (no pin 7), so
+# take b does not apply and take c only moves the cable
+TAKES_SHIELD_OFF = {
+    "a": "Jaw IMU cable as it is (shields of the IMU cables not connected).",
+    "c": "During the take, MOVE the jaw-IMU cable and its connector by hand (bend, pull lightly, "
+         "wiggle the plug), the whole time (shields not connected).",
 }
 RATE_OK = (300.0, 400.0)
 
@@ -289,7 +302,8 @@ def firmware_version(log, out_dir, repo, name):
         return None
 
 
-def write_config(repo: Path, out_dir: Path, data_dir: Path, take: str, duration: float) -> Path:
+def write_config(repo: Path, out_dir: Path, data_dir: Path, take: str, duration: float,
+                 imu_only: bool = False) -> Path:
     import yaml
     cfg = yaml.safe_load((repo / "software/jtsmm/etc/jtsmm.yaml").read_text())
     s = cfg["session"]
@@ -302,9 +316,12 @@ def write_config(repo: Path, out_dir: Path, data_dir: Path, take: str, duration:
     s["experiment"]["name"] = f"fw120_take_{take}"
     cfg["host"]["paths"]["data_dir"] = str(data_dir)
     cfg["host"]["record"]["emg_check"]["enabled"] = False     # no electrodes on the bench
+    if imu_only:
+        cfg["host"]["cameras"]["list"] = []                   # no cameras on this bench
     path = out_dir / f"jtsmm_fw120_take_{take}.yaml"
     path.write_text("# fw120_imu_bench.py: template + timed take, no optical tracking, "
-                    "no EMG contact check\n" + yaml.safe_dump(cfg, sort_keys=False))
+                    "no EMG contact check" + (", no cameras" if imu_only else "") + "\n"
+                    + yaml.safe_dump(cfg, sort_keys=False))
     return path
 
 
@@ -314,7 +331,7 @@ def bench(a, log: Log) -> int:
     out_dir = Path(a.out).expanduser().resolve() / f"fw120_bench_{stamp}"
     data_dir = out_dir / "sessions"
     out_dir.mkdir(parents=True)
-    log.say(f"JTS-MM firmware {FW_VERSION} IMU bench test, {stamp}")
+    log.say(f"JTS-MM firmware {FW_VERSION} IMU bench test, {stamp}" + (" (IMU only, no cameras)" if a.imu_only else ""))
     log.say(f"results: {out_dir}")
     results: dict[str, dict] = {}
     complete = False
@@ -421,7 +438,9 @@ def bench(a, log: Log) -> int:
         # 5. selftest
         if not a.dry_run:
             log.say("\n[5] MCU selftest (both IMUs must answer)")
-            rc, out = run(jtsmm_cmd() + ["doctor", "--mcu-selftest"], out_dir / "doctor_selftest.log",
+            dcfg = (["--config", str(write_config(repo, out_dir, data_dir, "selftest", a.duration, True))]
+                    if a.imu_only else [])
+            rc, out = run(jtsmm_cmd() + ["doctor", "--mcu-selftest"] + dcfg, out_dir / "doctor_selftest.log",
                           repo, timeout=180)
             if rc != 0:
                 log.mark("FAIL", f"selftest failed (log doctor_selftest.log): are both IMUs plugged "
@@ -430,12 +449,17 @@ def bench(a, log: Log) -> int:
 
         # 6 + 7. takes
         takes = [t for t in a.takes.split(",") if t]
+        if a.shield_off:
+            TAKES.clear()
+            TAKES.update(TAKES_SHIELD_OFF)
+            takes = [t for t in takes if t in TAKES] if a.takes != "a,b,c" else ["a", "c"]
+            log.say("\n  note  shields of the IMU cables not connected on this bench (--shield-off): takes a and c")
         for take in takes:
             if take not in TAKES:
                 log.mark("FAIL", f"unknown take {take!r} (a, b or c)")
         log.say(f"\n[6] config and takes ({', '.join(takes)}, {a.duration:.0f} s each)")
         for take in takes:
-            cfg = write_config(repo, out_dir, data_dir, take, a.duration)
+            cfg = write_config(repo, out_dir, data_dir, take, a.duration, a.imu_only)
             rc, out = run(jtsmm_cmd() + ["config", "validate", "--config", cfg],
                           out_dir / f"config_validate_{take}.log", repo)
             if rc != 0:
@@ -460,7 +484,10 @@ def bench(a, log: Log) -> int:
             res["integrity_exit"] = rc_i
             results[take] = res
             log.say(f"  session: {h5.relative_to(out_dir)}")
-            if rc_i != 0:
+            if rc_i != 0 and a.imu_only:
+                log.say(f"  note  take {take}: integrity check exit {rc_i}, expected without cameras "
+                        f"(log integrity_{take}.log)")
+            elif rc_i != 0:
                 log.mark("WARN", f"take {take}: integrity check exit {rc_i} (log integrity_{take}.log)")
             for level, text in res["checks"]:
                 if a.dry_run and level != "PASS":
@@ -522,6 +549,10 @@ def main() -> int:
     ap.add_argument("--skip-native", action="store_true", help="native extension already rebuilt")
     ap.add_argument("--skip-flash", action="store_true", help="never flash (fails unless 1.2.0 is on the HAT)")
     ap.add_argument("--yes", action="store_true", help="do not wait for Enter before each take")
+    ap.add_argument("--shield-off", action="store_true",
+                    help="IMU cable shields not connected on the bench: takes a and c only")
+    ap.add_argument("--imu-only", action="store_true",
+                    help="no cameras on the bench: test the IMU path only (see the module docstring)")
     ap.add_argument("--dry-run", action="store_true",
                     help="no hardware: skip build, flash and selftest, record mock takes")
     ap.add_argument("--analyze", nargs="+", metavar="SESSION.h5", help="only analyse existing sessions")

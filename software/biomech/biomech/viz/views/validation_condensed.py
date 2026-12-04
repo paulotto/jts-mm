@@ -608,8 +608,8 @@ def table_timebase(req: ViewRequest) -> TableSpec:
                            "ref_sync:sync", "ref_assoc:lag"])
     return attach(t, CaptionSpec(
         "the time base of the two comparison takes: JTS-MM camera frames, the lag of the "
-        "IMU behind the optics, and the affine clock that maps Qualisys onto the JTS-MM "
-        "master clock", [], n_text(ctx, pids, "one take each"),
+        "IMU behind the optics, and the affine clock that maps the JTS-MM master clock "
+        "onto the Qualisys time", [], n_text(ctx, pids, "one take each"),
         statistic="per take; mean of the participants (descriptive)", evidence="descriptive"))
 
 

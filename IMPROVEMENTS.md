@@ -35,6 +35,27 @@ the pin order of `J_SWD1`) and the build guides in [`docs/hardware/`](docs/hardw
 | **Spread the reflective-marker sockets** | The three sockets for reflective markers lie close to a line, so a motion-capture system fixes the rotation about the long axis poorly. Spread them as far as the part allows, ideally with a fourth socket off the line. | Head and mouth markers, Qualisys + ArUco version ([known issues](hardware/mechanical/README.md#known-issues)) |
 | **Holes for the IMU cable ties** | The IMU breakouts are held in their seats by two cable ties through the four corner holes of the board and four holes that were drilled by hand into the printed seat. Holes in the CAD make the mounting repeatable. | IMU seats of the head and mouth markers |
 
+## Cameras and time base
+
+**The camera stack does not tell which trigger exposed a frame.** The HAT stamps every trigger
+edge on its master clock, but the camera stack of Raspberry Pi OS (the `imx296` kernel driver,
+libcamera and Picamera2) delivers each frame only with a timestamp of the Pi's clock and no
+trigger index. The recorder therefore assigns each frame to a trigger by counting the trigger
+periods between successive frame timestamps, after anchoring the first frame on the trigger
+closest to its timestamp ([`s06`](docs/software/s06_time_synchronization.md) §4.1). This is exact
+in the recordings and under replayed faults far beyond them, but it relies on the timing of the
+frames: a long burst of lost frames together with jitter of the timestamps can shift the
+assignment by whole periods (the systems paper and its supplement give the limits). Ways to make
+the assignment exact by construction:
+
+| Option | What it takes | Remarks |
+|---|---|---|
+| **Frame counter from the CSI-2 receiver** | Check whether libcamera passes the V4L2 buffer sequence number of the receiver through to Picamera2, and record it | No hardware change. Gaps in the sequence show frames lost after the sensor, though not triggers the sensor missed |
+| **Custom camera driver or libcamera pipeline handler** | A patched `imx296` driver (or pipeline handler) that reads a frame counter from the sensor, if its embedded data provides one, or stamps the frame-start interrupt and exposes it as metadata | Most direct software route; needs kernel or libcamera work that must be kept in step with Raspberry Pi OS updates |
+| **Exposure signal back to the HAT** | A camera module with a strobe or flash output (or the sensor's sync output, where the module exposes it) wired to a free MCU input, so the firmware counts and stamps the real exposures | Exact on the hardware side; needs a module with such an output and a free GPIO on the next HAT revision |
+| **Trigger index in the image** | The MCU blinks a binary code of the trigger index on an LED in the field of view (the HAT has an unpopulated sync-LED output) | Works with any camera; costs image area and decoding time |
+| **Industrial cameras with trigger counters** | USB3 or GigE cameras that report a trigger or frame ID in their metadata | Exact and documented, but more expensive and not on the Raspberry Pi CSI ports |
+
 ## Firmware
 
 | Change | Why |

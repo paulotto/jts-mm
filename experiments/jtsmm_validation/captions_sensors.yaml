@@ -94,8 +94,8 @@ valEffectRatio:
 valTableTimebase:
   text: >-
     Time base of the two comparison takes: JTS-MM camera frames, the lag of the jaw IMU
-    behind the optics, and the affine clock that maps \textit{Qualisys} onto the JTS-MM
-    master clock. Mean of T1 and T2 descriptive.
+    behind the optics, and the affine clock that maps the JTS-MM master clock onto the
+    \textit{Qualisys} time. Mean of T1 and T2 descriptive.
 
 valTableAgreement:
   text: >-
