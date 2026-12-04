@@ -122,7 +122,7 @@ Parameters (`signals.kinematics` in `etc/biomech.yaml`): `max_gap_s` = 0.5, `low
 `lowpass_order` = 2, plus the landmark keys of §2 (`hold_trim`, `min_condyle_incisor_mm`,
 `min_condyle_superior_mm`, `min_condyle_posterior_mm`). Defaults identical in
 `pose_chain.KinParams`. Cut-off sensitivity: study variants `lowpass_8hz`, `lowpass_10hz`,
-`lowpass_12hz` (`experiments/icorr2027/study.yaml`, `signals.kinematics.lowpass_hz`).
+`lowpass_12hz` (`experiments/dataset_study/study.yaml`, `signals.kinematics.lowpass_hz`).
 
 **Filter-phase policy.** Every offline filter whose output feeds a timing quantity (the
 EMG-to-motion lead, an05) is zero-phase or symmetric: forward–backward Butterworth
@@ -165,8 +165,8 @@ $$
 The worst pose is dropped and the system re-solved while $\max_i e_i>4$ mm (`MAX_PER_POSE_ERR_MM`,
 at least 3 poses kept); a solve with RMS $e$ > 5 mm is not trusted (`CT_TIP_TRUST_MAX_RMS_MM`),
 and a condition number of the design matrix > 100 (`MAX_COND_A`) warns of too similar
-orientations. Tip verification against Qualisys: an14 §4. (The general JTS library in
-`software/jaw_tracking/jts` has its own landmark-coordinate-system calibration; `biomech` does not
+orientations. Tip verification against Qualisys: an14 §4. (The general JTS library
+([JTS](https://github.com/paulotto/jaw_tracking_system), package `jts`) has its own landmark-coordinate-system calibration; `biomech` does not
 use it, it digitizes the landmarks itself as below.)
 
 **Digitization** (`digitize`, `_hold`). A landmark is the median tip position in its body's
@@ -843,7 +843,7 @@ bounds, since the optical chain (40-Hz sampling, 6-Hz low-pass) attenuates fast 
 
 ## 8. Parameters
 
-**Config** (`etc/biomech.yaml`; the study file `experiments/icorr2027/study.yaml` overrides none
+**Config** (`etc/biomech.yaml`; the study file `experiments/dataset_study/study.yaml` overrides none
 of them for the primary run):
 
 | Key | Value | Meaning |

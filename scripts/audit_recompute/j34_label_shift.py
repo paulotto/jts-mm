@@ -45,7 +45,7 @@ import pandas as pd
 
 import _pins  # noqa: E402 -- the pinned snapshots (script directory on sys.path)
 
-STUDY = _pins.EXP / "icorr2027" / "study.yaml"
+STUDY = _pins.EXP / "dataset_study" / "study.yaml"
 VARIANT = "reporting_population"
 N_REPRO = 2
 N_BINS = 100            # J34.4b: relative-position bins of the position decoder
@@ -98,6 +98,8 @@ def _config(snapshot: str):
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--snapshot", default=_pins.dataset_paper())
+    ap.add_argument("--out", type=Path, default=None,
+                    help="output folder (default: <store>/audit, read by the export and recompute)")
     a = ap.parse_args()
     from biomech.io.context import DataContext
     from ml.biomech_stages import _pool
@@ -154,7 +156,7 @@ def main() -> None:
     present = [int(np.unique(ds.y[i][ds.y[i] >= 0]).size) for i in idx.values()]
     if not np.allclose(ceil.constant_ba, 1 / np.asarray(present), rtol=1e-12):
         raise SystemExit(f"ceiling sanity check failed: {ceil.to_string()}")
-    out_dir = Path(cfg.out_dir) / "audit"
+    out_dir = a.out or Path(cfg.out_dir) / "audit"
     out_dir.mkdir(parents=True, exist_ok=True)
     sha = subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, text=True,
                          cwd=_pins.ROOT).stdout.strip()

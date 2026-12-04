@@ -453,11 +453,11 @@ session.h5
 
 ## 9. Backwards-compatibility test
 
-The recorder's JTS-facing output is covered by the `software/jtsmm` tests; the JTS code itself is in [`software/jaw_tracking/`](../../software/jaw_tracking/README.md) (vendored from [paulotto/jaw_tracking_system](https://github.com/paulotto/jaw_tracking_system)):
+The recorder's JTS-facing output is covered by the `software/jtsmm` tests; the JTS code itself is the package [JTS](https://github.com/paulotto/jaw_tracking_system) (`jaw-tracking-system` >= 1.2.0 on PyPI, tested there):
 
 - `test_fix_I_timegrid.py`: the recorder and the JTS export use the same time grid, and the export carries the master time;
 - `test_fix_I_mock_session.py`: a mocked session's JTS sidecar uses the trigger grid;
-- `test_fix_F_jts_period.py`, `test_run_jts_analysis.py`, `test_jts_path.py`: the trigger period in the export, the JTS configuration lookup and the vendored-or-installed JTS import.
+- `test_fix_F_jts_period.py`, `test_run_jts_analysis.py`, `test_jts_path.py`: the trigger period in the export, the JTS configuration lookup and the JTS import (a vendored copy if the checkout has one, else the installed package, version 1.2.0 or newer).
 
 The test originally planned here (run JTS on a mocked JTS-MM session and compare its output byte for byte with a reference HDF5 file recorded under the old system) is not implemented.
 

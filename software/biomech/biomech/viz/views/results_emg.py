@@ -12,6 +12,7 @@ analysis flags as unusable are shown faint or marked, never dropped silently.
 
 from __future__ import annotations
 
+from biomech.viz.labels import label_prefix
 import re
 import warnings
 from contextlib import contextmanager
@@ -366,7 +367,7 @@ def emg_envelope(req: ViewRequest) -> FigureSpec:
     else:
         q.note = "no data"
     panels.append(q)
-    who = f"P{ctx.pseudonym(pid)}" if pid else "no participant"
+    who = f"{label_prefix(ctx)}{ctx.pseudonym(pid)}" if pid else "no participant"
     return FigureSpec("emg_envelope", "EMG envelope and mask", panels, rows=len(panels), cols=1,
                       width="text", height_in=0.75,
                       caption=f"{who}, {V.task_label(task)}: "
@@ -566,7 +567,7 @@ def emg_spm_table(req: ViewRequest) -> TableSpec:
         spm = spm.assign(cmc_within_ci=np.where(is_cmc, ci(cm["median_within"]), ""),
                          cmc_between_ci=np.where(is_cmc, ci(cm["between"]), ""))
     if not spm.empty:
-        spm = spm.assign(test=[re.sub(r"\|([^|]+)$", lambda m: f"|P{ctx.pseudonym(m[1])}"
+        spm = spm.assign(test=[re.sub(r"\|([^|]+)$", lambda m: f"|{label_prefix(ctx)}{ctx.pseudonym(m[1])}"
                                       if m[1] in pids else m[0], t).replace("_", " ")
                                .replace("|", " | ") for t in spm.test],
                          family=spm.family.str.replace("_", " "))

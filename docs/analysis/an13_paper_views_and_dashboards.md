@@ -26,7 +26,7 @@ behind each number. Code: `software/biomech/biomech/viz/views/paper.py` (paper),
   reporting_population <name>`). Both are resolved in one place (`PaperSet.store_config` →
   `sensitivity.store_config`; `papers.paper_context`). The n = 14 values enter only through
   the robustness items ("including the participant recorded outside the protocol").
-- **Dataset paper** (`experiments/icorr2027/paper_dataset.yaml`; JNER; targets `journal`,
+- **Dataset paper** (`experiments/dataset_study/paper_dataset.yaml`; JNER; targets `journal`,
   Springer profile, default, and `conference`, IEEE profile; `variant: reporting_population`). Three
   blocks, then robustness and the supplement; every earlier item is kept
   (sections renamed, items moved; the forms are picked in the gallery):

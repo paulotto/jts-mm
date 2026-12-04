@@ -51,6 +51,11 @@ from jtsmm.emg.capture import (
 )
 from jtsmm.emg.impedance import CONTACT_Z_MAX_KOHM
 
+# Pre-take noise check band (J33 B5 code literals turned constants, 2026-11-25; values unchanged)
+NOISE_BAND_LOW_HZ = 20.0
+NOISE_BAND_HIGH_HZ = 450.0
+NOISE_BAND_HZ = (NOISE_BAND_LOW_HZ, NOISE_BAND_HIGH_HZ)
+
 __all__ = [
     "ChannelCheck",
     "CheckResult",
@@ -66,8 +71,25 @@ __all__ = [
 # so the probe session needs no gain override. (This used to force gain 6 and
 # overstated every DRL figure 4x.)
 
-# cv03 thresholds
-NOISE_LIMIT_UV = {1: 10.0, 2: 10.0, 3: 10.0, 4: 10.0, 5: 15.0, 6: 15.0}
+# cv03 thresholds. The noise limit belongs to the muscle, not the channel number (cv03 §5.2:
+# <10 µV RMS for masseter / temporalis, <15 µV for the digastric, which is noisier from
+# submandibular skin movement), so it follows the montage in `catalog.FULL_CHANNEL_NAMES`.
+# Until 2026-11-09 it was keyed {5: 15, 6: 15}, from a montage with the digastric on CH5-6;
+# since the montage fix (CH3 digastric_r, CH4 digastric_l) that put the 15 µV limit on
+# masseter_l / temporalis_l and 10 µV on the digastric.
+NOISE_LIMIT_DEFAULT_UV = 10.0
+NOISE_LIMIT_BY_MUSCLE_UV = {"digastric": 15.0}
+
+
+def noise_limit_uv(channel: int) -> float:
+    """Noise limit (µV RMS, 20-450 Hz, mains removed) of a muscle channel (1-based), from the
+    muscle its montage name names (``<muscle>_<side>``)."""
+    i = int(channel) - 1
+    name = FULL_CHANNEL_NAMES[i] if 0 <= i < len(FULL_CHANNEL_NAMES) else ""
+    return NOISE_LIMIT_BY_MUSCLE_UV.get(name.rsplit("_", 1)[0], NOISE_LIMIT_DEFAULT_UV)
+
+
+NOISE_LIMIT_UV = {ch: noise_limit_uv(ch) for ch in MUSCLE_CHANNELS}
 LINE_PEAK_LIMIT_UV = 50.0
 LEADOFF_DURATION_S = 5.0
 NOISE_DURATION_S = 5.0
@@ -533,14 +555,14 @@ def run_emg_check(
             continue
         col = samples[:, i] if samples.size and samples.shape[1] > i else np.array([])
         loff_col = loff_cols[:, i] if loff_cols.size and loff_cols.shape[1] > i else np.array([])
-        noise_total = _bandpass_rms(col, fs, 20.0, 450.0, noise_t) if col.size else None
+        noise_total = _bandpass_rms(col, fs, *NOISE_BAND_HZ, noise_t) if col.size else None
         # Judge the electrode on what is left once mains is fitted out; `line`
         # below still judges the mains itself.
         noise = (
-            _bandpass_rms_no_mains(col, fs, 20.0, 450.0, line_f, noise_t) if col.size else None
+            _bandpass_rms_no_mains(col, fs, *NOISE_BAND_HZ, line_f, noise_t) if col.size else None
         )
         loff_noise = (
-            _bandpass_rms_no_mains(loff_col, fs_lo, 20.0, 450.0, line_f_lo, loff_t)
+            _bandpass_rms_no_mains(loff_col, fs_lo, *NOISE_BAND_HZ, line_f_lo, loff_t)
             if loff_col.size
             else None
         )
@@ -565,7 +587,7 @@ def run_emg_check(
         # A comparator hit warns (note below) but does not fail the channel
         # until the comparators are bench-verified -- see jtsmm.emg.capture.
         loff_ok = not rail_off[i] and not floating_open and not z_bad
-        noise_lim = NOISE_LIMIT_UV.get(ch, 10.0)
+        noise_lim = NOISE_LIMIT_UV.get(ch, NOISE_LIMIT_DEFAULT_UV)
         noise_ok = noise is not None and noise < noise_lim
         line_ok = line is not None and line < LINE_PEAK_LIMIT_UV
         notes: list[str] = []

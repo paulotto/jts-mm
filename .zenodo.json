@@ -26,7 +26,7 @@
     "open-source hardware"
   ],
   "license": "mit",
-  "notes": "Licences by part: MIT (software, firmware, scripts, tests, configuration), CERN-OHL-P-2.0 (hardware design files), CC-BY-4.0 (documentation, figures, result tables). The included first-generation jaw-tracking package keeps CC-BY-NC-SA-4.0. Every file states its licence in an SPDX header or in REUSE.toml.",
+  "notes": "Licences by part: MIT (software, firmware, scripts, tests, configuration), CERN-OHL-P-2.0 (hardware design files), CC-BY-4.0 (documentation, figures, result tables). The first-generation jaw-tracking package JTS (jaw-tracking-system 1.2.0 or newer, CC-BY-NC-SA-4.0) is a dependency installed from PyPI and not part of this repository. Every file states its licence in an SPDX header or in REUSE.toml.",
   "access_right": "open",
   "related_identifiers": [
     {

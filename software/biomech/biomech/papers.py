@@ -507,12 +507,34 @@ def paper_context(ctx: Any, pset: PaperSet, snapshot: str | None = None) -> Any:
         c.close()
 
 
+# Repository folders moved after exports were written (J40.1, 2026-12-01). An export records
+# absolute paths (its paper set, its numbers file, the study of cited numbers); a recorded
+# path below an old folder resolves to the same file at the new place.
+MOVED_FOLDERS = {"experiments/icorr2027": "experiments/dataset_study"}
+
+
+def current_path(path: str | Path) -> Path:
+    """``path`` as recorded by an export, or the same file after a folder move
+    (:data:`MOVED_FOLDERS`) when the recorded path no longer exists."""
+    p = Path(path)
+    if p.exists():
+        return p
+    s = p.as_posix()
+    for old, new in MOVED_FOLDERS.items():
+        if f"/{old}/" in s or s.startswith(f"{old}/"):
+            q = Path(s.replace(f"/{old}/", f"/{new}/", 1) if f"/{old}/" in s
+                     else new + s[len(old):])
+            if q.exists():
+                return q
+    return p
+
+
 def study_paper_sets(study_yaml: str | Path | None) -> list[PaperSet]:
     """The active paper sets of a study: every ``paper_*.yaml`` next to its study file,
     without the ones marked ``status: legacy``."""
     if study_yaml is None:
         return []
-    here = Path(study_yaml).resolve().parent
+    here = current_path(study_yaml).resolve().parent
     out = []
     for p in sorted(here.glob("paper_*.yaml")):
         ps = load(p)

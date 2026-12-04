@@ -16,7 +16,7 @@ path of their outputs, and the export turns registered views into figures, table
 from biomech.config import load_config
 from biomech.pipeline import run, stage_status
 
-cfg = load_config("experiments/icorr2027/study.yaml")
+cfg = load_config("experiments/dataset_study/study.yaml")
 summary = run(cfg, stages=["qc_cohort"], pids=None, n_jobs=6,
               on_event=print, cancel=threading.Event(), scheduler="participant")
 stage_status(cfg)          # DataFrame: stage, unit, status (missing|missing-input|failed|stale|up-to-date)
@@ -60,7 +60,13 @@ stage_status(cfg)          # DataFrame: stage, unit, status (missing|missing-inp
 
 **Cache key** of a unit is a hash of:
 - the stage name and version,
-- the **code hash**: every analysis source file of biomech (by exact relative path; `viz/`,
+- the stage's **code fingerprint** (J43, 2026-11-25, `pipeline.stage_code_hash`): the
+  source of the stage function and of the definitions of its module it references, the
+  hashed files its imports reach, the context code it calls through `ctx` (e.g. `emg_prep`,
+  `session`) and every hashed data file. Falls back to the group's code hash (below) where the
+  static analysis is unreliable (dynamic imports, `eval`, `globals()`) or when
+  `BIOMECH_GROUP_CODE_HASH=1` is set. The hashed files are those of the **code hash**: every
+  analysis source file of biomech (by exact relative path; `viz/`,
   `viewer/`, `results/`, `anim/`, `check/`, `cli.py`, `pipeline.py`, `catalog.py`,
   `config.py` and the read-side helpers `io/context.py`, `ensembles.py`, `report.py`,
   `sensitivity.py` are presentation/orchestration and excluded, so editing a view never
@@ -74,9 +80,14 @@ stage_status(cfg)          # DataFrame: stage, unit, status (missing|missing-inp
 - the stage's parameter block **and the shared `signals` block**,
 - the participant record,
 - the input files' size and mtime,
-- the *expected* keys of every upstream unit.
+- per upstream unit its **output digest** when it is current (stored key = expected key,
+  status ok; J43.2: tables and arrays hashed on write), else its *expected* key.
 
-Changing anything upstream therefore marks all dependants `stale` before anything re-runs.
+Changing anything upstream therefore marks all dependants `stale` before anything re-runs. A
+unit is re-checked right before it runs: when its upstream re-ran and produced identical
+output, its key is unchanged and it is reported `cached` (early cutoff, J43.3). The first
+run after J43 re-runs everything once (new key format). An equality check compares an
+incremental run with a full run of the same code (`scripts/audit_recompute/compare_units.py`).
 
 **Failure handling:** a failure is stored with its traceback (an unwritable result counts as a
 failure of that unit), other units continue, and participant dependants are skipped; the skip is
@@ -343,7 +354,7 @@ of the participants at each point.
   240–1100 px), `reflow` to one column on narrow screens, `apply_zoom` and `merge_relayout`.
 
 ```bash
-make -C experiments/icorr2027 paper   # export + LuaLaTeX preview + per-figure size check
+make -C experiments/dataset_study paper   # export + LuaLaTeX preview + per-figure size check
 ```
 
 **Everything, not only the paper items:** `biomech export --all` (or `make export-all`, or
@@ -368,11 +379,11 @@ into `figures/<id>/<id>.pdf` for the journal upload: the page is exactly the lay
 Heros).
 
 ```bash
-biomech export --config experiments/icorr2027/study.yaml --paper experiments/icorr2027/paper_dataset.yaml \
+biomech export --config experiments/dataset_study/study.yaml --paper experiments/dataset_study/paper_dataset.yaml \
     --target journal --compile --check-size --standalone        # Springer (the target's venue)
-biomech export --config experiments/icorr2027/study.yaml --paper experiments/icorr2027/paper_dataset.yaml \
+biomech export --config experiments/dataset_study/study.yaml --paper experiments/dataset_study/paper_dataset.yaml \
     --target conference --compile --check-size --standalone     # IEEE conference cut
-biomech verify-export --config experiments/icorr2027/study.yaml data/analysis/icorr2027/paper_dataset/journal
+biomech verify-export --config experiments/dataset_study/study.yaml data/analysis/icorr2027/paper_dataset/journal
 ```
 
 **Paper sets** (`biomech/papers.py`):
@@ -540,9 +551,9 @@ not `view` and `cohort check`).
 | `biomech synth` | `--out DIR` (required), `--run/--no-run`, `-j N` (default 4), `--emg-fs HZ` (default 2000) | write (and run) a synthetic study with a known truth (§5) |
 | `biomech view` | `--port` (8060), `--host` (127.0.0.1), `--debug`, `--verbose` (keep the per-request access log), `--snapshot` | analysis viewer (an09) |
 
-**Makefile** (`experiments/icorr2027/Makefile`): `check`, `qc`, `all`, `status`, `view`,
-`paper` (= `paper-journal` + `paper-conference`: `export --paper paper_dataset.yaml --target
-journal` / `--target conference`, each `--compile --check-size --standalone`), `export-all` (`export --all`), `check-all`
+**Makefile** (`experiments/dataset_study/Makefile`): `check`, `qc`, `all`, `status`, `view`,
+`paper` (= `paper-journal`: `export --paper paper_dataset.yaml --target journal
+--compile --check-size --standalone`; the conference target was dropped 2026-11-23), `paper-camerafree` (ICORR), `export-all` (`export --all`), `check-all`
 (`check-outputs`), `video` (`animate … --fps 30 --size 1080p --filmstrip`). Variables:
 `BIOMECH=` (executable; default `biomech` on PATH, else the repo venv), `DATA=` (session root),
 `JOBS=` (default 6), and for `video` `PID=` (s01), `LAYOUT=` (multimodal), `PHASE=` (chewing),

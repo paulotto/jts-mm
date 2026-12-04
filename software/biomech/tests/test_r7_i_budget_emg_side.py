@@ -248,9 +248,14 @@ def test_no_pooled_validation_macros_left():
     # cited numbers aggregate the other study's cohort (2026-11-05: the data-set's chewing)
     pooled = [k for k, d in decl.items() if d.get("agg") and "pid" not in (d.get("filter") or {})
               and "_cite" not in d
+              # VD37 / VD40: smallest/largest over takes and IMUs or channels; J44: the smallest
+              # effect ratio over tasks and both participants (range ends, not pooled medians)
+              and d.get("source") not in ("derived:imu_stamps", "derived:emg_stamps",
+                                          "derived:effect_ratio")
               and str(d.get("source", "")).split(":")[0] not in ("ref_imu_lever", "ref_trueness",
                                                                   "ref_budget", "ref_emg_side",
-                                                                  "hw")]   # print geometry, no participants
+                                                                  "hw",    # print geometry
+                                                                  "bom")]  # costs, no participants
     assert pooled == []
     assert not [k for k in decl if k.startswith("openImuOptical")]
 

@@ -125,7 +125,7 @@ def test_emg_both_rows_per_muscle_group_and_short_stats(fake_build):
     spec = VB.emg_profiles_both(_req())
     assert (spec.rows, spec.cols) == (2, 4)
     t = [p.title for p in spec.panels[:4]]
-    assert t[0] == "P1: masseter R\nr 0.59, CMC –*"
+    assert t[0] == "P1: masseter R\nr 0.59, CMC –"
     assert t[2].startswith("P2: masseter R")
     assert len({p.sharey for p in spec.panels[:4]}) == 1
     assert spec.panels[4].sharey != spec.panels[0].sharey

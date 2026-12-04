@@ -6,54 +6,75 @@ SPDX-License-Identifier: CC-BY-4.0
 
 # Experiments
 
-Study configurations, thin evaluation scripts and their READMEs. The analysis code lives in
-the packages (`software/biomech`, `software/jtsmm`, `software/optical`, `software/ml`); a
-study folder only says what to run on which sessions. Results are written outside the
-repository (see [below](#running-an-evaluation-script)).
+Study configurations, analysis plans and paper sets, and the checks of the recording system.
+The analysis code lives in the packages ([`software/`](../software/README.md)). A study folder
+only says what to run on which sessions and which results each paper shows.
 
-## Studies
+## Paper studies
 
-| Folder | Content |
+| Folder | Papers | What it holds | Reproduce |
+|---|---|---|---|
+| [`dataset_study/`](dataset_study/README.md) | requirements paper (JNER) and camera-free paper (ICORR 2027) | 13 adults with synchronized kinematics, sEMG and IMU data. Frozen plan, change log, paper sets `paper_dataset.yaml` and `paper_camerafree.yaml`, in-text numbers, [`supplementary_results/`](dataset_study/supplementary_results/README.md) | `make -C experiments/dataset_study all`, then `paper-journal` (JNER) or `paper-camerafree` (ICORR) |
+| [`jtsmm_validation/`](jtsmm_validation/README.md) | systems paper (IEEE Sensors Journal) | two comparison participants recorded with JTS-MM, Qualisys and Delsys at once. Frozen plan, change log, paper set `paper_systems.yaml`, in-text numbers | `make -C experiments/jtsmm_validation all`, then `paper` |
+
+Each paper is exported from a frozen snapshot of the processed data. The paper set names it
+(`snapshot:` in `paper_*.yaml`), and the paper and the exported files carry the snapshot name
+and the hash of the analysis code. The analysis plans are published as frozen before any
+outcome was computed, and every later change is a row of the study's `change_log.md`.
+
+The commands of the column "Reproduce" need the recordings and the `cohort.yaml` of the study.
+They are not part of the repository and come with the data, which are available from the
+authors on request (see the [top README](../README.md)). Without them,
+`biomech synth --out /tmp/jtsmm_synth` writes a synthetic study with a known truth and runs
+every stage of the dataset study on it. With the repository alone, the published numbers can
+be checked against the `supplementary_results/` folder of each study.
+
+## System checks
+
+Earlier evaluations of the recording system, each with its own script and README. What the
+papers use of them was ported into `biomech` after a review of each method (change-log entry J14
+of the dataset study, and VD26 to VD28 of the validation study). The folders are kept as they
+were.
+
+| Folder | What it measures |
 |---|---|
-| [`icorr2027/`](icorr2027/README.md) | Dataset study: the JNER data-set paper (analysis plan, paper set, in-text numbers) |
-| [`jtsmm_validation/`](jtsmm_validation/README.md) | System validation study: the IEEE Sensors systems paper |
-| [`data/`](data/README.md) | Data checks and pilot figures |
+| [`pnp_vs_triangulation/`](system_checks/pnp_vs_triangulation/README.md) | precision and trueness of a two-marker array on a ladder, single-camera PnP against triangulation |
+| [`marker_size_tradeoff/`](system_checks/marker_size_tradeoff/README.md) | detection rate and pose stability over marker sizes and working distances |
+| [`pivot_calibration_repeatability/`](system_checks/pivot_calibration_repeatability/README.md) | repeatability of the pivot calibration of the pointer tip |
+| [`imu_optical_handeye/`](system_checks/imu_optical_handeye/README.md) | repeatability of the IMU mounting rotation from the hand-eye calibration |
+| [`trigger_frame_association/`](system_checks/trigger_frame_association/README.md) | how robustly camera frames are assigned to their trigger pulses |
+| [`timing_residuals/`](system_checks/timing_residuals/README.md) | residuals of the reconstructed camera time base |
+| [`emg_properties/`](system_checks/emg_properties/README.md) | signal-to-noise ratio and normalized amplitude of the six muscles |
+| [`motion_trajectories/`](system_checks/motion_trajectories/README.md) | movement amplitude and repetition consistency |
+| [`inter_subject_variability/`](system_checks/inter_subject_variability/README.md) | differences between participants along time-normalized cycles (SPM) |
+| [`imu_only_motion_quality/`](system_checks/imu_only_motion_quality/README.md) | what the IMUs alone give for orientation and position |
 
-## Evaluations of the recording system
-
-| Folder | Topic |
-|---|---|
-| [`5_1_1_pnp_vs_triangulation/`](5_1_1_pnp_vs_triangulation/README.md) | Precision and trueness of the two-marker array on a ladder |
-| [`5_1_2_marker_size_tradeoff/`](5_1_2_marker_size_tradeoff/README.md) | Marker size trade-off |
-| [`5_2_1_pivot_calibration_repeatability/`](5_2_1_pivot_calibration_repeatability/README.md) | CT pivot calibration repeatability |
-| [`5_2_2_imu_optical_handeye/`](5_2_2_imu_optical_handeye/README.md) | IMU–optical hand-eye calibration repeatability |
-| [`5_3_1_trigger_frame_assoc_stats/`](5_3_1_trigger_frame_assoc_stats/README.md) | Trigger–frame association statistics |
-| [`5_3_2_timing_residuals/`](5_3_2_timing_residuals/README.md) | Timing residuals of the camera time base |
-| [`5_4_1_emg_properties/`](5_4_1_emg_properties/README.md) | EMG signal properties |
-| [`5_4_2_motion_trajectory_analysis/`](5_4_2_motion_trajectory_analysis/README.md) | Motion amplitude and cycle consistency |
-| [`5_4_3_inter_subject_variability/`](5_4_3_inter_subject_variability/README.md) | Inter-subject variability (SPM) |
-| [`5_4_4_imu_only_motion_quality/`](5_4_4_imu_only_motion_quality/README.md) | IMU-only motion estimation quality |
-
-The READMEs of the folders `5_3_*` and `5_4_*` share the conventions below.
-
-What the papers use of these evaluations was ported into `biomech` after a review of each
-method (change-log entry J14 of the dataset study): the acquisition quality
-of the dataset (X11, an20) and, in the validation study, the association under injected faults,
-the calibration repeatability and single camera vs stereo (VD26–VD28, an14 §11e–§11h). The
-folders here are the earlier versions and are kept as they are.
+[`data/`](data/README.md) holds per-participant plausibility checks and pilot figures.
 
 ## Running an evaluation script
 
-The `eval_*.py` scripts of the folders `5_3_*` and `5_4_*` run from any working directory with the Python of
-the venv that has `jtsmm`, `jaw_tracking` and `biomech` installed (on the Pi:
-`scripts/install_pi.sh`, where `--analysis` is the default). No `cd`, no `sys.path`.
+The `eval_*.py` scripts of the timing, sEMG and motion folders (`trigger_frame_association` to
+`imu_only_motion_quality`) share these conventions. They run from any working directory with
+the Python of the venv that has `jtsmm`, JTS (`jts`) and `biomech` installed (on the Pi,
+`scripts/install_pi.sh` sets it up).
 
-- **Sessions:** the scripts need recorded sessions, which are not part of the repository.
-  They are searched in `--data-dir` > `$JTSMM_DATA_DIR` > `<repo>/data/pilot_study/jtsmm_data` >
-  `~/jtsmm_data` (`biomech.paths.resolve_data_dir`).
-- **Output:** `--out-dir` > `$BIOMECH_RESULTS_DIR/<study>/results` >
-  `~/experiments/<study>/results`.
-- **`--subject`** filters by participant **exactly** (`s03` or `s03_m_33`, several separated
-  by commas); `s1` does not match `s10`.
-- **Provenance:** `derived/provenance.json` holds the git SHA (with a dirty flag), the package
-  versions, `argv` and the takes.
+```bash
+python experiments/system_checks/emg_properties/eval_emg_properties.py --subject s03 --out-dir /tmp/emg
+```
+
+- **Sessions** are searched in `--data-dir`, `$JTSMM_DATA_DIR`,
+  `<repo>/data/pilot_study/jtsmm_data` and `~/jtsmm_data`, in this order
+  (`biomech.paths.resolve_data_dir`).
+- **Output** goes to `--out-dir`, else `$BIOMECH_RESULTS_DIR/<study>/results`, else
+  `~/experiments/<study>/results`. `<study>` is the earlier folder name (for example
+  `5_4_1_emg_properties`), so results and recordings outside the repository stay where they
+  were before the folders moved to `system_checks/`.
+- **`--subject`** matches participants exactly (`s03`, several separated by commas), so `s1`
+  does not match `s10`.
+- **Provenance.** `derived/provenance.json` holds the git commit (with a dirty flag), the
+  package versions, the arguments and the takes.
+
+## See also
+
+Up: [repository overview](../README.md). Methods: [`docs/analysis/`](../docs/analysis/README.md).
+Code: [`software/biomech/`](../software/biomech/README.md).

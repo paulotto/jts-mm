@@ -40,7 +40,7 @@ import pandas as pd
 
 import _pins  # noqa: E402 -- the pinned snapshots (script directory on sys.path)
 
-STUDY = _pins.EXP / "icorr2027" / "study.yaml"
+STUDY = _pins.EXP / "dataset_study" / "study.yaml"
 VARIANT = "reporting_population"
 TASKS = ("open_close", "chewing")
 MIN_SAMPLES = 10
@@ -112,6 +112,8 @@ def summary(rows: pd.DataFrame) -> list[dict[str, Any]]:
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--snapshot", default=_pins.dataset_paper())
+    ap.add_argument("--out", type=Path, default=None,
+                    help="output folder (default: <store>/audit, read by the export and recompute)")
     a = ap.parse_args()
     from biomech.io.context import DataContext
 
@@ -127,7 +129,7 @@ def main() -> None:
                                                         "max_abs_loa", "max_abs_loa_ci_hi", "n")
                   if k in stored and len(stored)}
     summ = summary(rows)
-    out_dir = Path(cfg.out_dir) / "audit"
+    out_dir = a.out or Path(cfg.out_dir) / "audit"
     out_dir.mkdir(parents=True, exist_ok=True)
     sha = subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, text=True,
                          cwd=_pins.ROOT).stdout.strip()

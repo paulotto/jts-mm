@@ -25,7 +25,7 @@ For each electrode site:
 6. Connect the lead wire to the electrode snap.
 7. Verify electrode-skin impedance via the firmware's lead-off detection (see §5).
 
-Repeat for all six EMG electrodes plus the DRL/bias electrode (mastoid).
+Repeat for all six EMG electrodes plus the DRL/bias electrode (forehead, as recorded).
 
 ## 3. Electrode placement (per muscle)
 
@@ -59,7 +59,7 @@ were not used in the recordings.
 
 ### 3.4 DRL/bias — separate jack
 
-- Place on the **mastoid process** (the bony bump behind the ear) or earlobe.
+- Place on the **forehead**, as in the recordings. The **mastoid process** (the bony bump behind the ear) or the earlobe are alternatives.
 - Bony locations minimize muscle artifact in the common-mode reference.
 
 A diagram with photographs lives in `docs/operations/op02_subject_preparation.md` §3 to keep this doc free of subject images.
@@ -80,7 +80,7 @@ Enables the ADS1299's internal lead-off detection for 5 seconds and reports per-
 
 ### 5.2 Baseline noise
 
-With the subject relaxed, records 5 s of EMG with lead-off disabled and reports per-channel RMS noise in the 20–450 Hz band. Acceptable: <10 µV RMS per channel for masseter / temporalis; <15 µV RMS for digastric (often noisier due to submandibular skin movement).
+With the subject relaxed, records 5 s of EMG with lead-off disabled and reports per-channel RMS noise in the 20–450 Hz band. Acceptable: <10 µV RMS per channel for masseter / temporalis; <15 µV RMS for digastric (often noisier due to submandibular skin movement). The limit follows the muscle named in the montage (`jtsmm.emg.check.noise_limit_uv`, `catalog.FULL_CHANNEL_NAMES`): CH3/CH4 (digastric right/left) 15 µV, the other four channels 10 µV. Before 2026-11-09 the code keyed the 15 µV limit to CH5–6, from an earlier montage; the stored checks of the dataset recordings carry that older verdict.
 
 ### 5.3 Line-frequency check
 

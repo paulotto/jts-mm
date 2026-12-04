@@ -13,7 +13,7 @@ position (:class:`SlotSamples`; mm, any world frame) and the 30-s static takes
 * static window: the central ``static_central`` (80 %) of each slot take (D0b);
 * the slot mean; the metric ladder line ``p ≈ c + s·u`` with the hand-measured distance
   ``s`` (scale fixed to the ruler, direction free: a rigid tilt of the ladder is absorbed;
-  port of ``experiments/5_1_1_pnp_vs_triangulation/eval_trueness._metric_line``);
+  port of ``experiments/system_checks/pnp_vs_triangulation/eval_trueness._metric_line``);
 * **trueness** = mean deviation of the measured step from the nominal step,
   ``‖p_{k+1} − p_k‖ − (s_{k+1} − s_k)`` (mm), with a t-based 95 % CI over the steps
   (consecutive steps share a slot, so they are not independent: the CI is approximate);
@@ -380,7 +380,8 @@ def _array_pose_module() -> Any:
 
     from biomech.config import REPO_ROOT
 
-    path = Path(REPO_ROOT) / "experiments" / "5_1_1_pnp_vs_triangulation" / "array_pose.py"
+    path = (Path(REPO_ROOT) / "experiments" / "system_checks" / "pnp_vs_triangulation"
+            / "array_pose.py")
     spec = importlib.util.spec_from_file_location("_eval511_array_pose", path)
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)                                  # type: ignore[union-attr]
@@ -572,6 +573,25 @@ def jtsmm_session_ladder(folder: str | Path, tag_ids: Sequence[int] = (35, 41),
 
 
 # -- orchestration -----------------------------------------------------------------------------
+def pnp_precision_samples(takes: Sequence[PrecisionSamples]
+                          ) -> tuple[pd.DataFrame, dict[str, np.ndarray]]:
+    """J33 B4 audit intermediate: the per-frame single-camera PnP positions of every precision
+    take exactly as :func:`precision_metrics` receives them (before the central selection and
+    the detrending; float64), so ``pnp_precision`` (e.g. ``sd_z_mm``) can be recomputed.
+    Take ``i`` is row ``i`` of ``pnp_precision`` and of the returned table (array keys
+    ``pnp_precision__{i:02d}__t_s`` / ``__p_mm``)."""
+    rows, arrays = [], {}
+    for i, tk in enumerate(takes):
+        key = f"pnp_precision__{i:02d}"
+        rows.append({"take": i, "system": tk.system, "orientation": tk.orientation,
+                     "distance": tk.distance, "source": tk.source, "n_frames": int(len(tk.t_s)),
+                     "array_key": key})
+        arrays[f"{key}__t_s"] = np.asarray(tk.t_s, np.float64)
+        arrays[f"{key}__p_mm"] = np.asarray(tk.p_mm, np.float64).reshape(-1, 3)
+    return pd.DataFrame(rows, columns=["take", "system", "orientation", "distance", "source",
+                                       "n_frames", "array_key"]), arrays
+
+
 def run_ref_trueness(doc: dict[str, Any], data_dir: Path, p: dict[str, Any],
                      jtsmm_loader: Callable[[Path, str], tuple[np.ndarray, np.ndarray]]
                      | None = None
@@ -626,7 +646,9 @@ def run_ref_trueness(doc: dict[str, Any], data_dir: Path, p: dict[str, Any],
         _, pt, _ = ladder_metrics(pnp_slots, float(p["static_central"]), float(p["ci"]),
                                   float(p["reference_mm"]))
         pp, _ = precision_metrics(pnp_prec, float(p["precision_central"]))
-        out_pnp = {"pnp_trueness": pt, "pnp_precision": pp}
+        pk, parr_pnp = pnp_precision_samples(pnp_prec)
+        arrays.update(parr_pnp)
+        out_pnp = {"pnp_trueness": pt, "pnp_precision": pp, "pnp_precision_takes": pk}
         scale_in = pd.concat([true_tab, pt], ignore_index=True)
     return ({"slots": slot_tab, "trueness": true_tab, "precision": prec_tab,
              "summary": summary_table(true_tab, prec_tab), "scale": scale_table(scale_in),

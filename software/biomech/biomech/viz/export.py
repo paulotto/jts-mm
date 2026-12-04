@@ -95,8 +95,9 @@ def export_paper_set(ctx: Any, pset: Any, target: str | None = None, *,
     res["numbers"] = []
     if pset.numbers is not None and not res.get("cancelled"):
         try:
-            nums = N.resolve(ctx, N.load(pset.numbers))
-            N.write(dest, nums, serialize.provenance(ctx), pset.numbers)
+            prov = serialize.provenance(ctx)      # one record: prov: numbers and numbers.json
+            nums = N.resolve(ctx, N.load(pset.numbers), provenance=prov)
+            N.write(dest, nums, prov, pset.numbers)
             res["numbers"] = [n.key for n in nums]
         except Exception as exc:
             res["errors"].append(f"numbers: {exc}")
@@ -108,6 +109,12 @@ def export_paper_set(ctx: Any, pset: Any, target: str | None = None, *,
             res["additional"] = [e["label"] for e in _additional(ctx, pset, dest)]
         except Exception as exc:
             res["errors"].append(f"additional files: {exc}")
+    if (dest / "manifest.json").is_file():
+        # the numbers are written after the manifest: hash them (and the captions and the
+        # style) into it now, so verify-export and paper-sync check them (J33 B1)
+        from biomech.viz import manifest as M
+
+        M.record_artifacts(dest)
     return res
 
 

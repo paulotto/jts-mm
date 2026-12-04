@@ -45,7 +45,7 @@ import pandas as pd
 
 import _pins  # noqa: E402
 
-STUDY = _pins.EXP / "icorr2027" / "study.yaml"
+STUDY = _pins.EXP / "dataset_study" / "study.yaml"
 VARIANT = "reporting_population"
 LAGS_MS = (0.0, 20.0, 50.0, 100.0)
 JITTER_MS = 20.0
@@ -163,6 +163,8 @@ def main() -> None:
     ap.add_argument("--snapshot", default=_pins.dataset_paper())
     ap.add_argument("-j", "--jobs", type=int, default=4)
     ap.add_argument("--pids", nargs="*")
+    ap.add_argument("--out", type=Path, default=None,
+                    help="output folder (default: <store>/audit, read by the export and recompute)")
     a = ap.parse_args()
     from biomech.io.context import DataContext
 
@@ -174,7 +176,7 @@ def main() -> None:
     jobs = [(a.snapshot, p, k, lv) for k, p in enumerate(pids)]
     with ProcessPoolExecutor(max_workers=a.jobs, max_tasks_per_child=1) as ex:
         df = pd.concat(list(ex.map(donor, jobs)), ignore_index=True)
-    out_dir = Path(cfg.out_dir) / "audit"
+    out_dir = a.out or Path(cfg.out_dir) / "audit"
     out_dir.mkdir(parents=True, exist_ok=True)
     suffix = a.snapshot + ("" if not a.pids else "_partial")
     sha = subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, text=True,

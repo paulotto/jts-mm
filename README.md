@@ -7,168 +7,161 @@ SPDX-License-Identifier: CC-BY-4.0
 # JTS-MM: open-source multimodal jaw tracking system
 
 [![DOI](https://zenodo.org/badge/1415493323.svg)](https://doi.org/10.5281/zenodo.24275718)
+![Licences](https://img.shields.io/badge/licences-MIT%20%7C%20CERN--OHL--P--2.0%20%7C%20CC%20BY%204.0-blue)
 
-JTS-MM records jaw motion, masticatory muscle activity, and inertial signals on one hardware
+JTS-MM records jaw motion, masticatory muscle activity and inertial signals on one hardware
 clock. Two low-cost global-shutter cameras track fiducial markers on the lower teeth and the
-head (six degrees of freedom), a custom Raspberry Pi 5 HAT samples six channels of surface
-electromyography (sEMG) and two inertial measurement units (IMUs), and one microcontroller
-triggers the cameras and stamps every sample.
+head in six degrees of freedom. A custom Raspberry Pi 5 HAT samples six channels of surface
+electromyography (sEMG) and two inertial measurement units (IMUs), and its microcontroller
+triggers the cameras and stamps every sample. This repository holds the instrument (hardware,
+firmware, recording software) and the analysis code of the studies that use it.
 
-This repository holds the hardware, the firmware, the recording software, and the analysis
-code of the studies that use the system. It extends the optical jaw tracking system of
+<p align="center">
+<img src="docs/media/fit.webp" alt="Animation of the worn system on a head model: the teeth attachment and the jaw array go onto the lower teeth, the head array onto the forehead, the pointer marks eight landmarks, the view pulls back to the recorder and the two cameras, then the jaw opens and closes as measured in P8 while the sEMG and opening-angle signals of that take run beside it" width="960">
+</p>
 
-> P.-O. Müller, S. Suppelt, M. Kupnik, O. von Stryk, "An Optical Measurement System for
-> Open-Source Tracking of Jaw Motions", 2025 IEEE SENSORS,
-> doi: [10.1109/SENSORS59705.2025.11330651](https://doi.org/10.1109/SENSORS59705.2025.11330651)
-> ([paulotto/jaw_tracking_system](https://github.com/paulotto/jaw_tracking_system)).
+*How JTS-MM is worn and what it records. The arrays sit on the lower teeth and the forehead,
+sEMG electrodes over three muscle pairs, and the recorder with its two cameras stands in front.
+One open-close take of participant P8 of the dataset study then runs as measured
+([`fit.mp4`](docs/media/fit.mp4) in full resolution, details in [`hardware/`](hardware/README.md)).*
 
-## What you can do with it
+## Where to start
 
-| Goal | Start here |
+| I want to | Start here |
 |---|---|
-| Build the system | [`docs/README.md`](docs/README.md) (reading order), `hardware/jtsmm_hat/` (KiCad), `hardware/mechanical/` (printed parts), `firmware/jtsmm/` |
-| Record | [`software/jtsmm/README.md`](software/jtsmm/README.md), [`software/optical/README.md`](software/optical/README.md), `docs/operations/` |
-| Analyse recordings | [`software/biomech/README.md`](software/biomech/README.md), [`docs/analysis/README.md`](docs/analysis/README.md) |
-| Decode movement intent | [`software/ml/README.md`](software/ml/README.md), `docs/ml/` |
-| Check a number of a paper | the paper-to-code map below |
+| Build the instrument | the [build guide](docs/hardware/h00_build_guide.md), step by step from the parts to the first recording; [`hardware/`](hardware/README.md) (HAT, cameras, IMUs, cables, printed parts, BOM), [`firmware/jtsmm/`](firmware/jtsmm/README.md) |
+| Record sessions | [`software/jtsmm/`](software/jtsmm/README.md) (recorder), [`software/optical/`](software/optical/README.md), [`docs/operations/`](docs/operations/op01_setup_checklist.md) |
+| Analyse the dataset study | [`experiments/dataset_study/`](experiments/dataset_study/README.md), [`software/biomech/`](software/biomech/README.md) |
+| Reproduce the systems paper | [`experiments/jtsmm_validation/`](experiments/jtsmm_validation/README.md) |
+| Decode jaw-motion intent | [`software/ml/`](software/ml/README.md) |
+| Read the full documentation | [`docs/`](docs/README.md) (also as one [PDF](docs/pdf/jtsmm_docs.pdf)) |
+| Follow a path named in a paper | [`docs/MOVED.md`](docs/MOVED.md) (folders renamed in release 1.1.0) |
+| See what is planned next | [`IMPROVEMENTS.md`](IMPROVEMENTS.md) (next board revision, printed parts, firmware) |
+| Cite | [How to cite](#how-to-cite) |
 
-## Papers and where their analysis lives
+## The instrument
 
-Three manuscripts use this repository. Each analysis has a study folder with its
-configuration, its analysis plan, and the declarations of every figure, table, and number.
+<picture>
+<source media="(prefers-color-scheme: dark)" srcset="docs/media/architecture_dark.png">
+<img src="docs/media/architecture.png" alt="Block diagram and time base of JTS-MM with the cameras, the arrays with IMUs and the sEMG front end on the HAT, the RP2350 master clock and the Raspberry Pi 5">
+</picture>
 
-| Paper | Study folder | Plan and change log | Outputs |
-|---|---|---|---|
-| Data set: jaw exoskeleton requirements from kinematics, wearable sensing, and muscle timing | `experiments/icorr2027/` | `analysis_plan.md` (as frozen), `change_log.md` | `paper_dataset.yaml`, `numbers_dataset.yaml`, `supplementary_results/` |
-| Camera-free: jaw tracking with two IMUs against the optical reference | `experiments/icorr2027/` | the same plan, analysis X5 | `paper_camerafree.yaml`, `numbers_dataset.yaml` |
-| System: JTS-MM and its validation against commercial reference systems | `experiments/jtsmm_validation/` | `analysis_plan.md` (as frozen), `change_log.md` | `paper_systems.yaml`, `numbers_systems.yaml` |
+The RP2350 microcontroller on the HAT owns the master clock. It triggers both cameras, reads
+the ADS1299 sEMG front end and the two BNO085 IMUs, and stamps every record before it goes to
+the Raspberry Pi over USB. The Pi assigns each camera frame to its trigger and writes one
+session file.
 
-Every figure, table, and in-text number of the papers is generated from a declaration in
-these files by `biomech export`. The methods are documented per pipeline stage in
-`docs/analysis/`.
+<picture>
+<source media="(prefers-color-scheme: dark)" srcset="docs/media/timebase_dark.webp">
+<img src="docs/media/timebase.webp" alt="Animated time base. A cursor runs along master time. At each falling edge of the trigger line a camera exposure starts and the frame gets its number n at edge plus half the exposure. sEMG samples tick at a fixed rate, IMU reports arrive at irregular times, and every event leaves a stamp on the one master time axis">
+</picture>
 
-Each analysis plan is published as it was frozen, before any outcome was computed. Its
-`change_log.md` lists every later change in one row: amendments, corrected errors, deviations,
-and added analyses, each with its reason and with whether results had been seen. Analyses that
-were added after the freeze have a script in `scripts/audit_recompute/` and an entry in the
-change log.
+*The time base in motion (schematic, not to scale). Every trigger edge, sEMG sample and IMU
+report gets its master time stamp when it happens. Video:
+[`timebase.mp4`](docs/media/timebase.mp4).*
 
-`experiments/icorr2027/supplementary_results/` holds the supplementary figures and tables of
-the data-set paper with the data behind them, and names the frozen snapshot of the processed
-data with its checksum.
+The parts and how to build them are in [`hardware/`](hardware/README.md), the
+firmware in [`firmware/jtsmm/`](firmware/jtsmm/README.md) and the recorder and analysis
+packages in [`software/`](software/README.md).
 
-**Versions.** This repository has one commit per release and no development history. The
-papers and the items in `supplementary_results/` name the commit of the working repository
-from which they were exported: `865fa319`. This release was built from commit
-`e7d71426` of the working repository, and the build checks that the analysis code
-is identical in both.
+<p>
+<img src="docs/media/rig.webp" alt="The recorder on the lab table with two cameras on wooden mounts, the HAT on the Raspberry Pi, the head and jaw arrays with their IMUs and the pointer" width="58%">
+<img src="docs/media/worn.webp" alt="A participant wearing the head array on the forehead and the jaw array on the lower teeth, with the sEMG electrodes over the temporalis, the masseter and the digastric and their cables; eyes blurred" width="38%">
+</p>
+<p>
+<img src="docs/media/hat_top.png" alt="Top side of the HAT (KiCad 3-D render, seen from above)" width="49%">
+<img src="docs/media/hat_bottom.png" alt="Bottom side of the HAT (KiCad 3-D render, seen from below) with the RP2350 microcontroller, its flash and the power regulators" width="49%">
+</p>
 
-**Hash of the analysis code:** `555904d8898fc557`. Every result carries the hash of the analysis
-source that computed it. The frozen snapshots of the papers (dataset `r17a`, analysis of record `r17`, validation `v15`) carry this hash,
-and this repository computes the same one:
+## The analysis
+
+<picture>
+<source media="(prefers-color-scheme: dark)" srcset="docs/media/hero_dark.gif">
+<img src="docs/media/hero.gif" alt="One chewing take of participant P8 with the lower incisor path, opening angle from the cameras and from the IMUs, and sEMG envelopes on one time axis">
+</picture>
+
+*One chewing take (P8) in real time. Incisor path, opening angle from cameras and IMUs, and
+three sEMG envelopes share one clock ([`hero.mp4`](docs/media/hero.mp4) in full resolution).*
+
+The package `biomech` turns recorded sessions into results through a cached pipeline of
+stages, and `ml` decodes jaw-motion intent on top of it. Every figure, table and in-text
+number of the papers is declared in the paper set of its study and generated by
+`biomech export` from a frozen snapshot of the processed data. Each analysis plan is published
+as frozen before any outcome was computed, and its `change_log.md` lists every later change
+with its reason.
+
+<picture>
+<source media="(prefers-color-scheme: dark)" srcset="docs/media/results_dark.png">
+<img src="docs/media/results.png" alt="Three results. Left, the deviation of the camera frame intervals from their median for T1 and T2, peaked at zero within a few microseconds. Middle, the cumulative share of frames over the incisor and the rotation difference to the Qualisys reference with the frames aligned, for T1 and T2, with the application bounds of 2 mm and 1.2 degrees. Right, the sagittal envelope of the incisor path of 13 adults with the P95 box and the parts outside it">
+</picture>
+
+*From left to right, frame-interval timing and agreement with the Qualisys reference with the
+frames of both systems aligned (systems paper, comparison participants T1 and T2), and the
+sagittal envelope of the incisor path of 13 adults with the 95th-percentile (P95) design box
+(dataset paper). Drawn from the data files of the paper figures by
+[`scripts/media/results_strip.py`](scripts/media/results_strip.py).*
+
+## Papers
+
+| Paper | Status | Analysis |
+|---|---|---|
+| JTS-MM: A Low-Cost, Open-Source Multimodal Sensor System for Hardware-Synchronized Jaw Kinematics, sEMG, and Inertial Measurement. *IEEE Sensors Journal* | in preparation | [`experiments/jtsmm_validation/`](experiments/jtsmm_validation/README.md) |
+| Requirements for Jaw Exoskeletons from Synchronized Jaw Kinematics, Inertial Sensing, and Muscle Activity in Asymptomatic Adults. *Journal of NeuroEngineering and Rehabilitation* | submitted, [preprint](https://doi.org/10.21203/rs.3.rs-11775000/v1) | [`experiments/dataset_study/`](experiments/dataset_study/README.md) |
+| How Far Can Two Inertial Sensors Replace Cameras in Jaw Tracking for Rehabilitation Exoskeletons? *IEEE ICORR 2027* | submitted, [video](https://github.com/paulotto/jts-mm/releases/download/v1.1.0/icorr2027_camerafree_video.mp4) | [`experiments/dataset_study/`](experiments/dataset_study/README.md) (camera-free analysis) |
+
+JTS-MM extends the optical system of P.-O. Müller, S. Suppelt, M. Kupnik, O. von Stryk, "An
+Optical Measurement System for Open-Source Tracking of Jaw Motions", 2025 IEEE SENSORS,
+doi: [10.1109/SENSORS59705.2025.11330651](https://doi.org/10.1109/SENSORS59705.2025.11330651),
+whose code is the package JTS
+([paulotto/jaw_tracking_system](https://github.com/paulotto/jaw_tracking_system), on PyPI as
+`jaw-tracking-system`). JTS-MM installs it as a dependency (version 1.2.0 or newer).
+
+## Installation and data
+
+Python 3.10 or newer. The recordings are not part of this repository. They are available from
+the authors on request, and a data descriptor is planned. Without them the whole pipeline runs
+on a synthetic study with a known truth.
 
 ```bash
-python -c "from biomech import pipeline; print(pipeline.code_hash())"
-```
-
-## Data
-
-The recordings are not part of this repository. They are available from the authors on
-request, and a data descriptor is planned.
-
-## What this release leaves out
-
-- **Participant files.** The files that describe individual participants (cohort files,
-  session names, recording dates) belong to the data. Passages of the documentation that
-  named them are shortened and marked.
-- **Working material.** Internal work plans, review notes, the bench bring-up code that the
-  firmware replaced, concept studies, and third-party datasheets and manufacturer 3D models
-  stay in the working repository. Some documents still mention such files.
-- **Paper targets of the Makefiles.** Targets that export or check the papers
-  (`paper-*`, `verify`, `sync-paper*`) need the processed data and the manuscripts.
-
-Without the recordings you can still run the complete pipeline on a synthetic study with a
-known truth:
-
-```bash
-biomech synth --out /tmp/jtsmm_synth        # writes sessions, cohort, study.yaml, and runs every stage
-```
-
-## Installation and tests
-
-Python 3.10 or newer. From the repository root:
-
-```bash
-# the Makefiles and the script tests of the recorder look for the environment at this path
+# from the repository root; the Makefiles look for the environment at this path
 python -m venv software/jtsmm/.venv && . software/jtsmm/.venv/bin/activate
-pip install -e "software/jtsmm[analysis,dev]" -e software/jaw_tracking \
+pip install -e "software/jtsmm[analysis,jts,dev]" \
     -e "software/biomech[all,dev]" -e "software/ml[dev]" -e "software/optical[dev]"
-pytest software/biomech                      # fast suite; add -m "slow or ml or not slow" for all
-pytest software/optical/tests
-pytest software/ml
-pytest software/jtsmm
+# fast tests, each package from its own folder (its own test settings apply there)
+for p in biomech optical jtsmm; do (cd software/$p && python -m pytest -q) || break; done
+(cd software/ml && python -m pytest -q -m ml)   # the ML tests are slow and run only with -m ml
+biomech synth --out /tmp/jtsmm_synth        # synthetic sessions, cohort and study, every stage run
 ```
 
-The firmware has its own build and host tests (`firmware/jtsmm/README.md`). The recorder runs
-on a Raspberry Pi 5 (`scripts/install_pi.sh`).
+The firmware has its own build and host tests ([`firmware/jtsmm/`](firmware/jtsmm/README.md)).
+The recorder runs on a Raspberry Pi 5 ([`scripts/install_pi.sh`](scripts/install_pi.sh)).
 
-## Contents
+## Versions and provenance
 
-| Path | Contents | Papers | Licence |
-|---|---|---|---|
-| `firmware/jtsmm/third_party/cjson` | cJSON parser used by the firmware (third party). | systems | MIT |
-| `firmware/jtsmm/pio/ws2812.pio` | WS2812 PIO program from the Raspberry Pi Pico examples (third party). | systems | BSD-3-Clause |
-| `software/jtsmm/viewer_web/vendor/three.module.js` | three.js for the live viewer (third party). | systems | MIT |
-| `software/jtsmm/viewer_web/vendor/uPlot*` | uPlot for the live viewer (third party). | systems | MIT |
-| `software/jaw_tracking` | Jaw-kinematics pipeline of the first-generation optical system (IEEE SENSORS 2025), vendored; keeps its licence CC BY-NC-SA 4.0. | systems, data set, camera-free | CC-BY-NC-SA-4.0 |
-| `pyproject.toml`<br>`requirements.txt`<br>`requirements_pi.txt`<br>`…` | Repository-wide configuration and the documentation link test. | all | MIT |
-| `docs/README.md`<br>`docs/pdf/jtsmm_docs.pdf`<br>`docs/00_overview.md`<br>`…` | Documentation index, system overview, architecture, and components. | all | CC-BY-4.0 |
-| `firmware/jtsmm` | RP2350 firmware of the HAT: acquisition, master clock, USB framing. | systems | MIT |
-| `hardware/jtsmm_hat`<br>`hardware/jtsmm_hat_schematics.pdf` | KiCad project of the Raspberry Pi 5 HAT: schematic, PCB, libraries, production files, EEPROM. | systems | CERN-OHL-P-2.0 |
-| `hardware/mechanical/viewer/vendor` | OrbitControls of three.js for the 3D viewer of the parts (third party). | systems | MIT |
-| `hardware/mechanical/analyses/**/scripts`<br>`hardware/mechanical/viewer/index.html`<br>`hardware/mechanical/viewer/viewer.js`<br>`…` | Scripts of the design and concept studies of the tooth attachment, and the 3D viewer of the parts. | systems | MIT |
-| `hardware/mechanical/analyses` | Design and concept studies of the tooth attachment (report, figures, CAD exports). | systems | CC-BY-4.0 |
-| `hardware/mechanical/tools`<br>`hardware/mechanical/Makefile`<br>`hardware/mechanical/.gitignore` | Scripts that build the parts tables, renders and variants from the FreeCAD files. | systems, data set | MIT |
-| `hardware/mechanical/*.md`<br>`hardware/mechanical/tables`<br>`hardware/mechanical/renders`<br>`…` | Parts tables, renders and figures of the 3D-printed parts. | systems, data set | CC-BY-4.0 |
-| `hardware/mechanical` | 3D-printed parts: teeth attachment, markers, calibration tool (FreeCAD, STL, print files, parts.yaml). | systems, data set | CERN-OHL-P-2.0 |
-| `scripts/bench` | EMG bench measurements (noise, impedance). | systems | MIT |
-| `hardware/bench` | Results of the EMG bench measurements. | systems | CC-BY-4.0 |
-| `software/jtsmm` | Raspberry Pi 5 host software: multimodal capture, configuration, HDF5 sessions, live viewer. | systems, data set, camera-free | MIT |
-| `software/optical` | Optical tracking: multi-camera ArUco calibration and pose estimation. | systems, data set, camera-free | MIT |
-| `schema` | Configuration schema shared by firmware and host. | systems | MIT |
-| `aruco_markers` | ArUco marker images. | systems | CC-BY-4.0 |
-| `scripts/build_install.sh`<br>`scripts/check_session_integrity.sh`<br>`scripts/flash_swd.sh`<br>`…` | Installation, flashing and network scripts of the recorder. | systems | MIT |
-| `docs/calibration_validation/*.py` | Simulation scripts of the synchronisation estimate. | systems | MIT |
-| `docs/hardware`<br>`docs/software`<br>`docs/optical`<br>`…` | Hardware, software, optical, calibration and operation documentation. | systems | CC-BY-4.0 |
-| `experiments/5_*`<br>`experiments/data` | Evaluation scripts of the system experiments (accuracy, marker size, pivot, hand-eye, timing, EMG, IMU); smoke-tested by the biomech tests. | systems | MIT |
-| `experiments/jtsmm_validation` | Validation study against Qualisys and Delsys: study configuration, analysis plan, paper numbers. | systems | MIT |
-| `experiments/jtsmm_validation/*.md` | Analysis plan of the validation study. | systems | CC-BY-4.0 |
-| `software/biomech` | Analysis pipeline: kinematics, EMG, IMU, statistics, figures and paper export. | data set, camera-free, systems | MIT |
-| `software/ml` | Intent decoding: features, models, offline and simulated real-time evaluation. | data set, camera-free | MIT |
-| `experiments/icorr2027/study.yaml`<br>`experiments/icorr2027/Makefile`<br>`experiments/icorr2027/numbers_dataset.yaml`<br>`…` | Data-set study: configuration, paper sets, numbers and captions of both papers. | data set, camera-free | MIT |
-| `experiments/icorr2027/README.md`<br>`experiments/icorr2027/analysis_plan.md`<br>`experiments/icorr2027/change_log.md`<br>`…` | Analysis plan of the data-set study and the supplementary results of the JNER paper. | data set, camera-free | CC-BY-4.0 |
-| `scripts/audit_recompute` | Scripts of the analyses added after the plan was frozen; they write the result files that the derived tables of the paper exports read. | data set, camera-free, systems | MIT |
-| `docs/analysis`<br>`docs/ml` | Method documentation of the analysis and the decoder. | data set, camera-free, systems | CC-BY-4.0 |
-
-Papers: *systems* = the JTS-MM system and its validation against commercial reference
-systems. *data set* = the multimodal jaw-motion study. *camera-free* = jaw tracking from the
-IMUs alone.
+This is release 1.1.0 (2026-12-01), built from commit `af12882f` of the
+working repository. The revised manuscripts and the systems paper name the export commit
+`ca7385f0, 0d6fc0e0` and the frozen snapshots (dataset `r21a`, analysis of record `r21`, validation `v19`), which carry the hash of the
+analysis code `d57eab1ba049125e`. The submitted versions of the JNER and ICORR papers cite earlier
+exports. This
+repository computes `d57eab1ba049125e` with
+`python -c "from biomech import pipeline; print(pipeline.code_hash())"`.
+[`PROVENANCE.json`](PROVENANCE.json) records the commits and how each hashed file differs from
+its source (licence headers and declared path rewrites), which is why the two hashes can differ. The
+repository has one commit per release and no development history. Left out are the files that
+describe individual participants (cohort files, session names, recording dates), internal work
+plans, third-party datasheets and manufacturer 3D models.
 
 ## How to cite
 
-Please cite the article that describes what you use, and this repository for the system and
-the code (see [`CITATION.cff`](CITATION.cff)). Every release is archived on Zenodo:
+Cite the article that describes the part you use, and this repository for the system and the
+code ([`CITATION.cff`](CITATION.cff)). Every release is archived on Zenodo.
 [10.5281/zenodo.24275718](https://doi.org/10.5281/zenodo.24275718) resolves to the latest
-version, and each version has its own DOI (version 1.0.2, cited by the papers:
-[10.5281/zenodo.24283858](https://doi.org/10.5281/zenodo.24283858); version 1.0.1:
-[10.5281/zenodo.24281877](https://doi.org/10.5281/zenodo.24281877); version 1.0.0:
+version, and each version has its own DOI (1.0.2:
+[10.5281/zenodo.24283858](https://doi.org/10.5281/zenodo.24283858), 1.0.1:
+[10.5281/zenodo.24281877](https://doi.org/10.5281/zenodo.24281877), 1.0.0:
 [10.5281/zenodo.24275719](https://doi.org/10.5281/zenodo.24275719)). Cite the version you used.
 
-## Licence
-
-Every file states its copyright and licence in an SPDX header. Files that cannot carry a
-header (binary, CSV, JSON, CAD) are listed in [`REUSE.toml`](REUSE.toml). The licence texts
-are in [`LICENSES/`](LICENSES/).
+## Licences
 
 | Licence | Applies to |
 |---|---|
@@ -179,8 +172,10 @@ are in [`LICENSES/`](LICENSES/).
 | BSD-3-Clause | WS2812 PIO program from the Raspberry Pi Pico examples (third party). © 2020 Raspberry Pi (Trading) Ltd. |
 | MIT | three.js for the live viewer (third party). © 2010-2023 Three.js Authors |
 | MIT | uPlot for the live viewer (third party). © 2016-2024 Leon Sorokin |
-| CC-BY-NC-SA-4.0 | Jaw-kinematics pipeline of the first-generation optical system (IEEE SENSORS 2025), vendored; keeps its licence CC BY-NC-SA 4.0. |
 | MIT | OrbitControls of three.js for the 3D viewer of the parts (third party). © 2010-2023 Three.js Authors |
+
+Every file states its licence in an SPDX header or in [`REUSE.toml`](REUSE.toml). The licence
+texts are in [`LICENSES/`](LICENSES/).
 
 ## Acknowledgement
 

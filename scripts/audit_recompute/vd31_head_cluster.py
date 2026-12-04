@@ -11,7 +11,7 @@ u1, u2, u3 = principal axes of the centred Qualisys HP template (``quality.templ
 singular vectors; u1 the long axis; singular values s1 >= s2 >= s3).
 
 (a) ``mc``: the §5.4 Monte Carlo of ``ref_quality:sigma_ref`` (same σ̂_m per movement segment,
-    200 draws, seed 0) for the HP body alone: rotation vector of ΔH (Kabsch template -> noisy
+    200 draws, the stage's seed ``seeds.sigma_ref_mc``) for the HP body alone: rotation vector of ΔH (Kabsch template -> noisy
     template, i.e. in the template frame) on u1 and on (u2, u3); RMS over the draws per
     movement task, median over the tasks (``task = "median"``); the analytic first-order
     σ̂_m/sqrt(s2² + s3²) (u1) and the (u2, u3) analogue beside it. ΔH does not depend on the
@@ -45,7 +45,7 @@ Values: ``*_share`` components are fractions of the mean square (of the part, fo
 the other angle components are RMS (deg) of that projection. The script stops on any failed
 reproduction check.
 
-    software/jtsmm/.venv/bin/python scripts/audit_recompute/vd31_head_cluster.py [--snapshot v14]
+    software/jtsmm/.venv/bin/python scripts/audit_recompute/vd31_head_cluster.py [--snapshot v19]
 
 Output: ``<validation store>/audit/vd31_head_cluster_<snap>.parquet`` (tidy: pid, part,
 component, task, value, unit) and ``.json`` (settings, seeds, reproduction checks, axis angles,
@@ -59,6 +59,7 @@ import hashlib
 import json
 import subprocess
 import time
+from pathlib import Path
 from typing import Any
 
 import numpy as np
@@ -69,7 +70,8 @@ import _pins  # noqa: E402 -- the pinned snapshots (script directory on sys.path
 
 STUDY = _pins.EXP / "jtsmm_validation" / "study.yaml"
 PIDS = ("s10", "s14")                    # P1, P2
-DRAWS, SEED, MAX_FRAMES = 200, 0, 100    # §5.4 Monte Carlo (quality.sigma_ref defaults)
+DRAWS, MAX_FRAMES = 200, 100    # §5.4 Monte Carlo (quality.sigma_ref defaults)
+SEED: int | None = None   # the stage's seed seeds.sigma_ref_mc (J33 B7), set in main()
 POOLED_TOL_DEG = 0.05                    # plan: pooled total reproduces §3.8 within 0.05°
 INTERVAL_TOL_DEG = 1e-6
 FRAME_TOL_DEG = 1e-6
@@ -356,11 +358,15 @@ def take(cfg: Any, dc: Any, pid: str, xhat: np.ndarray) -> tuple[list[dict], dic
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--snapshot", default=_pins.systems())
+    ap.add_argument("--out", type=Path, default=None,
+                    help="output folder (default: <store>/audit, read by the export and recompute)")
     a = ap.parse_args()
     from biomech.io.context import DataContext
 
     t0 = time.perf_counter()
     cfg = _config(a.snapshot)
+    global SEED
+    SEED = int(cfg.seed_of("sigma_ref_mc"))   # as ref_quality (J33 B7; seed 0 before r20)
     dc = DataContext(cfg)
     xhat = jts_baseline_axis()
     rows, checks = [], {}
@@ -372,7 +378,7 @@ def main() -> None:
     finally:
         dc.close()
     out = pd.DataFrame(rows)
-    out_dir = cfg.out_dir / "audit"
+    out_dir = a.out or cfg.out_dir / "audit"
     out_dir.mkdir(parents=True, exist_ok=True)
     sha = subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, text=True,
                          cwd=_pins.ROOT).stdout.strip()

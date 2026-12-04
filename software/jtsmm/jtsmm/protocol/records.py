@@ -217,13 +217,47 @@ STATS_FIELDS = (
     "imu_mta_resets",
     "imu_cra_resets",
     "stats_seq",
+    # Appended in firmware 1.2.0 (2026-11-20, J39): per-slot IMU timestamp counters
+    # (imu_config_ts_stats_u32): reads by time source, dropped/rescued edges, SH-2 base delta
+    # of the last full window (signed, see STATS_SIGNED), clamped reports, max edge latency.
+    "imu_mta_ts_edge",
+    "imu_mta_ts_no_edge",
+    "imu_mta_ts_stale",
+    "imu_mta_ts_spurious",
+    "imu_mta_ts_hdr_drops",
+    "imu_mta_ts_rescued",
+    "imu_mta_ts_base_mean_us",
+    "imu_mta_ts_base_min_us",
+    "imu_mta_ts_base_max_us",
+    "imu_mta_ts_clamp_late",
+    "imu_mta_ts_clamp_early",
+    "imu_mta_ts_lat_max_us",
+    "imu_cra_ts_edge",
+    "imu_cra_ts_no_edge",
+    "imu_cra_ts_stale",
+    "imu_cra_ts_spurious",
+    "imu_cra_ts_hdr_drops",
+    "imu_cra_ts_rescued",
+    "imu_cra_ts_base_mean_us",
+    "imu_cra_ts_base_min_us",
+    "imu_cra_ts_base_max_us",
+    "imu_cra_ts_clamp_late",
+    "imu_cra_ts_clamp_early",
+    "imu_cra_ts_lat_max_us",
 )
+
+# REC_STATS fields that the firmware writes as int32 (two's complement in the u32 slot).
+STATS_SIGNED = frozenset(n for n in STATS_FIELDS if "_ts_base_" in n)
 
 
 def decode_stats(payload: bytes) -> dict[str, Any]:
     count = len(payload) // 4
     values = struct.unpack(f"<{count}I", payload[: count * 4])
-    return {name: values[i] for i, name in enumerate(STATS_FIELDS) if i < count}
+    out = {name: values[i] for i, name in enumerate(STATS_FIELDS) if i < count}
+    for name in STATS_SIGNED & out.keys():
+        v = out[name]
+        out[name] = v - (1 << 32) if v & 0x80000000 else v
+    return out
 
 
 def decode_record(record_type: int, payload: bytes) -> dict[str, Any]:

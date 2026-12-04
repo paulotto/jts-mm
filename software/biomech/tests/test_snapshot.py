@@ -94,3 +94,42 @@ def test_snapshot_reads_its_own_cohort_and_parameters(study):
     assert DataContext(live).pids() == ["s01"]
     assert DataContext(snap).pids() == ["s01", "s02"]
     assert snap.params("t_a")["k"] == 2 and live.params("t_a")["k"] == 5
+
+
+def test_snapshot_not_current_with_the_code_fails(study, monkeypatch):
+    """J33 B7: a snapshot whose recorded code hash differs from the current analysis code
+    cannot be read silently: it raises, or warns under the explicit override."""
+    import json
+    import warnings
+
+    from biomech.config import (ALLOW_STALE_SNAPSHOT_ENV, SnapshotNotCurrentError,
+                                SnapshotNotCurrentWarning)
+
+    monkeypatch.delenv(ALLOW_STALE_SNAPSHOT_ENV, raising=False)
+    cfg = study({"t_a": {"k": 3}})
+    run(cfg, ["t_b"])
+    p = SN.create(cfg, "frozen")
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", SnapshotNotCurrentWarning)
+        assert cfg.with_snapshot("frozen").snapshot == "frozen"           # current: silent
+    meta = json.loads((p / "snapshot.json").read_text(encoding="utf-8"))
+    assert meta["code_hash"] == pipeline.code_hash()
+    meta["code_hash"] = "0000000000000000"                                 # older code
+    (p / "snapshot.json").write_text(json.dumps(meta), encoding="utf-8")
+    with pytest.raises(SnapshotNotCurrentError, match="not current with the code"):
+        cfg.with_snapshot("frozen")
+    with pytest.raises(SnapshotNotCurrentError):                          # the resolver too
+        S.store_config(cfg, None, "frozen")
+    with pytest.warns(SnapshotNotCurrentWarning, match="0000000000000000"):
+        snap = cfg.with_snapshot("frozen", allow_stale=True)
+    assert DataContext(snap).table("t_b", "sum")["total"].item() == 6
+    monkeypatch.setenv(ALLOW_STALE_SNAPSHOT_ENV, "1")
+    with pytest.warns(SnapshotNotCurrentWarning):
+        assert S.store_config(cfg, None, "frozen").snapshot == "frozen"
+    with pytest.raises(SnapshotNotCurrentError):                          # explicit False wins
+        cfg.with_snapshot("frozen", allow_stale=False)
+    del meta["code_hash"]                                                  # no hash recorded
+    (p / "snapshot.json").write_text(json.dumps(meta), encoding="utf-8")
+    monkeypatch.delenv(ALLOW_STALE_SNAPSHOT_ENV)
+    with pytest.raises(SnapshotNotCurrentError, match="recorded code hash none"):
+        cfg.with_snapshot("frozen")

@@ -116,7 +116,7 @@ The IEEE SENSORS 2025 jaw tracking system includes a **digitizing pointer (DP)**
 For JTS-MM, an **optional third BNO085** on the DP handle is a reasonable extension:
 
 - Records **pointer rigid-body attitude** on the same **`t_master_us`** time base as MTA/CRA IMU and EMG during the short digitization phase.
-- Supports cross-checking optical DP pose (marker rigid-body fit / AprilTag cluster) vs. fused orientation.
+- Supports cross-checking optical DP pose (marker rigid-body fit / ArUco tag cluster) vs. fused orientation.
 - Does **not** replace optical landmark positions (tip contact still defines `P_Mand,i`, `P_Max,i`); it adds redundant attitude logging for calibration QA and future DP-only sessions.
 
 **Default v1:** **DNP** — two IMUs (MTA + CRA) only; firmware and USB budget unchanged.
@@ -261,7 +261,7 @@ lost at the USB boundary (reset at each EMG stream start).
 
 | Command | Effect |
 |---------|--------|
-| `info` | Firmware version string `jtsmm <version>-prod (RP2350 production)` and the last reset reason (`<version>` from `include/jtsmm/version.h`; 1.1.0 since 2026-11-04, firmware README "Version") |
+| `info` | Firmware version string `jtsmm <version>-prod (RP2350 production)` and the last reset reason (`<version>` from `include/jtsmm/version.h`, firmware README "Version"). The current source is 1.2.0 (2026-11-20), built and host-tested but not yet verified on the HAT. The recordings of both studies used 1.0.0 (§12) |
 | **`config apply <json>`** | **Primary** — the whole JSON is parsed and validated first; only then are running streams (EMG, IMU, trigger — logged) stopped, the sensor core parked and the config applied (`platform` → `emg` → `imu_mta` → `imu_cra` → `trigger`). Replies `CMD_ACK` + `config apply OK`, or `config apply FAIL (<reason>)`; a config that fails validation leaves the running one untouched. While an apply runs, any `config apply/init/load` replies exactly `config apply BUSY` |
 | `config init` | Same path with factory defaults; replies `config init OK\|FAIL` |
 | `config dump` | Print resolved MCU config JSON. Every parsed key is written back, so it round-trips through `config save`/`config load` (flash) and a saved config re-applies identically after a power-cycle. |
@@ -510,3 +510,119 @@ Config contract: [`schema/v1/`](../../schema/v1/jtsmm.schema.json).
 ## 11. Versioning
 
 Firmware version follows semantic versioning (`MAJOR.MINOR.PATCH` in `include/jtsmm/version.h`). `info` returns `<version>-prod` (§3.3); the string carries no git hash. The host preflight of `jtsmm record` compares the firmware version against its expected range (`hat.firmware_version`, `>=1.0.0,<2.0.0` in `software/jtsmm/etc/jtsmm.yaml`) at session start and reports a version outside it as a preflight error, which stops the recording unless the quality gate is switched off (helps catch the operator-grade mistake of running an old firmware after pulling the latest software).
+
+## 12. Known issues
+
+The recordings of both studies were made with firmware 1.0.0 (session attribute
+`/meta` `firmware_version` = `1.0.0-prod`). Firmware 1.2.0 is built and passes the host tests.
+It is not yet verified on the HAT. A bench test with a recording follows
+(`scripts/bench/fw120_imu_bench.py`).
+
+### 12.1 Backward IMU stamps (known limitation, edge latch fixed in firmware 1.2.0)
+
+**What.** Every IMU read is stamped with the BNO085 INT falling edge (h04, `imu_timing.h`). This
+was the case in every recording of both studies. A packet is read in two steps (4-byte header,
+then the whole packet again). After the header read the BNO085 can re-assert INT for the rest of
+the same packet. `imu_dma_body_start()` clears the latch when the body read starts, but a
+re-assertion just after that clear stays latched. In firmware 1.0.0, `imu_dma_complete()` drops
+a latched edge only if INT is high again. When the next packet already pulls INT low, the stale
+edge is kept and the next packet gets the earlier edge.
+
+**How often.** A trace-level and logic-analyzer investigation of two high-rate recordings without
+trace gaps found this edge mismatch in 6 of 22,857 reads (0.026 %). The chosen edge was about
+0.7 ms early. Other findings of that investigation:
+- 0.6–1.0 % of the reads fall back to a polled time (`no_edge`). The poll time was a median of
+  0.61 µs (at most 2.27 µs) later than the physical edge, so this is negligible.
+- The interrupt latency from the physical INT edge is a median of 0.25 µs (P99 7.9 µs). All 25
+  reversals of a single-IMU capture remain when the stamps are recomputed from the physical
+  edges.
+
+**Backward stamps in the recordings.** In the orientation streams of all 30 dataset and 16
+validation sessions, 0.49–0.53 % of the intervals step backwards, by up to 2.2 ms. In the
+accelerometer streams it is 0.17–0.21 %, with a few repeated stamps. The typical pattern around a
+backward step is about 5.0 ms, −0.05 ms, 2.6 ms: one sample is stamped about one period late,
+next to its successor. Stamps that are wrong without crossing their neighbour cannot be counted
+from the files. Given the rare edge mismatch, most backward stamps come from the BNO085's own
+report timing (the SH-2 delays used for back-dating, or its notification timing), not from the
+edge latch. The underlying sample times cannot be verified independently. EMG is not affected:
+DRDY is polled with one pending stamp per conversion, and its stamps increase strictly with
+±30 µs jitter.
+
+**Requested orientation rate.** A sweep with both IMUs, EMG on and the accelerometer at 250 Hz
+(about 10 s per setting) gave:
+- 100 Hz requested: 100 Hz delivered.
+- 150 and 200 Hz: about 200 Hz delivered, 5.00 ms median interval, strictly increasing stamps.
+- 250–400 Hz: 352–359 Hz delivered, with two interval clusters (about 70 % of the intervals at
+  2–3 ms, about 12 % at 4.5–5.5 ms) and 29–38 non-increasing intervals per setting.
+
+The dataset requested 390 Hz. For uniform orientation updates in new recordings with EMG,
+request 200 Hz.
+
+**Effect on the analysis.** `jtsmm.imu.batch.sanitize_stream` sorts every IMU stream and drops
+repeated stamps ([`an04`](../analysis/an04_imu_processing.md) §2), so no consumer sees backward
+time. Sorting does not correct a wrong stamp. Against a version with every affected sample
+removed, the jaw orientation on the 200 Hz analysis grid differs by at most 0.004–0.06° (P99.9
+per session, at most 0.63° in one take of the fastest mover). The error scales with angular
+speed × about 2.5 ms, so it is smallest at movement onsets. It does not explain the IMU lag of
+§12.2. Excluding the backward samples per stream instead of sorting them changes the jaw
+orientation by at most 0.02° (P99.9) in the two comparison takes of the systems paper. The data
+set needs no re-recording and no re-run.
+
+**Warnings in place.** The firmware build prints a `#pragma message` note (`imu_config.c`), and
+the comment above `imu_dma_body_start()` describes the race. The session integrity check
+(`jtsmm.integrity.checker._warn_imu_order`) reports the count, the share and the largest backward
+step per IMU stream and names this section. A share far above 0.5 % points to a new fault.
+
+**Fixed in firmware 1.2.0.**
+- When a read completes with INT asserted, a later edge seen while one was pending replaces it
+  (`imu_edge_latch_settle_after_read`, counted as `rescued`).
+- REC_STATS carries 24 timestamp counters per IMU slot, so every session stores them at start
+  and end (`mcu_stats_start/end`): read sources, spurious, header-dropped and rescued edges,
+  SH-2 base delta (window mean, min, max), clamped reports and the largest edge latency.
+- The fix is small in effect and does not remove the backward stamps that come from the BNO085.
+  The bench test on the HAT checks for `imu_*_ts_rescued` > 0 at high rates and
+  `imu_*_ts_no_edge` at about 0.6–1 % of the reads.
+
+**Scope.** The report timing and the rate sweep describe the BNO085 (SH-2 sensor hub) in this
+configuration, not the time base. The firmware stamps every report at its INT edge for any
+sensor. Another IMU model, for example one with a data-ready interrupt per sample or hardware
+timestamps, may not show backward stamps or the rate of about 355 Hz. It needs its own rate
+sweep before a rate is fixed. Only the BNO085 was tested.
+
+### 12.2 Residual IMU latency (open)
+
+**What.** Every IMU record is stamped with its INT edge and back-dated to the sample time with
+the SH-2 base delta and the per-report delay (`imu_timing.h`, in every recording of both
+studies). Even so, the jaw IMU's orientation lags the camera exposure centre. The
+cross-correlation of the angular speeds of the IMU and the optics shows:
+- dataset takes: median 3.9 ms, quartiles 3.5–5.1 ms, constant within a take;
+- three takes of one recording day: 12.7–13.4 ms, about 9 ms more, while another take of the
+  same day is regular. Firmware, configuration (`int_driven`, 390 Hz game rotation vector) and
+  the stored MCU counters are identical. The cause has not been found;
+- the two comparison takes of the systems paper: 3.4 and 4.9 ms.
+
+**Likely cause of the regular part.** The BNO085's own fusion latency (the game rotation
+vector filter), which the per-report delay does not include. The outliers stay unexplained,
+because the sessions recorded with firmware 1.0.0 store neither the base delta, nor the report
+delays, nor the per-read timestamp source.
+
+**Effect on the analysis.** The primary dataset analysis does not correct it. A mechanical onset
+from the jaw IMU is late by the lag, so a measured EMG lead is too long by the same amount. A
+robustness analysis of the dataset paper removes the per-take lag. The camera-free analysis
+(ICORR) uses only the IMUs and is not affected by a constant lag.
+
+**Warnings in place.** The firmware build prints a `#pragma message` note (`imu_timing.c`), and
+the header of `imu_timing.h` describes the issue. The session integrity check
+(`jtsmm.integrity.checker._check_imu_slot`) states it once per session for the jaw IMU and names
+this section.
+
+**Options (not decided).**
+1. Firmware: store the base delta, the report delays and the timestamp source in the session
+   file, to explain the outliers. Firmware 1.2.0 stores per-slot counters, including the SH-2
+   base delta of a window, at the start and the end of a session, but not per read.
+2. Analysis: estimate the lag per take from the optics and shift the IMU stream before the
+   timing analyses. This changes hashed code (a re-run). Primary use only in a new study, and
+   for the existing papers as a sensitivity analysis.
+3. Camera-free use: a fixed latency per IMU from a bench measurement with the cameras, applied
+   at recording or in processing.
+

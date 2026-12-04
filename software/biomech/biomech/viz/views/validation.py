@@ -44,7 +44,7 @@ def _who(ctx: Any, pid: str) -> str:
 
 
 def n_text(ctx: Any, pids: Any, extra: str = "") -> str:
-    """The sample of a caption from the participants shown: "n = 2 participants (P1, P2)",
+    """The sample of a caption from the participants shown: "n = 2 participants (T1, T2)",
     followed by ``extra`` ("5 held-out tasks each") when given."""
     names = sorted({_who(ctx, p) for p in pids})
     k = len(names)
@@ -190,7 +190,7 @@ def _tol_lines(p: Panel, unit: str) -> None:
 
 # == sync ======================================================================================
 # rising / falling CT visibility edges: two hues and two shapes, the same in every sync figure
-# rise / fall by marker shape in ink (colour harmonisation 2026-11-05: vermillion is P1 and green
+# rise / fall by marker shape in ink (colour harmonisation 2026-11-05: vermillion is T1 and green
 # a variant elsewhere in the paper); the shape rule X1 does not overwrite them
 EDGE_STYLE = {"rise": ("accent", "^"), "fall": ("accent", "v")}
 
@@ -279,7 +279,7 @@ def sync_overview(req: ViewRequest) -> FigureSpec:
          ("thick bars (a)", "CT visible, JTS-MM (blue, top) and Qualisys (black, bottom)"),
          ("up / down triangles", "rising / falling visibility edges (a: detected, "
                                  "b: matched; rises drawn above falls in (a))"),
-         ("other markers", "the participant's shape (circle P1, square P2)"),
+         ("other markers", "the participant's shape (circle T1, square T2)"),
          ("grey dots (b)", "sliding 15-s windows"),
          ("horizontal line (b)", "fitted clock")],
         persp, statistic="raw signals of one take, no summary: one residual per matched edge "
@@ -393,7 +393,7 @@ def sync_lag(req: ViewRequest) -> FigureSpec:
          ("grey markers with whiskers (a)", "the same from the registered poses"),
          ("horizontal line (a)", "fitted clock"),
          ("markers (b, c)", "one estimate per clock variant"),
-         ("marker shape", "the participant's (circle P1, square P2)"),
+         ("marker shape", "the participant's (circle T1, square T2)"),
          ("✓", "all pre-registered criteria passed; no ✓: at least one criterion not met "
                "(criteria per variant in the supplementary source data)")],
         persp, statistic="lag per 15-s window with its standard error; one estimate per clock "
@@ -1481,9 +1481,57 @@ EST_ALL = {**EST, "F0_hold": ("optical, hold last pose", "faint"),
            "F2P_causal": ("Kalman + position, causal", "cat:4:dot"),
            "F1_precal": ("complementary, hand-eye mounting", "cat:1:alt"),
            "F2_precal": ("Kalman smoother, hand-eye mounting", "cat:2:alt")}
+# the time series and spectrum also show the head-IMU-only estimators (VD42); they stay out
+# of the paper figures that list EST_ALL
+EST_SERIES = {**EST_ALL, "F2_head": ("Kalman smoother, head IMU only", "cat:3"),
+              "F2_head_causal": ("Kalman filter, head IMU only, causal", "cat:3:dot")}
 # short reader names for ticks and table cells, the same in every fusion item
 EST_SHORT = {"F0": "optical", "F0_lp6": "6-Hz low-pass", "F1": "complementary",
              "F2": "Kalman", "F2P": "Kalman + position", "F2P_causal": "Kalman + position, causal"}
+
+
+@register("val_fusion_fused_poses", "dashboard", "Fusion: fused minus optical pose", params=("pid",),
+          **G)
+def fusion_fused_poses(req: ViewRequest) -> FigureSpec:
+    """VD42: the stored trajectories of the Kalman smoother (``fused_F2__*`` of ``ref_fusion``,
+    incisor, rotation vector and condyle points, own frames and aligned) against the optical
+    ones of ``ref_kinematics``: the distance between the two per frame over the take."""
+    fid, title = "val_fusion_fused_poses", "Fusion: fused minus optical pose"
+    ctx = req.ctx
+    pid = _pid(req)
+    a = _arrays(ctx, "ref_fusion", pid) if pid else {}
+    k = _arrays(ctx, "ref_kinematics", pid) if pid else {}
+    keys = sorted(n for n in a if n.startswith("fused_F2__") and n[len("fused_F2__"):] in k)
+    if not keys:
+        return _empty(fid, title, "no stored fused trajectories (VD42)")
+    t = np.asarray(k["t_s"], float)
+    spans = _spans(k)
+    names = {"incisor_s": "incisor", "rot_s": "rotation", "tmj_left_s": "left condyle point",
+             "tmj_right_s": "right condyle point"}
+    panels = [B.phase_lane(spans)]
+    for frames, suffix in (("own frames", ""), ("frames aligned", "_aligned")):
+        for unit, tail, ylab in ((MM, "_mm", "|Δp|"), (DEG, "_deg", "|Δr|")):
+            p = Panel(f"Fused minus optical, {frames}", Axis(""), Axis(ylab, unit), [],
+                      sharex="time", legend="below")
+            for i, (stem, lab) in enumerate(names.items()):
+                key = f"fused_F2__{stem}{suffix}{tail}"
+                if key not in keys:
+                    continue
+                d = np.linalg.norm(np.asarray(a[key], float)
+                                   - np.asarray(k[key[len("fused_F2__"):]], float), axis=1)
+                p.series.append(Series("line", t, d, role=f"cat:{i + 1}", style={"width": 0.5},
+                                       label=lab))
+            if p.series:
+                B.add_phase_bands(p, spans)
+                panels.append(p)
+    panels[-1].x = Axis("Time in take", SEC)
+    return FigureSpec(fid, title, panels, rows=len(panels), cols=1, width="text",
+                      height_in=1.3,
+                      caption="Distance per frame between the pose of the Kalman smoother and the "
+                              "optical pose (incisor, condyle points, rotation vector) in the "
+                              "held-out movement tasks, in each system's own anatomical frames "
+                              "and after the frame alignment (secondary, descriptive).",
+                      sources=["ref_fusion:arrays", "ref_kinematics:arrays"], meta={"pid": pid})
 
 
 @register("val_fusion_timeseries", "dashboard", "Fusion: rotation difference over the take",
@@ -1500,7 +1548,7 @@ def fusion_timeseries(req: ViewRequest) -> FigureSpec:
         return _empty(fid, title, "no fusion arrays")
     t = np.asarray(k["t_s"], float)
     spans = _spans(k)
-    est_all = EST_ALL
+    est_all = EST_SERIES
     panels = [B.phase_lane(spans)]
     for key, lab, unit, ax in (("err_rot_{e}_deg", "Rotation difference, own frames", DEG, "|Δr|"),
                                ("err_rot_aligned_{e}_deg", "Rotation difference, frames aligned",
@@ -1565,7 +1613,7 @@ def fusion_segments(req: ViewRequest) -> FigureSpec:
             g = g.set_index("estimator").reindex(order)
             lab_ = V.phase_label(seg) if first and seg not in seen else None
             seen.add(seg)
-            # task = color, participant = line style (P1 solid, P2 dashed)
+            # task = color, participant = line style (T1 solid, T2 dashed)
             st = {"width": 0.6, **({"dash": "dashed"} if pids.index(pid) else {})}
             p.series.append(Series("line", xs, g[col].to_numpy(), role=V.phase_role(seg),
                                    style=st, label=lab_))
@@ -1614,7 +1662,7 @@ def fusion_spectrum(req: ViewRequest) -> FigureSpec:
     fs = 1.0 / float(np.median(np.diff(t)))
     p = Panel("Rotation difference PSD", Axis("Frequency", "\\hertz"),
               Axis("PSD", "\\degree\\squared\\per\\hertz", log=True), [], legend="below")
-    for e, (lab, role) in EST_ALL.items():
+    for e, (lab, role) in EST_SERIES.items():
         if f"err_rot_{e}_deg" not in a:
             continue
         x = np.asarray(a.get(f"err_rot_dyn_{e}_deg", a[f"err_rot_{e}_deg"]), float)

@@ -4,17 +4,17 @@
 
 """Both comparison takes in one figure (IEEE Sensors, 2026-11-05).
 
-P1 and P2 are two separate reference measurements and are shown with equal weight: a main
+T1 and T2 are two separate reference measurements and are shown with equal weight: a main
 figure that shows one take alone reads as selective next to tables that report both. These
 views put the per-participant figures of the same result side by side on shared y-axes per
 row (``sharey``), so an offset of one take is visible against the other:
 
 * ``val_kin_waveforms_both`` -- cycle waveforms of both takes: form ``overlay`` (default) shows
   each take's cycles in its own column and the two differences JTS-MM − Qualisys overlaid in
-  a third (P1 / P2 in vermillion / sky blue and solid / dashed); form ``columns`` repeats the single-take
+  a third (T1 / T2 in vermillion / sky blue and solid / dashed); form ``columns`` repeats the single-take
   layout (cycles, difference) once per take;
 * ``val_emg_profiles_both`` -- the EMG activation profiles of both takes: one row per muscle
-  group, columns P1 right, P1 left, P2 right, P2 left.
+  group, columns T1 right, T1 left, T2 right, T2 left.
 
 The single-take views stay paper items (supporting / supplement).
 """
@@ -49,12 +49,17 @@ def _cap(spec: FigureSpec) -> dict[str, Any]:
     return dict((spec.meta or {}).get("caption") or {})
 
 
+# picker ``drop``: channels left out of the figure (a choice, so the export id names it)
+DROP_CHANNELS = {"none": (), "incisor_y": ("Incisor y",)}
+
+
 @register("val_kin_waveforms_both", "dashboard", "Cycle waveforms of both takes",
           params=("phase",), phases=("open_close", "chewing", "protrusion_retrusion",
                                      "left_right"),
-          choices={"frames": ["aligned", "own"], "form": WAVE_FORMS}, form="overlay", **G)
+          choices={"frames": ["aligned", "own"], "form": WAVE_FORMS,
+                   "drop": tuple(DROP_CHANNELS)}, form="overlay", drop="none", **G)
 def kin_waveforms_both(req: ViewRequest) -> FigureSpec:
-    """``val_kin_waveforms`` of P1 and P2 in one figure, y-axes shared per channel row."""
+    """``val_kin_waveforms`` of T1 and T2 in one figure, y-axes shared per channel row."""
     fid, title = "val_kin_waveforms_both", "Cycle waveforms of both takes"
     ctx = req.ctx
     task = req.phase if isinstance(req.phase, str) else "open_close"
@@ -67,6 +72,10 @@ def kin_waveforms_both(req: ViewRequest) -> FigureSpec:
     by = [{p.heading()[1]: p for p in s.panels} for _, s in subs]
     chans = [t for t in by[0] if not t.startswith("Δ ") and all(t in b and f"Δ {t}" in b
                                                                  for b in by)]
+    # option ``drop``: channels left out (Sensors revision 2026-11-19: the incisor y, the
+    # smallest signal of the open-close cycle, so three columns get wider panels)
+    drop = DROP_CHANNELS.get(str(req.options.get("drop") or "none"), ())
+    chans = [c for c in chans if c not in drop]
     panels: list[Panel] = []
     for i, ch in enumerate(chans):
         first = i == 0
@@ -121,11 +130,11 @@ def kin_waveforms_both(req: ViewRequest) -> FigureSpec:
     if form == "overlay_all":
         marks = [m for m in marks if not str(m[0]).startswith(("solid", "dashed line and"))]
     marks += ([("line and band (third column)", f"mean difference and its 95 % band, {who[0]} "
-                                                f"solid, {who[1]} dashed (clipped at the axis "
-                                                "where few cycles reach a node)")]
+                                                f"vermillion, {who[1]} sky blue (clipped at the "
+                                                "axis where few cycles reach a node)")]
               if form == "overlay" else
-              [("line and band (bottom)", f"mean difference and its 95 % band, {who[0]} solid, "
-                                          f"{who[1]} dashed")]
+              [("line and band (bottom)", f"mean difference and its 95 % band, {who[0]} "
+                                          f"vermillion, {who[1]} sky blue")]
               if form == "overlay_all" else
               [("line and band (Δ)", "mean difference and its 95 % band (clipped at the axis "
                                      "where few cycles reach a node)")])
@@ -173,8 +182,8 @@ def _both_cycles(cyc: list[Panel], who: list[str], ch: str, first: bool) -> Pane
           params=("phase",), phases=("open_close", "chewing"),
           choices={"form": ("columns", "overlay_all")}, form="columns", **G)
 def emg_profiles_both(req: ViewRequest) -> FigureSpec:
-    """``val_emg_profiles`` of P1 and P2 in one figure: a row per muscle group, columns P1
-    right / left, P2 right / left, y-axes shared per row; r and CMC in the panel titles."""
+    """``val_emg_profiles`` of T1 and T2 in one figure: a row per muscle group, columns T1
+    right / left, T2 right / left, y-axes shared per row; r and CMC in the panel titles."""
     fid, title = "val_emg_profiles_both", "EMG activation profiles of both takes"
     ctx = req.ctx
     task = req.phase if isinstance(req.phase, str) else "open_close"
@@ -194,7 +203,7 @@ def emg_profiles_both(req: ViewRequest) -> FigureSpec:
                 m = _STATS.match(p.title)
                 lab, stats = (m.group(1), m.group(2)) if m else (p.title, "")
                 # "r = 0.59, CMC undefined*" -> "r 0.59, CMC –*": one line at a quarter width
-                short = stats.replace(" = ", " ").replace("CMC undefined*", "CMC –*")
+                short = stats.replace(" = ", " ").replace("CMC undefined*", "CMC –")
                 p.title = f"{w}: {lab}" + (f"\n{short}" if short else "")
                 p.sharey = f"group{g}"
                 p.legend = "none"
@@ -214,7 +223,7 @@ def emg_profiles_both(req: ViewRequest) -> FigureSpec:
         f"{V.phase_label(task)} cycles of each muscle in both comparison takes, both systems; "
         f"columns {who[0]} right, {who[0]} left, {who[1]} right, {who[1]} left; y-axes "
         "shared per muscle row",
-        [(g, m) if g != "*" else ("–*", m) for g, m in (c0.get("marks") or [])],
+        [(g, m) if g != "*" else ("–", m) for g, m in (c0.get("marks") or [])],
         f"{' and '.join(who)}, cycle count n per system in the legend of each take",
         statistic=c0.get("statistic") or "", test=c0.get("test") or "",
         notes=c0.get("notes") or []))
@@ -230,7 +239,7 @@ def _emg_overlay(fid: str, title: str, subs: list, who: list[str], task: str,
         parts = [_STATS.match(p.title) for p in src]
         lab = parts[0].group(1) if parts[0] else src[0].title
         stats = "\n".join(f"{w} " + m.group(2).replace(" = ", " ").replace("CMC undefined*",
-                                                                         "CMC –*")
+                                                                         "CMC –")
                           for w, m in zip(who, parts) if m)
         p = _both_cycles(src, who, lab, k == 0)
         p.title = lab + (f"\n{stats}" if stats else "")
@@ -245,7 +254,7 @@ def _emg_overlay(fid: str, title: str, subs: list, who: list[str], task: str,
     return attach(spec, CaptionSpec(
         f"{V.phase_label(task)} cycles of each muscle in both comparison takes on one axis "
         f"({who[0]} vermillion, {who[1]} sky blue; JTS-MM solid, Delsys dotted)",
-        [(g, m) if g != "*" else ("–*", m) for g, m in (c0.get("marks") or [])],
+        [(g, m) if g != "*" else ("–", m) for g, m in (c0.get("marks") or [])],
         f"{' and '.join(who)}, cycle count n per system in the legend",
         statistic=c0.get("statistic") or "", test=c0.get("test") or "",
         notes=c0.get("notes") or []))

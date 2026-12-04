@@ -1,0 +1,32 @@
+# This file is part of JTS-MM (https://github.com/paulotto/jts-mm).
+# SPDX-FileCopyrightText: 2026 Paul-Otto Müller
+# SPDX-License-Identifier: MIT
+
+# Typed numbers allowed in the prose of the ICORR 2027 manuscript (final version branch;
+# typed numbers converted to macros 2026-11-23), read by biomech.check.text.typed_numbers
+# (check-paper --strict --typed-allow). Every other number of the prose is a macro of
+# numbers_dataset.yaml (results; method parameters and constants as config: / const:). Format:
+# typed_allow_jner.yaml. Single-quoted YAML: a backslash is literal.
+files:
+  - icorr_2027_jtsmm_data.tex
+
+allow:
+  # -- names, administrative values --------------------------------------------------------------
+  - {match: 'Claude Opus 5\.5', why: "model name of the language model (AI disclosure)"}
+  - {match: 'EK~73/2026', why: "ethics approval number"}
+
+  # -- literature values (cited in the sentence) ------------------------------------------------
+  - {match: 'about \\SI\{14\}\{mm\} at maximum', why: "literature value (Chen2021)"}
+  - {match: '\\SI\{0\.5\}\{mm\} per degree', why: "literature value (Chen2021)"}
+
+  # -- acquisition setting and protocol ---------------------------------------------------------
+  - {match: 'cameras at \\SI\{40\}\{Hz\}', why: "camera trigger rate of the takes (recorder metadata trigger_rate_hz = 40)"}
+  - {match: 'with \\SI\{10\}\{s\} of rest', why: "protocol: rest duration"}
+  - {match: 'and \\SI\{15\}\{s\} of free motion', why: "protocol: free-motion duration"}
+  - {match: 'cameras for about \\SI\{15\}\{s\}', why: "protocol: free-motion duration (the calibration data of the generic model)"}
+
+  # -- percentile and coverage levels, planned margin, approximate reading of a result ----------
+  - {match: 'the 90th percentile', why: "percentile level of the rest-pose detector (config stages.camerafree.closed.rest_quantile = 0.9), part of the definition"}
+  - {match: 'cover \\SI\{95\}\{\\percent\} of the single', why: "coverage level of the limits of agreement"}
+  - {match: 'non-inferiority margin of \\SI\{0\.5\}\{\\degree\}', why: "planned non-inferiority margin of the camera-free analysis plan; the dataset code holds no constant (stats/cohort_camerafree.py reads no margin; the same value is DEFAULTS.margin_open_deg of the systems study's biomech/validation/stages_camerafree.py)"}
+  - {match: 'steps up to about \\SI\{1\}\{\\degree\}', why: "approximate reading of the result \\numDyncalPpHlCI (upper end 1.16 degrees), kept typed: the macro would print 1.16"}

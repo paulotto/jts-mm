@@ -23,6 +23,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from biomech.config import ConfigError
 from biomech.pipeline import CohortContext, ParticipantContext, StageResult, stage
 from biomech.validation.stages import load_reference, participant_reference, reference_path
 
@@ -168,7 +169,7 @@ def ref_emg_side_stage(ctx: ParticipantContext) -> StageResult:
 
 
 @stage("ref_diagnostics", depends=["ref_kinematics", "ref_fusion"], version="1",
-       group="validation",
+       group="validation", seeds=("mounting_audit",),
        description="VD24 (descriptive): stored diagnostics quoted in the docs -- JTS-MM "
                    "frame timing, the IMU mounting audit (hand-eye residual per calibration "
                    "date, remount angle, excitation, fold-to-fold spread, imu-stage "
@@ -181,6 +182,10 @@ def ref_diagnostics_stage(ctx: ParticipantContext) -> StageResult:
     from biomech.validation.stages import imu_mounting_files
 
     p = {**SD, **DG.DEFAULTS, **ctx.params}
+    if p.get("seed") is not None:
+        raise ConfigError("stages.ref_diagnostics.seed: the mounting-audit seed is "
+                          "seeds.mounting_audit (J33 B7)")
+    p["seed"] = ctx.config.seed_of("mounting_audit")        # J33 B7 C3 (the study seed)
     session = ctx.session("motion")
     tables: dict[str, Any] = {}
     ka = ctx.upstream_arrays("ref_kinematics")
@@ -206,7 +211,7 @@ def ref_diagnostics_stage(ctx: ParticipantContext) -> StageResult:
 from biomech.validation import stages_camerafree  # noqa: E402,F401  (VD20: ref_camerafree)
 
 
-@stage("ref_assoc", version="1", group="validation",
+@stage("ref_assoc", version="1", group="validation", seeds=("assoc_fault_runs",),
        description="VD26 (J14): acquisition quality of the comparison take and the "
                    "dataset take (drops, time base, IMU lag) and the frame-trigger "
                    "association under injected faults (replay through the recorder's "
@@ -221,6 +226,10 @@ def ref_assoc_stage(ctx: ParticipantContext) -> StageResult:
     from biomech.validation import assoc_faults as AF
 
     p = {**AF.DEFAULTS, **(ctx.params.get("faults") or {})}
+    if {"seeds", "run_seeds"} & set(ctx.params.get("faults") or {}):
+        raise ConfigError("stages.ref_assoc.faults: the replay seeds are "
+                          "seeds.assoc_fault_runs (J33 B7)")
+    p["run_seeds"] = ctx.config.seed_of("assoc_fault_runs")   # J33 B7 F10
     doc = load_reference(reference_path(ctx.config, ctx.params.get("reference",
                                                                    "reference.yaml")))
     ref = participant_reference(doc, ctx.pid, ctx.motion_path())
@@ -265,7 +274,9 @@ def ref_assoc_cohort_stage(ctx: CohortContext) -> StageResult:
     clean = runs[runs["fault"] == "clean"]
     summ = pd.DataFrame([{"n_recordings": int(clean[["pid", "take"]].drop_duplicates().shape[0]),
                           "n_runs": int(len(runs)),
-                          "seeds": int(runs["seed"].max() + 1),
+                          # replays per fault level and take (J33 B7: the run seeds are a list)
+                          "seeds": int(runs.loc[~runs["fault"].isin(["clean", "cadence_off"]),
+                                                "seed"].nunique()),
                           "clean_correct_pct_min": float(clean["correct_pct"].min()),
                           "cadence_off_wrong_pct_cam0_max": float(
                               (100 * runs[runs["fault"] == "cadence_off"]["cam0_wrong"]

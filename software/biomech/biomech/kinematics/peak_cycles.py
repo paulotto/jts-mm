@@ -2,7 +2,8 @@
 # SPDX-FileCopyrightText: 2026 Paul-Otto Müller
 # SPDX-License-Identifier: MIT
 
-"""Peak-to-peak repetitions on a 1-D amplitude trace (evaluations experiments/5_4_2 and 5_4_3).
+"""Peak-to-peak repetitions on a 1-D amplitude trace (evaluations
+experiments/system_checks/motion_trajectories and inter_subject_variability).
 
 This is the cycle definition of those evaluations, kept for comparability
 with its figures: one cycle runs from one excursion **peak to the next peak**.

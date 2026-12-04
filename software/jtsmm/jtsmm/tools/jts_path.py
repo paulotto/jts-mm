@@ -2,11 +2,15 @@
 # SPDX-FileCopyrightText: 2026 Paul-Otto Müller
 # SPDX-License-Identifier: MIT
 
-"""Import JTS from the vendored ``software/jaw_tracking`` copy.
+"""Import JTS, the jaw tracking package (``jaw-tracking-system`` on PyPI).
 
-The vendored copy is the one jtsmm is tested against. A stale ``jts`` installed
-elsewhere (e.g. a plain copy in a conda ``site-packages``) must not shadow it:
-older versions lack ``jts.aruco_camera`` and use exclusive frame-interval ends.
+JTS-MM depends on the released package ``jaw-tracking-system>=1.2.0``
+(https://github.com/paulotto/jaw_tracking_system). A working tree that still
+holds a vendored copy at ``software/jaw_tracking`` uses that copy first, so a
+stale ``jts`` installed elsewhere (e.g. a plain copy in a conda
+``site-packages``) cannot shadow it. Without the vendored copy the installed
+``jts`` must be at least :data:`MIN_VERSION`: older versions lack
+``jts.aruco_camera`` and use exclusive frame-interval ends.
 """
 
 from __future__ import annotations
@@ -15,6 +19,39 @@ import sys
 from pathlib import Path
 
 JTS_ROOT = Path(__file__).resolve().parents[3] / "jaw_tracking"
+MIN_VERSION = (1, 2, 0)
+PIP_HINT = 'pip install "jaw-tracking-system>=1.2.0"'
+JTS_URL = "https://github.com/paulotto/jaw_tracking_system"
+
+
+def _version_tuple(text: str) -> tuple[int, ...]:
+    """Leading numeric release parts of a version string (``"1.2.0rc1"`` gives ``(1, 2, 0)``)."""
+    out = []
+    for part in str(text).split("."):
+        digits = ""
+        for ch in part:
+            if not ch.isdigit():
+                break
+            digits += ch
+        if not digits:
+            break
+        out.append(int(digits))
+        if len(digits) != len(part):
+            break
+    return tuple(out)
+
+
+def _installed_version(mod) -> str | None:
+    """Version of the imported ``jts``: ``jts.__version__``, else the distribution metadata."""
+    v = getattr(mod, "__version__", None)
+    if v:
+        return str(v)
+    try:
+        from importlib.metadata import PackageNotFoundError, version
+
+        return version("jaw-tracking-system")
+    except (ImportError, PackageNotFoundError):
+        return None
 
 
 def _loaded_from(root: Path) -> bool:
@@ -24,19 +61,25 @@ def _loaded_from(root: Path) -> bool:
 
 
 def ensure_jts_on_path(root: Path = JTS_ROOT) -> Path:
-    """Make ``import jts`` resolve to the vendored copy; return its root.
+    """Make ``import jts`` work and return the folder that holds the ``jts`` package.
 
-    Without the vendored tree (jtsmm installed on its own) any installed ``jts``
-    is used instead.
+    The vendored copy at ``root`` wins while it exists. Otherwise the installed
+    ``jts`` is used and must be version 1.2.0 or newer.
     """
     if not (root / "jts" / "__init__.py").is_file():
         try:
             import jts
         except ImportError as exc:
             raise ImportError(
-                "the JTS package is required (vendored at software/jaw_tracking). "
-                "Install it with: pip install -e software/jaw_tracking"
+                f"the JTS package is required ({JTS_URL}). Install it with: {PIP_HINT}"
             ) from exc
+        found = _installed_version(jts)
+        if found is None or _version_tuple(found) < MIN_VERSION:
+            where = getattr(jts, "__file__", "?")
+            raise ImportError(
+                f"JTS {found or '(unknown version)'} at {where} is too old; jtsmm needs "
+                f"jaw-tracking-system >= 1.2.0. Upgrade with: {PIP_HINT}"
+            )
         return Path(jts.__file__).resolve().parent.parent
 
     if "jts" in sys.modules:

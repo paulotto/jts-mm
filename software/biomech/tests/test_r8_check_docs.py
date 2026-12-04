@@ -87,3 +87,16 @@ def test_stale_snapshot_names_respect_time_context(tmp_path):
         "The run used snapshot r12.\n")                       # dated section: fine
     rep = D.check_doc(doc, {}, {"r15a", "r15", "v13"}, strict=False)
     assert rep.stale_snapshots == ["an99_x.md:3: r10"]
+
+
+def test_reference_relative_to_the_document(tmp_path):
+    """A path next to the document counts even when several tracked files end with it
+    (supplementary_results/README.md exists in both studies)."""
+    (tmp_path / "supplementary_results").mkdir()
+    (tmp_path / "supplementary_results" / "README.md").write_text("# x\n", encoding="utf-8")
+    doc = tmp_path / "README.md"
+    doc.write_text("See [`supplementary_results/README.md`](supplementary_results/README.md) "
+                   "and `nothing_here/README.md`.\n", encoding="utf-8")
+    rep = D.check_doc(doc, MACROS, set(), strict=False)
+    assert [r for r in rep.bad_refs if "supplementary_results" in r] == []
+    assert any("nothing_here/README.md not found" in r for r in rep.bad_refs)

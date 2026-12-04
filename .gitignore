@@ -3,14 +3,16 @@
 # SPDX-FileCopyrightText: 2026 David Stebich
 # SPDX-License-Identifier: MIT
 
-*.lck
-
-hardware/jtsmm_hat/jtsmm_hat-backups/
-__pycache__
-hardware/jtsmm_hat/audit/reports/lcsc_api_cache.json
+# Build outputs, environments, caches, lock files
 build/
 .venv/
 *egg-info/
+__pycache__
+*.lck
+
+# KiCad autosave backups and the LCSC API cache of the BOM audit
+hardware/jtsmm_hat/jtsmm_hat-backups/
+hardware/jtsmm_hat/audit/reports/lcsc_api_cache.json
 
 # Compiled native capture/storage extension (built from software/jtsmm/native/)
 software/jtsmm/jtsmm/native/*.so
@@ -18,38 +20,10 @@ software/jtsmm/jtsmm/native/*.so
 # Doxygen HTML output (generated locally via `doxygen Doxyfile`)
 firmware/jtsmm/doxygen/
 software/jtsmm/native/doxygen/
-
-
-*.lck
-
-hardware/jtsmm_hat/jtsmm_hat-backups/
-__pycache__
-hardware/jtsmm_hat/audit/reports/lcsc_api_cache.json
-build/
-.venv/
-*egg-info/
-
-# Compiled native capture/storage extension (built from software/jtsmm/native/)
-software/jtsmm/jtsmm/native/*.so
-
-# Doxygen HTML output (generated locally via `doxygen Doxyfile`)
-firmware/jtsmm/doxygen/
-software/jtsmm/native/doxygen/
-
 
 # Editors
 .vscode/
 .idea/
-
-hardware/jtsmm_hat/jtsmm_hat-backups/
-__pycache__
-hardware/jtsmm_hat/audit/reports/lcsc_api_cache.json
-build/
-.venv/
-*egg-info/
-
-# Compiled native capture/storage extension (built from software/jtsmm/native/)
-software/jtsmm/jtsmm/native/*.so
 
 # Installer logs
 pip-log.txt
@@ -153,3 +127,10 @@ data/jtsmm_qualisys_delsys_eval/
 # AS/JL/SH files once tracked here were untracked on 2026-10-29 (copies outside the repository).
 data/processed/
 data/recorder/
+
+# Local Claude Code settings and working notes (excluded from the public export too)
+.claude/
+Claude outputs/
+
+# KiCad per-user UI state (recreated by KiCad)
+*.kicad_prl

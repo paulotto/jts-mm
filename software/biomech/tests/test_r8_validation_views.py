@@ -20,7 +20,7 @@ from biomech.viz.views import validation_r8 as R8
 from biomech.viz.views import vocab as V
 
 PIDS = ("s01", "s02")
-FORMS = {"val_bench": ("panels", "dumbbell", "strip", "merged"),
+FORMS = {"val_bench": ("panels", "dumbbell", "strip", "merged", "steps"),
          "val_sync_overview": ("panels", "compact"),
          "val_kin_aligned_timeseries": ("timeseries", "multiples"),
          "val_budget": ("bars", "stacked", "dot"),

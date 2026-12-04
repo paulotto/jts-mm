@@ -12,8 +12,9 @@ version = "0.1.0"
 description = "Jaw biomechanics and neuromechanics analysis over recorded JTS-MM sessions"
 readme = "README.md"
 requires-python = ">=3.10"
-# Also needs the in-repo `jtsmm` and `jts` packages, which are not on PyPI:
-#   pip install -e software/jtsmm -e software/jaw_tracking -e software/biomech
+# Also needs the in-repo `jtsmm` package (not on PyPI) and, for the JTS tools, JTS
+# (`jaw-tracking-system>=1.2.0` on PyPI, the `jts` extra of jtsmm):
+#   pip install -e "software/jtsmm[analysis,jts]" -e software/biomech
 # Core = what the experiment scripts need (session IO, EMG chain, kinematics);
 # light enough for the Pi. The stage pipeline, result store and statistics need
 # the `pipeline` extra (pandas/pyarrow/joblib).

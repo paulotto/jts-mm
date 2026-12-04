@@ -48,7 +48,8 @@ def vd20():
     tables, _ = run_ref_camerafree(
         t40, M, M.copy(), fr, held, np.zeros(len(t40), bool), syn.cra, syn.mta,
         {"cra": tr.R_mount_cra, "mta": tr.R_mount_mta},
-        {"cra": tr.lever_cra_mm, "mta": tr.lever_mta_mm}, {"n_boot": 200}, "s99")
+        {"cra": tr.lever_cra_mm, "mta": tr.lever_mta_mm}, {"n_boot": 200}, "s99",
+        e1_seed=0, align_seed=0)
     return tables
 
 

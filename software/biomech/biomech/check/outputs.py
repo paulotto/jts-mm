@@ -35,9 +35,20 @@ link to the artefact):
   shown where the item labels them (P1, P2, ...); no stale "n = 12" in the paper docs
   (the paper notes) and paper sets. Every paper-set check reads the paper set's own store (its
   variant at its pinned snapshot, :func:`biomech.papers.paper_context`);
+* **figures-prose** -- in every paper-set export, a number a figure or table prints with the
+  decimals of an in-text number of the same source equals the macro's text (one rounding,
+  :mod:`biomech.viz.numfmt`; a different rounding fails, a near miss warns;
+  :mod:`biomech.check.figure_numbers`, J32 A5 / J33 B6);
 * **integrity** -- every paper-set export equals a rebuild from its pinned store; every pinned
   snapshot (``snapshot:``, ``record_snapshot:``) has a bundle that passes ``biomech bundle
-  --verify --against`` (J9.4; not bundled yet: warning).
+  --verify --against`` (J9.4; not bundled yet: warning) and an audit manifest whose files are
+  unchanged (``biomech audit-manifest --check``, J33 B3; no manifest yet: warning);
+* **recompute** -- the independent recompute of every macro a manuscript uses (J32 A3,
+  ``scripts/audit_recompute/recompute_used.py``; J33 B4): for each paper of a paper set
+  (:data:`RECOMPUTE_PAPERS`) the result file
+  ``<store>/audit/recompute_used_<snapshot>_<paper>.csv`` of the pinned snapshot must exist
+  and hold no FAIL or TODO (recompute) and no transport FAIL; a file older than the paper's
+  export is a warning (run it again).
 
 Writes ``<out>/report.json``, ``<out>/report.html`` and ``<out>/text_gaps.json`` (every
 guessed label and value without vocabulary, with the views that need it).
@@ -714,7 +725,7 @@ def check_repo(rep: Report, repo: Path | None) -> None:
     tracked = [f for f in r.stdout.splitlines() if f]
     rep.add("privacy", "no subject data tracked by git", not tracked,
             ", ".join(tracked[:5]))
-    test = repo / "tests" / "test_docs_links.py"
+    test = repo / "docs" / "tests" / "test_docs_links.py"
     if test.is_file():
         import sys
 
@@ -824,7 +835,7 @@ def _check_paper_set_text(rep: Report, ctx, ps) -> None:
 # "14 participants", "13 shape-usable participants", "84 channels of 14 participants"
 CAPTION_PARTICIPANTS_RE = re.compile(r"(?<![\w.])(\d+)\s+(?:[A-Za-z][\w-]*\s+){0,2}"
                                      r"participants?\b")
-PSEUDONYM_RE = re.compile(r"(?<![\w])P(\d+)(?![\w])")
+PSEUDONYM_RE = re.compile(r"(?<![\w])[PT](\d+)(?![\w])")
 STALE_N_RE = re.compile(r"\bn\s*(?:=|≈|~)\s*(\d+)\b")
 STALE_N = (12,)                               # cohort sizes of earlier rounds (r7: n = 12)
 OTHER_UNITS = ("cycle", "channel", "window", "trial", "frame", "electrode", "take", "fold",
@@ -868,7 +879,7 @@ def spec_pseudonyms(spec: Any, n_max: int) -> set[int]:
         texts += [v for r in spec.rows for v in r.values() if isinstance(v, str)]
     out = set()
     for t in texts:
-        m = re.fullmatch(r"\s*P(\d+)(?:\s*\([^()]*\))?\s*", t)
+        m = re.fullmatch(r"\s*[PT](\d+)(?:\s*\([^()]*\))?\s*", t)
         if m and 1 <= int(m.group(1)) <= n_max:
             out.add(int(m.group(1)))
     return out
@@ -933,7 +944,7 @@ def caption_n_issues(spec: Any, n_max: int, n_adults: int,
                   for k in ks if k > data_n]
     # a single-participant item names its participant first ("P1, comparison take"; a
     # percentile such as "P95" inside the text is not one)
-    named = [int(m.group(1)) for m in [re.match(r"\s*P(\d+)\b", text)] if m]
+    named = [int(m.group(1)) for m in [re.match(r"\s*[PT](\d+)\b", text)] if m]
     probs += [f"caption names P{k}, the cohort has {n_max}" for k in named if k > n_max]
     known = not ks or len(shown) >= 2 or data_n is not None or bool(named)
     return probs, known
@@ -1067,6 +1078,40 @@ def check_exports(rep: Report, ctx) -> None:
                     f"{type(exc).__name__}: {exc}"[:600])
 
 
+def check_figure_numbers(rep: Report, ctx) -> None:
+    """Figures and tables against the prose (area ``figures-prose``, J32 A5 / J33 B6): in every
+    exported target with numbers, a number an item prints rounded differently from the in-text
+    macro of the same source fails, a near miss warns
+    (:func:`biomech.check.figure_numbers.figure_number_issues`)."""
+    from biomech import papers
+    from biomech.check.figure_numbers import figure_number_issues
+
+    for ps in papers.study_paper_sets(getattr(ctx.config, "source", None)):
+        for name, tgt in ps.targets.items():
+            label = f"{ps.name}/{name}: printed numbers equal the in-text numbers"
+            if not (tgt.out_dir / "manifest.json").is_file() or \
+                    not (tgt.out_dir / "numbers.json").is_file():
+                rep.add("figures-prose", label, "skip", f"no export with numbers ({tgt.out_dir})")
+                continue
+            try:
+                r = figure_number_issues(tgt.out_dir)
+            except Exception as exc:
+                rep.add("figures-prose", label, False, f"{type(exc).__name__}: {exc}"[:600])
+                continue
+            mm = [str(i) for i in r["issues"] if i.kind == "mismatch"]
+            nm = [str(i) for i in r["issues"] if i.kind == "near_miss"]
+            head = (f"{r['n_linked']} of {r['n_numbers']} numbers linked to an item by their "
+                    f"source, {len(r['counterparts'])} printed")
+            if mm:
+                rep.add("figures-prose", label, False, (head + "; rounded differently: "
+                                                        + " | ".join(mm))[:600])
+            elif nm:
+                rep.add("figures-prose", label, "warn", (head + f"; {len(nm)} near misses to "
+                                                         "review: " + " | ".join(nm))[:600])
+            else:
+                rep.add("figures-prose", label, True, head)
+
+
 def check_bundles(rep: Report, ctx) -> None:
     """Every pinned snapshot of the study's paper sets (``snapshot:`` in its variant's store,
     ``record_snapshot:`` in the primary store) has a bundle that passes ``biomech bundle
@@ -1091,6 +1136,7 @@ def check_bundles(rep: Report, ctx) -> None:
         except Exception as exc:
             rep.add("integrity", f"{label}: snapshot opens", False, f"{exc}"[:400])
             continue
+        check_audit_manifest(rep, snap, variant, snap_dir)
         p = BD.bundle_path(snap_dir)
         if not p.is_file():
             rep.add("integrity", f"{label} verified against the snapshot", "warn",
@@ -1100,6 +1146,129 @@ def check_bundles(rep: Report, ctx) -> None:
         probs = BD.verify(p, against=snap_dir)
         rep.add("integrity", f"{label} verified against the snapshot", not probs,
                 " | ".join(probs)[:600])
+
+
+def check_audit_manifest(rep: Report, snap: str, variant: str | None, snap_dir: Path) -> None:
+    """The audit manifest of a pinned snapshot (J33 B3, :mod:`biomech.results.audit`): every
+    audit file it lists unchanged, none of the snapshot unlisted (fail). No manifest: fail for
+    a snapshot frozen with the current analysis code (r19 on), warning for an older one
+    (frozen before B3; reading it needs ``BIOMECH_ALLOW_STALE_SNAPSHOT`` anyway)."""
+    from biomech.pipeline import code_hash
+    from biomech.results import audit as AU
+
+    label = f"audit files of {(variant + ' ') if variant else ''}snapshot {snap} as frozen"
+    probs = AU.check(snap_dir)
+    if probs and probs[0].startswith("no audit manifest"):
+        try:
+            frozen = json.loads((Path(snap_dir) / "snapshot.json").read_text(
+                encoding="utf-8")).get("code_hash")
+        except (OSError, ValueError):
+            frozen = None
+        current = frozen is not None and frozen == code_hash()
+        rep.add("integrity", label, False if current else "warn",
+                f"no audit manifest{'' if current else ' (snapshot older than the code)'}: "
+                f"biomech audit-manifest {snap}" + (f" --variant {variant}" if variant else "")
+                + ", then biomech bundle --overwrite")
+        return
+    n = len((AU.load(snap_dir) or {}).get("entries") or [])
+    rep.add("integrity", label, not probs,
+            " | ".join(probs)[:600] if probs else f"{n} files equal the audit manifest")
+
+
+# Paper set -> {target: paper name of scripts/audit_recompute/recompute_used.py}: whose result
+# files (recompute_used_<snapshot>_<paper>.csv) the recompute area reads; the script's
+# PAPER_SET names the same export folders (tests/test_j33_integrity_tooling.py).
+RECOMPUTE_PAPERS = {"paper_dataset": {"journal": "jner"},
+                    "paper_camerafree": {"conference": "icorr"},
+                    "paper_systems": {"default": "sensors"}}
+RECOMPUTE_FILE_RE = re.compile(r"^recompute_used_(?P<snap>.+)_(?P<paper>[a-z0-9]+)\.csv$")
+
+
+def recompute_status(path: Path) -> tuple[str, str]:
+    """(status, detail) of one ``recompute_used_*.csv``: fail on a recompute FAIL or TODO
+    or a transport FAIL, warn on another transport status than PASS, else pass."""
+    import csv
+
+    with Path(path).open(newline="", encoding="utf-8") as fh:
+        rows = list(csv.DictReader(fh))
+    rc: dict[str, int] = {}
+    tc: dict[str, int] = {}
+    for r in rows:
+        rc[r.get("recompute", "")] = rc.get(r.get("recompute", ""), 0) + 1
+        tc[r.get("transport", "")] = tc.get(r.get("transport", ""), 0) + 1
+    bad = sorted(r["key"] for r in rows if r.get("recompute") in ("FAIL", "TODO")
+                 or r.get("transport") == "FAIL")
+    detail = (f"{len(rows)} keys; recompute "
+              + ", ".join(f"{k} {v}" for k, v in sorted(rc.items()))
+              + "; transport " + ", ".join(f"{k} {v}" for k, v in sorted(tc.items())))
+    if not rows:
+        return "fail", "no keys"
+    if bad:
+        return "fail", detail + "; failing: " + ", ".join(bad[:12])
+    if set(tc) != {"PASS"}:
+        return "warn", detail
+    return "pass", detail
+
+
+def _exported_at(out_dir: Path) -> float | None:
+    """When an export folder was written (manifest ``provenance.exported_utc``, else the
+    manifest's mtime); None when not exported."""
+    import calendar
+
+    mf = Path(out_dir) / "manifest.json"
+    if not mf.is_file():
+        return None
+    try:
+        t = (json.loads(mf.read_text(encoding="utf-8")).get("provenance") or {}).get(
+            "exported_utc")
+        return float(calendar.timegm(time.strptime(t, "%Y-%m-%dT%H:%M:%SZ")))
+    except (TypeError, ValueError):
+        return mf.stat().st_mtime
+
+
+def check_recompute(rep: Report, ctx) -> None:
+    """The latest independent recompute of each paper (module docstring, area
+    ``recompute``): the result file of the pinned snapshot in the paper set's store; missing
+    (or only for another snapshot), FAIL or TODO: fail; older than the export: warn."""
+    from biomech import papers
+
+    for ps in papers.study_paper_sets(getattr(ctx.config, "source", None)):
+        want = RECOMPUTE_PAPERS.get(ps.name) or {}
+        for tname, paper in want.items():
+            label = f"{ps.name}/{tname}: independent recompute ({paper})"
+            try:
+                cfg = ps.store_config(ctx.config)
+                snap = getattr(cfg, "snapshot", None)
+                if not snap:
+                    rep.add("recompute", label, False, "the paper set pins no snapshot")
+                    continue
+                audit = Path(cfg.read_dir).parents[1] / "audit"
+            except Exception as exc:                 # the pinned store cannot be resolved
+                rep.add("recompute", label, False, f"{type(exc).__name__}: {exc}"[:400])
+                continue
+            f = audit / f"recompute_used_{snap}_{paper}.csv"
+            if not f.is_file():
+                other = sorted(m.group("snap")
+                               for p in audit.glob(f"recompute_used_*_{paper}.csv")
+                               if (m := RECOMPUTE_FILE_RE.match(p.name))
+                               and m.group("paper") == paper)
+                rep.add("recompute", label, False,
+                        f"no {f.name} in {audit}" + (f" (only for {', '.join(other)})"
+                                                     if other else "")
+                        + f": recompute_used.py --paper {paper} --strict")
+                continue
+            try:
+                st, detail = recompute_status(f)
+            except Exception as exc:
+                rep.add("recompute", label, False, f"{f.name} unreadable: {exc}"[:400])
+                continue
+            tgt = ps.targets.get(tname)
+            t_exp = _exported_at(tgt.out_dir) if tgt is not None else None
+            if st == "pass" and t_exp is not None and f.stat().st_mtime < t_exp:
+                st, detail = "warn", (f"{f.name} is older than the export "
+                                      f"({tgt.out_dir.name}): run recompute_used.py again; "
+                                      + detail)
+            rep.add("recompute", label, st, f"{f.name}: {detail}"[:600], link=str(f))
 
 
 def check_clip_data(rep: Report, ctx, video_dir: Path) -> None:
@@ -1157,14 +1326,94 @@ def check_paper_videos(rep: Report, ctx) -> None:
 
 def snapshot_stale_stages(config) -> list[str]:
     """Stages of a frozen snapshot whose stored units the current code and configuration
-    would compute differently (their keys changed since the freeze)."""
+    would compute differently (their keys changed since the freeze).
+
+    A snapshot written before the incremental re-runs (J43) holds keys of the
+    earlier format: the group code hash, chained through the expected upstream keys, and no
+    output digests. Read with the current format every such unit looks stale although
+    nothing changed, so a snapshot without stored digests is compared in its own format
+    (:func:`_legacy_status`). Units that differ there are stale in substance."""
     from biomech.pipeline import stage_status
 
     try:
         st = stage_status(config, read=True)
+        if not st.empty and (st["status"] == "stale").any() and _snapshot_predates_j43(config):
+            st = _legacy_status(config)
     except Exception:                       # an unreadable snapshot is reported elsewhere
         return []
     return sorted(st[st["status"] == "stale"]["stage"].unique()) if not st.empty else []
+
+
+def _snapshot_predates_j43(config) -> bool:
+    """No stored unit of the store the config reads carries an output digest (J43 writes
+    one with every unit)."""
+    from biomech.results.store import ResultStore
+
+    store = ResultStore(config.read_dir)
+    metas = [store.meta(s, u) for s in store.stages() for u in store.units(s)] \
+        if hasattr(store, "stages") else []
+    metas = [m for m in metas if m is not None]
+    return bool(metas) and all(not getattr(m, "digest", None) for m in metas)
+
+
+def _legacy_status(config):
+    """:func:`biomech.pipeline.stage_status` of the read store with the key format before
+    J43 (``KeyResolver.key`` as of the commit before 93fadd53)."""
+    from dataclasses import asdict
+
+    import pandas as pd
+
+    from biomech import pipeline as P
+    from biomech.cohort import load_cohort
+    from biomech.results.store import ResultStore
+
+    class LegacyKeys(P.KeyResolver):
+        def key(self, stage_name: str, unit: str) -> str:
+            memo = self._memo.get((stage_name, unit))
+            if memo is not None:
+                return memo
+            st = P.get_stage(stage_name)
+            payload: dict[str, Any] = {
+                "stage": st.name, "version": st.version, "code": P.code_hash(st.group),
+                "params": self.config.params_hash(st.name), "seed": int(self.config.seed)}
+            if st.seeds:
+                payload["seeds"] = {k: self.config.seed_of(k) for k in st.seeds}
+            if st.scope == "participant":
+                p = self.cohort.get(unit)
+                payload["participant"] = asdict(p)
+                payload["inputs"] = [
+                    P._fingerprint(self.cohort.session_path(p.motion)),
+                    P._fingerprint(self.cohort.session_path(p.mvc)) if p.mvc else None]
+                payload["upstream"] = {
+                    d: self.key(d, unit if P.get_stage(d).scope == "participant"
+                                else P.COHORT_UNIT) for d in st.depends}
+            else:
+                units, excluded, _ = self.coverage(stage_name)
+                payload["units"] = units
+                payload["excluded"] = excluded
+                payload["upstream"] = {
+                    d: [self.key(d, P.COHORT_UNIT)] if P.get_stage(d).scope == "cohort"
+                    else [self.key(d, u) for u in units] for d in st.depends}
+            out = P.stable_hash(payload, 24)
+            if not P._depends_on_cohort(stage_name):
+                self._memo[(stage_name, unit)] = out
+            return out
+
+    P.validate_config(config)
+    cohort = load_cohort(config.cohort_path, config.data_dir)
+    store = ResultStore(config.read_dir)
+    keys = LegacyKeys(config, cohort, store)
+    missing = {p.pid for p in cohort.included() if not P._inputs_present(cohort, p)}
+    rows = []
+    for name in P.resolve_order(None, config.groups):
+        st = P.get_stage(name)
+        units = ([p.pid for p in cohort.included()] if st.scope == "participant"
+                 else [P.COHORT_UNIT])
+        for unit in units:
+            status = ("missing-input" if unit in missing
+                      else store.status(name, unit, keys.key(name, unit)))
+            rows.append({"stage": name, "unit": unit, "status": status})
+    return pd.DataFrame(rows)
 
 
 GAPS = "text-gaps"           # internal rows: the full lists behind the "reader text" warnings
@@ -1235,7 +1484,9 @@ def check_outputs(config, out: str | Path | None = None, *, figures: bool = True
         check_clip_data(rep, ctx, Path(config.out_dir) / "videos")
         check_paper_videos(rep, ctx)
     check_numbers_n(rep, ctx)
+    check_figure_numbers(rep, ctx)
     check_bundles(rep, ctx)
+    check_recompute(rep, ctx)
     check_repo(rep, repo if repo is not None else repo_root())
     check_hardware(rep, config.study)
     check_stale_n(rep, repo if repo is not None else repo_root(), ctx)

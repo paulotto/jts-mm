@@ -96,7 +96,7 @@ def test_aligned_pooled_removes_constant_frame_offsets():
     o = {"M_S": M_S, "M_Q": M_Q, "inc_q": M_Q[:, :3, 3]}
     mov = [Interval(n, a, b) for n, a, b in (("a", 0, 15), ("b", 15, 30), ("c", 30, 45),
                                              ("d", 45, 60))]
-    r = EV.aligned_pooled(SimpleNamespace(tS=t), o, mov, np.zeros(len(t), bool))
+    r = EV.aligned_pooled(SimpleNamespace(tS=t), o, mov, np.zeros(len(t), bool), seed=0)
     raw = np.sqrt(np.mean(np.sum((M_S[:, :3, 3] - M_Q[:, :3, 3]) ** 2, axis=1)))
     assert raw > 1.0
     assert r["incisor_aligned_rms_mm"] == pytest.approx(0.1 * np.sqrt(3), rel=0.2)

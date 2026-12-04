@@ -1,0 +1,16 @@
+# This file is part of JTS-MM (https://github.com/paulotto/jts-mm).
+# SPDX-FileCopyrightText: 2026 Paul-Otto Müller
+# SPDX-License-Identifier: MIT
+
+# Data strip of the graphical abstract of the systems paper (IEEE Sensors, 2026-11-24): one
+# dataset take of T2 (s14, the participant of the photo; the comparison takes carry Delsys
+# sEMG). The manuscript's tools/fig_graphical_abstract.py draws the exported data files at the
+# 3-in scale of the abstract. Export: biomech export --config experiments/dataset_study/study.yaml
+#   --paper experiments/dataset_study/paper_sensors_ga.yaml --variant reporting_population
+venue: ieee
+variant: reporting_population
+snapshot: r21a   # r20a until 2026-12-02 (values equal, J40.1 re-run r21); r19a until 2026-11-26 (r19a is stale under the r20 code; the GA data equal r19a within 5e-5)
+out_dir: ../../data/analysis/icorr2027/paper_sensors_ga
+items:
+  - {id: sensors_ga_strip, pid: s14, part: core}
+  - {id: sensors_ga_strip, pid: s14, phase: chewing, part: core}   # 2026-11-24: openers and closers alternate

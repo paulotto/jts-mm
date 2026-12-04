@@ -76,7 +76,14 @@
    "id": "teeth_attachment",
    "material": "PETG",
    "role": "Bonds the mouth marker to the lower teeth (mandible). Carries the mouth-marker interface; version 5 adds a molar arc. Held on the lower front teeth by its own clamping fit and glued.",
-   "seat_on_scan": null,
+   "seat_on_scan": [
+    -79.401,
+    42.224,
+    -96.819,
+    0.0,
+    0.0,
+    90.0
+   ],
    "title": "Teeth attachment",
    "used": {
     "icorr2027": "v5_print_2026-10-03",
@@ -89,7 +96,7 @@
      "id": "jts",
      "mass_printed_g": 2.0,
      "mass_solid_g": 2.0,
-     "note": "Original JTS part (software/jaw_tracking), glued to the lower incisors.",
+     "note": "Original JTS part (first generation, legacy/), glued to the lower incisors.",
      "overlay": null,
      "size_mm": [
       60.0,
@@ -99,7 +106,7 @@
      "status": "superseded",
      "title": "JTS original",
      "triangles": 568,
-     "url": "/software/jaw_tracking/models/JTS_Teeth_Attachment.stl",
+     "url": "/hardware/mechanical/legacy/models/JTS_Teeth_Attachment.stl",
      "volume_mm3": 1539.1
     },
     {
@@ -321,7 +328,7 @@
      "status": "superseded",
      "title": "JTS original",
      "triangles": 5760,
-     "url": "/software/jaw_tracking/models/JTS_Mouth_Marker.stl",
+     "url": "/hardware/mechanical/legacy/models/JTS_Mouth_Marker.stl",
      "volume_mm3": 12036.4
     },
     {
@@ -349,7 +356,7 @@
      "id": "aruco",
      "mass_printed_g": 10.5,
      "mass_solid_g": 11.2,
-     "note": "The mouth marker of the current FreeCAD model, used in the dataset (user, 2026-11-04).",
+     "note": "The mouth marker of the current FreeCAD model, used in the dataset.",
      "overlay": null,
      "size_mm": [
       80.0,
@@ -442,7 +449,7 @@
      "status": "superseded",
      "title": "JTS original",
      "triangles": 9194,
-     "url": "/software/jaw_tracking/models/JTS_Head_Marker.stl",
+     "url": "/hardware/mechanical/legacy/models/JTS_Head_Marker.stl",
      "volume_mm3": 23663.8
     },
     {
@@ -451,7 +458,7 @@
      "id": "aruco_2026-08-18",
      "mass_printed_g": 27.6,
      "mass_solid_g": 55.1,
-     "note": "",
+     "note": "The head marker of the dataset. In the systems study worn by T1 with the reflective markers stuck directly onto it (e.g. on the nose bar); T2 wore the Qualisys + ArUco version with sockets.",
      "overlay": null,
      "size_mm": [
       178.66,
@@ -544,7 +551,7 @@
      "status": "superseded",
      "title": "JTS original",
      "triangles": 5358,
-     "url": "/software/jaw_tracking/models/JTS_Calibration_Tool.stl",
+     "url": "/hardware/mechanical/legacy/models/JTS_Calibration_Tool.stl",
      "volume_mm3": 32751.0
     },
     {

@@ -1214,7 +1214,8 @@ def synchronise(tS: np.ndarray, S: dict[str, np.ndarray], tQ: np.ndarray,
                 sliding_step_s: float = 5.0, sigma_pos_mm: float = 0.3,
                 sigma_rot_deg: float = 0.15, huber_k: float = 2.5,
                 speed_baseline_s: float = 0.1, fit_bodies: str = "ct",
-                compare_joint: bool = True, variants: bool = False) -> SyncResult:
+                compare_joint: bool = True, variants: bool = False,
+                init_seed: int) -> SyncResult:
     """Full chain: edges → coarse lag (vote) → edge LS → ω cross-correlation per window →
     closed-form ``X``/``Y`` → joint fine fit → held-out residuals → sliding-window lags.
 
@@ -1227,6 +1228,9 @@ def synchronise(tS: np.ndarray, S: dict[str, np.ndarray], tQ: np.ndarray,
     (the CT moves next to them: label swaps, occlusion; errors of several degrees in the
     real takes), so they must not steer the clock. ``"all"``: the joint fit of all bodies.
     With ``compare_joint`` the other variant is fitted too and kept as ``fine_joint``.
+
+    ``init_seed``: the RANSAC seed of the closed-form ``X`` / ``Y_CT`` start
+    (:func:`registration.init_xy`); the stage passes ``seeds.sync_init_xy`` (J33 B7, F1).
     """
     if fit_bodies not in ("ct", "all"):
         raise ValueError(f"fit_bodies must be 'ct' or 'all', got {fit_bodies!r}")
@@ -1286,7 +1290,7 @@ def synchronise(tS: np.ndarray, S: dict[str, np.ndarray], tQ: np.ndarray,
     Qspl = {b: PoseSpline(tQ, Q[b]) for b in Q if b in S}
     sel = np.flatnonzero(in_win & okS)
     A_ct = Qspl[ct](m0.to_q(tS[sel]))
-    X0, Yct = REG.init_xy(A_ct, S[ct][sel])
+    X0, Yct = REG.init_xy(A_ct, S[ct][sel], seed=int(init_seed))
     Y0 = {ct: Yct}
     for b in Qspl:
         if b == ct:

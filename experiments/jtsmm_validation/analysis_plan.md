@@ -6,7 +6,7 @@ SPDX-License-Identifier: CC-BY-4.0
 
 # Analysis plan: JTS-MM system validation (frozen 2026-10-22)
 
-> **Note of the public release.** This is the analysis plan as it was frozen, before any agreement result was looked at. Its text is unchanged, except for passages marked as shortened for participant privacy and for the neutral names that this release uses throughout. Pointers to internal working notes are left out. "The user" in the text is the responsible author. Every later change is listed in [change_log.md](change_log.md), with its reason and with whether results had been seen.
+> **Note of the public release.** This is the analysis plan as it was frozen, before any agreement result was looked at. Its text is unchanged, except for passages marked as shortened for participant privacy and for the neutral names that this release uses throughout. Pointers to internal working notes are left out. "The user" in the text is the responsible author. Every later change is listed in [change_log.md](change_log.md), with its reason and with whether results had been seen. The git tags named in the plan are in the working repository, which is not public.
 
 > **Status: frozen 2026-10-22 (see "Freeze"); was: DRAFT.** Sections 2 (selection rules) and 4 (tolerances) must be confirmed
 > and the file tagged (`git tag validation-plan-frozen`) **before any agreement result is looked at**.

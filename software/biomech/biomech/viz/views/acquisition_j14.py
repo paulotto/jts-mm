@@ -10,6 +10,7 @@ VD26). The side notes of VD27 / VD28 and the calibration sensitivity are in-text
 
 from __future__ import annotations
 
+from biomech.viz.labels import label_prefix
 from typing import Any
 
 import numpy as np
@@ -23,7 +24,9 @@ GV = {"group": "validation", "domain": "validation"}
 
 
 def _fmt(v: Any, d: int) -> str:
-    return "–" if v is None or not np.isfinite(float(v)) else f"{float(v):.{d}f}"
+    from biomech.viz.numfmt import fmt_value   # the in-text rounding (J33 B6)
+
+    return "–" if v is None or not np.isfinite(float(v)) else fmt_value(v, d, nan="–")
 
 
 @register("acq_table_sessions", "paper", "Acquisition quality per participant", **GD)
@@ -40,7 +43,7 @@ def acq_table_sessions(req: ViewRequest) -> TableSpec:
     rows = []
     for r in d.itertuples():
         rows.append({
-            "who": f"P{ctx.pseudonym(r.pid)}", "day": int(r.day_index),
+            "who": f"{label_prefix(ctx)}{ctx.pseudonym(r.pid)}", "day": int(r.day_index),
             "drop0": _fmt(r.drop_rate_pct_cam0, 2), "drop1": _fmt(r.drop_rate_pct_cam1, 2),
             "burst": f"{int(max(r.burst_max_cam0, r.burst_max_cam1))}",
             "res0": _fmt(r.resid_rms_us_cam0, 1), "res1": _fmt(r.resid_rms_us_cam1, 1),
@@ -104,12 +107,13 @@ def val_assoc_faults(req: ViewRequest) -> FigureSpec:
         p = Panel(ttl, Axis(xlab, ""), Axis("Frames (%)", "", lim=(0.0, 1.08 * top)), [],
                   legend="below")
         p.series.append(Series("band", x, g["wrong_pct_mean"].to_numpy(float) * 0,
-                               y2=g["wrong_pct_max"].to_numpy(float), role="quaternary",
+                               y2=g["wrong_pct_max"].to_numpy(float), role="accent",
                                style={"alpha": 0.15}))
+        # ink (Sensors revision 2026-11-19): vermillion is participant C1 in that paper
         p.series.append(Series("line", x, g["wrong_pct_mean"].to_numpy(float),
-                               role="quaternary", label="wrong trigger (mean; band: largest)"))
+                               role="accent", label="wrong trigger (mean; band: largest)"))
         p.series.append(Series("scatter", x, g["wrong_pct_mean"].to_numpy(float),
-                               role="quaternary", style={"ms": "o"}))
+                               role="accent", style={"ms": "o"}))
         p.series.append(Series("line", x, g["unassigned_pct_mean"].to_numpy(float),
                                role="muted", label="unassigned (mean)"))
         if fault == "burst":
@@ -129,7 +133,7 @@ def val_assoc_faults(req: ViewRequest) -> FigureSpec:
         "the recorded camera and trigger streams replayed through the recorder's frame-trigger "
         "association with injected faults; one panel per fault: share of the delivered frames "
         "assigned to a wrong trigger and left unassigned, over the fault level",
-        [("vermillion line and band", "wrong trigger: mean and largest share over the runs"),
+        [("black line and band", "wrong trigger: mean and largest share over the runs"),
          ("grey line", "unassigned frames (mean); a lost trigger event leaves its frame "
                        "unassigned by design"),
          ("dashed line", "30 trigger periods, the largest gap the cadence step bridges")],

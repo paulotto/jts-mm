@@ -79,6 +79,44 @@ def test_stale_upstream_blocks_cohort_stage(study):
     assert store.read_table("t_s", "sum")["total"].item() == 40
 
 
+def test_skip_is_stored_under_the_key_after_upstream_ran(study):
+    """r21 (2026-12-01): a unit skipped because its upstream failed must be stored under the
+    key it has once the units further up have run (J43 keys chain upstream output digests).
+    Stored under the planning key it reads as stale, and the cohort stage waits for it
+    instead of leaving the participant out (as r20 did)."""
+    @stage("t_0b", version="1")
+    def z(ctx):
+        return StageResult(tables={"x": pd.DataFrame({"v": [ctx.params["k"]]})})
+
+    @stage("t_ab", depends=("t_0b",))
+    def a(ctx):
+        if ctx.pid in (ctx.params.get("fail_for") or []):
+            raise RuntimeError("boom")
+        return StageResult(tables={"x": ctx.upstream("t_0b", "x")})
+
+    @stage("t_cb", depends=("t_ab",))
+    def c(ctx):
+        return StageResult(tables={"y": ctx.upstream("t_ab", "x") * 10})
+
+    @stage("t_sb", scope="cohort", depends=("t_cb",))
+    def s(ctx):
+        y = ctx.upstream("t_cb", "y")
+        return StageResult(tables={"sum": pd.DataFrame({"total": [y["v"].sum()]})})
+
+    run(study({"t_0b": {"k": 1}}), ["t_sb"])
+    # t_0b re-runs with a new output (so the keys below it change during the run), t_ab fails
+    # for s02, t_cb is skipped for s02: the cohort stage must run on s01 alone
+    cfg = study({"t_0b": {"k": 2}, "t_ab": {"fail_for": ["s02"]}})
+    st = run(cfg, ["t_sb"])
+    assert st.statuses["t_ab"]["s02"] == "failed"
+    assert st.statuses["t_cb"]["s02"] == "skipped"
+    assert st.statuses["t_sb"] == {COHORT_UNIT: "ran"}
+    store = ResultStore(cfg.out_dir)
+    assert store.read_table("t_sb", "sum")["total"].item() == 20
+    cov = store.read_table("t_sb", "coverage").set_index("pid")
+    assert "t_cb skipped (upstream failed)" in cov.loc["s02", "reason"]
+
+
 def test_stale_participant_upstream_blocks_participant_stage(study):
     cfg = study({"t_a": {"k": 1}})
     run(cfg, ["t_c"])
@@ -130,6 +168,20 @@ def test_code_hash_file_selection():
     jfiles = {f.relative_to(root.parent).as_posix() for root, f in pipeline.hashed_files()
               if root.parent.name == "jtsmm"}
     assert "config/catalog.py" in jfiles              # µV scaling
+    assert "sync/clock_align.py" in jfiles            # ClockAligner replayed by ref_assoc (B7)
+
+
+def test_code_hash_covers_the_optical_package():
+    """J33 B7: the optical package (tracker, PnP, marker model; read by ref_trueness and
+    qc.stereo_cal) and its default operator config enter the hash; its CLI does not."""
+    pytest.importorskip("optical")
+    ofiles = {f.relative_to(root.parent).as_posix() for root, f in pipeline.hashed_files()
+              if root.name == "optical" and root.parent.name == "optical"}
+    assert "optical/tracking/tracker.py" in ofiles and "optical/markers/config.py" in ofiles
+    assert "etc/optical.yaml" in ofiles
+    assert not any(f.startswith("optical/cli/") for f in ofiles)
+    val = set(pipeline.group_files("validation"))
+    assert any(f.as_posix().endswith("optical/tracking/tracker.py") for f in val)
 
 
 def test_failing_plugin_is_skipped(monkeypatch):
@@ -223,3 +275,15 @@ def test_gc_refuses_during_live_run(tmp_path):
     (tmp_path / ".run.lock").write_text(json.dumps({"pid": os.getppid(), "run_id": "x"}))
     with pytest.raises(RuntimeError):
         store.gc()
+
+
+def test_hash_keys_do_not_name_the_checkout_folder():
+    """The code hash must not depend on the name of the checkout folder (a public clone is
+    called jts-mm): every key is a path inside a package or inside the repository."""
+    from pathlib import Path
+
+    repo = Path(pipeline.__file__).resolve().parents[3]
+    keys = [pipeline._hash_key(r, f) for r, f in pipeline.hashed_files()]
+    assert len(keys) == len(set(keys))
+    assert not [k for k in keys if k.startswith(repo.name + "/") or k.startswith("/")]
+    assert {k for k in keys if k.startswith("experiments/")} == set(pipeline.REPO_FILES)

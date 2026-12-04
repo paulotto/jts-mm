@@ -26,7 +26,7 @@ label came from (`source` attribute).
 
 ```bash
 ml labels from-biomech --store data/analysis/icorr2027 \
-    --cohort experiments/icorr2027/cohort.yaml [--out DIR] [--data-dir DIR] [--pid s01 ...]
+    --cohort experiments/dataset_study/cohort.yaml [--out DIR] [--data-dir DIR] [--pid s01 ...]
 ```
 
 - One sidecar per **included** participant, for the **primary** motion take of the cohort

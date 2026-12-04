@@ -14,6 +14,14 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
 EXP = ROOT / "experiments"
+# Study id -> folder under experiments/ (the dataset study keeps its id `icorr2027`, its folder
+# is experiments/dataset_study since J40.1).
+STUDY_FOLDERS = {"icorr2027": "dataset_study", "jtsmm_validation": "jtsmm_validation"}
+
+
+def study_yaml(study: str) -> Path:
+    """study.yaml of a study id (``icorr2027``, ``jtsmm_validation``)."""
+    return EXP / STUDY_FOLDERS.get(study, study) / "study.yaml"
 
 
 def _paper(rel: str) -> dict:
@@ -22,12 +30,12 @@ def _paper(rel: str) -> dict:
 
 def dataset_record() -> str:
     """The dataset analysis of record (primary store, n = 14)."""
-    return str(_paper("icorr2027/paper_dataset.yaml")["record_snapshot"])
+    return str(_paper("dataset_study/paper_dataset.yaml")["record_snapshot"])
 
 
 def dataset_paper() -> str:
     """The dataset paper store (reporting_population variant)."""
-    return str(_paper("icorr2027/paper_dataset.yaml")["snapshot"])
+    return str(_paper("dataset_study/paper_dataset.yaml")["snapshot"])
 
 
 def systems() -> str:

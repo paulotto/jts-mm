@@ -4,96 +4,112 @@ SPDX-FileCopyrightText: 2026 Paul-Otto Müller
 SPDX-License-Identifier: CC-BY-4.0
 -->
 
-# h04 — IMU cable assembly and shielding
+# h04 — IMU cables, as built
 
-> **Subsystem spec:** [`h04_imu_subsystem.md`](h04_imu_subsystem.md) §3.3. **HAT capture:** [`h04_imu_schematic_build_guide.md`](h04_imu_schematic_build_guide.md). **Grounding policy:** [`h07_power_grounding_safety.md`](h07_power_grounding_safety.md) §2.3.
+Each of the two IMUs (BNO085 on an Adafruit 4754 breakout, one on the jaw array and one on the
+head array) is connected to the HAT by its own shielded cable. The cable carries the I²C bus,
+the interrupt and reset lines and the 3.3 V supply. This page describes the cables as they were
+made for the recordings of both studies. The IMU itself is described in
+[`h04_imu_subsystem.md`](h04_imu_subsystem.md).
 
-## What cable shielding is (and why we terminate it)
+<picture>
+<source media="(prefers-color-scheme: dark)" srcset="../media/assembly/wiring_imu_dark.png">
+<img src="../media/assembly/wiring_imu.png" alt="Wiring of an IMU cable from the 7-pin JST-SH plug at the HAT to the pads of the BNO085 breakout" width="100%">
+</picture>
 
-A **shield** is a conductive layer around the signal wires — usually a **metal braid** or **aluminium foil** plus an optional **drain wire** that is electrically tied to that layer. It is not one of the six I2C signals; it exists to:
+*Wiring of an IMU cable (source: [`wiring_imu.svg`](../media/assembly/wiring_imu.svg), made by [`scripts/media/wiring.py`](../../scripts/media/wiring.py)).*
 
-1. **Reflect or shunt high-frequency electric fields** (USB noise, switchers, RF, fluorescent ballasts) so they couple less into SDA/SCL and INT.
-2. **Reduce crosstalk** between conductors in long harnesses (collar → HAT).
-3. **Give ESD and EMI currents a controlled return path** at the bench end instead of through `DGND` on pin 2.
+## Parts
 
-A shield only works if it is **connected to a defined reference** at **one end** of the cable (here: the HAT). If both ends are tied to local grounds, **ground loops** can form (especially 50/60 Hz) — bad for EMG, still undesirable for IMU I2C. If neither end is tied, the shield **floats** and does little good.
+For two IMUs. The recordings used 1 m for the jaw-array IMU and 1.5 m for the head-array IMU.
 
-**Why AGND on the HAT (not DGND on pin 2):** Pin 2 is **DGND** — the digital/sensor return for I2C current. The shield is a **separate** return for interference current. Project policy ([`h07`](h07_power_grounding_safety.md) §2.1–§2.3) routes all cable shields to **AGND** at the HAT; shield current crosses to **DGND** only at the **ADS1299 star tie**. Do **not** bond the shield to **DGND** at the jack “for convenience.”
+| Part | Product as used | Count | Bill of materials |
+|---|---|---|---|
+| IMU breakout | **Adafruit 4754** (BNO085) | 2 | `I-01` |
+| Cable | **LAPP UNITRONIC LiYCY (TP) 3 × 2 × 0.14 mm²** (MPN 0035141): three twisted pairs, overall copper braid shield, grey PVC jacket | 2 cables | `I-02` |
+| HAT plug | JST **SHR-07V-S-B** housing (7 positions, 1.0 mm pitch) with seven **SSH-003T-P0.2-H** crimp contacts | 1 per cable | `I-03` |
+| Heat-shrink tube and labels | | | `L-06` |
 
-## How the shield reaches AGND (7-pin connector)
+JST specifies the SSH contacts for 28 to 32 AWG. The 0.14 mm² wires of the LAPP cable (about
+26 AWG) are slightly thicker; for the recordings they were crimped directly and held. Check
+every crimp by pulling gently, or use pre-crimped JST-SH leads soldered to the cable wires and
+insulated with heat-shrink. A crimp tool for JST SH contacts is needed either way.
 
-The legacy **6-pin JST-SH** (`SM06B`) has **no crimp position** for the braid — only six signal contacts. Shield termination via footprint **MP** pads is layout-only and not in the netlist.
+## Pinout
 
-**v1 fix:** **7-pin JST-SH** on the HAT (`SM07B-SRSS-TB`) and **7-pin JST-GH** on the breakout cable (`GHR-07V-S`). **Pin 7** is **`IMU_SHLD`**: the drain wire and foil are crimped into contact 7 at both ends of the cable assembly; on the HAT PCB pin 7 routes to **`AGND`**; on the breakout PCB **pin 7 is not connected to the BNO085 GND pad** (far-end shield floating).
+The three 7-pin connectors on the HAT are the same: `J_IMU_MTA1` for the jaw array (mandible
+IMU), `J_IMU_CRA1` for the head array (cranial IMU) and `J_IMU_DP1`, the free one (meant for an
+optional IMU on the pointer; the recordings used its pin 7 for the shield wire of the sEMG
+cables, [`h03_emg_cable_assembly.md`](h03_emg_cable_assembly.md)).
 
-```text
-  HAT SM07B                         Cable                         Breakout GHR-07
-  pin 1-6  signals  ◄──────────────►  same  ◄──────────────────►  solder to BNO085
-  pin 7    IMU_SHLD ──► AGND pour     braid/drain on pin 7 only   pin 7 NC (no GND plane)
-```
+| HAT pin | Signal | Pair in the cable | Breakout pad |
+|---|---|---|---|
+| 1 | +3.3 V supply (`+3V3D`) | 1 | **VIN** |
+| 2 | ground (`DGND`) | 1 | **GND** |
+| 3 | I²C data (SDA) | 2 | **SDA** |
+| 4 | I²C clock (SCL) | 2 | **SCL** |
+| 5 | interrupt (INT, from the IMU) | 3 | **INT** |
+| 6 | reset (nRST, to the IMU, shared by all IMUs) | 3 | **RST** |
+| 7 | shield (`AGND`) | braid | not connected |
 
-## 7-pin pinout (HAT and breakout plug — identical order)
+Pin 1 of each HAT socket is the end marked on the board's silkscreen; compare the housing with the socket before you crimp the last contact. The other pads of the breakout stay
+free; it starts in I²C mode by default.
 
-| Pin | Net | HAT | Breakout harness |
-|-----|-----|-----|------------------|
-| 1 | `+3V3D` | Power | 3V3 |
-| 2 | `DGND` | Signal return | GND |
-| 3 | SDA | I2C | SDA |
-| 4 | SCL | I2C | SCL |
-| 5 | INT | → MCU | INT |
-| 6 | `IMU_NRST` | shared reset | nRST |
-| **7** | **`IMU_SHLD`** | **`AGND` only** | **Do not wire to breakout GND** |
+## Why the cables are built this way
 
-**Keying:** JST SH and GH housings are keyed; do not mix **SH plug into GH receptacle** or vice versa on the same end.
+- **Twisted pairs.** Each signal runs together with its partner, which keeps the loops small:
+  the supply with its ground, the two I²C lines, and the interrupt with the reset line.
+- **Shield on analog ground, at the HAT only.** The braid catches interference before it
+  reaches the wires. It is connected at one end only, to `AGND` through pin 7, so no ground
+  loop forms along the cable. It is not connected to pin 2: pin 2 carries the supply current of
+  the IMU on the digital ground, and the shield current should not share that path
+  ([`h07_power_grounding_safety.md`](h07_power_grounding_safety.md) §2.3).
+- **Soldered at the IMU.** A connector at the breakout would add mass to the jaw array. The
+  wires are soldered to the pads, and the cable is fixed to the array so a pull on the cable
+  does not reach the solder joints.
 
-## Cable and connector BOM (per IMU link)
+## Assembly
 
-| Item | MPN / part family | Notes |
-|------|-------------------|--------|
-| HAT receptacle | **SM07B-SRSS-TB** | 7p, 1.0 mm, horizontal SMD |
-| Cable plug (HAT side) | **SHR-07V-S-B** + **SSH-003T-P0.2-H** | Crimp; verify tool for SH |
-| Breakout plug | **GHR-07V-S** + **SSH-003T-P0.2-H** (or GH-rated contact per JST sheet) | 1.25 mm pitch |
-| Cable | **7×24 AWG** in **shielded** bundle | Twisted pairs: (SDA,SCL), (INT,nRST), (VCC,GND) |
-| Length | **1.5 m** HAT jumper nominal (**I-02**) | See [`h04_imu_subsystem.md`](h04_imu_subsystem.md) §3.3.1 for total path |
+1. **Cut** the cable to the distance from the array, over the shoulder, to the HAT, plus some
+   slack for head movement. Slide the heat-shrink pieces on.
+2. **IMU end.** Remove about 3 cm of jacket. Cut the braid back to the jacket and cover the end
+   with heat-shrink, so the braid cannot touch a pad or a wire. Strip the six wires by 2 mm,
+   tin them and solder them to the pads of the breakout as in the pinout table.
+3. **HAT end.** Remove about 2 cm of jacket. Twist the braid into one strand (or solder a short
+   thin wire to it) and insulate it with heat-shrink up to its end. Crimp a contact on each of
+   the six wires and on the braid strand, and push them into the housing in the order of the
+   pinout table, the braid in **position 7**.
+4. **Labels.** Label both ends `MTA` (jaw array) or `CRA` (head array).
+5. **Check with a multimeter:** each breakout pad has continuity to its own contact of the
+   plug and to no other; the braid (pin 7) has no continuity to any wire, in particular not to
+   pin 2 (ground).
+6. **Mount** the breakout in the IMU seat of its array with two cable ties, each through the two
+   mounting holes along one edge of the board and the holes drilled in the seat behind them
+   ([`h00_build_guide.md`](h00_build_guide.md) §7). Fix the cable to the array close to the
+   breakout, so a pull does not reach the solder joints.
 
-> **Circular connector (optional, HAT/collar end only).** EMG patient cables use shielded circular connectors ([`h03_emg_frontend.md`](h03_emg_frontend.md) §10.2). The IMU link **keeps JST-GH at the body end** (MTA **≤2 g** budget). A small shielded circular may replace the JST **only at the HAT or collar**; drain → **AGND**.
+## Connecting and testing
 
-## Assembly procedure (bench / harness shop)
+With the Raspberry Pi switched off, plug the jaw-array cable into `J_IMU_MTA1` and the
+head-array cable into `J_IMU_CRA1`. The housings are keyed. Then switch on and run
+`jtsmm doctor --mcu-selftest` and `jtsmm doctor imu-rates`: the second streams both IMUs for
+10 s and checks that their reports arrive at the configured rates. A missing or miswired IMU
+fails there. The firmware's bench command `imu_status` gives the details of each IMU
+([`firmware/jtsmm/README.md`](../../firmware/jtsmm/README.md),
+[`op03_troubleshooting.md`](../operations/op03_troubleshooting.md)).
 
-1. **Strip** outer jacket; fan out seven insulated conductors + expose braid/foil.
-2. **Bond drain to shield:** solder or fold drain wire onto braid/foil (one point near breakout end of cable).
-3. **Crimp** conductors 1–6 into SH (HAT) and GH (breakout) contacts; **crimp conductor 7 (drain/shield)** into position 7 on **both** housings.
-4. **HAT PCB:** pin 7 lands on net **`IMU_SHLD`** → short trace to **AGND** pour (see layout guide).
-5. **Breakout:** solder pigtail pins 1–6 to Adafruit **4754** / SparkFun **BOB-22857** pads (3V3, GND, SDA, SCL, INT, RST). **Leave pin 7 unconnected to the breakout GND plane** — use a short insulated extension if the contact must be seated in the housing.
-6. **Continuity check:** pin 7 ↔ braid at cable; **no** continuity pin 7 ↔ pin 2 at breakout PCB.
-7. **Label** cables MTA / CRA / DP (heat-shrink).
+## Other ways to build it
 
-## BNO085 breakout pigtail (Adafruit / SparkFun)
+- **Connector at the breakout.** A 7-pin JST-GH plug (GHR-07V-S) on a small adapter board
+  soldered to the breakout makes the IMU removable. Leave pin 7 unconnected on the adapter, so
+  the shield stays connected at the HAT end only.
+- **SPI.** The BNO085 also supports SPI. It needs eight signals plus the shield, so a 9-pin
+  cable and connector; the HAT does not provide it.
 
-Both breakouts ship with **STEMMA QT** (4-pin I2C) on-board; full IMU use needs **INT** and **RST** from nearby pads.
+## See also
 
-| Cable pin | Typical breakout pad / label |
-|-----------|------------------------------|
-| 1 | **3V** / **VIN** (3.3 V) |
-| 2 | **GND** |
-| 3 | **SDA** |
-| 4 | **SCL** |
-| 5 | **INT** |
-| 6 | **RST** / **RESET** |
-| 7 | **NC at PCB** — cable shield only |
-
-Strain relief: glue the **GH housing** to the MTA/CRA/DP shell so tension does not pull SMD pads ([`h04_imu_subsystem.md`](h04_imu_subsystem.md) §3.1).
-
-## Optional adapter PCB (**I-04**)
-
-Small **12 × 10 mm** daughterboard (optional catalog line):
-
-- **J1:** `BM07B-GHS-TB` or vertical **GHR-07** footprint (cable side).
-- **Castellated / 0.1″ pads** to mate with BNO085 breakout holes.
-- Copper: pin 7 pad **isolated** (no tie to GND pour); silk **“SHLD: cable only — NC”**.
-
-Reduces hand-wiring errors when building multiple harnesses.
-
-## SPI / future harness
-
-SPI + INT + WAKE + nRST needs **eight signals** plus shield → plan **9-pin** SH/GH variant; document in [`h04_imu_subsystem.md`](h04_imu_subsystem.md) when adopted.
+- [`h04_imu_subsystem.md`](h04_imu_subsystem.md): the IMU, its mounting on the arrays, the
+  I²C bus and the time stamps.
+- [`h06_trigger_cable_assembly.md`](h06_trigger_cable_assembly.md) and
+  [`h03_emg_cable_assembly.md`](h03_emg_cable_assembly.md): the other cables.
+- [`hardware/README.md`](../../hardware/README.md#how-to-build): the order of all build steps.

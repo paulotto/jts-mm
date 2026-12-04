@@ -11,7 +11,8 @@
 # regular install also works -- the build bundles schema/ and etc/jtsmm.yaml.
 #
 # --analysis (default here) also installs the offline analysis stack the
-# experiments/ scripts need: jtsmm[analysis], software/jaw_tracking and
+# experiments/ scripts need: jtsmm[analysis], JTS (jaw-tracking-system>=1.2.0 from PyPI,
+# or the vendored software/jaw_tracking in a tree that has one) and
 # software/biomech[plot,stats], all under a numpy==<apt version> constraint so
 # apt's numpy (picamera2/simplejpeg) survives. Pass --no-analysis to skip it.
 set -euo pipefail

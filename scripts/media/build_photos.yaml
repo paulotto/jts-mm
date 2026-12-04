@@ -1,0 +1,52 @@
+# This file is part of JTS-MM (https://github.com/paulotto/jts-mm).
+# SPDX-FileCopyrightText: 2026 Paul-Otto Müller
+# SPDX-License-Identifier: MIT
+
+# Photos of the build guide (docs/hardware/h00_build_guide.md) and the cable guides, read by
+# scripts/media/build_photos.py. Every shot becomes docs/media/assembly/<id>.webp. Most build steps
+# are shown by the scripted figures (hat_connectors.py, wiring.py, assembly_scene.py); photos
+# are used only where a real view helps. Four come from the photos of the systems paper, two
+# are still to be taken: until then `build_photos.py placeholders` writes a grey card with the
+# title under the same name, so the docs do not change when the real photo arrives.
+#
+# Per shot:
+#   title    what the picture shows (also the text of the placeholder)
+#   source   file name of the original (searched in the --source folders); null = still to be taken
+#            (then <id>.jpg / .png is used if present; set the name here once the photo exists)
+#   shoot    how to take a missing photo (for the photographer; not printed)
+#   crop     [left, top, right, bottom] in pixels of the original (after EXIF rotation), or null
+#   blur     list of [cx, cy, rx, ry] ellipses to blur (faces, names), optional
+#   width    output width in pixels (default below)
+#
+# The originals are never changed. Run from the repository root:
+#   software/jtsmm/.venv/bin/python scripts/media/build_photos.py process --source FOLDER [FOLDER ...]
+#   software/jtsmm/.venv/bin/python scripts/media/build_photos.py placeholders
+
+defaults: {width: 900, quality: 82}
+
+shots:
+  - id: photo_cameras
+    title: "The recorder of the recordings: two IMX296 cameras with 6 mm lenses in their holders on a wooden base, the Pi stack with the HAT, camera cables"
+    source: jtsmm_rig.png          # systems paper, resources/images
+    crop: [0, 800, 5712, 4000]
+  - id: photo_imu_jaw
+    title: "BNO085 breakout in the IMU seat of the jaw array, its cable soldered to the pads (systems-study array with sockets for reflective markers)"
+    source: jtsmm_mta_qualisys_marker.png
+    crop: [450, 450, 3400, 2500]
+  - id: photo_head_array
+    title: "Head array with its IMU and the hook-and-loop strap (systems-study array with sockets for reflective markers)"
+    source: jtsmm_cra_qualisys_marker.png
+    crop: [0, 650, 3000, 2450]
+  - id: photo_pointer
+    title: "Pointer with the steel dart point on its brass 2BA adapter at the tip"
+    source: jtsmm_dp_qualisys_marker.png
+    crop: [500, 300, 2550, 4000]
+    width: 600
+  - id: photo_hat_cables
+    title: "HAT with all cables plugged in: sEMG sockets on J_EMG_P1 / J_EMG_N1, DRL, IMU and trigger plugs, shield wire on J_IMU_DP1"
+    source: null
+    shoot: "top view of the HAT on the Pi with every cable plugged in; labels of the Dupont sockets readable; the shield-wire housing in J_IMU_DP1 visible"
+  - id: photo_emg_cable_ends
+    title: "Both ends of one sEMG cable: snaps soldered under heat-shrink with the shield cut back, and the labelled Dupont sockets with the drain wires"
+    source: null
+    shoot: "one cable laid out on a plain background, both ends in one picture (or two pictures side by side), close enough to see the heat-shrink and the labels"

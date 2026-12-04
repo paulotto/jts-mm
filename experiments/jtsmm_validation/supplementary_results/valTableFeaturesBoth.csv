@@ -1,0 +1,42 @@
+# val_table_features_both; source v19, run 20261201T143930Z_0a7486, exported 2026-12-03T09:26:27Z
+Participant,Task,Feature,Unit,Bias (CI),CCC,Margin,Bias (CI),CCC,Margin
+T1,open-close,Incisal amplitude,mm,"−0.70 [−1.37, −0.03]",0.77,1.37,"−0.10 [−0.75, 0.54]",0.92,0.75
+T1,open-close,Incisal excursion,mm,"−1.13 [−1.80, −0.46]",0.64,1.80,"−0.33 [−0.95, 0.29]",0.90,0.95
+T1,open-close,Peak incisal speed,mm/s,"65.6 [−68.3, 199.5]",0.10,–,"67.4 [−62.5, 197.3]",0.12,–
+T1,open-close,Rotation excursion,°,"2.15 [−8.28, 12.58]",0.13,12.58,"2.15 [−8.28, 12.58]",0.13,12.58
+T1,open-close,Condyle excursion,mm,"2.85 [1.62, 4.07]",0.18,4.07,"1.86 [0.74, 2.98]",0.25,2.98
+T1,protrusion,Incisal amplitude,mm,"1.79 [0.51, 3.07]",0.19,3.07,"1.57 [0.32, 2.82]",0.23,2.82
+T1,protrusion,Incisal excursion,mm,"1.82 [0.48, 3.15]",0.18,3.15,"1.68 [0.34, 3.02]",0.19,3.02
+T1,protrusion,Peak incisal speed,mm/s,"112.1 [65.9, 158.2]",−0.01,–,"107.5 [62.1, 152.9]",−0.01,–
+T1,protrusion,Rotation excursion,°,"1.70 [1.20, 2.20]",0.30,2.20,"1.70 [1.20, 2.20]",0.30,2.20
+T1,protrusion,Condyle excursion,mm,"1.72 [0.25, 3.19]",0.19,3.19,"1.81 [0.33, 3.30]",0.16,3.30
+T1,laterotrusion,Incisal amplitude,mm,"0.56 [−0.17, 1.28]",0.55,1.28,"0.62 [−0.16, 1.39]",0.56,1.39
+T1,laterotrusion,Incisal excursion,mm,"0.90 [0.41, 1.39]",0.37,1.39,"0.96 [0.46, 1.45]",0.39,1.45
+T1,laterotrusion,Peak incisal speed,mm/s,"151.9 [103.9, 200.0]",−0.01,–,"149.0 [101.7, 196.4]",−0.01,–
+T1,laterotrusion,Rotation excursion,°,"0.53 [0.04, 1.02]",0.34,1.02,"0.53 [0.04, 1.02]",0.34,1.02
+T1,laterotrusion,Condyle excursion,mm,"2.74 [1.91, 3.57]",−0.02,3.57,"2.74 [1.98, 3.51]",−0.01,3.51
+T1,chewing,Incisal amplitude,mm,"−0.30 [−0.51, −0.09]",0.99,0.51,"0.06 [−0.15, 0.27]",1.00,0.27
+T1,chewing,Incisal excursion,mm,"−0.34 [−1.35, 0.68]",0.93,1.35,"0.22 [−0.74, 1.18]",0.94,1.18
+T1,chewing,Peak incisal speed,mm/s,"107.0 [70.4, 143.6]",−0.01,–,"104.0 [67.6, 140.4]",−0.01,–
+T1,chewing,Rotation excursion,°,"1.29 [0.59, 1.99]",0.75,1.99,"1.29 [0.58, 1.99]",0.75,1.99
+T1,chewing,Condyle excursion,mm,"2.75 [1.36, 4.14]",0.21,4.14,"2.56 [0.73, 4.39]",0.29,4.39
+T2,open-close,Incisal amplitude,mm,"−0.12 [−0.90, 0.66]",0.84,0.90,"0.36 [−0.45, 1.17]",0.79,1.17
+T2,open-close,Incisal excursion,mm,"−0.03 [−1.19, 1.14]",0.80,1.19,"2.98 [1.58, 4.37]",0.34,4.37
+T2,open-close,Peak incisal speed,mm/s,"19.6 [8.3, 30.8]",0.31,–,"41.6 [26.7, 56.6]",0.13,–
+T2,open-close,Rotation excursion,°,"−2.25 [−3.86, −0.64]",0.21,3.86,"−2.25 [−3.86, −0.64]",0.21,3.86
+T2,open-close,Condyle excursion,mm,"2.63 [0.75, 4.52]",−0.02,4.52,"2.41 [−0.47, 5.30]",0.03,5.30
+T2,protrusion,Incisal amplitude,mm,"−1.01 [−2.10, 0.08]",0.33,2.10,"−1.33 [−2.45, −0.21]",0.25,2.45
+T2,protrusion,Incisal excursion,mm,"−0.92 [−1.95, 0.11]",0.40,1.95,"−1.27 [−2.35, −0.18]",0.30,2.35
+T2,protrusion,Peak incisal speed,mm/s,"86.6 [11.0, 162.3]",−0.05,–,"81.8 [12.3, 151.4]",−0.05,–
+T2,protrusion,Rotation excursion,°,"0.18 [−0.84, 1.20]",0.19,1.20,"0.18 [−0.84, 1.20]",0.19,1.20
+T2,protrusion,Condyle excursion,mm,"−1.22 [−2.21, −0.22]",0.39,2.21,"−0.94 [−1.97, 0.08]",0.39,1.97
+mean of 2,open-close,Incisal amplitude,mm,−0.41,0.81,,0.13,0.86,
+mean of 2,open-close,Incisal excursion,mm,−0.58,0.72,,1.32,0.62,
+mean of 2,open-close,Peak incisal speed,mm/s,42.6,0.21,,54.5,0.12,
+mean of 2,open-close,Rotation excursion,°,−0.05,0.17,,−0.05,0.17,
+mean of 2,open-close,Condyle excursion,mm,2.74,0.08,,2.13,0.14,
+mean of 2,protrusion,Incisal amplitude,mm,0.39,0.26,,0.12,0.24,
+mean of 2,protrusion,Incisal excursion,mm,0.45,0.29,,0.21,0.24,
+mean of 2,protrusion,Peak incisal speed,mm/s,99.3,−0.03,,94.7,−0.03,
+mean of 2,protrusion,Rotation excursion,°,0.94,0.25,,0.94,0.25,
+mean of 2,protrusion,Condyle excursion,mm,0.25,0.29,,0.44,0.27,

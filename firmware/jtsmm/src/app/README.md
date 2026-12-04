@@ -4,12 +4,21 @@ SPDX-FileCopyrightText: 2026 Paul-Otto Müller
 SPDX-License-Identifier: MIT
 -->
 
-# app/ — boot, dual-core orchestration, fault handling, selftest
+-->
 
-- `main.c` — entry point; runs on physical core 0 (Pico SDK boot core), initializes USB + fault handling, then hands off to the comms core.
-- `sensor_core.c` — sole sensor producer. Launched on **physical core 1** via `multicore_launch_core1()`. Owns ADS/EMG SPI and IMU I2C; only writer to the EMG/IMU rings.
-- `comms_core.c` — sole consumer. Runs on **physical core 0** (`comms_core_main`). Drains rings to USB vendor bulk, handles CDC commands/config, and runs 1 Hz housekeeping.
-- `fault.c` — HardFault SOS on LED_FAULT, reset reason (`info` → `last reset:`), optional hardware watchdog (`-DJTSMM_WATCHDOG_MS=4000`; default 0 = off).
-- `selftest.c` — the `selftest` bench command.
+# app/
 
-The filenames follow the *logical role*, not the Pico physical core number; see the mapping table in [`docs/hardware/h05_sensor_pipeline_architecture.md`](../../../../docs/hardware/h05_sensor_pipeline_architecture.md) §3.
+Boot, dual-core orchestration, fault handling and the self-test.
+
+| File | Role |
+|---|---|
+| `main.c` | entry point on physical core 0 (the Pico SDK boot core). Initializes USB and fault handling, then hands off to the comms core |
+| `sensor_core.c` | the only sensor producer, launched on physical core 1 with `multicore_launch_core1()`. Owns the sEMG SPI and the IMU I2C and is the only writer to the sEMG and IMU rings |
+| `comms_core.c` | the only consumer, on physical core 0 (`comms_core_main`). Drains the rings to the USB vendor bulk endpoint, handles CDC commands and configuration, and runs the 1 Hz housekeeping |
+| `fault.c` | HardFault SOS on LED_FAULT, reset reason (`info` answers `last reset:`), optional hardware watchdog (`-DJTSMM_WATCHDOG_MS=4000`, default 0 is off) |
+| `selftest.c` | the `selftest` bench command |
+
+The file names follow the logical role, not the physical core number. The mapping table is in
+[`h05_sensor_pipeline_architecture.md`](../../../../docs/hardware/h05_sensor_pipeline_architecture.md) §3.
+
+Up: [`firmware/jtsmm/`](../../README.md).

@@ -27,6 +27,7 @@ import pandas as pd
 import yaml
 from scipy.spatial.transform import Rotation
 
+from biomech.config import ConfigError
 from biomech.kinematics import se3
 from biomech.pipeline import ParticipantContext, StageResult, stage
 
@@ -106,11 +107,27 @@ def _assign_drift(session: Any) -> float:
         return float("nan")
 
 
+def _clock_window_rows(pid: str, role: str, variant: str, wo: pd.DataFrame, t_ref_s: float,
+                       scale: tuple[float, float]) -> pd.DataFrame:
+    """Audit rows of ``ref_sync:clock_windows`` (J33 B4): the per-window offsets of
+    :func:`~biomech.validation.sync.window_offsets` exactly as they enter
+    :func:`~biomech.validation.sync.drift_from_windows`, with the reference time and the CT
+    scale (σ_p mm, σ_R deg) that whitened the residuals."""
+    out = wo.copy()
+    out.insert(0, "variant", variant)
+    out.insert(0, "role", role)
+    out.insert(0, "pid", pid)
+    out["t_ref_s"] = float(t_ref_s)
+    out["scale_pos_mm"], out["scale_rot_deg"] = float(scale[0]), float(scale[1])
+    return out
+
+
 def run_ref_sync(session: Any, ref: dict[str, Any], bodies: dict[str, str],
-                 sync_cfg: dict[str, Any], params: dict[str, Any], pid: str
+                 sync_cfg: dict[str, Any], params: dict[str, Any], pid: str, *, seed: int
                  ) -> tuple[dict[str, pd.DataFrame], dict[str, np.ndarray]]:
     """The work of ``ref_sync`` on an open :class:`~biomech.io.session.SessionData` and a
-    resolved reference entry; returns ``(tables, arrays)``."""
+    resolved reference entry; returns ``(tables, arrays)``. ``seed``: ``seeds.sync_init_xy``
+    (J33 B7, F1)."""
     from biomech.io.reference import read_qtm_mat
     from biomech.validation import selection as SEL
     from biomech.validation import sync as SC
@@ -138,7 +155,8 @@ def run_ref_sync(session: Any, ref: dict[str, Any], bodies: dict[str, str],
         xcorr_half_range_s=p["xcorr_half_range_s"], sliding_win_s=p["sliding_win_s"],
         sliding_step_s=p["sliding_step_s"], sigma_pos_mm=p["sigma_pos_mm"],
         sigma_rot_deg=p["sigma_rot_deg"], huber_k=p["huber_k"],
-        speed_baseline_s=p["speed_baseline_s"], fit_bodies=p["fit_bodies"], variants=True)
+        speed_baseline_s=p["speed_baseline_s"], fit_bodies=p["fit_bodies"], variants=True,
+        init_seed=seed)
     # clock variants and the pre-registered criteria (R5c.3, V6)
     line_w = res.line.get("joint", {})
     sv = p.get("sliding_variant")
@@ -150,14 +168,22 @@ def run_ref_sync(session: Any, ref: dict[str, Any], bodies: dict[str, str],
     crit_rows, var_rows = [], []
     crit: dict[str, dict] = {}
     Qspl_ct = SC.PoseSpline(qtm.t_s, Q["CT"])
+    # J33 B4 audit intermediates: the per-window offsets with their HAC SEs and the CT scale
+    # that whitened them (``clock_windows``), the fits' per-body robust scales (``fit_scale``)
+    cw_rows: list[pd.DataFrame] = []
+    fs_rows: list[dict[str, Any]] = []
     for name, fv in res.variants.items():
         wl = SC.window_lags(tS, S["CT"], Qspl_ct, fv.model, fv.X, fv.Y["CT"], res.windows)
         # VD19: offset and drift SEs from the per-window HAC offset SEs (6-DoF, as the fit)
-        dw = SC.drift_from_windows(SC.window_offsets(
-            tS, S["CT"], Qspl_ct, fv.model, fv.X, fv.Y["CT"], res.windows,
-            scale=fv.scale.get("CT", res.fine.scale.get("CT", (p["sigma_pos_mm"],
-                                                               p["sigma_rot_deg"])))),
-            fv.model.t_ref_s)
+        sc_v = fv.scale.get("CT", res.fine.scale.get("CT", (p["sigma_pos_mm"],
+                                                           p["sigma_rot_deg"])))
+        wo_v = SC.window_offsets(tS, S["CT"], Qspl_ct, fv.model, fv.X, fv.Y["CT"], res.windows,
+                                 scale=sc_v)
+        dw = SC.drift_from_windows(wo_v, fv.model.t_ref_s)
+        cw_rows.append(_clock_window_rows(pid, "variant", name, wo_v, fv.model.t_ref_s, sc_v))
+        fs_rows += [{"pid": pid, "role": "variant", "variant": name, "body": b_,
+                     "scale_pos_mm": float(v_[0]), "scale_rot_deg": float(v_[1])}
+                    for b_, v_ in fv.scale.items()]
         c = SC.clock_criteria(wl, line_w, fv.model, alpha_se_hac_ppm=dw["se_alpha_ppm_hac"])
         if not name.startswith("sliding_"):      # VD19 sensitivities never choose the clock
             crit[name] = c
@@ -183,10 +209,13 @@ def run_ref_sync(session: Any, ref: dict[str, Any], bodies: dict[str, str],
     m = f.model
     infl = f.se_inflation
     # VD19: offset and drift SEs from the per-window HAC offset SEs of the chosen clock
-    dwp = SC.drift_from_windows(SC.window_offsets(
-        tS, S["CT"], Qspl_ct, m, f.X, f.Y["CT"], res.windows,
-        scale=f.scale.get("CT", res.fine.scale.get("CT", (p["sigma_pos_mm"],
-                                                          p["sigma_rot_deg"])))), m.t_ref_s)
+    sc_p = f.scale.get("CT", res.fine.scale.get("CT", (p["sigma_pos_mm"], p["sigma_rot_deg"])))
+    wo_p = SC.window_offsets(tS, S["CT"], Qspl_ct, m, f.X, f.Y["CT"], res.windows, scale=sc_p)
+    dwp = SC.drift_from_windows(wo_p, m.t_ref_s)
+    cw_rows.append(_clock_window_rows(pid, "chosen", primary, wo_p, m.t_ref_s, sc_p))
+    fs_rows += [{"pid": pid, "role": "chosen", "variant": primary, "body": b_,
+                 "scale_pos_mm": float(v_[0]), "scale_rot_deg": float(v_[1])}
+                for b_, v_ in f.scale.items()]
     if primary != "ct":                       # held-out residuals under the chosen clock
         Qs = {b: SC.PoseSpline(qtm.t_s, Q[b]) for b in Q if b in S}
         res.heldout = SC.evaluate_intervals(tS, {b: S[b] for b in Qs}, Qs, m, f.X, f.Y, held)
@@ -346,11 +375,14 @@ def run_ref_sync(session: Any, ref: dict[str, Any], bodies: dict[str, str],
     sync["clock_primary"] = primary
     return ({"sync": sync, "sync_methods": methods, "registration": registration,
              "heldout": heldout, "sliding_lag": sliding, "windows": win,
-             "clock_variants": pd.DataFrame(var_rows), "clock_criteria": pd.DataFrame(crit_rows)},
+             "clock_variants": pd.DataFrame(var_rows), "clock_criteria": pd.DataFrame(crit_rows),
+             "clock_windows": pd.concat(cw_rows, ignore_index=True),
+             "fit_scale": pd.DataFrame(fs_rows, columns=["pid", "role", "variant", "body",
+                                                         "scale_pos_mm", "scale_rot_deg"])},
             arrays)
 
 
-@stage("ref_sync", version="3", group="validation",
+@stage("ref_sync", version="3", group="validation", seeds=("sync_init_xy",),
        description="V-D2/D3: JTS-MM ↔ Qualisys clock model (edges, |ω| xcorr, joint fine "
                    "fit with the registration), held-out residuals, sliding-window lags")
 def ref_sync_stage(ctx: ParticipantContext) -> StageResult:
@@ -359,7 +391,7 @@ def ref_sync_stage(ctx: ParticipantContext) -> StageResult:
     ref = participant_reference(doc, ctx.pid, ctx.motion_path())
     bodies = dict(doc.get("bodies") or {"CT": "ct", "MP": "mta", "HP": "cra"})
     tables, arrays = run_ref_sync(ctx.session("motion"), ref, bodies, dict(doc.get("sync") or {}),
-                                  p, ctx.pid)
+                                  p, ctx.pid, seed=ctx.config.seed_of("sync_init_xy"))
     return StageResult(tables=tables, arrays=arrays)
 
 
@@ -384,6 +416,7 @@ def _systems(ctx: ParticipantContext):
 
 
 @stage("ref_tip", depends=["ref_sync"], version="2", group="validation",
+       seeds=("tip_hold_bootstrap",),
        description="V7 (R5c.4): both systems' landmarks (same still-hold rule), the CT tip in "
                    "the Qualisys CT frame from shared / hold-pivot / cross-system / distance "
                    "estimates, the decision, CT geometry and the digitization QC")
@@ -394,11 +427,13 @@ def ref_tip_stage(ctx: ParticipantContext) -> StageResult:
     doc = load_reference(reference_path(ctx.config, p["reference"]))
     piv = {k: (ctx.config.data_dir / str(v)).resolve()
            for k, v in (doc.get("ct_pivot") or {}).items() if v}
-    tables, arrays = run_ref_tip(sy, ctx.upstream("ref_sync", "registration"), pivot=piv)
+    tables, arrays = run_ref_tip(sy, ctx.upstream("ref_sync", "registration"), pivot=piv,
+                                 boot_seed=ctx.config.seed_of("tip_hold_bootstrap"))
     return StageResult(tables=tables, arrays=arrays)
 
 
 @stage("ref_quality", depends=["ref_sync", "ref_tip"], version="1", group="validation",
+       seeds=("sigma_ref_mc",),
        description="V8/V9 (R5d): reference-internal quality (rigid-body consistency, gate, "
                    "viewing direction, steps, calibration, availability) and σ_ref of the "
                    "anatomical-frame outcome")
@@ -407,12 +442,13 @@ def ref_quality_stage(ctx: ParticipantContext) -> StageResult:
 
     sy, p, ref, *_ = _systems(ctx)
     tables, arrays = run_ref_quality(sy, ref, ctx.upstream("ref_tip", "landmarks"),
-                                     ctx.upstream("ref_tip", "tip_decision").iloc[0])
+                                     ctx.upstream("ref_tip", "tip_decision").iloc[0],
+                                     sigma_seed=ctx.config.seed_of("sigma_ref_mc"))
     return StageResult(tables=tables, arrays=arrays)
 
 
 @stage("ref_kinematics", depends=["ref_sync", "ref_tip", "ref_quality"], version="4",
-       group="validation",
+       group="validation", seeds=("kinematics_align_init_xy",),
        description="V5 (R5c): jaw-in-head agreement between each system's own anatomical "
                    "frames at the lower incisor, condyle points and rotation; per segment "
                    "with/without the gate; clock and tip robustness; error budget; "
@@ -426,12 +462,13 @@ def ref_kinematics_stage(ctx: ParticipantContext) -> StageResult:
         sy, ctx.session("motion"), ref, bodies, sync, ctx.upstream("ref_sync", "registration"),
         ctx.upstream("ref_sync", "clock_variants"), ctx.upstream("ref_tip", "landmarks"),
         ctx.upstream("ref_quality", "sigma_ref"), qa.get("gate_at_s"), qa.get("dev_max_at_s"),
-        kp, chain=dict(ctx.config.signals.get("kinematics") or {}))   # VD12: the dataset chain
+        kp, chain=dict(ctx.config.signals.get("kinematics") or {}),   # VD12: the dataset chain
+        align_seed=ctx.config.seed_of("kinematics_align_init_xy"))
     return StageResult(tables=tables, arrays=arrays)
 
 
 @stage("ref_landmarks", depends=["ref_sync", "ref_tip", "ref_quality", "ref_kinematics"],
-       version="1", group="validation",
+       version="1", group="validation", seeds=("landmarks_bootstrap",),
        description="VD4: point-marking accuracy of JTS-MM against Qualisys (trueness with "
                    "CIs, static precision of both systems, frame-free distances, anatomical "
                    "frame errors and their incisor offset at rest, σ_ref per landmark)")
@@ -449,11 +486,11 @@ def ref_landmarks_stage(ctx: ParticipantContext) -> StageResult:
         sy, ctx.upstream("ref_sync", "registration"),
         ctx.upstream("ref_tip", "tip_decision").iloc[0], ctx.upstream("ref_tip", "tip_estimates"),
         ctx.upstream("ref_quality", "consistency"), ctx.upstream("ref_kinematics", "frame_offsets"),
-        cams)
+        cams, seed=ctx.config.seed_of("landmarks_bootstrap"))   # J33 B7 C2: study seed (was 11)
     return StageResult(tables=tables, arrays=arrays)
 
 
-@stage("ref_agreement", depends=["ref_kinematics"], version="3", group="validation",
+@stage("ref_agreement", depends=["ref_kinematics", "ref_fusion"], version="4", group="validation",
        description="§5/D4: cycles on the reference signal; per task Bland–Altman, CCC, "
                    "ICC(A,1), r and equivalence of cycle features; waveform SPM (bars), "
                    "mean-difference bands against the metrology and application bounds, CMC")
@@ -481,6 +518,23 @@ def ref_agreement_stage(ctx: ParticipantContext) -> StageResult:
         t2, a2 = run_ref_agreement(al, held, ctx.pid, seed=seed)
         tables.update({f"{k}_aligned": v for k, v in t2.items()})
         arrays.update({f"aligned__{k}": v for k, v in a2.items()})
+    # VD42 (2026-11-25, definition fixed before computing): fused ranges of motion,
+    # the same statistics with the F2 poses of ref_fusion in place of the optics (same cycles:
+    # found on the reference signal, which is unchanged), own and aligned frames
+    fu = ctx.upstream_arrays("ref_fusion")
+    for tag, sfx in (("fused", ""), ("fused_aligned", "_aligned")):
+        if f"fused_F2__incisor_s{sfx}_mm" not in fu:
+            continue
+        if sfx and "incisor_s_aligned_mm" not in arr:
+            continue
+        fa = dict(al if sfx else arr)
+        fa["incisor_s_mm"] = fu[f"fused_F2__incisor_s{sfx}_mm"]
+        fa["rot_s_deg"] = fu[f"fused_F2__rot_s{sfx}_deg"]
+        for n in ("tmj_left", "tmj_right"):
+            if f"fused_F2__{n}_s{sfx}_mm" in fu:
+                fa[f"{n}_s_mm"] = fu[f"fused_F2__{n}_s{sfx}_mm"]
+        t3, _ = run_ref_agreement(fa, held, ctx.pid, seed=seed)
+        tables.update({f"{k}_{tag}": v for k, v in t3.items() if k in ("cycles", "features")})
     return StageResult(tables=tables, arrays=arrays)
 
 
@@ -525,6 +579,7 @@ def imu_mounting_files(ctx: ParticipantContext, p: dict[str, Any]) -> dict[str, 
 
 @stage("ref_fusion", depends=["ref_sync", "ref_tip", "ref_quality"], version="1",
        group="validation",
+       seeds=("fusion_calibrate", "fusion_align_init_xy", "fusion_paired_ci"),
        description="V4 (secondary, VD8): optical + IMU fusion (F1 complementary, F2 ES-KF with "
                    "smoother) vs optical only on the anatomical-frame metric, leave-one-task-out"
                    " calibration on JTS-MM optical, frames and 200-Hz reference times, "
@@ -543,6 +598,12 @@ def ref_fusion_stage(ctx: ParticipantContext) -> StageResult:
     mounting = {n: R for n, R in mounting.items() if R is not None}
     if mounting:
         fp["imu_mounting"] = mounting
+    if "seed" in fp:
+        raise ConfigError("stages.ref_fusion.fusion.seed: the calibration seed is "
+                          "seeds.fusion_calibrate (J33 B7)")
+    fp["seed"] = ctx.config.seed_of("fusion_calibrate")           # J33 B7 F6
     tables, arrays = run_ref_fusion(sy, ctx.session("motion"), ctx.upstream("ref_tip", "landmarks"),
-                                    qa.get("gate_at_s"), fp)
+                                    qa.get("gate_at_s"), fp,
+                                    seed=ctx.config.seed_of("fusion_paired_ci"),   # C4
+                                    align_seed=ctx.config.seed_of("fusion_align_init_xy"))  # F5
     return StageResult(tables=tables, arrays=arrays)

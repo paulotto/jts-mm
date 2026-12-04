@@ -36,6 +36,53 @@ class ConfigError(ValueError):
     """The study configuration is inconsistent or incomplete."""
 
 
+# J33 B7: reading a frozen snapshot that the current analysis code would compute differently.
+ALLOW_STALE_SNAPSHOT_ENV = "BIOMECH_ALLOW_STALE_SNAPSHOT"
+
+
+class SnapshotNotCurrentError(RuntimeError):
+    """A frozen snapshot was computed with other analysis code than the current one (its
+    recorded ``code_hash`` differs from :func:`biomech.pipeline.code_hash`)."""
+
+
+class SnapshotNotCurrentWarning(UserWarning):
+    """The same, read anyway under the explicit override."""
+
+
+def _env_allows_stale() -> bool:
+    return os.environ.get(ALLOW_STALE_SNAPSHOT_ENV, "").strip().lower() in ("1", "true", "yes",
+                                                                           "on")
+
+
+def check_snapshot_code(meta: dict[str, Any] | None, name: str, *,
+                        allow_stale: bool | None = None) -> str | None:
+    """Is snapshot ``name`` (its ``snapshot.json`` as ``meta``) current with the code?
+
+    Compares the code hash recorded at the freeze with the current analysis code hash
+    (:func:`biomech.pipeline.code_hash`, every hashed file). Returns None when they agree.
+    Otherwise raises :class:`SnapshotNotCurrentError`, unless reading it anyway is allowed
+    explicitly (``allow_stale``, or the environment variable
+    ``BIOMECH_ALLOW_STALE_SNAPSHOT=1`` when ``allow_stale`` is None): then it warns
+    (:class:`SnapshotNotCurrentWarning`) and returns the message. A snapshot without a
+    recorded hash is not current."""
+    import warnings
+
+    from biomech.pipeline import code_hash
+
+    rec = (meta or {}).get("code_hash")
+    cur = code_hash()
+    if rec == cur:
+        return None
+    msg = (f"snapshot {name!r} is not current with the code: recorded code hash "
+           f"{rec or 'none'}, current {cur} (analysis code changed since the freeze; re-run "
+           f"and freeze a new snapshot, or set {ALLOW_STALE_SNAPSHOT_ENV}=1 to read it anyway)")
+    allowed = _env_allows_stale() if allow_stale is None else bool(allow_stale)
+    if not allowed:
+        raise SnapshotNotCurrentError(msg)
+    warnings.warn(msg, SnapshotNotCurrentWarning, stacklevel=3)
+    return msg
+
+
 def _merge(base: dict[str, Any], over: dict[str, Any], where: str = "") -> dict[str, Any]:
     out = copy.deepcopy(base)
     for key, val in over.items():
@@ -77,6 +124,8 @@ def _check_type(default: Any, val: Any, path: str) -> None:
     kd, kv = _kind(default), _kind(val)
     if kd == "none" or kd == kv or (kv == "none" and kd != "dict"):
         return
+    if path.startswith("seeds.") and {kd, kv} <= {"str", "number"}:
+        return                      # a declared seed: an integer or "study" (resolve_seed)
     raise ConfigError(f"config key {path}: expected {kd} (default {default!r}), got {val!r}")
 
 
@@ -108,6 +157,38 @@ def package_default(*keys: str) -> Any:
     for k in keys:
         v = v[k]
     return copy.deepcopy(v)
+
+
+# J33 B7 (decision 2026-11-23): the value of a ``seeds:`` key that means the study seed.
+STUDY_SEED = "study"
+
+
+def key_seed(study_seed: int, key: str, child: int | None = None) -> int:
+    """The seed of declared key ``key`` drawn from the one study seed (change log D42,
+    2026-11-24 "one visible seed"): ``SeedSequence(study_seed, spawn_key=(id(key)[, child]))``
+    with a fixed id per key name (first four bytes of its SHA-256), so no two analyses share
+    random numbers and a list key's runs are spawned children (``child`` = the position)."""
+    import numpy as np
+
+    kid = int.from_bytes(hashlib.sha256(key.encode("utf-8")).digest()[:4], "little")
+    spawn = (kid,) if child is None else (kid, int(child))
+    return int(np.random.SeedSequence(int(study_seed), spawn_key=spawn)
+               .generate_state(1, dtype=np.uint32)[0])
+
+
+def resolve_seed(value: Any, study_seed: int, key: str = "?", _child: int | None = None) -> Any:
+    """A declared seed (``seeds.<key>``): an integer (used as is), :data:`STUDY_SEED` (the
+    key's own stream from the study seed, :func:`key_seed`) or a list of those (independent
+    runs; a ``study`` entry is the spawned child of its position); anything else is an error."""
+    if isinstance(value, (list, tuple)):
+        if not value:
+            raise ConfigError(f"seeds.{key}: empty list")
+        return [resolve_seed(v, study_seed, key, i) for i, v in enumerate(value)]
+    if value == STUDY_SEED:
+        return key_seed(study_seed, key, _child)
+    if isinstance(value, bool) or not isinstance(value, int):
+        raise ConfigError(f"seeds.{key}: expected an integer or {STUDY_SEED!r}, got {value!r}")
+    return int(value)
 
 
 def stable_hash(obj: Any, n: int = 16) -> str:
@@ -150,13 +231,18 @@ class StudyConfig:
         g = (self.raw.get("pipeline") or {}).get("groups") or ["dataset"]
         return tuple(str(x) for x in g)
 
-    def with_snapshot(self, name: str | None) -> "StudyConfig":
+    def with_snapshot(self, name: str | None, *, allow_stale: bool | None = None
+                      ) -> "StudyConfig":
         """A copy that reads from snapshot ``name`` (``None`` or ``live``: the live store).
 
         The snapshot is self-contained: its frozen cohort manifest and the configuration it
         was computed with (``snapshot.json``) replace the live ones, so a frozen n = 12 store
         never shows participants added later and views read the parameters of that run.
-        Session paths (``data_dir``) stay live; outputs still go under ``out_dir``."""
+        Session paths (``data_dir``) stay live; outputs still go under ``out_dir``.
+
+        J33 B7: a snapshot whose recorded code hash differs from the current analysis code
+        raises :class:`SnapshotNotCurrentError` (:func:`check_snapshot_code`); ``allow_stale``
+        (or ``BIOMECH_ALLOW_STALE_SNAPSHOT=1``) reads it with a warning instead."""
         import dataclasses
         import json
 
@@ -169,8 +255,9 @@ class StudyConfig:
         if (root / "cohort.yaml").is_file():
             out = dataclasses.replace(out, cohort_path=root / "cohort.yaml")
         meta = root / "snapshot.json"
-        raw = json.loads(meta.read_text(encoding="utf-8")).get("config") if meta.is_file() \
-            else None
+        doc = json.loads(meta.read_text(encoding="utf-8")) if meta.is_file() else None
+        check_snapshot_code(doc, name, allow_stale=allow_stale)
+        raw = doc.get("config") if isinstance(doc, dict) else None
         if isinstance(raw, dict) and raw:
             out = dataclasses.replace(out, raw=raw, stages=dict(raw.get("stages") or {}),
                                       signals=dict(raw.get("signals") or {}),
@@ -180,8 +267,20 @@ class StudyConfig:
     def params(self, stage: str) -> dict[str, Any]:
         return copy.deepcopy(self.stages.get(stage, {}))
 
+    def seed_of(self, key: str) -> Any:
+        """The declared random seed ``seeds.<key>`` (J33 B7, decision 2026-11-23): every seed
+        of the analysis code comes from the ``seeds:`` block of the configuration, never from
+        a code default. ``"study"`` resolves to the study seed, a list to a list of seeds
+        (:func:`resolve_seed`). A key that is not declared raises :class:`ConfigError`."""
+        seeds = self.raw.get("seeds")
+        if not isinstance(seeds, dict) or key not in seeds:
+            raise ConfigError(f"seeds.{key} is not declared (J33 B7: every random seed of the "
+                              f"analysis comes from the configuration's `seeds:` block)")
+        return resolve_seed(seeds[key], self.seed, key)
+
     def params_hash(self, stage: str) -> str:
-        """The stage's own block plus the shared ``signals`` block."""
+        """The stage's own block plus the shared ``signals`` block (the declared seeds a stage
+        reads enter its key separately, ``biomech.pipeline.Stage.seeds``)."""
         return stable_hash({"stage": self.stages.get(stage, {}), "signals": self.signals})
 
     @property

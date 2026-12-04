@@ -117,6 +117,42 @@ def _study(req: ViewRequest) -> str:
     return str(getattr(req.ctx.config, "study", "") or "")
 
 
+def _who(req: ViewRequest, pids: list[str]) -> str:
+    """Reader labels of ``pids`` (T1, P3, ...), pseudonyms only."""
+    from biomech.viz.labels import label_prefix
+
+    ctx = req.ctx
+    try:
+        pre = label_prefix(ctx)
+        return ", ".join(f"{pre}{ctx.pseudonym(p)}" for p in sorted(pids))
+    except Exception:                               # no participant context
+        return ""
+
+
+def _entries(req: ViewRequest, man: hwparts.Manifest, study: str) -> list[tuple[Any, Any, bool, str]]:
+    """(part, variant, specified, who) per shown version: a part with per-participant
+    overrides gets one entry per version, each naming its participants."""
+    ov = man.overridden(study)
+    try:
+        pids = list(req.ctx.pids())
+    except Exception:
+        pids = []
+    out = []
+    for part, v, specified in man.study_parts(study):
+        o = ov.get(part.id) or {}
+        if not o:
+            out.append((part, v, specified, ""))
+            continue
+        moved = {p for ps in o.values() for p in ps}
+        rest = [p for p in pids if p not in moved]
+        group = [(sorted(ps), part.variants[vid], True) for vid, ps in o.items()]
+        if rest or not pids:
+            group.append((sorted(rest), v, specified))
+        for ps, vv, spec in sorted(group, key=lambda g: g[0][:1]):     # in participant order
+            out.append((part, vv, spec, _who(req, ps)))
+    return out
+
+
 def _grid(panels: list[Panel], cols: int) -> tuple[int, int]:
     cols = max(1, min(cols, len(panels)))
     return int(np.ceil(len(panels) / cols)), cols
@@ -132,9 +168,10 @@ def parts_figure(req: ViewRequest, fid: str) -> FigureSpec:
     notes: list[str] = []
     if form == "used":
         spec_all = True
-        for part, v, specified in man.study_parts(study):
+        for part, v, specified, who in _entries(req, man, study):
             spec_all &= specified
-            t = f"{PART_TITLE.get(part.title, part.title)}: {_version(v.title)}"
+            who = f" ({who})" if who else ""
+            t = f"{PART_TITLE.get(part.title, part.title)}{who}: {_version(v.title)}"
             panels.append(image_panel(man.render(part.id, v.id), t))
         shows = ("the 3D-printed parts of the study, rendered from the print geometry "
                  "(STL) at a common view per part")
@@ -241,11 +278,11 @@ def parts_table(req: ViewRequest, tid: str) -> TableSpec:
     index = _index(man)
     rows = []
     spec_all = True
-    for pr, v, specified in man.study_parts(study):
+    for pr, v, specified, who in _entries(req, man, study):
         spec_all &= specified
         g = index.get(f"{pr.id}/{v.id}", {})
         rows.append({
-            "part_title": PART_TITLE.get(pr.title, pr.title),
+            "part_title": PART_TITLE.get(pr.title, pr.title) + (f" ({who})" if who else ""),
             "version": _version(v.title),                       # candidates: said in the caption
             "purpose": _purpose(pr.role.split(";")[0].rstrip(".")),
             "material_name": pr.material.get("name", "–"),
@@ -280,3 +317,46 @@ for _fid, _tid, _grp in (("hw_parts", "hw_table", "dataset"),
     register(_tid, "paper", "3D-printed parts: versions and masses",
              choices={"form": TABLE_FORMS}, form="parts",
              group=_grp)(lambda req, _t=_tid: parts_table(req, _t))
+
+
+# -- bill of materials (hardware/bom/bom.yaml, biomech.hwbom) ----------------------------------
+BOM_SOURCES = ["hardware:bom/bom.yaml"]
+BOM_MISSING_NOTE = "+ ?: the price of at least one item is still missing."
+
+
+def _eur(lo: float, hi: float) -> str:
+    """Whole euros, a range as "low–high"."""
+    a, b = round(lo), round(hi)
+    return f"{a:d}" if a == b else f"{a:d}–{b:d}"
+
+
+def bom_table(req: ViewRequest) -> TableSpec:
+    """The cost of one system by group, from ``hardware/bom/bom.yaml`` (the single source of
+    the cost values; the totals are the numbers ``bomTotalMin`` / ``bomTotalMax``). A group with
+    a missing price shows "+ ?" and the table says so."""
+    from biomech import hwbom
+
+    bom = hwbom.load()
+    rows, lo_t, hi_t, missing = [], 0.0, 0.0, 0
+    for g in bom.groups:
+        lo, hi = g.cost()
+        lo_t, hi_t = lo_t + lo, hi_t + hi
+        n_miss = len(g.missing())
+        missing += n_miss
+        rows.append({"group": g.label, "cost": _eur(lo, hi) + (" + ?" if n_miss else "")})
+    rows.append({"_rule": True})
+    rows.append({"group": "Total", "cost": _eur(lo_t, hi_t) + (" + ?" if missing else "")})
+    m = bom.meta
+    notes = (f"Prices per system in {m['currency']}, {m['vat']}, distributor prices of "
+             f"{m['prices_date']}, about ±{m['uncertainty_pct']} %. A range adds optional items.")
+    if missing:
+        notes += " " + BOM_MISSING_NOTE
+    cols = [Column("group", "Subsystem", align="l"), Column("cost", "Cost (EUR)", align="r")]
+    t = TableSpec("val_table_bom", "", cols, rows, notes=notes, width="column",
+                  sources=BOM_SOURCES)
+    return attach(t, CaptionSpec(
+        "the cost of one system by subsystem", [], "no participants (hardware of the setup)",
+        "sums of the line items, no statistic", evidence="descriptive"))
+
+
+register("val_table_bom", "paper", "Bill of materials", group="validation")(bom_table)

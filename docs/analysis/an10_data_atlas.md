@@ -15,7 +15,7 @@ renders in three places:
 - TikZ/pgfplots for LaTeX (`biomech report`, export).
 
 ```bash
-biomech report --config experiments/icorr2027/study.yaml --pid s03 --compile
+biomech report --config experiments/dataset_study/study.yaml --pid s03 --compile
 # -> data/analysis/icorr2027/reports/s03/report_s03.tex (+ .pdf, figures/, tables/)
 ```
 

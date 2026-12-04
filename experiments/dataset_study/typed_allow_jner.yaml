@@ -1,0 +1,116 @@
+# This file is part of JTS-MM (https://github.com/paulotto/jts-mm).
+# SPDX-FileCopyrightText: 2026 Paul-Otto Müller
+# SPDX-License-Identifier: MIT
+
+# Typed numbers allowed in the prose of the JNER manuscript (revision branch; typed
+# numbers converted to macros 2026-11-23), read by biomech.check.text.typed_numbers (check-paper
+# --strict --typed-allow). Every other number of the prose is a macro of numbers_dataset.yaml:
+# results, and since J33 B5 the method parameters and constants of the study configuration and
+# the code (config: / const:). An entry allows the numbers inside the text its regular
+# expression ``match`` finds on a source line (``file``: only that file); ``why`` says why the
+# number is not a macro. An entry that matches nothing is reported (stale). Single-quoted YAML:
+# a backslash is literal, so ``\\SI`` is the regex for "\SI".
+# Code literals: a parameter that is only a literal inside a function body (no module constant,
+# defaults-dict key, dataclass default or keyword default) stays typed until the next change of
+# the hashed analysis code makes it a constant ("code literal in <file>:<func>; becomes a macro
+# at the next hashed change").
+files:
+  - content/[0-9]_*.tex
+  - additional_files/af1_methods_body.tex
+  - additional_files/af1_results_body.tex
+  - additional_files/af1_results_text.tex
+
+allow:
+  # -- names, administrative values, identifiers -------------------------------------------------
+  - {match: 'Claude Opus 5\.5', why: "model name of the language model (AI disclosure)"}
+  - {match: 'EK~73/2026', why: "ethics approval number"}
+  - {match: 'BlueSensor P-00-S', why: "electrode product code"}
+  - {match: 'in October 2026', why: "date of the recordings"}
+  - {match: '\\ac\{ICC\}\(3,1\)', why: "name of the intraclass correlation form ICC(3,1)"}
+  - {match: 'Additional file 1', why: "name of the additional file"}
+  - {match: 'version 1\.0\.2', file: content/6_declarations.tex, why: "archived release version (Zenodo)"}
+  - {match: 'Ubuntu 24\.04', file: content/6_declarations.tex, why: "operating-system version"}
+  - {match: '64-bit', file: content/6_declarations.tex, why: "operating-system architecture"}
+  - {match: 'Python 3\.10', file: content/6_declarations.tex, why: "software requirement"}
+  - {match: 'Raspberry Pi~5', file: content/6_declarations.tex, why: "product name"}
+  - {match: 'CERN-OHL-P-2\.0', file: content/6_declarations.tex, why: "licence name"}
+  - {match: 'CC~BY(-NC-SA)?~4\.0', file: content/6_declarations.tex, why: "licence name"}
+  - {match: 'project number 450821862', file: content/6_declarations.tex, why: "grant number"}
+  - {match: 'Research Training Group 2761', file: content/6_declarations.tex, why: "grant number"}
+  - {match: '\\S\d+(\.\d+)?', file: additional_files/af1_methods_body.tex, why: "section numbers of the analysis plan (table of analysis steps)"}
+
+  # -- percentile, coverage and confidence levels (definitions of the statistic) ----------------
+  - {match: '\b(99\.9|5|10|95|99)th\b', why: "percentile level (ordinal), part of the definition of the statistic"}
+  - {match: 'lower 95\\% bound', file: content/0_abstract.tex, why: "confidence level of the design-value bound"}
+  - {match: 'in \\SI\{95\}\{\\percent\} of the', file: additional_files/af1_methods_body.tex, why: "coverage level of the calibration-sensitivity statement"}
+  - {match: 'after the 100th window', file: additional_files/af1_methods_body.tex, why: "ordinal of the largest calibration size (config stages.ml_eval.variants.few_shot.k = 100); an ordinal, kept typed"}
+
+  # -- literature values (cited in the sentence) ------------------------------------------------
+  - {match: 'about \\SI\{14\}\{mm\} at maximum', file: content/1_background.tex, why: "literature value (Chen2021)"}
+  - {match: '^\\SI\{0\.5\}\{mm\} per degree', file: content/1_background.tex, why: "literature value (Chen2021)"}
+  - {match: 'first \$20\$ to \\SI\{25\}\{mm\} of incisal', why: "literature value of the two-phase description (Wen2015, Mueller2025b)"}
+  - {match: 'rotation over \$20\$ to \\SI\{25\}\{mm\}', file: content/4_discussion.tex, why: "literature value of the two-phase description (Wen2015, Mueller2025b)"}
+  - {match: 'minimum of \$10\$ to \\SI\{15\}\{mm\} suggested', file: content/2_methods.tex, why: "literature value (Castroflorio2005)"}
+  - {match: '\\SIrange\{73\}\{86\}\{mm/s\} and peak closing velocities of \\SIrange\{73\}\{97\}\{mm/s\}', file: content/3_results.tex, why: "literature values (Grigoriadis2019)"}
+  - {match: 'within the first \\SI\{10\}\{mm\} of opening found', file: content/4_discussion.tex, why: "literature value (Mehl2025)"}
+  - {match: 'about \$1\$ to \\SI\{2\}\{Hz\}, from which', file: content/4_discussion.tex, why: "literature value, chewing frequency (Wen2015, Mueller2025b)"}
+  - {match: '\\SI\{10\}\{N\} along the natural opening path and on average about \$9\$ to \\SI\{17\}\{N\}, at most about \\SI\{25\}\{N\}', file: content/4_discussion.tex, why: "literature values (Hansma2006)"}
+  - {match: '\\SI\{79\}\{N\} in men and \\SI\{41\}\{N\} in women', file: content/4_discussion.tex, why: "literature values (Brunton2017)"}
+
+  # -- acquisition settings and hardware (recorder metadata, datasheets; not code or study-config
+  #    constants of the analysis; a recording macro needs a derived:recorder recompute recipe) --
+  - {match: '^\\SI\{40\}\{Hz\} track printed', file: content/2_methods.tex, why: "camera trigger rate of the takes (recorder metadata trigger_rate_hz = 40)"}
+  - {match: 'The \\SI\{40\}\{Hz\} cameras', file: content/4_discussion.tex, why: "camera trigger rate (acquisition setting)"}
+  - {match: 'sampled at \\SI\{4000\}\{Hz\}', file: content/2_methods.tex, why: "sEMG sampling rate of the recordings (acquisition setting)"}
+  - {match: 'counter of \\SI\{1\}\{\\micro\\second\} resolution', file: content/2_methods.tex, why: "resolution of the hardware master counter (firmware)"}
+  - {match: 'Qualisys Oqus, \\SI\{200\}\{Hz\}', file: content/2_methods.tex, why: "capture rate of the reference system (acquisition setting)"}
+  - {match: 'exposure of \\SI\{12\}\{ms\}', file: additional_files/af1_methods_body.tex, why: "camera exposure of the takes (recorder metadata)"}
+  - {match: '^\\SI\{0\.4\}\{ms\}\.', file: additional_files/af1_methods_body.tex, why: "group delay of the ADS1299 sinc3 filter (datasheet), not a code constant"}
+  - {match: 'a whole period of \\SI\{25\}\{ms\} off', file: additional_files/af1_methods_body.tex, why: "frame period of the 40 Hz cameras (acquisition setting)"}
+
+  # -- protocol values and recorded durations ---------------------------------------------------
+  - {match: 'about \\SIrange\{20\}\{30\}\{mm\} apart', file: content/2_methods.tex, why: "electrode placement of the protocol (op02)"}
+  - {match: 'consisted of \\SI\{10\}\{s\} of rest', file: content/2_methods.tex, why: "protocol: rest duration"}
+  - {match: 'and \\SI\{15\}\{s\} of$', file: content/2_methods.tex, why: "protocol: free-motion duration"}
+  - {match: 'about \\SI\{10\}\{mm\} lateral to the midline', file: additional_files/af1_methods_body.tex, why: "protocol: digastric electrode placement (op02)"}
+  - {match: 'lasted \\SIrange\{10\}\{31\}\{s\}', file: additional_files/af1_methods_body.tex, why: "recorded phase durations (observation of the takes)"}
+  - {match: '\\SI\{60\}\{\\percent\} of a hold of \$2\$ to \\SI\{5\}\{s\}', file: additional_files/af1_methods_body.tex, why: "central share = 1 - 2 x config signals.kinematics.hold_trim (0.2), no single source; hold duration of the protocol"}
+  - {match: 'free-motion phase \(about \\SI\{15\}\{s\}', file: additional_files/af1_methods_body.tex, why: "protocol: free-motion duration"}
+  - {match: 'about \\SI\{10\}\{N\} \(digastric', file: additional_files/af1_methods_body.tex, why: "protocol: manual resistance of the opening reference contraction"}
+  - {match: '\\SIrange\{9\}\{20\}\{s\}', file: additional_files/af1_methods_body.tex, why: "recorded phase durations of the reference contractions (observation)"}
+  - {match: 'A pause of \\SI\{10\}\{s\}', file: additional_files/af1_methods_body.tex, why: "protocol: pause before each movement type"}
+  - {match: '^\\SI\{3\}\{s\}, but we did not time', file: additional_files/af1_methods_body.tex, why: "protocol: prescribed hold of the reference contractions"}
+  - {match: 'Rest & & & \\SI\{10\}\{s\}', file: additional_files/af1_methods_body.tex, why: "protocol table: rest duration"}
+  - {match: 'not specified & \\SI\{15\}\{s\}', file: additional_files/af1_methods_body.tex, why: "protocol table: free-motion duration"}
+
+  # -- products and worked examples (no single source) ------------------------------------------
+  - {match: 'or \\SI\{5\}\{s\} of the rest phase', file: content/2_methods.tex, why: "largest calibration amount = k (100 windows, config few_shot.k) x stride (50 ms), a product"}
+  - {match: 'first \\SI\{5\}\{s\} of rest and of every', file: content/3_results.tex, why: "largest calibration amount = 100 windows x 50 ms stride, a product"}
+  - {match: 'calibration with \\SI\{5\}\{s\} of rest', file: content/4_discussion.tex, why: "largest calibration amount = 100 windows x 50 ms stride, a product"}
+  - {match: '1/7\\approx\\num\{0\.14\}', file: content/3_results.tex, why: "chance level of seven classes, arithmetic"}
+  - {match: 'attenuate by \\SI\{6\}\{dB\} at', file: additional_files/af1_methods_body.tex, why: "two-pass Butterworth: -3 dB per pass at the cut-off (filter property)"}
+  - {match: 'translation of \$10\$ to \\SI\{15\}\{mm\} over \$20\$ to \\SI\{25\}\{\\degree\}', file: additional_files/af1_methods_body.tex, why: "worked example of the equivalent-axis equation (literature ranges)"}
+  - {match: 'of about \$23\$ to \\SI\{43\}\{mm\}', file: additional_files/af1_methods_body.tex, why: "worked example of the equivalent-axis equation"}
+  - {match: '^\\SI\{40\}\{\\degree\} for a whole opening of \$20\$ to \\SI\{25\}\{\\degree\}', file: additional_files/af1_methods_body.tex, why: "worked example of the axis direction (literature range of the opening rotation)"}
+  - {match: 'up to \\SI\{450\}\{Hz\}\) and an', file: additional_files/af1_methods_body.tex, why: "ninth harmonic of the 50 Hz line (9 x 50 Hz), a product"}
+  - {match: 'first time after \$-\\SI\{400\}\{ms\}\$', file: additional_files/af1_methods_body.tex, why: "end of the base window (config ensemble.base_ms, -300 ms) minus EnsembleParams.release_lookback_ms (100 ms), a sum"}
+  - {match: 'more than \\SI\{50\}\{ms\} from a class boundary', file: additional_files/af1_results_text.tex, why: "kappa.EDGE_FRAMES (2 frames) x the 25 ms frame period, a product"}
+
+  # -- sensitivity values the config: resolver cannot address (the variant's ``set`` holds the
+  #    dotted key signals.kinematics.lowpass_hz, which config:<path> splits) --
+  - {match: 'and \\SI\{12\}\{Hz\}\. Every', file: additional_files/af1_methods_body.tex, why: "pose low-pass sensitivity (config sensitivity.lowpass_12hz.set['signals.kinematics.lowpass_hz']; dotted key, not addressable by config:)"}
+  - {match: '\(sensitivity \$8\$, \$10\$, \\SI\{12\}\{Hz\}\)', file: additional_files/af1_methods_body.tex, why: "pose low-pass sensitivity (config sensitivity.lowpass_12hz; dotted key, not addressable by config:)"}
+  - {match: 'low-pass of \\SI\{12\}\{Hz\} raised', file: content/3_results.tex, why: "pose low-pass sensitivity (config sensitivity.lowpass_12hz; dotted key, not addressable by config:)"}
+
+  # -- audit-script literals (a const: would change the recorded hash of the audited script) ----
+  - {match: 'up to \$10\$ and \\SI\{20\}\{mm\} of incisal', file: content/2_methods.tex, why: "small-opening cut, literal in scripts/audit_recompute/j29_hinge_small.py (audited script; its hash is recorded)"}
+  - {match: 'up to \\SI\{12\}\{\\degree\}\. This angle', file: content/2_methods.tex, why: "small-opening cut, literal in scripts/audit_recompute/j29_hinge_small.py (audited script)"}
+  - {match: '^\\SI\{20\}\{mm\} of incisal opening at the hinge radius', file: content/2_methods.tex, why: "small-opening cut, literal in scripts/audit_recompute/j29_hinge_small.py (audited script)"}
+  - {match: 'first \\SI\{10\}\{mm\} of incisal opening, the hinge', file: content/3_results.tex, why: "small-opening cut, literal in scripts/audit_recompute/j29_hinge_small.py (audited script)"}
+  - {match: 'first \\SI\{20\}\{mm\} and up to \\SI\{12\}\{\\degree\}', file: content/3_results.tex, why: "small-opening cuts, literals in scripts/audit_recompute/j29_hinge_small.py (audited script)"}
+  - {match: 'over the first \\SI\{10\}\{mm\} of incisal opening in', file: content/4_discussion.tex, why: "small-opening cut, literal in scripts/audit_recompute/j29_hinge_small.py (audited script)"}
+  - {match: 'cut at \\SI\{10\}\{mm\} or', file: additional_files/af1_methods_body.tex, why: "small-opening cut, literal in scripts/audit_recompute/j29_hinge_small.py (audited script)"}
+  - {match: '^\\SI\{20\}\{mm\} of incisal opening or at \\SI\{12\}\{\\degree\}', file: additional_files/af1_methods_body.tex, why: "small-opening cuts, literals in scripts/audit_recompute/j29_hinge_small.py (audited script)"}
+
+  # -- code literals inside function bodies: none left (turned module constants with const: macros,
+  #    2026-11-25) --

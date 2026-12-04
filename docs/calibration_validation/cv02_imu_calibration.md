@@ -136,7 +136,7 @@ jtsmm imu calibrate --mode fit SESSION.h5
 
 The fit SLERPs IMU quats onto optical times, gates frames (stereo `n_cameras` / `n_tags` / Kabsch-or-PnP RMS from `/optical/quality`, drop orientation glitches, prefer ~10–80°/s tumble), farthest-point samples **40** poses on SO(3), builds relative pairs `A_ij = R_opt(i)^T R_opt(j)`, `B_ij = R_imu(i)^T R_imu(j)`, solves `A X = X B` for `X = R_mount` (Park & Martin 1994), and writes `/calibration/imu_*/mounting_transform`. After the fit, the operator report prints whether optical and IMU relative motions covered **three axes** (SVD $s_2/s_0 \ge 0.28$ on both). This is a recap after the take, not a live print during capture.
 
-With `session.persist_imu_calibration: true` (the default; `--no-persist-imu-calibration` skips it) the take is also copied to `session.imu_calibration_recordings_dir` (default `~/experiments/5_2_2_imu_optical_handeye/recordings/imu_mounting_{N}_{timestamp}/`) as `imu_mounting.json` + `session.h5` + `meta.json`. Extra takes of the **same** rigid pair are the repeatability study (`experiments/5_2_2_imu_optical_handeye`) — not a per-subject cal. Operatively one take after each remount is enough. Eval: `eval_handeye.py` (alias `eval_repeatability.py`).
+With `session.persist_imu_calibration: true` (the default; `--no-persist-imu-calibration` skips it) the take is also copied to `session.imu_calibration_recordings_dir` (default `~/experiments/5_2_2_imu_optical_handeye/recordings/imu_mounting_{N}_{timestamp}/`, a folder on the recorder Pi, not in the repository) as `imu_mounting.json` + `session.h5` + `meta.json`. Extra takes of the **same** rigid pair are the repeatability study (`experiments/system_checks/imu_optical_handeye`) — not a per-subject cal. Operatively one take after each remount is enough. Eval: `eval_handeye.py` (alias `eval_repeatability.py`).
 
 **Every take carries its mounting.** An accepted fit also updates the stable file `session.imu_mounting_calibration` (default `software/jtsmm/etc/imu_mounting_calibration.json`); every later recording copies it into its own `session.h5` as `/calibration/imu_*/mounting_transform` (attrs `embedded=True`, `source`, `source_session`, calibration `date`, `rms_deg`). Analyses read it with `jtsmm.imu.mounting.load_mounting_rotation`. Takes recorded before had no mounting in the file.
 
@@ -213,7 +213,14 @@ Because the default fusion is magnetometer-free, `mag=unreliable` at rest is exp
 that **add participants to the existing pilot dataset** (or repeat validation takes) keep this
 setting, so the whole dataset is recorded the same way. The audit of its effect on those
 recordings is in [an04 §1](../analysis/an04_imu_processing.md) (no stillness-aligned step above
-about 0.3–0.5°).
+about 0.3–0.5°). That audit holds with the per-take mounting fit of the submitted papers: the residual jumps
+after ≥ 2 s stillness and at the other transitions did not differ clearly (0.48 vs 0.34°,
+p 0.20). With the dated hand-eye mountings of the later analysis runs and the revised papers,
+the difference is larger (0.62 vs 0.31°,
+p 0.06), but the IMU data are the same in both runs and only the mounting changed, so the
+larger difference comes from the mounting rule (a posture-dependent residual that changes most
+when movement resumes after rest), not from a recalibration inside the sensor, which would
+appear under both rules.
 
 **New studies: off during takes, with a saved calibration.** The manufacturer recommends
 disabling gyroscope and magnetometer dynamic calibration during application use, because new

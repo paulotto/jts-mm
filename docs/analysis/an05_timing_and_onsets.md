@@ -13,7 +13,7 @@ intent decoding with its pseudo-online replay. Plan codes, used in the technical
 C2 = the pre-specified lead claim; C2-E (X6) = the post hoc event-order family;
 X2 = ensemble timing; X3 = causal release detector; X4 = pseudo-online replay; C3b = intent
 decoding; D-numbers are analysis-plan decisions, E-numbers erratum entries; they and the
-X- and J-numbers are listed in the [change log](../../experiments/icorr2027/change_log.md) of
+X- and J-numbers are listed in the [change log](../../experiments/dataset_study/change_log.md) of
 the analysis plan.
 
 **Abbreviations.** EMG = electromyography; IMU = inertial measurement unit; TKEO =
@@ -390,7 +390,7 @@ budget: the margin a controller that decides causally would have before the move
 - `timing_usability`: the mean of `usable` and of `active_at_start` over all channel-cycles, per
   pid × task × direction × detector × rule.
 - `timing_spec` feeds the specification curve (an07).
-- Sensitivity variants that touch the lead (`experiments/icorr2027/study.yaml`):
+- Sensitivity variants that touch the lead (`experiments/dataset_study/study.yaml`):
   `c2_symmetric_window` (window ±0.4 s), `d15_min_cycles_2` / `_5`, `burst_3db` / `burst_10db`,
   `c2_muscle_mean`, `onset_ksd_5` (onset threshold `stages.timing.k_sd` = 5 instead of 3, §3.4).
 
@@ -1112,7 +1112,7 @@ the stored labels are compared with a **second, independent rule** that shares n
 table `labels_check.kappa`); before that it was an audit file
 (the audit script
 `scripts/audit_recompute/labels_kappa.py` is now a wrapper of the same code for older
-snapshots). Macros `labelKappa…` in `experiments/icorr2027/numbers_dataset.yaml`.
+snapshots). Macros `labelKappa…` in `experiments/dataset_study/numbers_dataset.yaml`.
 
 **Second rule** (`second_rule`), per phase, on the frames of the stored labels:
 - derivative: Savitzky–Golay, order 2, first derivative, window $w$ = 0.25 s rounded up to an

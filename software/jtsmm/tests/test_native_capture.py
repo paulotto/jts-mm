@@ -102,6 +102,7 @@ def _firmware_stream() -> bytes:
         # STATS: old firmware (28 u32), new firmware (36 u32, K2), and a future 40.
         build_frame(0x51, 8_000, _stats_payload_n(28)),
         build_frame(0x51, 8_100, _stats_payload_n(36)),
+        build_frame(0x51, 8_150, _stats_payload_n(60)),          # firmware 1.2.0 (J39)
         build_frame(0x51, 8_200, _stats_payload_n(40)),
         # LOG: valid UTF-8, and a torn multi-byte sequence (must decode with U+FFFD).
         build_frame(0x70, 9_000, "PANEL: USER1 -> capture STOPPED µ".encode()),
@@ -136,7 +137,8 @@ def test_native_decode_matches_python_for_every_firmware_payload():
     assert "gyro_accuracy" not in by_t[3_102]
     assert by_t[4_000]["linear_accel_accuracy"] == 2
     assert by_t[6_500] == {"button_id": 1, "pressed": True}
-    assert len(by_t[8_000]) == 28 and len(by_t[8_100]) == len(STATS_FIELDS) == 36
+    assert len(by_t[8_000]) == 28 and len(by_t[8_100]) == 36
+    assert len(by_t[8_150]) == len(STATS_FIELDS) == 60
     assert by_t[8_100]["stats_seq"] == 135
     assert by_t[9_100]["text"] == "torn \ufffd"
     assert by_t[12_000] == {"raw": bytes(28)}

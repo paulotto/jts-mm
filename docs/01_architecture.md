@@ -15,10 +15,10 @@ This document describes the system at the block-diagram level: the physical sign
 flowchart LR
   subgraph Subject [Subject]
     EMG[6x sEMG electrodes<br/>masseter, temporalis,<br/>digastric LR]
-    DRL[Bias/DRL electrode<br/>mastoid]
+    DRL[Bias/DRL electrode<br/>forehead]
     IMU_MTA[IMU on MTA<br/>BNO085]
     IMU_CRA[IMU on CRA<br/>BNO085]
-    Markers[AprilTag 36h11<br/>MTA + CRA arrays]
+    Markers[ArUco DICT_4X4_50<br/>2 tags per array, MTA + CRA]
   end
 
   subgraph HAT [Custom Pi 5 HAT]
@@ -65,7 +65,7 @@ flowchart LR
 | MCU firmware | single-core polling, `0xAD 0x53` EMG stream | [`firmware/jtsmm/`](../firmware/jtsmm/) — dual-core polling/DMA, `0x55 0xAA` records over USB vendor bulk + CDC ([`h05 architecture`](hardware/h05_sensor_pipeline_architecture.md)) |
 | Host software | EMG record/view | [`software/jtsmm/`](../software/jtsmm/) — multimodal capture + HDF5 |
 | Optical tracking | — | [`software/optical/`](../software/optical/) + `jtsmm record --optical-track` (lores ArUco → `/optical/` in `session.h5`); standalone `optical track` |
-| Jaw kinematics | — | [`software/jaw_tracking/`](../software/jaw_tracking/) — JTS analysis on tracking HDF5 |
+| Jaw kinematics | — | [JTS](https://github.com/paulotto/jaw_tracking_system) (package `jaw-tracking-system` >= 1.2.0 on PyPI) — JTS analysis on tracking HDF5 |
 | Configuration | CLI flags / bench commands | [`~/jtsmm.yaml`](software/s08_runtime_configuration.md) (`jtsmm config init`) schema v1 + `config apply` JSON |
 | Default EMG rate | 250 Hz (bench) | **4000 SPS** (`mcu.emg.profile: acquisition`) |
 | IMU path | I2C poll / `imu_test` | INT + **I2C DMA**, profile-driven reports |
@@ -116,7 +116,7 @@ RP2350A GPIO ──> low-current driver ──> visible SYNC_LED (in camera FOV;
 Camera USB ──> Pi 5 ──> V4L2/UVC ──> capture_cam ──> frame + UVC PTS + LED-on detection
 ```
 
-Track A pose uses **AprilTag 36h11** on MTA/CRA under visible lab light — not IR retroreflective rings ([`hardware/h01_camera_subsystem.md`](hardware/h01_camera_subsystem.md)).
+Pose in both tracks uses printed **ArUco `DICT_4X4_50`** tags (30 mm, two per array, configured in [`software/optical/etc/optical.yaml`](../software/optical/etc/optical.yaml)) on MTA/CRA under visible lab light, not IR retroreflective rings ([`hardware/h01_camera_subsystem.md`](hardware/h01_camera_subsystem.md)).
 
 ## 4. Timing architecture
 
@@ -172,7 +172,7 @@ flowchart TB
 
 | Pair | Target | Mechanism |
 |------|--------|-----------|
-| EMG ↔ IMU | <50 µs | Both sampled by the same MCU on shared timer ticks |
+| EMG ↔ IMU | <50 µs target; EMG stamps measured at ≈ 9.5 µs SD, max ≈ 130 µs (polled DRDY, h06) | Both sampled by the same MCU on shared timer ticks |
 | EMG ↔ Camera (Track B) | <100 µs | Camera exposed on hardware trigger from MCU |
 | EMG ↔ Camera (Track A) | <2 ms | LED-flash event observed by camera + UVC PTS regression |
 | EMG ↔ Pi monotonic | <1 ms | `pps` handshakes at take start + end (`host.capture.pps_samples` each); offset-only fit until the samples span ≥ 30 s; the final fit re-maps phase/event stamps |
@@ -197,7 +197,7 @@ The defining numeric parameters of the system, their default value, the range th
 | IMU bus | I2C @ 400 kHz | I2C / SPI (alt) | `mcu.platform.i2c.hz` | [`h04`](hardware/h04_imu_subsystem.md) §4 |
 | Camera track | B (Pi GS) | A (webcam) / B (Pi GS) | `host.cameras.track` | [`h01`](hardware/h01_camera_subsystem.md) |
 | Camera frame rate | 40 Hz (B) | A: 30–60 / B: 60–120 | `host.cameras.list[].trigger.expect_rate_hz` | [`h01`](hardware/h01_camera_subsystem.md) |
-| Marker detector | apriltag | apriltag / aruco / retro | `host.cameras.marker_detector` | [`s03`](software/s03_camera_pipeline.md) |
+| Marker dictionary | ArUco `DICT_4X4_50`, 30 mm | any OpenCV ArUco or AprilTag dictionary | `markers.detector` in `software/optical/etc/optical.yaml` (`host.cameras.marker_detector` is only a label) | [`s03`](software/s03_camera_pipeline.md) |
 | Camera trigger | 40 Hz (12 ms pulse; profile/firmware preset 30 Hz) | 1–200 Hz | `mcu.trigger.rate_hz` | [`h06`](hardware/h06_synchronization.md) §3.4 |
 | Sync LED flash | CDC `flash on [hz] [width]` (default 1 Hz, 200 µs) | rate/width configurable | `mcu.trigger` (`track_a_led` profile = 30 Hz / 200 µs) | [`h05`](hardware/h05_microcontroller_firmware.md) §4.3 |
 
@@ -305,7 +305,7 @@ Worst-case sustained data rates:
 | EMG: 8 ch × 4 kHz × 3 bytes | 96 kB/s (≈ 180 kB/s as 45 B USB frames) | 0.10 |
 | IMU MTA: ~50 bytes × 400 Hz | 20 kB/s | 0.02 |
 | IMU CRA: same | 20 kB/s | 0.02 |
-| Cameras Track B: 3 × 1456×1088 × 1 byte (mono) × 60 Hz | ≈ 285 MB/s raw | 285 |
+| Cameras Track B: 2 × 1456×1088 × 1 byte (mono) × 40 Hz | ≈ 127 MB/s raw | 127 |
 | MCU framing + sync overhead | ~10 kB/s | 0.01 |
 
 Camera frames dominate. We **do not store raw RGB**; we store mono 8-bit (Track B is mono anyway) and encode to lossless (`FFV1`) or near-lossless (`H.264 CRF 15`) sidecar `.mkv` files. Effective compressed rates are ~20–60 MB/s aggregate, sustainable on a Pi 5 NVMe drive (≥500 MB/s sequential write).

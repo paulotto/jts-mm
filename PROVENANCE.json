@@ -1,0 +1,1550 @@
+{
+  "project": "JTS-MM",
+  "url": "https://github.com/paulotto/jts-mm",
+  "version": "1.1.0",
+  "release_date": "2026-12-01",
+  "source_commit": "af12882fb14c8080623b86f1f449c496b9cdc725",
+  "paper_export_commits": [
+    "ca7385f089457de6de9ba8e8af0fc4cd15760ab5",
+    "0d6fc0e0dc907979bd6e7891d09c57c7852b9e0b"
+  ],
+  "snapshots": "dataset `r21a`, analysis of record `r21`, validation `v19`",
+  "paper_sets": [
+    {
+      "path": "experiments/dataset_study/paper_dataset.yaml",
+      "variant": "reporting_population",
+      "record_snapshot": "r21",
+      "snapshot": "r21a",
+      "exports": [
+        {
+          "snapshot": "r21a",
+          "commit": "ca7385f089457de6de9ba8e8af0fc4cd15760ab5",
+          "code_hash": "d57eab1ba049125e"
+        }
+      ]
+    },
+    {
+      "path": "experiments/dataset_study/paper_camerafree.yaml",
+      "variant": "reporting_population",
+      "record_snapshot": "r21",
+      "snapshot": "r21a",
+      "exports": [
+        {
+          "snapshot": "r21a",
+          "commit": "ca7385f089457de6de9ba8e8af0fc4cd15760ab5",
+          "code_hash": "d57eab1ba049125e"
+        }
+      ]
+    },
+    {
+      "path": "experiments/dataset_study/paper_sensors_ga.yaml",
+      "variant": "reporting_population",
+      "snapshot": "r21a",
+      "exports": [
+        {
+          "snapshot": "r21a",
+          "commit": "ca7385f089457de6de9ba8e8af0fc4cd15760ab5",
+          "code_hash": "d57eab1ba049125e"
+        }
+      ]
+    },
+    {
+      "path": "experiments/jtsmm_validation/paper_systems.yaml",
+      "variant": null,
+      "snapshot": "v19",
+      "exports": [
+        {
+          "snapshot": "v19",
+          "commit": "0d6fc0e0dc907979bd6e7891d09c57c7852b9e0b",
+          "code_hash": "d57eab1ba049125e"
+        }
+      ]
+    },
+    {
+      "path": "experiments/jtsmm_validation/paper_sensors_ga.yaml",
+      "variant": null,
+      "snapshot": "v19",
+      "exports": [
+        {
+          "snapshot": "v19",
+          "commit": "ca7385f089457de6de9ba8e8af0fc4cd15760ab5",
+          "code_hash": "d57eab1ba049125e"
+        }
+      ]
+    }
+  ],
+  "code_hash": "d57eab1ba049125e",
+  "public_code_hash": "d57eab1ba049125e",
+  "code_hash_command": "python -c \"from biomech import pipeline; print(pipeline.code_hash())\"",
+  "hashed_files": [
+    {
+      "path": "experiments/system_checks/pnp_vs_triangulation/array_pose.py",
+      "sha256_source": "54cbda31dc34c5f4aa1a1159140a9f52cfb45cdd6197186bfddb1708633b16cb",
+      "sha256_public": "54cbda31dc34c5f4aa1a1159140a9f52cfb45cdd6197186bfddb1708633b16cb",
+      "difference": "identical"
+    },
+    {
+      "path": "software/biomech/biomech/__init__.py",
+      "sha256_source": "f3aabb277c2fe0dee6b693ff29024075f19bea9128bd956917d1a7c67835c08c",
+      "sha256_public": "f3aabb277c2fe0dee6b693ff29024075f19bea9128bd956917d1a7c67835c08c",
+      "difference": "identical"
+    },
+    {
+      "path": "software/biomech/biomech/cohort.py",
+      "sha256_source": "08ccb9b21b80cc56eb4c73f8c9c26e8edf78ea483bcef7a214dbbd1bc328f5ca",
+      "sha256_public": "08ccb9b21b80cc56eb4c73f8c9c26e8edf78ea483bcef7a214dbbd1bc328f5ca",
+      "difference": "identical"
+    },
+    {
+      "path": "software/biomech/biomech/emg/__init__.py",
+      "sha256_source": "fab9a2b5ec527abc4e73728fc5edbd40e85b7917e544c136535abd610175007e",
+      "sha256_public": "fab9a2b5ec527abc4e73728fc5edbd40e85b7917e544c136535abd610175007e",
+      "difference": "identical"
+    },
+    {
+      "path": "software/biomech/biomech/emg/analysis.py",
+      "sha256_source": "fb9be806d042fd6e5ce8906171897859fd738f6429a2155fbc1d639da93f10fa",
+      "sha256_public": "fb9be806d042fd6e5ce8906171897859fd738f6429a2155fbc1d639da93f10fa",
+      "difference": "identical"
+    },
+    {
+      "path": "software/biomech/biomech/emg/artifacts.py",
+      "sha256_source": "71c2d01fadc70260b2bcba649d6a1b6d1b80d5ff4103c23623babf956f98a2ab",
+      "sha256_public": "71c2d01fadc70260b2bcba649d6a1b6d1b80d5ff4103c23623babf956f98a2ab",
+      "difference": "identical"
+    },
+    {
+      "path": "software/biomech/biomech/emg/causal.py",
+      "sha256_source": "588c203ca39b21029bb64ed6db4370d1d5b259151c1599dbafe89620a6ab56fd",
+      "sha256_public": "588c203ca39b21029bb64ed6db4370d1d5b259151c1599dbafe89620a6ab56fd",
+      "difference": "identical"
+    },
+    {
+      "path": "software/biomech/biomech/emg/pipeline.py",
+      "sha256_source": "88db36c626b98b2228bd2750e9c12372e9f14ce35529f3762a363d950c37fcbb",
+      "sha256_public": "88db36c626b98b2228bd2750e9c12372e9f14ce35529f3762a363d950c37fcbb",
+      "difference": "identical"
+    },
+    {
+      "path": "software/biomech/biomech/emg/prepare.py",
+      "sha256_source": "886f02f42922953605308730c0961cff0c30eeb22c8d295218fb0a24f0040d07",
+      "sha256_public": "886f02f42922953605308730c0961cff0c30eeb22c8d295218fb0a24f0040d07",
+      "difference": "identical"
+    },
+    {
+      "path": "software/biomech/biomech/emg/relevance.py",
+      "sha256_source": "33a20424a7ca4b1e3c8d2201d7b4d620c65b07ff7f8f63134eeaf23c4645d5dc",
+      "sha256_public": "33a20424a7ca4b1e3c8d2201d7b4d620c65b07ff7f8f63134eeaf23c4645d5dc",
+      "difference": "identical"
+    },
+    {
+      "path": "software/biomech/biomech/etc/biomech.yaml",
+      "sha256_source": "0eabf119104b51f806f80e09a619cbdc4bc689347d3a21c04252c82c8c0ee801",
+      "sha256_public": "0eabf119104b51f806f80e09a619cbdc4bc689347d3a21c04252c82c8c0ee801",
+      "difference": "identical"
+    },
+    {
+      "path": "software/biomech/biomech/frames/__init__.py",
+      "sha256_source": "54a3e55e8a76f121ab95bbd288ec6bc392666864977c819fa3f592e4cce33d81",
+      "sha256_public": "54a3e55e8a76f121ab95bbd288ec6bc392666864977c819fa3f592e4cce33d81",
+      "difference": "identical"
+    },
+    {
+      "path": "software/biomech/biomech/frames/landmarks.py",
+      "sha256_source": "5a9a9ecabb81a0048b9904890c986dd8cc84f178582d51f7a1b7e7f4e215db00",
+      "sha256_public": "5a9a9ecabb81a0048b9904890c986dd8cc84f178582d51f7a1b7e7f4e215db00",
+      "difference": "identical"
+    },
+    {
+      "path": "software/biomech/biomech/frames/maxillary.py",
+      "sha256_source": "8340762e39a7f0a3c9202850b900aa82b2c86b412a1a03f194b2614d39caf444",
+      "sha256_public": "8340762e39a7f0a3c9202850b900aa82b2c86b412a1a03f194b2614d39caf444",
+      "difference": "identical"
+    },
+    {
+      "path": "software/biomech/biomech/imu/__init__.py",
+      "sha256_source": "54a3e55e8a76f121ab95bbd288ec6bc392666864977c819fa3f592e4cce33d81",
+      "sha256_public": "54a3e55e8a76f121ab95bbd288ec6bc392666864977c819fa3f592e4cce33d81",
+      "difference": "identical"
+    },
+    {
+      "path": "software/biomech/biomech/imu/analysis.py",
+      "sha256_source": "cba10d7055fbfb1da932e81c3836ca86acd3ba780b31acc21fa9a1ca8a1d0de3",
+      "sha256_public": "cba10d7055fbfb1da932e81c3836ca86acd3ba780b31acc21fa9a1ca8a1d0de3",
+      "difference": "identical"
+    },
+    {
+      "path": "software/biomech/biomech/imu/calibration.py",
+      "sha256_source": "cdae14d470abfe4c29a9a700e33738a6bc564f088a401b9471cf9f50fa0e10be",
+      "sha256_public": "cdae14d470abfe4c29a9a700e33738a6bc564f088a401b9471cf9f50fa0e10be",
+      "difference": "identical"
+    },
+    {
+      "path": "software/biomech/biomech/imu/camerafree.py",
+      "sha256_source": "438b3e0f53530fa8fafa9923a5dae944b152e36dd873782d223a608d08607f75",
+      "sha256_public": "438b3e0f53530fa8fafa9923a5dae944b152e36dd873782d223a608d08607f75",
+      "difference": "identical"
+    },
+    {
+      "path": "software/biomech/biomech/imu/dyncal.py",
+      "sha256_source": "57ed624dcaec9623f798ef05c7b142c5480454cc4c33bb9ebb658dce18cbeca7",
+      "sha256_public": "57ed624dcaec9623f798ef05c7b142c5480454cc4c33bb9ebb658dce18cbeca7",
+      "difference": "identical"
+    },
+    {
+      "path": "software/biomech/biomech/imu/lever.py",
+      "sha256_source": "95c6d90dd0ead6f01f710d872a51ef83c97bcf982ef34c8fb4183ce4a8228004",
+      "sha256_public": "95c6d90dd0ead6f01f710d872a51ef83c97bcf982ef34c8fb4183ce4a8228004",
+      "difference": "identical"
+    },
+    {
+      "path": "software/biomech/biomech/imu/preprocess.py",
+      "sha256_source": "b7561edfb0449b7fb1470ced453fdea57b1e874ddc48f15b48bffcc8a62e14f8",
+      "sha256_public": "b7561edfb0449b7fb1470ced453fdea57b1e874ddc48f15b48bffcc8a62e14f8",
+      "difference": "identical"
+    },
+    {
+      "path": "software/biomech/biomech/imu/stage_camerafree.py",
+      "sha256_source": "b921fdbe4dcd61c997f10817d231cf6f9da83d06c1adb974d0aeaa483785284b",
+      "sha256_public": "b921fdbe4dcd61c997f10817d231cf6f9da83d06c1adb974d0aeaa483785284b",
+      "difference": "identical"
+    },
+    {
+      "path": "software/biomech/biomech/imu/stage_dyncal.py",
+      "sha256_source": "8ccad1b8bdb5f7f92d23c121402ad46d9740f98b8f89d2b06171bc69614bc852",
+      "sha256_public": "8ccad1b8bdb5f7f92d23c121402ad46d9740f98b8f89d2b06171bc69614bc852",
+      "difference": "identical"
+    },
+    {
+      "path": "software/biomech/biomech/io/__init__.py",
+      "sha256_source": "a2631060e96090c8f053944e393f77dd415313ba7813a51b303ff8b67fc59fd5",
+      "sha256_public": "a2631060e96090c8f053944e393f77dd415313ba7813a51b303ff8b67fc59fd5",
+      "difference": "identical"
+    },
+    {
+      "path": "software/biomech/biomech/io/inventory.py",
+      "sha256_source": "03d686798de1e2a46a20b657b2077e28dbbdaab344ada24320571629ec9b0fb9",
+      "sha256_public": "03d686798de1e2a46a20b657b2077e28dbbdaab344ada24320571629ec9b0fb9",
+      "difference": "identical"
+    },
+    {
+      "path": "software/biomech/biomech/io/reference.py",
+      "sha256_source": "133772f94e60e6ed35ffbf087a7ff3e95439964dc004da3169a31d63c2af4a92",
+      "sha256_public": "133772f94e60e6ed35ffbf087a7ff3e95439964dc004da3169a31d63c2af4a92",
+      "difference": "identical"
+    },
+    {
+      "path": "software/biomech/biomech/io/session.py",
+      "sha256_source": "dc27ddc057fa38a28b5c403ba01e2d4dc937af8bd50d52d530cf54ee435e59c4",
+      "sha256_public": "dc27ddc057fa38a28b5c403ba01e2d4dc937af8bd50d52d530cf54ee435e59c4",
+      "difference": "identical"
+    },
+    {
+      "path": "software/biomech/biomech/kinematics/__init__.py",
+      "sha256_source": "54a3e55e8a76f121ab95bbd288ec6bc392666864977c819fa3f592e4cce33d81",
+      "sha256_public": "54a3e55e8a76f121ab95bbd288ec6bc392666864977c819fa3f592e4cce33d81",
+      "difference": "identical"
+    },
+    {
+      "path": "software/biomech/biomech/kinematics/analysis.py",
+      "sha256_source": "58c877059bea09ff6a6ccad5b026b231abba5cc873cc0649c72cb570707a1cf8",
+      "sha256_public": "58c877059bea09ff6a6ccad5b026b231abba5cc873cc0649c72cb570707a1cf8",
+      "difference": "identical"
+    },
+    {
+      "path": "software/biomech/biomech/kinematics/clinical.py",
+      "sha256_source": "fa2da95443af33a903a8c19688321e3b6434915f21db4241efd6e6c877df434d",
+      "sha256_public": "fa2da95443af33a903a8c19688321e3b6434915f21db4241efd6e6c877df434d",
+      "difference": "identical"
+    },
+    {
+      "path": "software/biomech/biomech/kinematics/coupling.py",
+      "sha256_source": "236d41ba735d4e4cbf633c3c80132d9cfe44d01c0c08349c0846a5f881b5bf35",
+      "sha256_public": "236d41ba735d4e4cbf633c3c80132d9cfe44d01c0c08349c0846a5f881b5bf35",
+      "difference": "identical"
+    },
+    {
+      "path": "software/biomech/biomech/kinematics/cycles.py",
+      "sha256_source": "fe9ed13c97abe1760453f0a0010848e40440358da1b6dd210d371438bf6d892e",
+      "sha256_public": "fe9ed13c97abe1760453f0a0010848e40440358da1b6dd210d371438bf6d892e",
+      "difference": "identical"
+    },
+    {
+      "path": "software/biomech/biomech/kinematics/derivatives.py",
+      "sha256_source": "3093600d96404e7b20738590f6a86f01b77f4cf1c84793d36015934d80375b0d",
+      "sha256_public": "3093600d96404e7b20738590f6a86f01b77f4cf1c84793d36015934d80375b0d",
+      "difference": "identical"
+    },
+    {
+      "path": "software/biomech/biomech/kinematics/geometry.py",
+      "sha256_source": "7bc030afccf57358aafdb4406f53afec2283f93bd57741a1ab2e51b083fda9c7",
+      "sha256_public": "7bc030afccf57358aafdb4406f53afec2283f93bd57741a1ab2e51b083fda9c7",
+      "difference": "identical"
+    },
+    {
+      "path": "software/biomech/biomech/kinematics/helical.py",
+      "sha256_source": "c318acc0b1d1b054f480844d6b9735c5e1cf3e104ed9a356ce5b860ba047d84a",
+      "sha256_public": "c318acc0b1d1b054f480844d6b9735c5e1cf3e104ed9a356ce5b860ba047d84a",
+      "difference": "identical"
+    },
+    {
+      "path": "software/biomech/biomech/kinematics/hinge_fit.py",
+      "sha256_source": "0baf891569213858114a5195f30f6c13b5886187349175afa19054f1c79d42f3",
+      "sha256_public": "0baf891569213858114a5195f30f6c13b5886187349175afa19054f1c79d42f3",
+      "difference": "identical"
+    },
+    {
+      "path": "software/biomech/biomech/kinematics/peak_cycles.py",
+      "sha256_source": "ff93991642dbd8f265fc977b78f8443e939a0df21f80be226517062048c06101",
+      "sha256_public": "ff93991642dbd8f265fc977b78f8443e939a0df21f80be226517062048c06101",
+      "difference": "identical"
+    },
+    {
+      "path": "software/biomech/biomech/kinematics/pose_chain.py",
+      "sha256_source": "7f03b8b205683783bb5e3f4f7a3c19d3fcb9f1dec7f74a7aa98daa463ffa0641",
+      "sha256_public": "7f03b8b205683783bb5e3f4f7a3c19d3fcb9f1dec7f74a7aa98daa463ffa0641",
+      "difference": "identical"
+    },
+    {
+      "path": "software/biomech/biomech/kinematics/se3.py",
+      "sha256_source": "44c6768784551d0d3b8983a1866728d2eee6336aff2c3637955c7b1db5639ff5",
+      "sha256_public": "44c6768784551d0d3b8983a1866728d2eee6336aff2c3637955c7b1db5639ff5",
+      "difference": "identical"
+    },
+    {
+      "path": "software/biomech/biomech/kinematics/traces.py",
+      "sha256_source": "fe64d1a419fd016e41efbd95e2cfc356d8cffe4f464e4c71572ed514e1f71571",
+      "sha256_public": "fe64d1a419fd016e41efbd95e2cfc356d8cffe4f464e4c71572ed514e1f71571",
+      "difference": "identical"
+    },
+    {
+      "path": "software/biomech/biomech/labels/__init__.py",
+      "sha256_source": "54a3e55e8a76f121ab95bbd288ec6bc392666864977c819fa3f592e4cce33d81",
+      "sha256_public": "54a3e55e8a76f121ab95bbd288ec6bc392666864977c819fa3f592e4cce33d81",
+      "difference": "identical"
+    },
+    {
+      "path": "software/biomech/biomech/labels/auto_labels.py",
+      "sha256_source": "e4d279e5ac59beb0bcaca6d576f214a7b35fb812b04a815f404c371922fb22ed",
+      "sha256_public": "e4d279e5ac59beb0bcaca6d576f214a7b35fb812b04a815f404c371922fb22ed",
+      "difference": "identical"
+    },
+    {
+      "path": "software/biomech/biomech/labels/kappa.py",
+      "sha256_source": "07f964864336319bf04d56bd3e42c8eb9f0cb47e296d534d95e55bde19910a28",
+      "sha256_public": "07f964864336319bf04d56bd3e42c8eb9f0cb47e296d534d95e55bde19910a28",
+      "difference": "identical"
+    },
+    {
+      "path": "software/biomech/biomech/norms/__init__.py",
+      "sha256_source": "54a3e55e8a76f121ab95bbd288ec6bc392666864977c819fa3f592e4cce33d81",
+      "sha256_public": "54a3e55e8a76f121ab95bbd288ec6bc392666864977c819fa3f592e4cce33d81",
+      "difference": "identical"
+    },
+    {
+      "path": "software/biomech/biomech/norms/literature.py",
+      "sha256_source": "0d7fd3ec43387fb71f18a941c979fb5dcf00c797317493480099139df1df4ae5",
+      "sha256_public": "0d7fd3ec43387fb71f18a941c979fb5dcf00c797317493480099139df1df4ae5",
+      "difference": "identical"
+    },
+    {
+      "path": "software/biomech/biomech/norms/norms.yaml",
+      "sha256_source": "7cfd6a3edb0cff6c9902a7fea1c66f1d75f303d8995f9095656e6aa9ce176ed3",
+      "sha256_public": "7cfd6a3edb0cff6c9902a7fea1c66f1d75f303d8995f9095656e6aa9ce176ed3",
+      "difference": "identical"
+    },
+    {
+      "path": "software/biomech/biomech/paths.py",
+      "sha256_source": "34cfe57a0fcc3d90733342cd18ac03eec4f5e09469eb48fe32b6547c84896040",
+      "sha256_public": "34cfe57a0fcc3d90733342cd18ac03eec4f5e09469eb48fe32b6547c84896040",
+      "difference": "identical"
+    },
+    {
+      "path": "software/biomech/biomech/qc/__init__.py",
+      "sha256_source": "54a3e55e8a76f121ab95bbd288ec6bc392666864977c819fa3f592e4cce33d81",
+      "sha256_public": "54a3e55e8a76f121ab95bbd288ec6bc392666864977c819fa3f592e4cce33d81",
+      "difference": "identical"
+    },
+    {
+      "path": "software/biomech/biomech/qc/acquisition.py",
+      "sha256_source": "dbe7218eb6ef451d4a473077847362604c12a29943b00338bbcff63dba51ba16",
+      "sha256_public": "dbe7218eb6ef451d4a473077847362604c12a29943b00338bbcff63dba51ba16",
+      "difference": "identical"
+    },
+    {
+      "path": "software/biomech/biomech/qc/acquisition_cohort.py",
+      "sha256_source": "0c0856ac686d1dc1f7a6adf8feaf99ea99920c69f483aeae4ccc729bbecbe89e",
+      "sha256_public": "0c0856ac686d1dc1f7a6adf8feaf99ea99920c69f483aeae4ccc729bbecbe89e",
+      "difference": "identical"
+    },
+    {
+      "path": "software/biomech/biomech/qc/impedance.py",
+      "sha256_source": "ce676bd8de5ba2574d20e5bcb7a83580aef553c37d9029925d4458e2e81b404f",
+      "sha256_public": "ce676bd8de5ba2574d20e5bcb7a83580aef553c37d9029925d4458e2e81b404f",
+      "difference": "identical"
+    },
+    {
+      "path": "software/biomech/biomech/qc/metrics.py",
+      "sha256_source": "6158b9baf3cc09a4386686acea5233c093e43a5b46562a164c210de71ac51c00",
+      "sha256_public": "6158b9baf3cc09a4386686acea5233c093e43a5b46562a164c210de71ac51c00",
+      "difference": "identical"
+    },
+    {
+      "path": "software/biomech/biomech/qc/report.py",
+      "sha256_source": "e1120f82a0477c00d128b602be26b2877db6eddd449eed388db59559c71a3036",
+      "sha256_public": "e1120f82a0477c00d128b602be26b2877db6eddd449eed388db59559c71a3036",
+      "difference": "identical"
+    },
+    {
+      "path": "software/biomech/biomech/qc/stereo_cal.py",
+      "sha256_source": "d56676e646127f8afd87225d5e718a70e7ad5a5c6ce2aa863334c6d5695c1c96",
+      "sha256_public": "d56676e646127f8afd87225d5e718a70e7ad5a5c6ce2aa863334c6d5695c1c96",
+      "difference": "identical"
+    },
+    {
+      "path": "software/biomech/biomech/qc/streams.py",
+      "sha256_source": "274801127217bed0f0276fe109aa812c4d3d9d5a8dd38cd8201a0487f379bb0d",
+      "sha256_public": "274801127217bed0f0276fe109aa812c4d3d9d5a8dd38cd8201a0487f379bb0d",
+      "difference": "identical"
+    },
+    {
+      "path": "software/biomech/biomech/spectral.py",
+      "sha256_source": "adfc5b2c9153677eb7dd5d54eff2be4620fe72f731a8800221a3e531c8b6fb04",
+      "sha256_public": "adfc5b2c9153677eb7dd5d54eff2be4620fe72f731a8800221a3e531c8b6fb04",
+      "difference": "identical"
+    },
+    {
+      "path": "software/biomech/biomech/stages.py",
+      "sha256_source": "e40370ef1c1f682e28bd6444aa6f9d1013426db2f2908df20e6a157efa1f1d5f",
+      "sha256_public": "e40370ef1c1f682e28bd6444aa6f9d1013426db2f2908df20e6a157efa1f1d5f",
+      "difference": "identical"
+    },
+    {
+      "path": "software/biomech/biomech/stats/__init__.py",
+      "sha256_source": "54a3e55e8a76f121ab95bbd288ec6bc392666864977c819fa3f592e4cce33d81",
+      "sha256_public": "54a3e55e8a76f121ab95bbd288ec6bc392666864977c819fa3f592e4cce33d81",
+      "difference": "identical"
+    },
+    {
+      "path": "software/biomech/biomech/stats/cohort_c2e.py",
+      "sha256_source": "574e2dc53c00f773e67064162866b822e0703634efeab3ff78a23c099915f505",
+      "sha256_public": "574e2dc53c00f773e67064162866b822e0703634efeab3ff78a23c099915f505",
+      "difference": "identical"
+    },
+    {
+      "path": "software/biomech/biomech/stats/cohort_camerafree.py",
+      "sha256_source": "f6a22448eba031a5907f63e46b343ed3ea77aa121c6948659977a8603ccbe373",
+      "sha256_public": "f6a22448eba031a5907f63e46b343ed3ea77aa121c6948659977a8603ccbe373",
+      "difference": "identical"
+    },
+    {
+      "path": "software/biomech/biomech/stats/cohort_emg.py",
+      "sha256_source": "31fd71c2297e82e3a1746860f817cbab891f5d84b04d09885469739a7a2e0863",
+      "sha256_public": "31fd71c2297e82e3a1746860f817cbab891f5d84b04d09885469739a7a2e0863",
+      "difference": "identical"
+    },
+    {
+      "path": "software/biomech/biomech/stats/cohort_kinematics.py",
+      "sha256_source": "4b19cc2b69f036c7266db26cba1ffb75568f696246035b894ec4fa735eab852a",
+      "sha256_public": "4b19cc2b69f036c7266db26cba1ffb75568f696246035b894ec4fa735eab852a",
+      "difference": "identical"
+    },
+    {
+      "path": "software/biomech/biomech/stats/cohort_misc.py",
+      "sha256_source": "db34dd919af7287a22d6b09d4a78680f45eb89413791b3a24ed09f3c50383e15",
+      "sha256_public": "db34dd919af7287a22d6b09d4a78680f45eb89413791b3a24ed09f3c50383e15",
+      "difference": "identical"
+    },
+    {
+      "path": "software/biomech/biomech/stats/core.py",
+      "sha256_source": "b4dc3e85d8cb4b2e15d854018a4a24752bfa1645569fe8375f8e3084ef9d6187",
+      "sha256_public": "b4dc3e85d8cb4b2e15d854018a4a24752bfa1645569fe8375f8e3084ef9d6187",
+      "difference": "identical"
+    },
+    {
+      "path": "software/biomech/biomech/stats/evidence.py",
+      "sha256_source": "23466b1f5b873d8011a31dcca0bcec6adbc996d903c1ec563e7cf2d8341bf2f2",
+      "sha256_public": "23466b1f5b873d8011a31dcca0bcec6adbc996d903c1ec563e7cf2d8341bf2f2",
+      "difference": "identical"
+    },
+    {
+      "path": "software/biomech/biomech/stats/families.py",
+      "sha256_source": "ca13aae2a124e2973cf06f2ea9133dcaf88b6890e9606bc3ae8f40b9b8698622",
+      "sha256_public": "ca13aae2a124e2973cf06f2ea9133dcaf88b6890e9606bc3ae8f40b9b8698622",
+      "difference": "identical"
+    },
+    {
+      "path": "software/biomech/biomech/stats/requirements.py",
+      "sha256_source": "5006f8ae4b84e9edc90b9d24638b1eacea7c622dfac69c5fe678f0952a929d99",
+      "sha256_public": "5006f8ae4b84e9edc90b9d24638b1eacea7c622dfac69c5fe678f0952a929d99",
+      "difference": "identical"
+    },
+    {
+      "path": "software/biomech/biomech/stats/waveforms.py",
+      "sha256_source": "188f1731f9d95d923349c58c9b0ca65ba11475a2869d583de50e93c93475fef7",
+      "sha256_public": "188f1731f9d95d923349c58c9b0ca65ba11475a2869d583de50e93c93475fef7",
+      "difference": "identical"
+    },
+    {
+      "path": "software/biomech/biomech/testing/__init__.py",
+      "sha256_source": "54a3e55e8a76f121ab95bbd288ec6bc392666864977c819fa3f592e4cce33d81",
+      "sha256_public": "54a3e55e8a76f121ab95bbd288ec6bc392666864977c819fa3f592e4cce33d81",
+      "difference": "identical"
+    },
+    {
+      "path": "software/biomech/biomech/testing/synth.py",
+      "sha256_source": "d08f6f95f481f24927b02c7261186b03e1ccbecc27b7979383c1179c991721fb",
+      "sha256_public": "d08f6f95f481f24927b02c7261186b03e1ccbecc27b7979383c1179c991721fb",
+      "difference": "identical"
+    },
+    {
+      "path": "software/biomech/biomech/testing/synth_camerafree.py",
+      "sha256_source": "5721877d3eb3a523eca9242513199a707ec432c7cf52cb9aa205833324da2a55",
+      "sha256_public": "5721877d3eb3a523eca9242513199a707ec432c7cf52cb9aa205833324da2a55",
+      "difference": "identical"
+    },
+    {
+      "path": "software/biomech/biomech/timebase.py",
+      "sha256_source": "2e791502ec4eb30dc4e32ac0397dbba350e7bed66b602a059e4eff57eb08146c",
+      "sha256_public": "2e791502ec4eb30dc4e32ac0397dbba350e7bed66b602a059e4eff57eb08146c",
+      "difference": "identical"
+    },
+    {
+      "path": "software/biomech/biomech/timing/__init__.py",
+      "sha256_source": "54a3e55e8a76f121ab95bbd288ec6bc392666864977c819fa3f592e4cce33d81",
+      "sha256_public": "54a3e55e8a76f121ab95bbd288ec6bc392666864977c819fa3f592e4cce33d81",
+      "difference": "identical"
+    },
+    {
+      "path": "software/biomech/biomech/timing/c2e.py",
+      "sha256_source": "336ad1393cf045fcaa4b7928cb651533927a0d3357d0e328b76da8f51b2486eb",
+      "sha256_public": "336ad1393cf045fcaa4b7928cb651533927a0d3357d0e328b76da8f51b2486eb",
+      "difference": "identical"
+    },
+    {
+      "path": "software/biomech/biomech/timing/changepoint.py",
+      "sha256_source": "a718de9528c3ee270f507219da47c94396e6ea82e98b13ba8a60c5f09d287ced",
+      "sha256_public": "a718de9528c3ee270f507219da47c94396e6ea82e98b13ba8a60c5f09d287ced",
+      "difference": "identical"
+    },
+    {
+      "path": "software/biomech/biomech/timing/coupling.py",
+      "sha256_source": "71dd2d9f59e5d404af04f8c8af4d3d681a5e234b0d5392074f73183827a85493",
+      "sha256_public": "71dd2d9f59e5d404af04f8c8af4d3d681a5e234b0d5392074f73183827a85493",
+      "difference": "identical"
+    },
+    {
+      "path": "software/biomech/biomech/timing/ensemble.py",
+      "sha256_source": "94fcccb671168537e9bfcaa6698fe3294bca03533a3c5ff7def92a70537b1ea4",
+      "sha256_public": "94fcccb671168537e9bfcaa6698fe3294bca03533a3c5ff7def92a70537b1ea4",
+      "difference": "identical"
+    },
+    {
+      "path": "software/biomech/biomech/timing/lead.py",
+      "sha256_source": "66f296d8ae60326d125de88c1924d49d906fe866d0d71980d8a0f76b9d3b54a6",
+      "sha256_public": "66f296d8ae60326d125de88c1924d49d906fe866d0d71980d8a0f76b9d3b54a6",
+      "difference": "identical"
+    },
+    {
+      "path": "software/biomech/biomech/timing/locking.py",
+      "sha256_source": "d332aa6da0cb1b2ba63669ee3986a5cdb20ed27df7d6153c49486a655942fdb2",
+      "sha256_public": "d332aa6da0cb1b2ba63669ee3986a5cdb20ed27df7d6153c49486a655942fdb2",
+      "difference": "identical"
+    },
+    {
+      "path": "software/biomech/biomech/timing/release.py",
+      "sha256_source": "6219dbd7f030b46bc3b71e64ea6a0ab4b69397ccbcf17454098fdaa5faa44ff0",
+      "sha256_public": "6219dbd7f030b46bc3b71e64ea6a0ab4b69397ccbcf17454098fdaa5faa44ff0",
+      "difference": "identical"
+    },
+    {
+      "path": "software/biomech/biomech/timing/surrogates.py",
+      "sha256_source": "693df5080e2a25d67bb2b3380f492328d0caa162078dec6001ac98700d63640c",
+      "sha256_public": "693df5080e2a25d67bb2b3380f492328d0caa162078dec6001ac98700d63640c",
+      "difference": "identical"
+    },
+    {
+      "path": "software/biomech/biomech/uncertainty/__init__.py",
+      "sha256_source": "54a3e55e8a76f121ab95bbd288ec6bc392666864977c819fa3f592e4cce33d81",
+      "sha256_public": "54a3e55e8a76f121ab95bbd288ec6bc392666864977c819fa3f592e4cce33d81",
+      "difference": "identical"
+    },
+    {
+      "path": "software/biomech/biomech/uncertainty/montecarlo.py",
+      "sha256_source": "3ced0bbaf465b1345492290dcb322bba72780358a9e381f2eed89151261a9033",
+      "sha256_public": "3ced0bbaf465b1345492290dcb322bba72780358a9e381f2eed89151261a9033",
+      "difference": "identical"
+    },
+    {
+      "path": "software/biomech/biomech/validation/__init__.py",
+      "sha256_source": "1803a3291c999dc463c59956d346447fbfa29ad1bce1396ec47b9d2267ba81d9",
+      "sha256_public": "1803a3291c999dc463c59956d346447fbfa29ad1bce1396ec47b9d2267ba81d9",
+      "difference": "identical"
+    },
+    {
+      "path": "software/biomech/biomech/validation/accel.py",
+      "sha256_source": "2761d5b51f235866d2a024039c72123bf2c3808f6f648d9d550f3f442e6e21b6",
+      "sha256_public": "2761d5b51f235866d2a024039c72123bf2c3808f6f648d9d550f3f442e6e21b6",
+      "difference": "identical"
+    },
+    {
+      "path": "software/biomech/biomech/validation/agreement.py",
+      "sha256_source": "4383aff5d04da75b8b5c67b43bf6905e2b7326e32b52f990f480184ef510f4d0",
+      "sha256_public": "4383aff5d04da75b8b5c67b43bf6905e2b7326e32b52f990f480184ef510f4d0",
+      "difference": "identical"
+    },
+    {
+      "path": "software/biomech/biomech/validation/anatomy.py",
+      "sha256_source": "da83d088f8e0c187d8fb7d165705c4c48c3a1677ec76dcc56e13d495b764ae23",
+      "sha256_public": "da83d088f8e0c187d8fb7d165705c4c48c3a1677ec76dcc56e13d495b764ae23",
+      "difference": "identical"
+    },
+    {
+      "path": "software/biomech/biomech/validation/assoc_faults.py",
+      "sha256_source": "be8393adb08b92c0beff856b1030354684e9a0091686e89aec03779ef056449d",
+      "sha256_public": "be8393adb08b92c0beff856b1030354684e9a0091686e89aec03779ef056449d",
+      "difference": "identical"
+    },
+    {
+      "path": "software/biomech/biomech/validation/budget.py",
+      "sha256_source": "b6bd78e1ebf77b8670124f4cf4fd672c6143d8ecbae403060d9947ea00a45268",
+      "sha256_public": "b6bd78e1ebf77b8670124f4cf4fd672c6143d8ecbae403060d9947ea00a45268",
+      "difference": "identical"
+    },
+    {
+      "path": "software/biomech/biomech/validation/calrepeat.py",
+      "sha256_source": "1a61bad85b105907f11f57840acc810c9ade59984513fcbe28f2feae11622d98",
+      "sha256_public": "1a61bad85b105907f11f57840acc810c9ade59984513fcbe28f2feae11622d98",
+      "difference": "identical"
+    },
+    {
+      "path": "software/biomech/biomech/validation/diagnostics.py",
+      "sha256_source": "ab7e3d6f9c14e09027eb051d839f4f4fb5fd6644d1c8023845dd763ad7f00a71",
+      "sha256_public": "ab7e3d6f9c14e09027eb051d839f4f4fb5fd6644d1c8023845dd763ad7f00a71",
+      "difference": "identical"
+    },
+    {
+      "path": "software/biomech/biomech/validation/emg.py",
+      "sha256_source": "1fbadd1eac8fb6eff4ef1dd21868a2e25d94cb8e19d99a3f079c7eaf6e8c3643",
+      "sha256_public": "1fbadd1eac8fb6eff4ef1dd21868a2e25d94cb8e19d99a3f079c7eaf6e8c3643",
+      "difference": "identical"
+    },
+    {
+      "path": "software/biomech/biomech/validation/emg_side.py",
+      "sha256_source": "ef962c33ebba832592494b0a98a6a41f007aabb3c4d765fe82da6790a22f6948",
+      "sha256_public": "ef962c33ebba832592494b0a98a6a41f007aabb3c4d765fe82da6790a22f6948",
+      "difference": "identical"
+    },
+    {
+      "path": "software/biomech/biomech/validation/evaluate.py",
+      "sha256_source": "a41888ec7aefbefc3f0dd3fc11b463b6ba4767fdd1c68608ea43a33faee72b05",
+      "sha256_public": "a41888ec7aefbefc3f0dd3fc11b463b6ba4767fdd1c68608ea43a33faee72b05",
+      "difference": "identical"
+    },
+    {
+      "path": "software/biomech/biomech/validation/fusion.py",
+      "sha256_source": "485420ea03b67c94616b285ed67d8a0bec98a0232740e0fe35af63a4321132d9",
+      "sha256_public": "485420ea03b67c94616b285ed67d8a0bec98a0232740e0fe35af63a4321132d9",
+      "difference": "identical"
+    },
+    {
+      "path": "software/biomech/biomech/validation/hinge.py",
+      "sha256_source": "b24f7560b23f2c56af0eb368c5fabaf5f40333df06bed61aea1e68023eb4e26a",
+      "sha256_public": "b24f7560b23f2c56af0eb368c5fabaf5f40333df06bed61aea1e68023eb4e26a",
+      "difference": "identical"
+    },
+    {
+      "path": "software/biomech/biomech/validation/kinematics.py",
+      "sha256_source": "03afb64d08ec68bc42f63cb14800271c88be2b275dcb8472d3e246ef260f1f87",
+      "sha256_public": "03afb64d08ec68bc42f63cb14800271c88be2b275dcb8472d3e246ef260f1f87",
+      "difference": "identical"
+    },
+    {
+      "path": "software/biomech/biomech/validation/landmarks.py",
+      "sha256_source": "2fdc7c6c8ab62de2d06b6b20e92a497a4890bb08966e7edf609753b3ddc3fb6c",
+      "sha256_public": "2fdc7c6c8ab62de2d06b6b20e92a497a4890bb08966e7edf609753b3ddc3fb6c",
+      "difference": "identical"
+    },
+    {
+      "path": "software/biomech/biomech/validation/lever.py",
+      "sha256_source": "fe4e4e3fbd536a86f021391972713b513e45970dee0d409d6873a9aa8b59f7d8",
+      "sha256_public": "fe4e4e3fbd536a86f021391972713b513e45970dee0d409d6873a9aa8b59f7d8",
+      "difference": "identical"
+    },
+    {
+      "path": "software/biomech/biomech/validation/quality.py",
+      "sha256_source": "11743b754c82d38d6351586677ea8e3185a053c10c83855a3aa20d93184f9c41",
+      "sha256_public": "11743b754c82d38d6351586677ea8e3185a053c10c83855a3aa20d93184f9c41",
+      "difference": "identical"
+    },
+    {
+      "path": "software/biomech/biomech/validation/registration.py",
+      "sha256_source": "c73cdc90434fc858a7f8a1af69907e65cc1b624dc8bebd94e86af2fffb52b060",
+      "sha256_public": "c73cdc90434fc858a7f8a1af69907e65cc1b624dc8bebd94e86af2fffb52b060",
+      "difference": "identical"
+    },
+    {
+      "path": "software/biomech/biomech/validation/sampling.py",
+      "sha256_source": "5b9659d801837332ee1c9f98fe45d239f9de7d48afb2143b7b3e396c3b2ad865",
+      "sha256_public": "5b9659d801837332ee1c9f98fe45d239f9de7d48afb2143b7b3e396c3b2ad865",
+      "difference": "identical"
+    },
+    {
+      "path": "software/biomech/biomech/validation/selection.py",
+      "sha256_source": "4c0a332f6109ca418a7819a7cc8ebb15f9980924757f47b94cc560fd3e160e59",
+      "sha256_public": "4c0a332f6109ca418a7819a7cc8ebb15f9980924757f47b94cc560fd3e160e59",
+      "difference": "identical"
+    },
+    {
+      "path": "software/biomech/biomech/validation/stages.py",
+      "sha256_source": "3fff80cacc61b23bae41d05f700f9e92b43a531041028c8dda9768293816754b",
+      "sha256_public": "3fff80cacc61b23bae41d05f700f9e92b43a531041028c8dda9768293816754b",
+      "difference": "identical"
+    },
+    {
+      "path": "software/biomech/biomech/validation/stages_camerafree.py",
+      "sha256_source": "634160baa721d3f1f00080b53878ed5c8917afb17ffd9948633d093dee73466b",
+      "sha256_public": "634160baa721d3f1f00080b53878ed5c8917afb17ffd9948633d093dee73466b",
+      "difference": "identical"
+    },
+    {
+      "path": "software/biomech/biomech/validation/stages_ref.py",
+      "sha256_source": "2175c5119a021415972ab5527dd3ae27b076a2c184e10a79796cf640c6bdb1bb",
+      "sha256_public": "2175c5119a021415972ab5527dd3ae27b076a2c184e10a79796cf640c6bdb1bb",
+      "difference": "identical"
+    },
+    {
+      "path": "software/biomech/biomech/validation/sync.py",
+      "sha256_source": "b9ff3c9e6d6ad769c21ca379b1c90534ebfc761e92e7c3ca230e14d36c0b44c5",
+      "sha256_public": "b9ff3c9e6d6ad769c21ca379b1c90534ebfc761e92e7c3ca230e14d36c0b44c5",
+      "difference": "identical"
+    },
+    {
+      "path": "software/biomech/biomech/validation/synthetic.py",
+      "sha256_source": "e6247c4d5c4f6765d646d1d85556a7ffa6e7b7eda4be499bbed59adec0d17b93",
+      "sha256_public": "e6247c4d5c4f6765d646d1d85556a7ffa6e7b7eda4be499bbed59adec0d17b93",
+      "difference": "identical"
+    },
+    {
+      "path": "software/biomech/biomech/validation/tip.py",
+      "sha256_source": "176c85d55f6a0d3818012f976c7fd325d42ee8374d7fbf6f7682e9efbb7defec",
+      "sha256_public": "176c85d55f6a0d3818012f976c7fd325d42ee8374d7fbf6f7682e9efbb7defec",
+      "difference": "identical"
+    },
+    {
+      "path": "software/biomech/biomech/validation/trueness.py",
+      "sha256_source": "181864d1a124274cb9563c7f81a960d8c696ff9fab07f58f4d76a1c7dc155499",
+      "sha256_public": "181864d1a124274cb9563c7f81a960d8c696ff9fab07f58f4d76a1c7dc155499",
+      "difference": "identical"
+    },
+    {
+      "path": "software/biomech/biomech/validation/video.py",
+      "sha256_source": "b696f83c3b421f04777d2c42eca0705452dc956d827cd6b98555fdf7e0de974b",
+      "sha256_public": "b696f83c3b421f04777d2c42eca0705452dc956d827cd6b98555fdf7e0de974b",
+      "difference": "identical"
+    },
+    {
+      "path": "software/jtsmm/jtsmm/config/__init__.py",
+      "sha256_source": "48981a4b10339bba8cc97d4460ee37f5995c812c95b81dc9359e540138edfca1",
+      "sha256_public": "48981a4b10339bba8cc97d4460ee37f5995c812c95b81dc9359e540138edfca1",
+      "difference": "identical"
+    },
+    {
+      "path": "software/jtsmm/jtsmm/config/catalog.py",
+      "sha256_source": "f5661917dafbee68f3c17ba3d5688022d10b0597e08ffb5fa99540c14bad1941",
+      "sha256_public": "f5661917dafbee68f3c17ba3d5688022d10b0597e08ffb5fa99540c14bad1941",
+      "difference": "identical"
+    },
+    {
+      "path": "software/jtsmm/jtsmm/config/coverage.py",
+      "sha256_source": "194ed0e9390b3fc927f742ac0788469d9dc5b774de10903179e8a43196537064",
+      "sha256_public": "194ed0e9390b3fc927f742ac0788469d9dc5b774de10903179e8a43196537064",
+      "difference": "identical"
+    },
+    {
+      "path": "software/jtsmm/jtsmm/config/hash.py",
+      "sha256_source": "6395ac4c9e46936db15cd0366deefe1b2ebf2a8d914288cb8e116bb6e25b4eb1",
+      "sha256_public": "6395ac4c9e46936db15cd0366deefe1b2ebf2a8d914288cb8e116bb6e25b4eb1",
+      "difference": "identical"
+    },
+    {
+      "path": "software/jtsmm/jtsmm/config/loader.py",
+      "sha256_source": "07c4d8992752474dc9ca834971eccc8babacd1c2a90f1347ea5b1017ac18b5bf",
+      "sha256_public": "07c4d8992752474dc9ca834971eccc8babacd1c2a90f1347ea5b1017ac18b5bf",
+      "difference": "identical"
+    },
+    {
+      "path": "software/jtsmm/jtsmm/config/mcu_apply.py",
+      "sha256_source": "c886a371d4f747f8cee2405e7988d4a81106f017085afceb4ba2a6ce0ba4beb4",
+      "sha256_public": "c886a371d4f747f8cee2405e7988d4a81106f017085afceb4ba2a6ce0ba4beb4",
+      "difference": "identical"
+    },
+    {
+      "path": "software/jtsmm/jtsmm/config/overrides.py",
+      "sha256_source": "f2b837a26d96444b3671916a15e942bdc5cbcef8e41384fc31077efc6db45ab7",
+      "sha256_public": "f2b837a26d96444b3671916a15e942bdc5cbcef8e41384fc31077efc6db45ab7",
+      "difference": "identical"
+    },
+    {
+      "path": "software/jtsmm/jtsmm/config/profiles.py",
+      "sha256_source": "91bde5f3ede8ff80f4cc327d40e9cda7c40ba12807c33e65677a205da901bab0",
+      "sha256_public": "91bde5f3ede8ff80f4cc327d40e9cda7c40ba12807c33e65677a205da901bab0",
+      "difference": "identical"
+    },
+    {
+      "path": "software/jtsmm/jtsmm/config/registry.py",
+      "sha256_source": "2bd8a2762fa0e72c11f509a35bf5fd1a55863d9bd922473bb091e1a93b299aed",
+      "sha256_public": "2bd8a2762fa0e72c11f509a35bf5fd1a55863d9bd922473bb091e1a93b299aed",
+      "difference": "identical"
+    },
+    {
+      "path": "software/jtsmm/jtsmm/config/strict.py",
+      "sha256_source": "2f1003ec37f52fa02dc8d3feb304242a179059819d899af3ebf8ec48599cb59a",
+      "sha256_public": "2f1003ec37f52fa02dc8d3feb304242a179059819d899af3ebf8ec48599cb59a",
+      "difference": "identical"
+    },
+    {
+      "path": "software/jtsmm/jtsmm/config/validate.py",
+      "sha256_source": "766557ca0023c664a3d3fad42a8094a872c3446509234ad672bcc1e6d8f43a1b",
+      "sha256_public": "766557ca0023c664a3d3fad42a8094a872c3446509234ad672bcc1e6d8f43a1b",
+      "difference": "identical"
+    },
+    {
+      "path": "software/jtsmm/jtsmm/config/viewer.py",
+      "sha256_source": "edbed076e2010813205b1ba8ae754420f5e0b8c4935f8b3db39a4630d4847517",
+      "sha256_public": "edbed076e2010813205b1ba8ae754420f5e0b8c4935f8b3db39a4630d4847517",
+      "difference": "identical"
+    },
+    {
+      "path": "software/jtsmm/jtsmm/emg/__init__.py",
+      "sha256_source": "f76c87e3bc70e074202392a8652b7b19f5b83b60e5a5ae3929c74cc3a342dcac",
+      "sha256_public": "f76c87e3bc70e074202392a8652b7b19f5b83b60e5a5ae3929c74cc3a342dcac",
+      "difference": "identical"
+    },
+    {
+      "path": "software/jtsmm/jtsmm/emg/capture.py",
+      "sha256_source": "3ea0cf3bf4d7c13bc3549dd0c05de99a653ae853a23fbcb1d49bf0f5cb8e93cf",
+      "sha256_public": "3ea0cf3bf4d7c13bc3549dd0c05de99a653ae853a23fbcb1d49bf0f5cb8e93cf",
+      "difference": "identical"
+    },
+    {
+      "path": "software/jtsmm/jtsmm/emg/check.py",
+      "sha256_source": "cfb3bd9cc9e7202e36d2c8517c64233624c99a3adbacaa1a544a04b00d4d2c60",
+      "sha256_public": "cfb3bd9cc9e7202e36d2c8517c64233624c99a3adbacaa1a544a04b00d4d2c60",
+      "difference": "identical"
+    },
+    {
+      "path": "software/jtsmm/jtsmm/emg/impedance.py",
+      "sha256_source": "b0df2797ea6578c95a0bce44a54eb44c2cebc813846868009a5d27a7940c894e",
+      "sha256_public": "b0df2797ea6578c95a0bce44a54eb44c2cebc813846868009a5d27a7940c894e",
+      "difference": "identical"
+    },
+    {
+      "path": "software/jtsmm/jtsmm/emg/mains.py",
+      "sha256_source": "9891f2c899afb09279f289d50dba350171492b88bae198294ca65c5e14587347",
+      "sha256_public": "9891f2c899afb09279f289d50dba350171492b88bae198294ca65c5e14587347",
+      "difference": "identical"
+    },
+    {
+      "path": "software/jtsmm/jtsmm/emg/onset.py",
+      "sha256_source": "8e1e4cf97f8b4ccfbb4a7c88271d8ae331b4f5583a7051325ac08f5a53df47ac",
+      "sha256_public": "8e1e4cf97f8b4ccfbb4a7c88271d8ae331b4f5583a7051325ac08f5a53df47ac",
+      "difference": "identical"
+    },
+    {
+      "path": "software/jtsmm/jtsmm/emg/outliers.py",
+      "sha256_source": "ca385d02567718724fb898dee2f0bd581351410696cee2157fed65fed347b695",
+      "sha256_public": "ca385d02567718724fb898dee2f0bd581351410696cee2157fed65fed347b695",
+      "difference": "identical"
+    },
+    {
+      "path": "software/jtsmm/jtsmm/imu/__init__.py",
+      "sha256_source": "8e4b0ff3836da5906ba7a4127670476b0e63bf886547f67a671813a126785ee8",
+      "sha256_public": "8e4b0ff3836da5906ba7a4127670476b0e63bf886547f67a671813a126785ee8",
+      "difference": "identical"
+    },
+    {
+      "path": "software/jtsmm/jtsmm/imu/batch.py",
+      "sha256_source": "d76602a232f2eb9a7e4ab94ed97679553ae8577b11dbdba58c30e482e37e57f2",
+      "sha256_public": "d76602a232f2eb9a7e4ab94ed97679553ae8577b11dbdba58c30e482e37e57f2",
+      "difference": "identical"
+    },
+    {
+      "path": "software/jtsmm/jtsmm/imu/fusion.py",
+      "sha256_source": "e086b46f167f9679a5062ad470e41c25ccd7f42ed7c50047b7f7a10986438f02",
+      "sha256_public": "e086b46f167f9679a5062ad470e41c25ccd7f42ed7c50047b7f7a10986438f02",
+      "difference": "identical"
+    },
+    {
+      "path": "software/jtsmm/jtsmm/imu/gravity_lin_accel.py",
+      "sha256_source": "ffe5e18d843e99c5c8053aadda2e2157aa3f10598b53753a14c15d649f9f247d",
+      "sha256_public": "ffe5e18d843e99c5c8053aadda2e2157aa3f10598b53753a14c15d649f9f247d",
+      "difference": "identical"
+    },
+    {
+      "path": "software/jtsmm/jtsmm/imu/kinematics.py",
+      "sha256_source": "a45e2e80ceac2dcb421e59f9a96cf53731ad53f16b48681ac464bc1d7b415189",
+      "sha256_public": "a45e2e80ceac2dcb421e59f9a96cf53731ad53f16b48681ac464bc1d7b415189",
+      "difference": "identical"
+    },
+    {
+      "path": "software/jtsmm/jtsmm/imu/mounting.py",
+      "sha256_source": "de7388c0588cd2a73b48f40f25514d9e0f029a7f3095a8bbd98af1fb775e353d",
+      "sha256_public": "de7388c0588cd2a73b48f40f25514d9e0f029a7f3095a8bbd98af1fb775e353d",
+      "difference": "identical"
+    },
+    {
+      "path": "software/jtsmm/jtsmm/imu/persist.py",
+      "sha256_source": "87f844e2c270eb0396ff17748577e99a01d100c9f2acce5e56d48c7b874d72e6",
+      "sha256_public": "87f844e2c270eb0396ff17748577e99a01d100c9f2acce5e56d48c7b874d72e6",
+      "difference": "identical"
+    },
+    {
+      "path": "software/jtsmm/jtsmm/imu/position.py",
+      "sha256_source": "cfe7d2b90a91b1d26b98a8f6155908cbb53faea055dcfcf0f2abcc953b1a6fa5",
+      "sha256_public": "cfe7d2b90a91b1d26b98a8f6155908cbb53faea055dcfcf0f2abcc953b1a6fa5",
+      "difference": "identical"
+    },
+    {
+      "path": "software/jtsmm/jtsmm/imu/tilt.py",
+      "sha256_source": "a443a87753feff5f60c194679bf79da53ffbd7b72df0bf07667292ddbd034157",
+      "sha256_public": "a443a87753feff5f60c194679bf79da53ffbd7b72df0bf07667292ddbd034157",
+      "difference": "identical"
+    },
+    {
+      "path": "software/jtsmm/jtsmm/imu/units.py",
+      "sha256_source": "0e9266fa4273d7cf1485f0bd36b0ad9230a3495deef299b32c18cdd31fc7f2ec",
+      "sha256_public": "0e9266fa4273d7cf1485f0bd36b0ad9230a3495deef299b32c18cdd31fc7f2ec",
+      "difference": "identical"
+    },
+    {
+      "path": "software/jtsmm/jtsmm/io/__init__.py",
+      "sha256_source": "958872117390085b0b60aae23dd7055d7db72926420bc819b31d978a1a9f1e07",
+      "sha256_public": "958872117390085b0b60aae23dd7055d7db72926420bc819b31d978a1a9f1e07",
+      "difference": "identical"
+    },
+    {
+      "path": "software/jtsmm/jtsmm/io/file_hashes.py",
+      "sha256_source": "a0ccf9236751bc3e748295b668f5be01037e672c296cc796d394082f9675f0b2",
+      "sha256_public": "a0ccf9236751bc3e748295b668f5be01037e672c296cc796d394082f9675f0b2",
+      "difference": "identical"
+    },
+    {
+      "path": "software/jtsmm/jtsmm/io/hdf5_writer.py",
+      "sha256_source": "6251b87c097bb8d77b39175cd2252dfe19198cd1e57b857434dc4eb0e9417270",
+      "sha256_public": "6251b87c097bb8d77b39175cd2252dfe19198cd1e57b857434dc4eb0e9417270",
+      "difference": "identical"
+    },
+    {
+      "path": "software/jtsmm/jtsmm/io/optical_corners.py",
+      "sha256_source": "04c977f2d90466c77794a25229684b55a0178e201c74fa14cafd31d771d45861",
+      "sha256_public": "04c977f2d90466c77794a25229684b55a0178e201c74fa14cafd31d771d45861",
+      "difference": "identical"
+    },
+    {
+      "path": "software/jtsmm/jtsmm/io/session_layout.py",
+      "sha256_source": "47b60ca26f8a915ff582cac9450b9e0b0e3fd41efb9139aa512e12cbfaa50475",
+      "sha256_public": "47b60ca26f8a915ff582cac9450b9e0b0e3fd41efb9139aa512e12cbfaa50475",
+      "difference": "identical"
+    },
+    {
+      "path": "software/jtsmm/jtsmm/io/session_reader.py",
+      "sha256_source": "e6e18b91edd2fb9141ea1ca4c03c0a88c7efcada1d0e025d38279050acc99524",
+      "sha256_public": "e6e18b91edd2fb9141ea1ca4c03c0a88c7efcada1d0e025d38279050acc99524",
+      "difference": "identical"
+    },
+    {
+      "path": "software/jtsmm/jtsmm/io/session_reproduce.py",
+      "sha256_source": "94537bab631a28c0a9089305f2154d5260b059b890d4254ad5ec05ac87706481",
+      "sha256_public": "94537bab631a28c0a9089305f2154d5260b059b890d4254ad5ec05ac87706481",
+      "difference": "identical"
+    },
+    {
+      "path": "software/jtsmm/jtsmm/io/terminal_keys.py",
+      "sha256_source": "437520d3ab4903f72d6cacba61b08443095c6d13cd66d18e1fefd42f13cf6c36",
+      "sha256_public": "437520d3ab4903f72d6cacba61b08443095c6d13cd66d18e1fefd42f13cf6c36",
+      "difference": "identical"
+    },
+    {
+      "path": "software/jtsmm/jtsmm/sync/__init__.py",
+      "sha256_source": "644d33fa6226bbf52eea6547bf3b262ef0abbd6fdf27edfe94661761b3a1395b",
+      "sha256_public": "644d33fa6226bbf52eea6547bf3b262ef0abbd6fdf27edfe94661761b3a1395b",
+      "difference": "identical"
+    },
+    {
+      "path": "software/jtsmm/jtsmm/sync/clock_align.py",
+      "sha256_source": "ffeafaa1e46713b233919f3693173925202921cafbb441db079468e4c96c4707",
+      "sha256_public": "ffeafaa1e46713b233919f3693173925202921cafbb441db079468e4c96c4707",
+      "difference": "identical"
+    },
+    {
+      "path": "software/jtsmm/jtsmm/tools/mock_session.py",
+      "sha256_source": "06b7d8bc204b5966d801a120c6a577daebe782fd78047602220dbf7e4d3789d4",
+      "sha256_public": "06b7d8bc204b5966d801a120c6a577daebe782fd78047602220dbf7e4d3789d4",
+      "difference": "identical"
+    },
+    {
+      "path": "software/jtsmm/jtsmm/tools/plot_mp_trajectory.py",
+      "sha256_source": "78101d0c57bf04ada6e038641fdae3e753c8825f1926547ca8bbee33e3c58b59",
+      "sha256_public": "78101d0c57bf04ada6e038641fdae3e753c8825f1926547ca8bbee33e3c58b59",
+      "difference": "identical"
+    },
+    {
+      "path": "software/jtsmm/jtsmm/tools/run_jts_analysis.py",
+      "sha256_source": "d80e877b5dce298d2287519528cf79b8eb1394bec8f3daffbeae18e2bc6fac59",
+      "sha256_public": "d80e877b5dce298d2287519528cf79b8eb1394bec8f3daffbeae18e2bc6fac59",
+      "difference": "identical"
+    },
+    {
+      "path": "software/jtsmm/jtsmm/tools/timegrid.py",
+      "sha256_source": "a9ca49cf672cfbb5d15b999083cfceafd1ee5a4bec0b0facd0c252b568441bc5",
+      "sha256_public": "a9ca49cf672cfbb5d15b999083cfceafd1ee5a4bec0b0facd0c252b568441bc5",
+      "difference": "identical"
+    },
+    {
+      "path": "software/jtsmm/jtsmm/viewer/processing.py",
+      "sha256_source": "15209e85c684b741e68695e0bff6691674d6d1b4d635e01a64e792adac805c97",
+      "sha256_public": "15209e85c684b741e68695e0bff6691674d6d1b4d635e01a64e792adac805c97",
+      "difference": "identical"
+    },
+    {
+      "path": "software/ml/ml/__init__.py",
+      "sha256_source": "610dfe2f1263a6c23ed93efcedd903569bd26f1f103a51f2c3c711183bfb7692",
+      "sha256_public": "610dfe2f1263a6c23ed93efcedd903569bd26f1f103a51f2c3c711183bfb7692",
+      "difference": "identical"
+    },
+    {
+      "path": "software/ml/ml/biomech_stages.py",
+      "sha256_source": "b5eaf61fcc9b18e58848c42010d932b681b237850767e9aed96505cb0217a775",
+      "sha256_public": "b5eaf61fcc9b18e58848c42010d932b681b237850767e9aed96505cb0217a775",
+      "difference": "identical"
+    },
+    {
+      "path": "software/ml/ml/config/__init__.py",
+      "sha256_source": "44306facb6c928a95968d13bb49100f514d5d7dae51a26a346c2a78374bbf10f",
+      "sha256_public": "44306facb6c928a95968d13bb49100f514d5d7dae51a26a346c2a78374bbf10f",
+      "difference": "identical"
+    },
+    {
+      "path": "software/ml/ml/config/classes.py",
+      "sha256_source": "69ed09a6202b3b51cad559b26a64b85728da28c1f9c68da23a7000949455f17f",
+      "sha256_public": "69ed09a6202b3b51cad559b26a64b85728da28c1f9c68da23a7000949455f17f",
+      "difference": "identical"
+    },
+    {
+      "path": "software/ml/ml/config/loader.py",
+      "sha256_source": "1ef92b30e528214b94e154967a4401154c6be44fa2a4a7d4c01c71bf17b97bd9",
+      "sha256_public": "1ef92b30e528214b94e154967a4401154c6be44fa2a4a7d4c01c71bf17b97bd9",
+      "difference": "identical"
+    },
+    {
+      "path": "software/ml/ml/config/paths.py",
+      "sha256_source": "75b413c3be4ba445b1ab7a3faa0a90590d9587efe9edcbbb72543cc009631cd3",
+      "sha256_public": "75b413c3be4ba445b1ab7a3faa0a90590d9587efe9edcbbb72543cc009631cd3",
+      "difference": "identical"
+    },
+    {
+      "path": "software/ml/ml/config/schema.py",
+      "sha256_source": "768ac64ddd1992c624dd89feb02a384c4e6a59e101b27e2fd01a81906d4d592e",
+      "sha256_public": "768ac64ddd1992c624dd89feb02a384c4e6a59e101b27e2fd01a81906d4d592e",
+      "difference": "identical"
+    },
+    {
+      "path": "software/ml/ml/core/__init__.py",
+      "sha256_source": "3b838f5667df93fa78993efd5c48f6fc5a4b9376fa2cee73f2e378c96f4d2a10",
+      "sha256_public": "3b838f5667df93fa78993efd5c48f6fc5a4b9376fa2cee73f2e378c96f4d2a10",
+      "difference": "identical"
+    },
+    {
+      "path": "software/ml/ml/core/dataset.py",
+      "sha256_source": "b8b37991c9e5047684960b714140be854e3b56010a3e0c8f06bdd20277ad58af",
+      "sha256_public": "b8b37991c9e5047684960b714140be854e3b56010a3e0c8f06bdd20277ad58af",
+      "difference": "identical"
+    },
+    {
+      "path": "software/ml/ml/core/features.py",
+      "sha256_source": "ad2aa6e81d706bea016204b73a14783d90f1982b1bd976d6c73168606ddf8adf",
+      "sha256_public": "ad2aa6e81d706bea016204b73a14783d90f1982b1bd976d6c73168606ddf8adf",
+      "difference": "identical"
+    },
+    {
+      "path": "software/ml/ml/core/signals.py",
+      "sha256_source": "f554cbbfadc9e0b3d83d130c536b15d94e8ce05e816a597c825eb5c90f6fe8c7",
+      "sha256_public": "f554cbbfadc9e0b3d83d130c536b15d94e8ce05e816a597c825eb5c90f6fe8c7",
+      "difference": "identical"
+    },
+    {
+      "path": "software/ml/ml/core/windows.py",
+      "sha256_source": "b334c28a7edd76d57cdb4f2362e4fbddb876c10d03d3ad68216a9b13cc3a6045",
+      "sha256_public": "b334c28a7edd76d57cdb4f2362e4fbddb876c10d03d3ad68216a9b13cc3a6045",
+      "difference": "identical"
+    },
+    {
+      "path": "software/ml/ml/datasets/__init__.py",
+      "sha256_source": "f171be4fae019c25c9eaa04bc2946d1c505af7ba768c5f3b08fbbede3f8de684",
+      "sha256_public": "f171be4fae019c25c9eaa04bc2946d1c505af7ba768c5f3b08fbbede3f8de684",
+      "difference": "identical"
+    },
+    {
+      "path": "software/ml/ml/datasets/builder.py",
+      "sha256_source": "e095dfe6cd8c921af66b28c9944de9995228d0ce28230611406eef9cb7791b58",
+      "sha256_public": "e095dfe6cd8c921af66b28c9944de9995228d0ce28230611406eef9cb7791b58",
+      "difference": "identical"
+    },
+    {
+      "path": "software/ml/ml/datasets/discover.py",
+      "sha256_source": "758506d5ed90b9201b89a7ca01a418c74b06085d4b9bafd4e38474640cd5ffa9",
+      "sha256_public": "758506d5ed90b9201b89a7ca01a418c74b06085d4b9bafd4e38474640cd5ffa9",
+      "difference": "identical"
+    },
+    {
+      "path": "software/ml/ml/evaluation/__init__.py",
+      "sha256_source": "ad2cdb9d9d186665a83d9987fabfccdfc534959251f6112b98f6b12e5d5db490",
+      "sha256_public": "ad2cdb9d9d186665a83d9987fabfccdfc534959251f6112b98f6b12e5d5db490",
+      "difference": "identical"
+    },
+    {
+      "path": "software/ml/ml/evaluation/compare.py",
+      "sha256_source": "5b803851f479f76f8e9f827af5644a1576e6ec751dbfabe1cbbfeb54b5c301ef",
+      "sha256_public": "5b803851f479f76f8e9f827af5644a1576e6ec751dbfabe1cbbfeb54b5c301ef",
+      "difference": "identical"
+    },
+    {
+      "path": "software/ml/ml/evaluation/diagnostics.py",
+      "sha256_source": "e2751c5ee3c72ff5bbbb9a526657fd188217bc0692c4535f07ce6d0c7d9eaddf",
+      "sha256_public": "e2751c5ee3c72ff5bbbb9a526657fd188217bc0692c4535f07ce6d0c7d9eaddf",
+      "difference": "identical"
+    },
+    {
+      "path": "software/ml/ml/evaluation/evaluate.py",
+      "sha256_source": "28cc93042d0f5d8f6f85d839234f3baa07a03496f88420d8b9ab1b83d24eefd1",
+      "sha256_public": "28cc93042d0f5d8f6f85d839234f3baa07a03496f88420d8b9ab1b83d24eefd1",
+      "difference": "identical"
+    },
+    {
+      "path": "software/ml/ml/evaluation/metrics.py",
+      "sha256_source": "7795ee0ee6a001a951950841a0e4fa7b62220ca208fcc59b942f2167a6807668",
+      "sha256_public": "7795ee0ee6a001a951950841a0e4fa7b62220ca208fcc59b942f2167a6807668",
+      "difference": "identical"
+    },
+    {
+      "path": "software/ml/ml/evaluation/plots.py",
+      "sha256_source": "4cfcd42368b69079649f3b6583e805ff0b016b87306e9803653b841be75e8e6f",
+      "sha256_public": "4cfcd42368b69079649f3b6583e805ff0b016b87306e9803653b841be75e8e6f",
+      "difference": "identical"
+    },
+    {
+      "path": "software/ml/ml/evaluation/report.py",
+      "sha256_source": "213e907162adf6cc8c58bc77de68925bd2b0e8f81b4151540024fc770164a30b",
+      "sha256_public": "213e907162adf6cc8c58bc77de68925bd2b0e8f81b4151540024fc770164a30b",
+      "difference": "identical"
+    },
+    {
+      "path": "software/ml/ml/evaluation/types.py",
+      "sha256_source": "0f41ff0319c110a75fcc1f7780b949d5ba22490313970a63511501209a12d079",
+      "sha256_public": "0f41ff0319c110a75fcc1f7780b949d5ba22490313970a63511501209a12d079",
+      "difference": "identical"
+    },
+    {
+      "path": "software/ml/ml/fusion/__init__.py",
+      "sha256_source": "429bc9268ca107d1c14f9171a90c4f5ec9951e6e48957c987ad32844a2081449",
+      "sha256_public": "429bc9268ca107d1c14f9171a90c4f5ec9951e6e48957c987ad32844a2081449",
+      "difference": "identical"
+    },
+    {
+      "path": "software/ml/ml/fusion/early.py",
+      "sha256_source": "e6f6e5374910fab9cb55fc806c9f1854637de74d6be2848db3ed5bb8345dfd25",
+      "sha256_public": "e6f6e5374910fab9cb55fc806c9f1854637de74d6be2848db3ed5bb8345dfd25",
+      "difference": "identical"
+    },
+    {
+      "path": "software/ml/ml/fusion/late.py",
+      "sha256_source": "ed8349f4ff6573bb950a76d41a824fa79fac1a623fdd42a85c17b11a19175fd2",
+      "sha256_public": "ed8349f4ff6573bb950a76d41a824fa79fac1a623fdd42a85c17b11a19175fd2",
+      "difference": "identical"
+    },
+    {
+      "path": "software/ml/ml/io/__init__.py",
+      "sha256_source": "d3f4482b8a55718886aee8ac8237bf4ecaf96472f1e0ad31fa51cd67e8f93615",
+      "sha256_public": "d3f4482b8a55718886aee8ac8237bf4ecaf96472f1e0ad31fa51cd67e8f93615",
+      "difference": "identical"
+    },
+    {
+      "path": "software/ml/ml/io/biomech_labels.py",
+      "sha256_source": "330a846212e57ac967fd128839ccefc53dd80ef8432ed3a5e439ec42b7bf46e7",
+      "sha256_public": "330a846212e57ac967fd128839ccefc53dd80ef8432ed3a5e439ec42b7bf46e7",
+      "difference": "identical"
+    },
+    {
+      "path": "software/ml/ml/io/jts_output.py",
+      "sha256_source": "b3cfa8a9d02bb6272abec5594b42414303f349a6f34ceeb5687c8bcd47e32d6c",
+      "sha256_public": "b3cfa8a9d02bb6272abec5594b42414303f349a6f34ceeb5687c8bcd47e32d6c",
+      "difference": "identical"
+    },
+    {
+      "path": "software/ml/ml/io/labels.py",
+      "sha256_source": "6cb7ed799770995024dcdfd9803dd4b5c3a2982f89e9c2ed126b1959387730b1",
+      "sha256_public": "6cb7ed799770995024dcdfd9803dd4b5c3a2982f89e9c2ed126b1959387730b1",
+      "difference": "identical"
+    },
+    {
+      "path": "software/ml/ml/io/session.py",
+      "sha256_source": "f25942e05a248650eae56b362194834dcc3ad35109d71d2372e2293fde010109",
+      "sha256_public": "f25942e05a248650eae56b362194834dcc3ad35109d71d2372e2293fde010109",
+      "difference": "identical"
+    },
+    {
+      "path": "software/ml/ml/models/__init__.py",
+      "sha256_source": "07600fffcc4f4df9f1f8714f8c7eff56bfff5cd6920918f8a4ef57591798ad26",
+      "sha256_public": "07600fffcc4f4df9f1f8714f8c7eff56bfff5cd6920918f8a4ef57591798ad26",
+      "difference": "identical"
+    },
+    {
+      "path": "software/ml/ml/models/base.py",
+      "sha256_source": "608c81d242f48176a146b5319f890535e52e2d6375a944d8d9c8ef9ae9fe8291",
+      "sha256_public": "608c81d242f48176a146b5319f890535e52e2d6375a944d8d9c8ef9ae9fe8291",
+      "difference": "identical"
+    },
+    {
+      "path": "software/ml/ml/models/cache.py",
+      "sha256_source": "0cf644bd52ff20a89dd5fd8f941346d7937f5d03e633c16c9500454ac36a2927",
+      "sha256_public": "0cf644bd52ff20a89dd5fd8f941346d7937f5d03e633c16c9500454ac36a2927",
+      "difference": "identical"
+    },
+    {
+      "path": "software/ml/ml/models/fast_svm.py",
+      "sha256_source": "8b911b46843f5fefbed1878a1a42b74c2ce2e461d49d912b0281931671faf301",
+      "sha256_public": "8b911b46843f5fefbed1878a1a42b74c2ce2e461d49d912b0281931671faf301",
+      "difference": "identical"
+    },
+    {
+      "path": "software/ml/ml/models/gru.py",
+      "sha256_source": "aa498e8f9126ab44ab445a46f7adade8ac383a8ed6291280cda68fb939ec0f3e",
+      "sha256_public": "aa498e8f9126ab44ab445a46f7adade8ac383a8ed6291280cda68fb939ec0f3e",
+      "difference": "identical"
+    },
+    {
+      "path": "software/ml/ml/models/registry.py",
+      "sha256_source": "c6e64e10f6c72dd4ac37ec8bfea3ee13b9fdfd271d82964dc55cd7a59d86f0b1",
+      "sha256_public": "c6e64e10f6c72dd4ac37ec8bfea3ee13b9fdfd271d82964dc55cd7a59d86f0b1",
+      "difference": "identical"
+    },
+    {
+      "path": "software/ml/ml/online/__init__.py",
+      "sha256_source": "c291ca1e74ceeeb648cd79e4c0d7467151a3cc1d569c5bf3de7cba4ef9871650",
+      "sha256_public": "c291ca1e74ceeeb648cd79e4c0d7467151a3cc1d569c5bf3de7cba4ef9871650",
+      "difference": "identical"
+    },
+    {
+      "path": "software/ml/ml/online/decoder.py",
+      "sha256_source": "4144d2d3b0cf1675e3bc236e93674dfb882e0aa8a85932fbcca9ec9c42f060f6",
+      "sha256_public": "4144d2d3b0cf1675e3bc236e93674dfb882e0aa8a85932fbcca9ec9c42f060f6",
+      "difference": "identical"
+    },
+    {
+      "path": "software/ml/ml/online/metrics.py",
+      "sha256_source": "c1790409d2564c462d850025cc79cc3f0521d684fa00a49c3d4511fdef5df5fa",
+      "sha256_public": "c1790409d2564c462d850025cc79cc3f0521d684fa00a49c3d4511fdef5df5fa",
+      "difference": "identical"
+    },
+    {
+      "path": "software/ml/ml/online/release.py",
+      "sha256_source": "0830dee2b4d2a3c2033938798b83c12594c8870d43c8d77ad4fa74452054acb1",
+      "sha256_public": "0830dee2b4d2a3c2033938798b83c12594c8870d43c8d77ad4fa74452054acb1",
+      "difference": "identical"
+    },
+    {
+      "path": "software/ml/ml/online/stage.py",
+      "sha256_source": "d01cefcb19607cc9697b1a14b0810a1d3afeacaf07f2d03517a78ef26fd4f3a3",
+      "sha256_public": "d01cefcb19607cc9697b1a14b0810a1d3afeacaf07f2d03517a78ef26fd4f3a3",
+      "difference": "identical"
+    },
+    {
+      "path": "software/ml/ml/online/stream.py",
+      "sha256_source": "32b4dcd7b784cc3e491b7b9645b46d31d6ea29bc30821844c65dc83209491a48",
+      "sha256_public": "32b4dcd7b784cc3e491b7b9645b46d31d6ea29bc30821844c65dc83209491a48",
+      "difference": "identical"
+    },
+    {
+      "path": "software/ml/ml/protocols/__init__.py",
+      "sha256_source": "467a6d4451b0c5d1d3a06765b12bf2a7305a18696daa756890b6be7c2cc8ca02",
+      "sha256_public": "467a6d4451b0c5d1d3a06765b12bf2a7305a18696daa756890b6be7c2cc8ca02",
+      "difference": "identical"
+    },
+    {
+      "path": "software/ml/ml/protocols/evaluate.py",
+      "sha256_source": "4891b219ec24eedf77646d179cfb5bc256aeab161d520c10e992efdf6339d61d",
+      "sha256_public": "4891b219ec24eedf77646d179cfb5bc256aeab161d520c10e992efdf6339d61d",
+      "difference": "identical"
+    },
+    {
+      "path": "software/ml/ml/protocols/folds.py",
+      "sha256_source": "359eb558ae338b7769794e226f68bfe7e6d9f1a00fa19b30878f76b7ec8a1004",
+      "sha256_public": "359eb558ae338b7769794e226f68bfe7e6d9f1a00fa19b30878f76b7ec8a1004",
+      "difference": "identical"
+    },
+    {
+      "path": "software/ml/ml/protocols/pool.py",
+      "sha256_source": "c3e103323c69055d7f9507e2692444c7e1d0c364bd36a77454f4ab670df86bd0",
+      "sha256_public": "c3e103323c69055d7f9507e2692444c7e1d0c364bd36a77454f4ab670df86bd0",
+      "difference": "identical"
+    },
+    {
+      "path": "software/ml/ml/protocols/variants.py",
+      "sha256_source": "3ced47d86e7e869395cfc89ad227e9ed06214957cc7aaa417b171502eec11329",
+      "sha256_public": "3ced47d86e7e869395cfc89ad227e9ed06214957cc7aaa417b171502eec11329",
+      "difference": "identical"
+    },
+    {
+      "path": "software/optical/etc/optical.yaml",
+      "sha256_source": "0a1b6fb97d88fb2edea512537a8b2edf1a68bdd7bb6dccfa8ce02d448441b52a",
+      "sha256_public": "0a1b6fb97d88fb2edea512537a8b2edf1a68bdd7bb6dccfa8ce02d448441b52a",
+      "difference": "identical"
+    },
+    {
+      "path": "software/optical/optical/__init__.py",
+      "sha256_source": "95e67f133aec117a191a06ac1c09f65f05d6547c303aa046d49dd16ef3fcbb02",
+      "sha256_public": "95e67f133aec117a191a06ac1c09f65f05d6547c303aa046d49dd16ef3fcbb02",
+      "difference": "identical"
+    },
+    {
+      "path": "software/optical/optical/calibration/__init__.py",
+      "sha256_source": "5f969f201502f854c95c1039afef9c5781f20958a9a5631f92f4f2baa6f733fb",
+      "sha256_public": "5f969f201502f854c95c1039afef9c5781f20958a9a5631f92f4f2baa6f733fb",
+      "difference": "identical"
+    },
+    {
+      "path": "software/optical/optical/calibration/extrinsics.py",
+      "sha256_source": "56a74cbeb7b26e77058a02576413770aa0cd2d146032c3cdde2c9c0ed3fe537f",
+      "sha256_public": "56a74cbeb7b26e77058a02576413770aa0cd2d146032c3cdde2c9c0ed3fe537f",
+      "difference": "identical"
+    },
+    {
+      "path": "software/optical/optical/calibration/geometry.py",
+      "sha256_source": "ff6c45e06a9bfca02d9c038ebf65f50cc4c5e4c65e3bde090888f92f7d11a409",
+      "sha256_public": "ff6c45e06a9bfca02d9c038ebf65f50cc4c5e4c65e3bde090888f92f7d11a409",
+      "difference": "identical"
+    },
+    {
+      "path": "software/optical/optical/calibration/io.py",
+      "sha256_source": "684313674d1438b1ef96a441d2dd4449935c26e957341c9bc0ae6bb7ce896e95",
+      "sha256_public": "684313674d1438b1ef96a441d2dd4449935c26e957341c9bc0ae6bb7ce896e95",
+      "difference": "identical"
+    },
+    {
+      "path": "software/optical/optical/calibration/multicam.py",
+      "sha256_source": "3e1fcb287f2b1bd9e8d777ef6a995f6e7e11c62d5e1c2a88d72ffc8ae837f5b0",
+      "sha256_public": "3e1fcb287f2b1bd9e8d777ef6a995f6e7e11c62d5e1c2a88d72ffc8ae837f5b0",
+      "difference": "identical"
+    },
+    {
+      "path": "software/optical/optical/config/__init__.py",
+      "sha256_source": "482779e132750afdd2514fd084290ba192602b730ee9600c660ff01802705a84",
+      "sha256_public": "482779e132750afdd2514fd084290ba192602b730ee9600c660ff01802705a84",
+      "difference": "identical"
+    },
+    {
+      "path": "software/optical/optical/config/loader.py",
+      "sha256_source": "66310be676d61a709da9a0c4c41a4b5ce9cae8fb7f8682f25a4a7be87d6a6286",
+      "sha256_public": "66310be676d61a709da9a0c4c41a4b5ce9cae8fb7f8682f25a4a7be87d6a6286",
+      "difference": "identical"
+    },
+    {
+      "path": "software/optical/optical/config/resolve.py",
+      "sha256_source": "8a79620b5b5d62f0469b6d4d1979dd60768856a51a1bd78ac5188257b97b810a",
+      "sha256_public": "8a79620b5b5d62f0469b6d4d1979dd60768856a51a1bd78ac5188257b97b810a",
+      "difference": "identical"
+    },
+    {
+      "path": "software/optical/optical/evaluation/__init__.py",
+      "sha256_source": "1e50f46f3ebdbb5dae8b5fd3e04b14e095851427098e7455f8f9b3beb7f2a0d2",
+      "sha256_public": "1e50f46f3ebdbb5dae8b5fd3e04b14e095851427098e7455f8f9b3beb7f2a0d2",
+      "difference": "identical"
+    },
+    {
+      "path": "software/optical/optical/evaluation/image_quality.py",
+      "sha256_source": "37cf05a591abfe2ddeb544fca30e28f6969cd54925ce5dde28494c087381fcb3",
+      "sha256_public": "37cf05a591abfe2ddeb544fca30e28f6969cd54925ce5dde28494c087381fcb3",
+      "difference": "identical"
+    },
+    {
+      "path": "software/optical/optical/evaluation/metrics.py",
+      "sha256_source": "2a0e291665243813e28efdc824f61a3eebbce8b315f9430bcf25176bc4f651be",
+      "sha256_public": "2a0e291665243813e28efdc824f61a3eebbce8b315f9430bcf25176bc4f651be",
+      "difference": "identical"
+    },
+    {
+      "path": "software/optical/optical/evaluation/precision.py",
+      "sha256_source": "500952db702a14edf41871a07e093deb2d8441cc6b8024bdea68550982fcc701",
+      "sha256_public": "500952db702a14edf41871a07e093deb2d8441cc6b8024bdea68550982fcc701",
+      "difference": "identical"
+    },
+    {
+      "path": "software/optical/optical/evaluation/recordings.py",
+      "sha256_source": "538c249603a59cc853b90b74dbb6f1681c439c4d4ebd10bc4ee58b68ca4f33ec",
+      "sha256_public": "538c249603a59cc853b90b74dbb6f1681c439c4d4ebd10bc4ee58b68ca4f33ec",
+      "difference": "identical"
+    },
+    {
+      "path": "software/optical/optical/evaluation/run_marker_size_eval.py",
+      "sha256_source": "611899ba6f13e3b2c321bf3704496773dcb3981faa72c0bd8f3a4b4162ac1827",
+      "sha256_public": "611899ba6f13e3b2c321bf3704496773dcb3981faa72c0bd8f3a4b4162ac1827",
+      "difference": "identical"
+    },
+    {
+      "path": "software/optical/optical/evaluation/run_quality_size_eval.py",
+      "sha256_source": "559265b901cc6ebf9d9863307bf0c174d39087bdcc23ebff873b06c2b39ebd23",
+      "sha256_public": "559265b901cc6ebf9d9863307bf0c174d39087bdcc23ebff873b06c2b39ebd23",
+      "difference": "identical"
+    },
+    {
+      "path": "software/optical/optical/evaluation/triangulation_eval.py",
+      "sha256_source": "cff5f4110be12caaee5ac44f9a02afcb3eab5feca79467c28a6857b970d9dad2",
+      "sha256_public": "cff5f4110be12caaee5ac44f9a02afcb3eab5feca79467c28a6857b970d9dad2",
+      "difference": "identical"
+    },
+    {
+      "path": "software/optical/optical/markers/__init__.py",
+      "sha256_source": "2cb96c840eddf6dc26de2e0c0f2a8dfbee486d1c36554d9538bfac1559f8be96",
+      "sha256_public": "2cb96c840eddf6dc26de2e0c0f2a8dfbee486d1c36554d9538bfac1559f8be96",
+      "difference": "identical"
+    },
+    {
+      "path": "software/optical/optical/markers/config.py",
+      "sha256_source": "28153956bdd9659b275cd8c2d8e2c20fc50c7a4b391537f13e9eaabd56d3b272",
+      "sha256_public": "28153956bdd9659b275cd8c2d8e2c20fc50c7a4b391537f13e9eaabd56d3b272",
+      "difference": "identical"
+    },
+    {
+      "path": "software/optical/optical/markers/generate.py",
+      "sha256_source": "6c132b2aab1b4716e53713ecec532c54662801aec14249c525421235f0ea8b41",
+      "sha256_public": "6c132b2aab1b4716e53713ecec532c54662801aec14249c525421235f0ea8b41",
+      "difference": "identical"
+    },
+    {
+      "path": "software/optical/optical/paths.py",
+      "sha256_source": "dd1f70b8dd0a3ebca4cde6c18b62fb745e236fee89fc492df75e951556bbc033",
+      "sha256_public": "dd1f70b8dd0a3ebca4cde6c18b62fb745e236fee89fc492df75e951556bbc033",
+      "difference": "identical"
+    },
+    {
+      "path": "software/optical/optical/sync/__init__.py",
+      "sha256_source": "e594bea0cd4393483b5ffcf713494ae5d62db56230e4fbac7e6f51359725289d",
+      "sha256_public": "e594bea0cd4393483b5ffcf713494ae5d62db56230e4fbac7e6f51359725289d",
+      "difference": "identical"
+    },
+    {
+      "path": "software/optical/optical/sync/frame_meta.py",
+      "sha256_source": "580b6d7b44f84082498f15c886e70ffd1636b591b1c37c624767cd2afe42882c",
+      "sha256_public": "580b6d7b44f84082498f15c886e70ffd1636b591b1c37c624767cd2afe42882c",
+      "difference": "identical"
+    },
+    {
+      "path": "software/optical/optical/sync/hat_sync.py",
+      "sha256_source": "35bbb24883bc55d151254de24f8caae5056b80339ffb4ed288e0d94d4fa969ba",
+      "sha256_public": "35bbb24883bc55d151254de24f8caae5056b80339ffb4ed288e0d94d4fa969ba",
+      "difference": "identical"
+    },
+    {
+      "path": "software/optical/optical/sync/hat_trigger.py",
+      "sha256_source": "4ab489d5de1fe6c22395b4b110f851c404db68bfd4598971413dba3de79c8c2c",
+      "sha256_public": "4ab489d5de1fe6c22395b4b110f851c404db68bfd4598971413dba3de79c8c2c",
+      "difference": "identical"
+    },
+    {
+      "path": "software/optical/optical/tracking/__init__.py",
+      "sha256_source": "f4a0302dc21fb75ef429c633c876303c26a313ba830f1275218e74cffecf0ed3",
+      "sha256_public": "f4a0302dc21fb75ef429c633c876303c26a313ba830f1275218e74cffecf0ed3",
+      "difference": "identical"
+    },
+    {
+      "path": "software/optical/optical/tracking/aruco.py",
+      "sha256_source": "0bc8bac8ef9e1293703b43d9ce6d61fc818814586344b683713dbebe5c986227",
+      "sha256_public": "0bc8bac8ef9e1293703b43d9ce6d61fc818814586344b683713dbebe5c986227",
+      "difference": "identical"
+    },
+    {
+      "path": "software/optical/optical/tracking/debug.py",
+      "sha256_source": "21d300157998102a1460d913625de3d750ae8892f6e77275ad2a09efdafede50",
+      "sha256_public": "21d300157998102a1460d913625de3d750ae8892f6e77275ad2a09efdafede50",
+      "difference": "identical"
+    },
+    {
+      "path": "software/optical/optical/tracking/experiment.py",
+      "sha256_source": "4b0ad6a019e345c3df2c4826bdbb398a37a13bdf5d23676451177a18b7dfcf31",
+      "sha256_public": "4b0ad6a019e345c3df2c4826bdbb398a37a13bdf5d23676451177a18b7dfcf31",
+      "difference": "identical"
+    },
+    {
+      "path": "software/optical/optical/tracking/frame_store.py",
+      "sha256_source": "0520fe5b53b1ef9eca1e71bf8086fa0be857f9fc0b16b4ce97a8cf9651e7ba3a",
+      "sha256_public": "0520fe5b53b1ef9eca1e71bf8086fa0be857f9fc0b16b4ce97a8cf9651e7ba3a",
+      "difference": "identical"
+    },
+    {
+      "path": "software/optical/optical/tracking/io.py",
+      "sha256_source": "699b5241efaf961d0b9d25dfa6c92dc3c7afb717f12cc2a0553331ff076c0b44",
+      "sha256_public": "699b5241efaf961d0b9d25dfa6c92dc3c7afb717f12cc2a0553331ff076c0b44",
+      "difference": "identical"
+    },
+    {
+      "path": "software/optical/optical/tracking/mount_fit.py",
+      "sha256_source": "bff84fa1d0fd839abb932daaea7cadedf9bd3f25ad9a522433172ce81e70aa6c",
+      "sha256_public": "bff84fa1d0fd839abb932daaea7cadedf9bd3f25ad9a522433172ce81e70aa6c",
+      "difference": "identical"
+    },
+    {
+      "path": "software/optical/optical/tracking/pivot.py",
+      "sha256_source": "f4fcfe9581b4798829a1a32a5a7f67e4e37d9125341f644251340a7d8a4ae2e9",
+      "sha256_public": "f4fcfe9581b4798829a1a32a5a7f67e4e37d9125341f644251340a7d8a4ae2e9",
+      "difference": "identical"
+    },
+    {
+      "path": "software/optical/optical/tracking/pose.py",
+      "sha256_source": "d743838471c832f0948147c2a4aca2bff42540b488331c92cf4064c1a8a26057",
+      "sha256_public": "d743838471c832f0948147c2a4aca2bff42540b488331c92cf4064c1a8a26057",
+      "difference": "identical"
+    },
+    {
+      "path": "software/optical/optical/tracking/pose_estimation.py",
+      "sha256_source": "7905677c95cd333f02f6b35201ab590e4ddc29092a286e2b56411b7de0f834d8",
+      "sha256_public": "7905677c95cd333f02f6b35201ab590e4ddc29092a286e2b56411b7de0f834d8",
+      "difference": "identical"
+    },
+    {
+      "path": "software/optical/optical/tracking/preview_overlay.py",
+      "sha256_source": "74b13ec075ec54aec5ae189a56b692e0edb9e89a80021681c45df2470b64d54c",
+      "sha256_public": "74b13ec075ec54aec5ae189a56b692e0edb9e89a80021681c45df2470b64d54c",
+      "difference": "identical"
+    },
+    {
+      "path": "software/optical/optical/tracking/replay.py",
+      "sha256_source": "bbf4f2e7c36a887565d856e84bd5ba3e598fdb330e0a5b3da0e71639dbfc0cc1",
+      "sha256_public": "bbf4f2e7c36a887565d856e84bd5ba3e598fdb330e0a5b3da0e71639dbfc0cc1",
+      "difference": "identical"
+    },
+    {
+      "path": "software/optical/optical/tracking/run.py",
+      "sha256_source": "6e89250fc69d631e0af8208bdadff230caf2b16472bbc23c6afddb958496dc47",
+      "sha256_public": "6e89250fc69d631e0af8208bdadff230caf2b16472bbc23c6afddb958496dc47",
+      "difference": "identical"
+    },
+    {
+      "path": "software/optical/optical/tracking/tracker.py",
+      "sha256_source": "9a494aaa1bf2527053e85d82bbb45b422102d9305257b54612769328a55e844b",
+      "sha256_public": "9a494aaa1bf2527053e85d82bbb45b422102d9305257b54612769328a55e844b",
+      "difference": "identical"
+    },
+    {
+      "path": "software/optical/optical/tracking/triangulation.py",
+      "sha256_source": "c224ba622eb0ad39404c8e76d58f10d96216449f47455ffa3900b2732f55d376",
+      "sha256_public": "c224ba622eb0ad39404c8e76d58f10d96216449f47455ffa3900b2732f55d376",
+      "difference": "identical"
+    }
+  ],
+  "change_logs": {
+    "experiments/dataset_study/change_log.md": 201,
+    "experiments/jtsmm_validation/change_log.md": 84
+  },
+  "note": "Each hashed file of the analysis code is the source file of the working repository, byte for byte ('identical'). 'code_hash' is the hash of those source files, which the snapshots and paper exports carry; 'public_code_hash' is what code_hash_command computes in this repository. The build fails unless they are equal."
+}

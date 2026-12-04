@@ -16,7 +16,7 @@ from biomech import papers
 from biomech.viz import style
 from biomech.viz.export import caption_override_problems
 
-EXP = Path(__file__).resolve().parents[3] / "experiments" / "icorr2027"
+EXP = Path(__file__).resolve().parents[3] / "experiments" / "dataset_study"
 
 
 def _set(tmp_path: Path, width: str) -> Path:

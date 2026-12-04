@@ -39,6 +39,8 @@ def _template_sources() -> dict[str, list]:
             "model_points"
         ]
     }
+    # the vendored JTS config exists only in a tree that still has the copy (the JTS package
+    # ships no config.json); the optical template is always checked
     for rel in ("software/optical/etc/jts_config.json", "software/jaw_tracking/config/config.json"):
         path = REPO / rel
         if path.is_file():

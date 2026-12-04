@@ -42,7 +42,7 @@ import pandas as pd
 
 import _pins  # noqa: E402 -- the pinned snapshots (script directory on sys.path)
 
-STUDY = _pins.EXP / "icorr2027" / "study.yaml"
+STUDY = _pins.EXP / "dataset_study" / "study.yaml"
 VARIANT = "reporting_population"
 PRIMARY = (("mm", 10.0), ("mm", 20.0), ("deg", 12.0))
 DETECT = tuple(float(x) for x in range(2, 31, 2))
@@ -175,6 +175,8 @@ def main() -> None:
     ap.add_argument("--snapshot", default=_pins.dataset_paper())
     ap.add_argument("-j", "--jobs", type=int, default=8)
     ap.add_argument("--pids", nargs="*", help="only these participants (timing test)")
+    ap.add_argument("--out", type=Path, default=None,
+                    help="output folder (default: <store>/audit, read by the export and recompute)")
     a = ap.parse_args()
     from biomech.io.context import DataContext
 
@@ -199,7 +201,7 @@ def main() -> None:
                           and np.isclose(v["p99"], v["stored_p99"], rtol=1e-9, atol=1e-12))
     if not all(v["equal"] for v in repro.values()):
         raise SystemExit(f"reproduction failed: {json.dumps(repro, indent=1)}")
-    out_dir = Path(cfg.out_dir) / "audit"
+    out_dir = a.out or Path(cfg.out_dir) / "audit"
     out_dir.mkdir(parents=True, exist_ok=True)
     sha = subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, text=True,
                          cwd=_pins.ROOT).stdout.strip()

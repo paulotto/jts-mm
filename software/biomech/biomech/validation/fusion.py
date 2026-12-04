@@ -72,7 +72,7 @@ DEFAULTS: dict[str, Any] = {
     "fit_drift": None,                          # None: when the training span >= 60 s
     "lag_mode": "pooled",                       # "pooled" | "per_body" | a fixed lag (s)
     "noise_source": "train_structure",          # "train_structure" | "rest"
-    "seed": 0,
+    "seed": None,      # required: the calibration seed, seeds.fusion_calibrate (J33 B7, F6; was 0)
 }
 
 MaskFn = Callable[[np.ndarray], np.ndarray]
@@ -147,6 +147,9 @@ def prepare(session: Any, params: Mapping[str, Any] | None, train_mask_fn: MaskF
     ``ValueError`` when they overlap or a body has no IMU.
     """
     p = {**DEFAULTS, **dict(params or {})}
+    if p.get("seed") is None:
+        raise ValueError("fusion.prepare: params['seed'] is not set (the stage passes "
+                         "seeds.fusion_calibrate, J33 B7)")
     opt = session.optical()
     if opt is None:
         raise LookupError("session has no optical data")
@@ -185,7 +188,8 @@ def prepare(session: Any, params: Mapping[str, Any] | None, train_mask_fn: MaskF
         _, R, _, track, _ = data[name]
         Xf = np.asarray(mounting[name], float).T if name in mounting else None   # chip<-body
         return FU.calibrate(t, R, track, train, lag_range_s=tuple(p["lag_range_s"]),
-                            fit_drift=p["fit_drift"], lag_s=lag, seed=p["seed"], X_fixed=Xf)
+                            fit_drift=p["fit_drift"], lag_s=lag, seed=int(p["seed"]),
+                            X_fixed=Xf)
 
     mode = p["lag_mode"]
     fixed = None if isinstance(mode, str) else float(mode)

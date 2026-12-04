@@ -42,7 +42,8 @@ RDP_TOL_MM = 0.05
 _DASH = {"solid": "solid", "dashed": "dash pattern=on 3pt off 2pt", "dotted":
          "dash pattern=on 0.8pt off 1.4pt"}
 _MARK = {"o": "*", "s": "square*", "^": "triangle*", "d": "diamond*", "v": "triangle*",
-         "x": "x", "|": "|", "oo": "o", "none": "*"}     # "oo": open circle (e.g. a null)
+         "x": "x", "|": "|", "oo": "o", "ss": "square", "none": "*"}
+# "oo" / "ss": open circle / square (e.g. a null; the far camera distance on the bench)
 # Marker shapes that need a rotation to differ from another ('v' is a '^' turned over).
 _MARK_ROT = {"v": 180}
 # Absolute font sizes per venue (D1): macros defined by write_style, so a figure never drifts
@@ -53,7 +54,7 @@ _FONT_CMD = {k: f"\\jtsmmfont{k}" for k in ("label", "title", "tick", "legend", 
 # Stroke-only marks: the role mark styles outline filled marks in white (a halo on dense
 # scatter), which would erase a cross or tick entirely (the condyle-midpoint cross
 # was invisible); their outline is drawn in the series colour instead.
-_STROKE_MARKS = ("x", "|", "oo")
+_STROKE_MARKS = ("x", "|", "oo", "ss")
 
 
 def _mark(m: str) -> str:
@@ -189,7 +190,8 @@ SUP_LETTERS = "ᵃᵇᶜᵈᵉᶠᵍʰⁱʲᵏˡᵐⁿᵒᵖʳˢᵗᵘᵛʷˣʸ�
 _UNICODE = {"≥": "\\jtsmmsym{≥}{\\geq}", "≤": "\\jtsmmsym{≤}{\\leq}", "±": "\\textpm{}",
             "°": "\\textdegree{}", "−": "{\\jtsmmminus}", "×": "\\texttimes{}", "–": "--",
             "µ": "\\textmu{}", "θ": "\\jtsmmsym{θ}{\\theta}", "ω": "\\jtsmmsym{ω}{\\omega}",
-            "α": "\\jtsmmsym{α}{\\alpha}", "²": "\\jtsmmsup{2}",
+            "α": "\\jtsmmsym{α}{\\alpha}", "γ": "\\jtsmmsym{γ}{\\gamma}",
+            "²": "\\jtsmmsup{2}",
             "→": "\\textrightarrow{}", "Δ": "\\jtsmmsym{Δ}{\\Delta}", "σ": "\\jtsmmsym{σ}{\\sigma}",
             "≠": "\\jtsmmsym{≠}{\\neq}", "≈": "\\jtsmmsym{≈}{\\approx}",
             "ρ": "\\jtsmmsym{ρ}{\\rho}", "δ": "\\jtsmmsym{δ}{\\delta}",
@@ -205,7 +207,7 @@ _UNICODE = {"≥": "\\jtsmmsym{≥}{\\geq}", "≤": "\\jtsmmsym{≤}{\\leq}", "�
             "\u00a0": "~"}
 
 
-_GREEK_SUB = re.compile(r"([σδρκθωαΔ])_([A-Za-z0-9]+)")
+_GREEK_SUB = re.compile(r"([σδρκθωαγΔ])_([A-Za-z0-9]+)")
 
 
 def _esc(s: str) -> str:

@@ -5,11 +5,18 @@ SPDX-FileCopyrightText: 2026 David Stebich
 SPDX-License-Identifier: MIT
 -->
 
-# jtsmm — production Pi 5 host package
+# jtsmm: the recorder on the Raspberry Pi 5
 
-Multimodal capture for JTS-MM: MCU USB reader, dual-camera trigger sync, HDF5 sessions, YAML config from [`schema/v1/`](../../schema/v1/).
+The production host package of JTS-MM. It reads the HAT over USB, runs the two triggered
+cameras, writes one HDF5 session per take and checks the configuration from
+[`schema/v1/`](../../schema/v1/).
 
-**Status:** production host stack (Pi 5).
+```bash
+jtsmm config validate                  # strict check of ~/jtsmm.yaml before a session
+jtsmm doctor                           # host pre-flight checks
+jtsmm record --optical-track --optical-config software/optical/etc/optical.yaml
+jtsmm integrity check --strict session.h5
+```
 
 | Package | Role |
 |---------|------|
@@ -43,8 +50,8 @@ jtsmm trigger --stop
 ```
 
 > **The 3D "estimated translation" trail is a drift-prone IMU estimate, not
-> optical ground truth.** IMUs give orientation directly but not position;
-> the relative translation is a short-term ZUPT-bounded double-integration of
+> optical ground truth.** IMUs give orientation directly but not position.
+> The relative translation is a short-term ZUPT-bounded double-integration of
 > linear acceleration (auto-resets, labeled "est."). Use the optical/camera
 > pipeline for measured position.
 
@@ -78,7 +85,7 @@ pip install -e software/jtsmm -e software/optical
 python -c "import jtsmm; print(jtsmm.__version__)"
 ```
 
-Operator config: edit **`~/jtsmm.yaml`** — one file with every tunable parameter. Template: [`etc/jtsmm.yaml`](etc/jtsmm.yaml), installed via [`scripts/install_pi.sh`](../../scripts/install_pi.sh) / `build_install.sh --config`.
+Operator config: edit **`~/jtsmm.yaml`**, one file with every tunable parameter. Template: [`etc/jtsmm.yaml`](etc/jtsmm.yaml), installed via [`scripts/install_pi.sh`](../../scripts/install_pi.sh) / `build_install.sh --config`.
 
 ```bash
 jtsmm config validate          # strict check before sessions
@@ -93,13 +100,14 @@ See [`docs/software/s08_runtime_configuration.md`](../../docs/software/s08_runti
 Real recording always uses the C++/libusb USB capture (`NativeCapture`) and errors without the build.
 HDF5 goes through the native **libhdf5** writer (`NativeWriter`) unless `--optical-track`, CT
 calibration or an experiment plan is active (then the Python `Hdf5Writer`). `host.capture.native_prefer: false`
-only selects the Python writer. `JTSMM_NATIVE=0` works for `--mock` only; a real recording then errors.
+only selects the Python writer. `JTSMM_NATIVE=0` works for `--mock` only. A real recording then errors.
 
 ```bash
 # system build deps (Debian/Ubuntu/Pi OS)
 sudo apt install build-essential cmake ninja-build libusb-1.0-0-dev libhdf5-dev
 
-# build the extension into jtsmm/native/
+# build the extension into software/jtsmm/jtsmm/native/ (start at the repository root)
+cd software/jtsmm
 pip install -e ".[native]"        # pulls pybind11
 ./native/build.sh --python "$(command -v python)"
 
@@ -119,7 +127,7 @@ optional `experiment_plan` path override, `write_jts_config`, `ct_calibration`,
 `ct_calibration_n_poses`, `ct_tip_calibration`.
 
 ArUco runs on a half-res picamera2 **lores** stream so camera metadata and `/optical/` stay near trigger rate.
-Poses that fail PnP RMS / Kabsch / SE(3) are stored as NaN; per-row `n_tags` / RMS live under `/optical/quality/`.
+Poses that fail PnP RMS / Kabsch / SE(3) are stored as NaN. Per-row `n_tags` / RMS live under `/optical/quality/`.
 See [`docs/software/s03_camera_pipeline.md`](../../docs/software/s03_camera_pipeline.md), [`docs/software/s02_data_pipeline.md`](../../docs/software/s02_data_pipeline.md) §8.5, and [`software/optical/README.md`](../optical/README.md).
 
 ## CT tip pivot calibration
@@ -148,13 +156,21 @@ jtsmm ct-calibrate --persist-ct-calibration
 ```
 
 Later takes (no re-calib): set `ct_calibration: false` and keep the same
-`ct_tip_calibration` path — the tip offset is loaded and applied to
+`ct_tip_calibration` path. The tip offset is loaded and applied to
 `/optical/pose_ct`. Each calib also writes a copy into the session dir as
 `ct_tip_calibration.json`. With `persist_ct_calibration: true` (or
 `--persist-ct-calibration`), SPACE poses and camera frames are also written
 under `ct_calibration_recordings_dir` (default
 `~/experiments/5_2_1_pivot_calibration_repeatability/recordings`, leaf folder
 `{experiment_slug}_{timestamp}`).
+
+The default folders under `~/experiments/` on the recorder Pi keep the earlier names of the
+method studies (`5_2_1_pivot_calibration_repeatability` is now
+[`experiments/system_checks/pivot_calibration_repeatability/`](../../experiments/system_checks/pivot_calibration_repeatability/README.md),
+`5_2_2_imu_optical_handeye` is
+[`experiments/system_checks/imu_optical_handeye/`](../../experiments/system_checks/imu_optical_handeye/README.md)),
+so recordings outside the repository stay where they were before the folders moved to
+`system_checks/` ([`docs/MOVED.md`](../../docs/MOVED.md)).
 
 ## IMU mounting calibration (hand-eye)
 
@@ -163,9 +179,9 @@ off) and fits `R_mount`. With `persist_imu_calibration: true` (or
 `--persist-imu-calibration`), the session plus `imu_mounting.json` (`R_mount`,
 `n_pairs`, RMS, `run`) are copied under `imu_calibration_recordings_dir`
 (default `~/experiments/5_2_2_imu_optical_handeye/recordings`). Extra takes of
-the same rigid pair feed the **repeatability** eval — one operational
+the same rigid pair feed the **repeatability** eval. One operational
 cal after each remount is enough. Eval:
-`python experiments/5_2_2_imu_optical_handeye/eval_handeye.py` (from the repository root).
+`python experiments/system_checks/imu_optical_handeye/eval_handeye.py` (from the repository root).
 
 ## Experiment phases (interactive SPACE)
 
@@ -197,6 +213,12 @@ jtsmm record --mvc
 
 Or `--no-use-experiment-plan` to record without walking phases even if the YAML switch is on. Optional `--experiment-plan <json>` overrides `session.experiment`. `--mvc` cannot be combined with `--use-experiment-plan`.
 
-Capture **keeps running** between SPACE presses on a motion plan. Landmark digitization is inserted before motion. MVC is a **separate** `--mvc` recording (EMG only: cameras and ArUco off). Edges are stamped onto MCU `t_master_us` under `/events` and `/phases`. The default 10 s timed-capture duration does **not** apply while walking phases; optional `--duration` is a safety timeout only. Optional JTS sidecar: `<session>/<slug>_jts_config.json` (motion/optical takes).
+Capture **keeps running** between SPACE presses on a motion plan. Landmark digitization is inserted before motion. MVC is a **separate** `--mvc` recording (EMG only: cameras and ArUco off). Edges are stamped onto MCU `t_master_us` under `/events` and `/phases`. The default 10 s timed-capture duration does **not** apply while walking phases. Optional `--duration` is a safety timeout only. Optional JTS sidecar: `<session>/<slug>_jts_config.json` (motion/optical takes).
 
 C/C++ layout and Doxygen comment conventions: [`docs/software/s09_c_cpp_api_comments.md`](../../docs/software/s09_c_cpp_api_comments.md) (`cd native && doxygen Doxyfile`).
+
+## See also
+
+Up: [`software/`](../README.md). Firmware: [`firmware/jtsmm/`](../../firmware/jtsmm/README.md).
+Operations: [`op01_setup_checklist.md`](../../docs/operations/op01_setup_checklist.md). Data format:
+[`s02_data_pipeline.md`](../../docs/software/s02_data_pipeline.md).

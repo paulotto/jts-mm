@@ -23,7 +23,7 @@ The HAT exists to do four things and nothing else:
 It deliberately does *not*:
 
 - Power the cameras (they get their own 5 V from the Pi or external supply).
-- Drive **IR LED rings** or **retroreflective illumination** (optical tracking uses **AprilTag/ArUco** under visible lab light; see [`h01_camera_subsystem.md`](h01_camera_subsystem.md) and [`../04_component_catalog.md`](../04_component_catalog.md#9-fiducials--scene-lighting)).
+- Drive **IR LED rings** or **retroreflective illumination** (optical tracking uses printed **ArUco** tags under visible lab light; see [`h01_camera_subsystem.md`](h01_camera_subsystem.md) and [`../04_component_catalog.md`](../04_component_catalog.md#9-fiducials--scene-lighting)).
 - Provide on-board storage (the Pi has the NVMe).
 - Provide wireless (RF would contaminate the EMG analog rails).
 - Provide isolation (we are tethered to mains via the Pi's PSU; medical-grade isolation is a follow-on project, see [`h07_power_grounding_safety.md`](h07_power_grounding_safety.md) §6).
@@ -246,7 +246,7 @@ Scope ground: **`TP_DGND_TRIG1`** for the trigger pads (distance to `TP_TRIG_PIO
 
 Pads are unpopulated copper (no extra BOM parts). Main cost is board-edge area and silkscreen — not measurable signal degradation when stubs stay short.
 
-## 7. Trigger / sync I/O sheet (`trigger_io.kicad_sch`) — PCB scope for AprilTag tracking
+## 7. Trigger / sync I/O sheet (`trigger_io.kicad_sch`) — PCB scope for printed-tag tracking
 
 Optical pose uses **printed fiducials**, not IR retroreflectors. The HAT still needs tight **time** infrastructure; it does **not** need high-current IR drivers.
 
@@ -276,7 +276,7 @@ With a sync LED, the remote LED is mounted **visible to all cameras** (near the 
 
 | Block | Why omitted |
 |-------|-------------|
-| IR LED ring constant-current driver (e.g. Meanwell 350 mA module) | AprilTag detection uses visible light; rings add cost, heat, and EMI risk near EMG analog |
+| IR LED ring constant-current driver (e.g. Meanwell 350 mA module) | Printed-tag detection uses visible light; rings add cost, heat, and EMI risk near EMG analog |
 | 5 V high-current MOSFET “RING_EN” from Pi GPIO | Per-camera IR rings are not part of the system |
 | 850 nm IR-pass filter screw mounts | Camera/lens mechanical, not HAT |
 
@@ -347,8 +347,8 @@ Before fab submission the following must be clean:
 
 ## 10. Manufacturing
 - **PCB fab**: JLCPCB 4-layer, ENIG, 1.6 mm FR4 (no castellated areas).
-- **Assembly**: Hand-soldered: ADS1299, **EMG patient connector(s)** — **H-CON-01CY** (pin headers) ([`../04_component_catalog.md`](../04_component_catalog.md) §5–§6).
-- **Stencil**: 0.1 mm laser stencil for hand-paste assembly of the hand-soldered parts.
+- **Assembly**: JLCPCB places every SMT part, including the ADS1299 (TQFP-64). Hand-soldered: the Pi stacking header and the **EMG patient connector(s)** **H-CON-01CY** (pin headers) ([`../04_component_catalog.md`](../04_component_catalog.md) §5–§6).
+- **Stencil**: optional 0.1 mm laser stencil, only for rework.
 - **Panelization**: a panel of 5 boards (~50 mm spacing) is cheaper per-board than singles and gives us spare boards for other labs.
 - **Quality control**: after assembly, the first board goes through the bring-up checklist before the rest are powered up.
 

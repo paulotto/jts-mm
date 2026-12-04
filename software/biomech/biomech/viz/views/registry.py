@@ -36,6 +36,7 @@ stored output family is read by no view.
 
 from __future__ import annotations
 
+from biomech.viz.labels import label_prefix
 from dataclasses import dataclass, field, replace
 from typing import Any, Callable, Literal
 
@@ -340,7 +341,7 @@ def _note_substitute(spec: FigureSpec | TableSpec, ctx: Any, included: list[str]
     meta = getattr(spec, "meta", None) or {}
     shown_pid = meta.get("pid") if meta.get("pid") in included else (
         included[0] if included else None)
-    shown = f"P{ctx.pseudonym(shown_pid)}" if shown_pid is not None else "nobody"
+    shown = f"{label_prefix(ctx)}{ctx.pseudonym(shown_pid)}" if shown_pid is not None else "nobody"
     msg = f"The requested participant is not included (no data); showing {shown}"
     if isinstance(spec, FigureSpec):
         panels = list(spec.panels)
@@ -354,7 +355,7 @@ def _note_substitute(spec: FigureSpec | TableSpec, ctx: Any, included: list[str]
 def _pseudo(ctx: Any, pid: str) -> str:
     """The pseudonym of ``pid`` for ids; never the study id (raises when there is none)."""
     try:
-        return f"P{ctx.pseudonym(pid)}"
+        return f"{label_prefix(ctx)}{ctx.pseudonym(pid)}"
     except (AttributeError, ValueError) as exc:
         raise ValueError("a participant without a pseudonym (not included) cannot name an "
                          "exported view") from exc

@@ -41,7 +41,7 @@ def result(take, frames):
     tS, _, win, held = frames
     return SC.synchronise(tS, take.S, take.t_q_s, take.Q, win, heldout=held,
                           lag_hint_s=take.model.offset_s + 2.0, sigma_pos_mm=0.2,
-                          sigma_rot_deg=0.1)
+                          sigma_rot_deg=0.1, init_seed=0)
 
 
 def _pose_err(A, B):
@@ -173,7 +173,8 @@ def test_robust_to_flipped_ct_branch(take, frames):
     F[:3, :3] = Rotation.from_euler("x", 180, degrees=True).as_matrix()
     S["CT"][hold] = S["CT"][hold] @ F
     res = SC.synchronise(tS, S, take.t_q_s, take.Q, win, heldout=held[:2],
-                         lag_hint_s=take.model.offset_s, sigma_pos_mm=0.2, sigma_rot_deg=0.1)
+                         lag_hint_s=take.model.offset_s, sigma_pos_mm=0.2, sigma_rot_deg=0.1,
+                         init_seed=0)
     true = take.model.recentred(res.t_ref_s)
     assert abs(res.fine.model.offset_s - true.offset_s) < 0.5e-3
     assert res.fine.n_gated["CT"] >= 0.9 * hold.sum()
@@ -195,7 +196,8 @@ def test_ct_only_clock_is_robust_to_a_corrupted_head_body(take, frames):
     R[:3, 3] = [3.0, 0.0, -2.0]
     Q["HP"][q_in] = Q["HP"][q_in] @ R
     res = SC.synchronise(tS, take.S, take.t_q_s, Q, win, heldout=held[:2],
-                         lag_hint_s=take.model.offset_s, sigma_pos_mm=0.2, sigma_rot_deg=0.1)
+                         lag_hint_s=take.model.offset_s, sigma_pos_mm=0.2, sigma_rot_deg=0.1,
+                         init_seed=0)
     true = take.model.recentred(res.t_ref_s)
     assert abs(res.fine.model.offset_s - true.offset_s) < 0.5e-3
     assert abs(res.fine.model.alpha - true.alpha) < 2e-6
@@ -212,7 +214,7 @@ def test_clock_variants_and_criteria(take, frames):
     tS, _, win, held = frames
     res = SC.synchronise(tS, take.S, take.t_q_s, take.Q, win, heldout=held[:2],
                          lag_hint_s=take.model.offset_s, sigma_pos_mm=0.2, sigma_rot_deg=0.1,
-                         variants=True)
+                         variants=True, init_seed=0)
     assert {"ct", "joint", "two_stage", "hybrid", "tukey"} <= set(res.variants)
     true = take.model.recentred(res.t_ref_s)
     for name, f in res.variants.items():

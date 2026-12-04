@@ -45,7 +45,7 @@ import pandas as pd
 
 import _pins  # noqa: E402 -- the pinned snapshots (script directory on sys.path)
 
-STUDY = _pins.EXP / "icorr2027" / "study.yaml"
+STUDY = _pins.EXP / "dataset_study" / "study.yaml"
 VARIANT = "reporting_population"
 TASKS = ("open_close", "chewing")
 NULL_COLS = ["lead_null_ms", "lead_minus_null_ms", "n_null_pairs", "W_null", "p_null",
@@ -215,6 +215,8 @@ def main() -> None:
     ap.add_argument("--band", type=float, default=0.10)
     ap.add_argument("-j", "--jobs", type=int, default=4)
     ap.add_argument("--pids", nargs="*")
+    ap.add_argument("--out", type=Path, default=None,
+                    help="output folder (default: <store>/audit, read by the export and recompute)")
     a = ap.parse_args()
     from biomech.io.context import DataContext
 
@@ -247,7 +249,7 @@ def main() -> None:
         bad = _same(coh[coh.band == 0].drop(columns="band"), sc, KEYS, NULL_COLS)
         if bad:
             raise SystemExit(f"band 0 does not reproduce stats_timing:timing_cohort: {bad}")
-    out_dir = Path(cfg.out_dir) / "audit"
+    out_dir = a.out or Path(cfg.out_dir) / "audit"
     out_dir.mkdir(parents=True, exist_ok=True)
     stem = f"c2_null_period_{a.snapshot}" + ("" if not a.pids else "_partial")
     sha = subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, text=True,

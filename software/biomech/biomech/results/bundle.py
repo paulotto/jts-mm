@@ -20,8 +20,9 @@ of a *pinned* snapshot -- one file to hand on, open in MATLAB / h5py / pandas, o
                                         unit (catalog.yaml), dtype
         arrays/<key>                    the arrays.npz entries (attrs: numpy dtype)
     /files/<path>                       every other snapshot file (snapshot.json, schema.json,
-                                        catalog / study / cohort yaml, sensitivity comparisons)
-                                        as raw bytes
+                                        catalog / study / cohort yaml, sensitivity comparisons,
+                                        the audit manifest audit_manifest.json of J33 B3,
+                                        biomech.results.audit) as raw bytes
     /_bundle/manifest, /_bundle/provenance   canonical JSON (below)
 
 Column encodings (lossless; ``verify --against`` proves it value by value): numeric and bool
@@ -38,7 +39,8 @@ Integrity and consistency:
   dtype, shape and bytes; strings length-prefixed) and per source file (sha256). Units flagged
   failed or stale are present with their flag; nothing is skipped.
 * **provenance** -- snapshot name, study, variant, runs, git, code hash, hashes of the
-  configuration, study / cohort files and ``snapshot.json``, the paper files that pin the
+  configuration, study / cohort files, ``snapshot.json`` and the audit manifest (None
+  before it is written), the paper files that pin the
   snapshot, writer version, creation time.
 * **bundle hash** -- sha256 over the canonical manifest and provenance JSON, in the root
   attribute ``bundle_sha256``; the file's own sha256 in the sidecar
@@ -337,6 +339,7 @@ def _provenance(snap_dir: Path, info: dict[str, Any],
             "snapshot_json_sha256": opt_sha("snapshot.json"),
             "study_yaml_sha256": opt_sha("study.yaml"),
             "cohort_yaml_sha256": opt_sha("cohort.yaml"),
+            "audit_manifest_sha256": opt_sha("audit_manifest.json"),
             "pinned_by": sorted(set(pinned_by)), "writer_git": git_state()}
 
 

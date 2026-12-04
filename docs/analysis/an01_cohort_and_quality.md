@@ -51,7 +51,7 @@ reason (`cohort.py:Cohort.validate`).
 
 ```bash
 biomech cohort draft --data-dir data/pilot_study/jtsmm_data --study icorr2027   # starting point
-biomech cohort check --config experiments/icorr2027/study.yaml
+biomech cohort check --config experiments/dataset_study/study.yaml
 ```
 
 **Privacy:** report demographics in aggregate only (`Cohort.demographics()`: n, n female, n male,
@@ -265,8 +265,8 @@ recorder at the time (`jtsmm/emg/impedance.py`, `jtsmm/emg/check.py`).
   off, mains removed (`remove_mains` at the capture's measured grid frequency, constant-amplitude
   model), then the 20–450 Hz RMS by Parseval,
   $\sqrt{\sum_{f_j\in[20,450]}\gamma_j\lvert X_j\rvert^2/N^2}$ ($X$ = rfft of the mean-removed
-  capture, $\gamma_j=2$ except DC and Nyquist); limit 10 µV, 15 µV on channels 5–6
-  (`NOISE_LIMIT_UV`). **Line peak:** least-squares amplitude of the line tone (limit 50 µV,
+  capture, $\gamma_j=2$ except DC and Nyquist); limit 10 µV (`NOISE_LIMIT_DEFAULT_UV`), 15 µV on the
+  digastric channels CH3–4 (`NOISE_LIMIT_BY_MUSCLE_UV`, per muscle of the montage). **Line peak:** least-squares amplitude of the line tone (limit 50 µV,
   `LINE_PEAK_LIMIT_UV`).
 
 The DRL/reference electrode cannot be measured (CH8 reads the bias node, IN8P is unwired).

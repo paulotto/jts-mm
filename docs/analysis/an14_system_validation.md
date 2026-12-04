@@ -116,7 +116,7 @@ Two participants (s10 → P1, s14 → P2) each performed the dataset protocol on
 battery of an01 §1 / an02 §2,
 with the landmark holds and the two sync windows) while both systems tracked the headpiece
 (HP), the mouthpiece (MP) and the calibration tool (CT). Ethics: TU Darmstadt ethics approval
-EK 3/2025 (consent and data handling, `docs/operations/op02_subject_preparation.md`).
+EK 73/2026 (consent and data handling, `docs/operations/op02_subject_preparation.md`).
 
 **No hardware sync between the systems.** The clock is an affine model fitted to the CT
 motion of two sync windows (start in `mand_point_1`, end in the last `free_motion`); the CT
@@ -442,7 +442,7 @@ $\sqrt{\sum_k n_k\,\mathrm{RMS}_k^2/\sum_k n_k}$ (`sync:heldout_*_rms_*`).
 
 **What the jaw-in-head residual measures, and why it is large for P2.** Each body against
 Qualisys agrees closely on the held-out intervals: position RMS at the body origin, mandible
-plate / head plate, `\numHeldoutMpPosPOne` / `\numHeldoutHpPosPOne` (2.44 / 2.38 mm) for P1 and
+plate / head plate, `\numHeldoutMpPosPOne` / `\numHeldoutHpPosPOne` (2.44 / 2.39 mm) for P1 and
 `\numHeldoutMpPosPTwo` / `\numHeldoutHpPosPTwo` (0.58 / 0.73 mm) for P2. The jaw-in-head
 position is `\numHeldoutRelPosPOne` / `\numHeldoutRelPosPTwo` (4.08 / 16.67 mm) and its rotation
 `\numHeldoutRelRotPOne` / `\numHeldoutRelRotPTwo` (2.33 / 2.17 °) for P1 / P2. The jaw-in-head
@@ -1116,6 +1116,7 @@ static samples from their nominal positions.
 | F2 / F2_causal | error-state Kalman filter with RTS smoother / forward only | optical, linear |
 | F2P / F2P_causal (VD6) | F2 / F2_causal | accelerometer-fused (Kalman + RTS / forward) |
 | F1_precal / F2_precal | as F1 / F2, with the IMU mounting fixed from the hand-eye calibration | optical, linear |
+| F2_head / F2_head_causal (VD42) | head array as F2 / F2_causal, jaw orientation optical (F0) | optical, linear |
 | I (VD10) | IMU alone through the calibration, no optical correction | optical, linear |
 
 The `_precal` estimators only run when `reference.yaml: imu_mounting` is set, or when the take
@@ -1152,6 +1153,34 @@ $X = R_{\mathrm{mount}}^\top$ fixed.
 - per-frame measurement scale
   $s_k = \operatorname{clip}\big(\operatorname{clip}((\mathrm{rms}_k/\mathrm{rms}_{\mathrm{ref}})^2, \tfrac14, 16)\cdot\tfrac{n_{\mathrm{tags,ref}}}{n_{\mathrm{tags},k}}\cdot\tfrac{n_{\mathrm{cam,ref}}}{n_{\mathrm{cam},k}},\ \tfrac14, 50\big)$;
 - gate: $\chi^2_3$ quantile at 0.999.
+
+
+**Settings of v18 (all ten folds of each participant, re-derived read-only with the analysis code by
+`scripts/audit_recompute/j42_fusion_settings.py`, 2026-11-26; the fold lags equal the stored
+`ref_fusion:calibration` exactly; the stage does not store the derived noise settings).** Ranges
+over the five folds; HP head array, MP jaw array; nothing comes from Qualisys.
+
+| Setting | Source | T1 head | T1 jaw | T2 head | T2 jaw |
+|---|---|---|---|---|---|
+| Optical noise σ, noisiest / best axis (°) | structure function, constant part; floor: rest frames | 0.59–0.61 / 0.15–0.17 | 0.52–0.56 / 0.17–0.22 | 0.42–0.45 / 0.15–0.21 | 0.55–0.59 / 0.21–0.34 <!-- num-ok: fold settings, logs/j42/fusion_settings_v18.csv --> |
+| Optical noise at rest, noisiest axis (°) | second differences of rest frames / 6 (the floor) | 0.22 | 0.20 | 0.24 | 0.09 <!-- num-ok: fold settings, logs/j42/fusion_settings_v18.csv --> |
+| Largest correlation between axes of Σ_opt | one-frame differences of r (robust) | 0.72–0.73 | 0.79–0.85 | 0.72–0.75 | 0.83–0.86 <!-- num-ok: fold settings, logs/j42/fusion_settings_v18.csv --> |
+| q_θ (°/√s) | structure function, linear part (mean over axes); floor: chip at rest | 0.37–0.40 | 0.21–0.43 | 0.33–0.42 | 0.26–0.49 <!-- num-ok: fold settings, logs/j42/fusion_settings_v18.csv --> |
+| Chip increment noise at rest (°/√s) | IMU relative rotations over one frame interval at rest | 0.060 | 0.054 | 0.079 | 0.091 <!-- num-ok: fold settings, logs/j42/fusion_settings_v18.csv --> |
+| Leftover drift c, largest axis (°/s) | structure function, quadratic part | 0 | 0–0.15 (one fold) | 0 | 0 <!-- num-ok: fold settings, logs/j42/fusion_settings_v18.csv --> |
+| Drift rate w (°/min) | calibration fit (training span ≥ 60 s) | 4.4–4.8 | 1.9–2.8 | 1.6–1.9 | 0.12–0.18 <!-- num-ok: fold settings, logs/j42/fusion_settings_v18.csv --> |
+| Drift prior SD(b₀) (°/min) | SE of w with max(c, floor²/3), floor 0.25 °/min | 0.15 | 0.15 (5.3 in the fold with c > 0) | 0.15 | 0.15 <!-- num-ok: fold settings, logs/j42/fusion_settings_v18.csv --> |
+| Drift random walk √q_b (°/min per √s) | max(‖w‖, floor)² / (3 T) | 0.15–0.16 | 0.07–0.10 | 0.05–0.06 | 0.008 <!-- num-ok: fold settings, logs/j42/fusion_settings_v18.csv --> |
+| Lag λ (ms), pooled over both IMUs | lag scan + robust fit, inverse-variance pooled | 6.8–11.6 | same | 2.0–2.7 | same <!-- num-ok: fold settings, logs/j42/fusion_settings_v18.csv --> |
+| Training span T (s) | sync windows + the other movement tasks | 286 | 286 | 307 | 307 <!-- num-ok: fold settings, logs/j42/fusion_settings_v18.csv --> |
+| F1 time constant τ (s) | minimum of the τ cost (F1 only) | 0.16–0.17 | 0.13–0.27 | 0.13–0.16 | 0.14–0.22 <!-- num-ok: fold settings, logs/j42/fusion_settings_v18.csv --> |
+
+Reading: during motion the optical noise is 2–7 times its rest value (pose-dependent tag
+errors), and q_θ is 4–8 times the chip's own noise, so most of the "IMU noise" the filter
+allows is slowly wandering optical error and IMU scale error; the filter learns it from the
+training frames instead of a datasheet. The drift prior is set by the floor in 19 of 20
+fold-body pairs. The optical noise differs strongly between the axes (2–4 to 1 between the
+noisiest and the best) and its axes are correlated (0.72–0.86).
 
 - **Parameters:** `validation/fusion.py:DEFAULTS` (no study override): `lag_range_s` =
   (−0.05, 0.08), `lag_mode` = `pooled`, `noise_source` = `train_structure`, `gate_prob` = 0.999,
@@ -1273,6 +1302,88 @@ system's own optical and inertial data in a leave-one-task-out scheme, never fro
 reference. Each estimator was compared with optical-only tracking by paired per-frame
 differences with 1-s block-bootstrap confidence intervals, and under simulated optical
 dropouts of 0.1–2 s. <!-- num-ok: method parameter -->
+
+### 9.5 Head IMU only and fused ranges of motion (VD42, J42; from v18)
+
+Both added before computing (J42, 2026-11-24/25), reported whatever the outcome. An
+earlier evaluation of the recording system had claimed that the head IMU alone suffices for an intent reference and that fused
+ranges of motion agree better; neither had been checked.
+
+**Definitions.**
+- `F2_head` / `F2_head_causal`: the head array's F2 / F2_causal orientation with the jaw array's
+  optical orientation (F0), so the jaw-in-head pose contains no jaw-IMU data. Same folds,
+  calibration, settings, outcomes and pairing against F0 as F2 (`ref_fusion:segments`,
+  `paired`). The rule it tests: a reference for a model that takes the jaw IMU as input must
+  not contain that IMU.
+- Fused ranges of motion (`ref_agreement:features_fused`, `features_fused_aligned`): the
+  cycle-feature statistics of §6 (bias with the effective-n t interval, equivalence margin,
+  CCC, ICC) with the F2 jaw-in-head poses (`ref_fusion` arrays `fused_F2__*`) in place of the
+  optics, on the same cycles (found on the unchanged reference signal; the stored windows are
+  equal). The rest pose stays optical (fusion runs in the movement folds only), so the
+  rotation is taken from the optical rest pose. The paper uses the aligned frames, as the main
+  text does for the margins.
+- Code: `validation/evaluate.py:run_ref_fusion` (estimators), `fused_trajectories`;
+  `validation/stages.py:ref_agreement_stage`. Recompute: `recipes/val_fit.py:_fusion`
+  (`fusionHead*`, `fusionPairedHead*`), `recipes/val_agree.py:_margins` (`margin*Fused*`,
+  `equiv*N*`, `protAmpBias*`).
+
+**Results (v18).**
+- Head IMU only: aligned incisor RMS `\numFusionHeadIncisorPOne` / `\numFusionHeadIncisorPTwo`
+  (0.93 / 2.91 mm; F2 0.95 / 2.89, F0 2.02 / 3.55); paired per frame
+  `\numFusionPairedHeadIncisorPOne` (−0.84 mm [−0.90, −0.79]) and
+  `\numFusionPairedHeadIncisorPTwo` (−0.33 mm [−0.40, −0.26]), against F2 −0.85 and −0.37. The
+  incisor gain comes from the head array. Rotation: paired `\numFusionPairedHeadRotationPOne`
+  (−0.29° [−0.31, −0.26]) and `\numFusionPairedHeadRotationPTwo` (−0.11° [−0.14, −0.09]), against
+  F2 −0.45 and −0.16, so the jaw IMU adds about a third of the rotation gain. Median rotation
+  RMS 0.74 / 1.50° (F2 0.47 / 1.53; in T2 the medians over the tasks are nearly equal, the
+  paired per-frame difference favours F2). Causal: `\numFusionHeadCausalIncisorPOne` /
+  `\numFusionHeadCausalIncisorPTwo` (1.03 / 2.97 mm; F2_causal 1.11 / 2.95).
+- Fused ranges of motion, aligned frames (equivalence margin, median over the tasks):
+  - T1: amplitude 1.1 to 0.6 mm, rotation excursion 2.1 to 1.0°, condyle excursion 3.4 to
+    1.6 mm; pairs of task and feature (amplitude, incisor, rotation and condyle excursion)
+    inside the application bound 7 to 13 of 16.
+  - T2 (cycles only in open-close and protrusion): amplitude 1.8 to 2.3 mm, rotation 2.5 to
+    3.0°, condyle 3.6 to 4.2 mm; inside the bound 3 to 1 of 8. In open-close the margins of
+    the amplitude, incisor and condyle excursion fell (1.17 to 0.65, 4.37 to 2.73, 5.30 to 4.56
+    mm), in protrusion all rose.
+  - The SD of the differences fell in every pair (aligned 16 of 16 in T1, 8 of 8 in T2; own
+    frames 15 of 16 and 8 of 8). The bias grew in T2 (|bias| larger in 5 of 8 aligned, 7 of 8
+    own pairs): fusion shortened the protrusion in both participants by about 2 mm (amplitude
+    fused minus optical −1.97 mm in T1, −1.84 mm in T2; condyle excursion −1.2 to −2.2 mm, aligned). In
+    T1 this removed the optical overestimate (protrusion amplitude bias 1.57 to −0.40 mm), in
+    T2 the optics were already short of Qualisys (−1.33 to −3.17 mm).
+  - Cause not examined. Facts that bear on it: F2 fuses the orientations only, the array
+    positions stay optical, so the incisor and condyle points move with the fused rotation of
+    the arrays over their lever arms; the rest pose is optical in every estimator; the T2
+    reference is the weaker one (collinear head markers, §11i). A smoother that attenuates the
+    protrusion rotation would shorten both participants' ranges alike, which fits the data,
+    but it was not tested.
+  - Post hoc diagnostic (J42, defined before computing, a6e8cd9a;
+    `scripts/audit_recompute/j42_range_shortening.py`): the same zero-phase low-pass on all three
+    series. T1's optical overestimate of the protrusion amplitude is jitter (+1.57 mm raw, +0.69 <!-- num-ok: post hoc diagnostic J42, data/analysis/logs/j42 -->
+    at 6 Hz, −0.06 at 3 Hz). Fusion also shrinks the protrusion displacement by about 4 % in both
+    participants (fused / optical gain 0.96 at 3 Hz, open-close 1.00) with a smaller rotation <!-- num-ok: post hoc diagnostic J42, data/analysis/logs/j42 -->
+    during protrusion. T2's shortfall predates fusion: at 3 Hz its optics reach 80 % of the
+    Qualisys protrusion displacement (T1 96 %), and T2's Qualisys shows more rotation during <!-- num-ok: post hoc diagnostic J42, data/analysis/logs/j42 -->
+    protrusion than JTS-MM (1.21 vs 0.92°), the opposite of T1 (0.82 vs 1.26°); with T2's nearly <!-- num-ok: post hoc diagnostic J42, data/analysis/logs/j42 -->
+    collinear Qualisys head markers, which system is right there stays open. With the
+    accelerometer-fused position (F2P, extension defined before computing) the protrusion
+    shrinks by the same 4 % (3.9 / 4.1 % in T1 / T2, F2 3.9 / 4.1 %), so the shrink comes <!-- num-ok: post hoc diagnostic J42, derived:range_shortening -->
+    through the fused orientation, not the position.
+- Consequences: the head-IMU rule for intent references holds (it keeps the incisor gain);
+  the planned JNER sensitivity variant with fused kinematics (J42) is not supported
+  for ranges of motion, because fused ranges agree better in one of the two participants only;
+  the dataset keeps its optical poses.
+
+**Paper wording** (Sensors supplement S6, two paragraphs; main text, Discussion: "…should be
+fused with the head IMU only, which kept the gain at the incisor (Section S6)"). With the head
+IMU only, the aligned incisor difference to Qualisys was about that with both IMUs; the
+rotation gained less without the jaw IMU. The fused ranges of motion agreed better in T1 and
+worse in T2, where the fusion shortened the protrusion that the optics already underestimated.
+Since 2026-11-26 S6 also gives the post hoc diagnostic (macros `rangeProt*`,
+`derived:range_shortening`, recipe `val_agree._range_shortening`), and the Discussion states
+the two lessons: ranges of motion are extreme values, so compare them only between equally
+filtered signals, and characterise the reference per take.
 
 ## 10. Point-marking accuracy (VD4; section (I) of the paper)
 
@@ -1864,7 +1975,7 @@ Every check against the original evaluation scripts is listed per section.
 - **Result** (`\numFaultTakes` (4) takes, `\numFaultSeeds` (10) seeds). No wrong assignment with up to `\numFaultDropTol` (50 %) extra drops,
   `\numFaultLossTol` (10 %) lost trigger events (their frames stay unassigned, by design) or trigger events
   `\numFaultDelayTol` (500 ms) late. Bursts up to `\numFaultBurstTol` (20) frames are tolerated; from `\numFaultBurstFail` (29) frames on (the
-  gap reaches the 30 periods the cadence step bridges) `\numFaultBurstWrong` (87 %) of the frames are
+  gap reaches the 30 periods the cadence step bridges) `\numFaultBurstWrong` (86 %) of the frames are
   assigned wrongly on average and the offset persists. Jitter on the trigger time is tolerated
   up to SD `\numFaultTrigJitTol` (2.0 ms) and on the sensor time stamps up to SD `\numFaultSensJitTol` (1 ms). All limits are far
   above the recorded conditions (longest burst 4 frames, an20; trigger period jitter a few µs).
@@ -1939,6 +2050,50 @@ exactly, `sigma_ref` exactly).
   (`\numHingeFloorFitRatioPOne` / `\numHingeFloorFitRatioPTwo`), condyle axis in both
   (`\numHingeFloorTmjRatioPOne` / `\numHingeFloorTmjRatioPTwo`).
 - **VD33:** the comparison wording of every export (rename list `an14_r6_rename_list.md`).
+
+## 11j. Rest against motion and task-matched effect ratios (VD43, J44; post hoc)
+
+Added in the review round of the Sensors paper (2026-11-27 / 2026-11-30). Descriptive, from
+the stored tables and arrays of v18, no stage change (`viz/derived_systems.py`).
+
+**`derived:rest_motion`, per participant.**
+
+- `inc_rest`, `inc_move`, `inc_ratio` and `rot_*`: the bias-removed RMS difference to
+  Qualisys, $\sqrt{\sum_a \operatorname{Var}(d_a)}$ over the axes $a$ of the incisor
+  difference $\mathbf d = \mathbf p_S - \mathbf p_Q$ (each system in its own frames) resp. of
+  the difference of the rotation vectors, in the rest phase and over the pooled frames of the
+  five movement tasks (`ref_kinematics:segments`, gated rows), and their ratio. The dataset
+  study cites the largest of the four ratios as its motion-to-rest factor (D24 addendum).
+- `jts_rest_sd3_mm`, `qual_rest_sd3_mm`: the same 3-D SD of each system's own incisor
+  $\mathbf p_S$, $\mathbf p_Q$ over the rest frames of the budget (phase rest, evaluated, not
+  gated). Qualisys tells how still the jaw was, JTS-MM then holds its own slow and fast pose
+  scatter on top.
+- `jts_low_share_pct`: with $\mathbf p_S^{\text{lp}}$ the zero-phase 2nd-order Butterworth
+  low-pass of the rest incisor at `REST_SPLIT_HZ` (the pose low-pass of the dataset chain,
+  frames in sequence), $100\,\operatorname{Var}(\mathbf p_S^{\text{lp}}) /
+  \big(\operatorname{Var}(\mathbf p_S^{\text{lp}}) + \overline{\lVert\mathbf p_S -
+  \mathbf p_S^{\text{lp}}\rVert^2}\big)$.
+- `lag_resid_tasks_ms`: the largest absolute residual lag of the jaw array over the five
+  movement tasks (`ref_sync:heldout`, §3.8).
+
+**Why it matters.** The lever-arm pose noise of VD29 (`pose_jitter`) is a second-difference
+estimate, so it returns only the part of the noise that is uncorrelated from frame to frame.
+The rest-phase difference to Qualisys is about twice that value, and most of the JTS-MM
+scatter at rest lies below the cut-off of the dataset chain. The remaining tracking
+difference is therefore mostly a slow wander of the optical poses that is present without
+movement. The paper states this instead of "arises during movement" (review of the Sensors paper, change log VD43).
+
+**`derived:effect_ratio`, per participant and range of motion.** The dataset median
+(`requirements:requirements` of the pinned dataset store) over the equivalence margin of the
+matching cycle feature (`ref_agreement:features_aligned`): `ratio_median` with the median
+margin over the tasks with cycles (the figure `val_errors_vs_effects`), `ratio_task` with the
+margin of the matching task alone (open-close for opening, opening rotation and condyle
+excursion). The task-matched ratio is the stricter reading and falls below two where a task
+has few cycles (the margin widens with $t_{0.975,\nu}$ at $\nu = 1$).
+
+Recipes: `scripts/audit_recompute/recipes/val_review.py` (own arrays and filter, the VD34
+noise ratio with an analytic prediction instead of the Monte Carlo), `val_agree` (margin of
+one task), `val_budget_bench` (observed rest scatter).
 
 ## 12. Views
 

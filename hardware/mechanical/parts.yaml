@@ -10,7 +10,7 @@
 # part: title, role, fcstd, fcstd_extra (reference objects kept in the FCStd), material
 #   {name, density_g_cm3}, legacy_render (original JTS render), candidate (variant shown, marked
 #   "candidate", while usage is null), inspired_by, seat_on_scan, variants.
-# variant: title (reader-facing: no plan-code look such as "V5"/"C1"), status, stl (the geometry
+# variant: title (reader-facing: no short-code look such as "V5"/"C1"), status, stl (the geometry
 #   that was or would be printed), fcstd_body (FreeCAD body it is exported from; `make parts`
 #   regenerates the STL and checks it against the committed one), params ({<sheet label>.<alias>:
 #   value} set before the export), cad_pending (STL only, model added later), print (slicer
@@ -32,14 +32,14 @@ parts:
     # Variant parameter: inner-arc separation Params.ta_separation (cell B40). The molar-arc
     # offset reads Params004.ta_separation, which must stay 6.5 (other values break Sketch110).
     material: {name: PETG, density_g_cm3: 1.27}
-    legacy_render: ../../software/jaw_tracking/.resources/images/mouth_attachement_render_blender.png
+    legacy_render: legacy/renders/mouth_attachement_render_blender.png
     inspired_by: [molar_clamp_concepts, incisor_attachment]
     variants:
       jts:
         title: JTS original
         status: superseded
-        stl: ../../software/jaw_tracking/models/JTS_Teeth_Attachment.stl
-        note: Original JTS part (software/jaw_tracking), glued to the lower incisors.
+        stl: legacy/models/JTS_Teeth_Attachment.stl
+        note: Original JTS part (first generation, legacy/), glued to the lower incisors.
       v1:
         title: Version 1
         status: superseded
@@ -91,7 +91,13 @@ parts:
         note: >-
           Not reproducible from the saved CAD (ta_separation 6.5 leaves Sketch110 unsolvable);
           the STL is authoritative.
-    seat_on_scan: null    # placement of the attachment on scan/teeth_02.stl (enables the fit map)
+    # Placement of the attachment on scan/teeth_02.stl: T_scan<-attachment as [x, y, z, yaw, pitch,
+    # roll] (mm, deg, R = Rz(yaw) Ry(pitch) Rx(roll)), i.e. a point p of the attachment STL lies at
+    # R p + (x, y, z) in the scan file. From the placement of Teeth_02 in teeth_attachment.FCStd (the
+    # attachment was fitted to the scan there; the scan file matches that mesh within 1e-5 mm).
+    # Checked against the dataset (2026-12-01): with the jaw array on the T-rail the lower incisor
+    # lies at (-0.2, 19.1, -26.8) mm in the jaw-array frame, cohort median (0.4, 18.9, -26.8) mm.
+    seat_on_scan: [-79.401, 42.224, -96.819, 0.0, 0.0, 90.0]
 
   mouth_marker:
     title: Mouth marker
@@ -99,12 +105,12 @@ parts:
     role: Carries the mouth-piece tags (MP, ids 13/17) and the mandible IMU; mounts on the teeth attachment.
     fcstd: parts/mouth_marker/mouth_marker.FCStd
     material: {name: PLA, density_g_cm3: 1.24}
-    legacy_render: ../../software/jaw_tracking/.resources/images/mouthpiece_render_blender.png
+    legacy_render: legacy/renders/mouthpiece_render_blender.png
     variants:
       jts:
         title: JTS original
         status: superseded
-        stl: ../../software/jaw_tracking/models/JTS_Mouth_Marker.stl
+        stl: legacy/models/JTS_Mouth_Marker.stl
       v1:
         title: Version 1
         status: superseded
@@ -115,7 +121,7 @@ parts:
         status: variant
         stl: parts/mouth_marker/aruco.stl
         fcstd_body: Body005
-        note: The mouth marker of the current FreeCAD model, used in the dataset (user, 2026-11-04).
+        note: The mouth marker of the current FreeCAD model, used in the dataset.
       qualisys_aruco:
         title: Qualisys + ArUco
         status: variant
@@ -125,7 +131,10 @@ parts:
         date: "2026-10-13"
         note: >-
           With the reflective markers (systems study). CAD: the reflective-marker model
-          (saved 2026-11-04), split to its own project.
+          (saved 2026-11-04), split to its own project. Known issue (needs a change before the
+          next print): the three reflective-marker sockets lie close to a line, so the Qualisys
+          body fixes the rotation about its long axis poorly (smallest triangle height about
+          22 mm over a 67 mm long axis in both comparison participants). See README, Known issues.
 
   head_marker:
     title: Head marker
@@ -133,12 +142,12 @@ parts:
     role: Carries the head-piece tags (HP, ids 1/8) and the head IMU; strapped to the head (maxilla reference).
     fcstd: parts/head_marker/head_marker.FCStd
     material: {name: PLA, density_g_cm3: 1.24}
-    legacy_render: ../../software/jaw_tracking/.resources/images/headpiece_render_blender.png
+    legacy_render: legacy/renders/headpiece_render_blender.png
     variants:
       jts:
         title: JTS original
         status: superseded
-        stl: ../../software/jaw_tracking/models/JTS_Head_Marker.stl
+        stl: legacy/models/JTS_Head_Marker.stl
       aruco_2026-08-18:
         title: ArUco + IMU (print 2026-08-18)
         status: printed
@@ -146,6 +155,10 @@ parts:
         fcstd_body: Body002
         print: print/head_marker_2026-08-18.3mf
         date: "2026-08-18"
+        note: >-
+          The head marker of the dataset. In the systems study worn by T1 with the
+          reflective markers stuck directly onto it (e.g. on the nose bar); T2 wore the
+          Qualisys + ArUco version with sockets.
       qualisys_aruco:
         title: Qualisys + ArUco
         status: variant
@@ -155,7 +168,11 @@ parts:
         date: "2026-10-13"
         note: >-
           With the reflective markers (systems study). CAD: the reflective-marker model
-          (saved 2026-11-04), split to its own project.
+          (saved 2026-11-04), split to its own project. Known issue (needs a change before the
+          next print): the three reflective-marker sockets lie almost on a line (smallest
+          triangle height 6.4 mm in T2, against 37.5 mm for the markers stuck onto the dataset
+          head marker by T1), so the Qualisys body fixes the rotation about its long axis
+          poorly. See README, Known issues.
 
   calibration_tool:
     title: Calibration tool
@@ -163,12 +180,12 @@ parts:
     role: Pointer (CT, tags 20/22) for landmark digitisation; tip by pivot calibration.
     fcstd: parts/calibration_tool/calibration_tool.FCStd
     material: {name: PLA, density_g_cm3: 1.24}
-    legacy_render: ../../software/jaw_tracking/.resources/images/calibration_tool_render_blender.png
+    legacy_render: legacy/renders/calibration_tool_render_blender.png
     variants:
       jts:
         title: JTS original
         status: superseded
-        stl: ../../software/jaw_tracking/models/JTS_Calibration_Tool.stl
+        stl: legacy/models/JTS_Calibration_Tool.stl
       aruco:
         title: ArUco (CAD state 2026-10-09)
         status: superseded
@@ -232,15 +249,15 @@ assemblies:
   head_piece:
     title: Head piece
     parts: [head_marker]
-    legacy_render: ../../software/jaw_tracking/.resources/images/headpiece_render_blender.png
+    legacy_render: legacy/renders/headpiece_render_blender.png
   mouth_piece:
     title: Mouth piece
     parts: [mouth_marker, teeth_attachment]
-    legacy_render: ../../software/jaw_tracking/.resources/images/mouthpiece_render_blender.png
+    legacy_render: legacy/renders/mouthpiece_render_blender.png
   calibration_tool:
     title: Calibration tool
     parts: [calibration_tool]
-    legacy_render: ../../software/jaw_tracking/.resources/images/calibration_tool_render_blender.png
+    legacy_render: legacy/renders/calibration_tool_render_blender.png
 
 analyses:
   incisor_attachment:
@@ -276,7 +293,7 @@ render:
 
 # Filled 2026-11-04 from the user's statement: the dataset (icorr2027) used teeth attachment
 # version 5 and the mouth and head marker of the current FreeCAD model (JTS_Models_simple_aruco);
-# the systems study (jtsmm_validation, P1 and P2) version 5 and the mouth and head marker of the
+# the systems study (jtsmm_validation, T1 and T2) version 5 and the mouth and head marker of the
 # reflective-marker model (qualisys_aruco). Version 5 = the printed 5-mm part (print record
 # 2026-10-03); the calibration tool of the same model per study (both confirmed by the user); the
 # bench parts have one version each.
@@ -294,4 +311,8 @@ usage:
     ct_calibrater: v1
     trueness_ladder: v1
     trueness_array: v1
-  overrides: {}
+  overrides:
+    # T1 wore the dataset head marker with the reflective markers stuck on;
+    # its Qualisys cluster is well spread (37.5 mm triangle height), T2's socket version is
+    # nearly collinear (6.4 mm)
+    jtsmm_validation: {s10: {head_marker: aruco_2026-08-18}}

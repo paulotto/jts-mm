@@ -15,7 +15,8 @@ Runs, in order:
 
 The session directory must contain ``session.h5`` and a ``*_jts_config.json``.
 Every step runs with this interpreter (``sys.executable``), so the jtsmm,
-jaw_tracking (``jts``) and biomech packages must be installed in it.
+JTS (``jts``, package ``jaw-tracking-system>=1.2.0``) and biomech packages must be
+installed in it.
 
 Examples
 --------

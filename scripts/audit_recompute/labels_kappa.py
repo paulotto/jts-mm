@@ -34,10 +34,16 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--snapshot", default=_pins.dataset_record())
     ap.add_argument("--windows", type=int, default=DEFAULTS["windows"])
     ap.add_argument("--window-s", type=float, default=DEFAULTS["window_s"])
-    ap.add_argument("--seed", type=int, default=DEFAULTS["seed"])
+    ap.add_argument("--seed", type=int, default=None,
+                    help="window seed (default: the declared seeds.label_kappa_windows, J33 B7)")
+    ap.add_argument("--out", type=Path, default=None,
+                    help="output folder (default: data/analysis/icorr2027/audit)")
     args = ap.parse_args(argv)
 
-    cfg = load_config(REPO / "experiments/icorr2027/study.yaml").with_snapshot(args.snapshot)
+    live = load_config(REPO / "experiments/dataset_study/study.yaml")
+    if args.seed is None:
+        args.seed = live.seed_of("label_kappa_windows")
+    cfg = live.with_snapshot(args.snapshot)
     ctx = DataContext(cfg)
     data = {}
     for pid in ctx.pids():
@@ -48,7 +54,8 @@ def main(argv: list[str] | None = None) -> int:
     df = run_labels_check(data, {"windows": args.windows, "window_s": args.window_s,
                                  "seed": args.seed})["kappa"]
     df["pid"] = df["pid"].map(lambda p: f"P{ctx.pseudonym(p)}" if p else "all")
-    out = REPO / "data/analysis/icorr2027/audit" / f"labels_kappa_{args.snapshot}.csv"
+    out = ((args.out or REPO / "data/analysis/icorr2027/audit")
+           / f"labels_kappa_{args.snapshot}.csv")
     out.parent.mkdir(parents=True, exist_ok=True)
     df.rename(columns={"pid": "participant"}).to_csv(out, index=False, float_format="%.6g")
     with pd.option_context("display.width", 220):

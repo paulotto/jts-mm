@@ -44,7 +44,6 @@ import pandas as pd
 
 DEFAULTS: dict[str, Any] = {
     "max_pairs": 60000,             # corner pairs per recording for the epipolar statistics
-    "seed": 0,
     "draws": 50,
     "scenarios": ["expected", "snapshot"],
     "tasks": ["open_close", "protrusion_retrusion", "left_right", "chewing"],

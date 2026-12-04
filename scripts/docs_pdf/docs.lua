@@ -418,6 +418,15 @@ function Image(img)
     note("missing-image", docpath .. ": " .. img.src)
     return pandoc.Emph(pandoc.Str("[image not found: " .. img.src .. "]"))
   end
+  if rel:lower():match("%.webp$") or rel:lower():match("%.gif$") then   -- PNG copy of the builder
+    local png = (os.getenv("DOCS_PDF_RASTER") or "") .. "/" .. rel .. ".png"
+    if file_exists(png) then
+      img.src = png
+      return img
+    end
+    note("missing-image", docpath .. ": " .. img.src .. " (no PNG copy)")
+    return pandoc.Emph(pandoc.Str("[image: " .. img.src .. "]"))
+  end
   if rel:lower():match("%.svg$") then           -- no SVG in LaTeX without inkscape
     note("svg-image", docpath .. ": " .. img.src)
     return pandoc.Emph(pandoc.Str("[SVG image: " .. img.src .. "]"))

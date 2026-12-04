@@ -61,6 +61,38 @@ class UnitMeta:
     elapsed_s: float | None
     error: str | None
     extra: dict[str, Any]
+    digest: str | None = None    # J43.2: content of tables and arrays (None: not hashable)
+
+
+def content_digest(tables: dict[str, pd.DataFrame] | None,
+                   arrays: dict[str, np.ndarray] | None) -> str | None:
+    """J43.2 output digest of a unit: table names, columns, dtypes and row hashes
+    (``pd.util.hash_pandas_object``, index ignored), array names, dtypes, shapes and bytes;
+    independent of the order of the dict keys. None when a table or array cannot be hashed
+    (then no early cutoff below the unit)."""
+    import hashlib
+
+    h = hashlib.sha256()
+    try:
+        for name in sorted(tables or {}):
+            df = tables[name]
+            h.update(b"T" + name.encode())
+            h.update(json.dumps([[str(c) for c in df.columns], [str(t) for t in df.dtypes],
+                                 len(df)]).encode())
+            try:
+                rows = pd.util.hash_pandas_object(df, index=False)
+            except TypeError:                   # lists / dicts in object columns
+                rows = pd.util.hash_pandas_object(df.astype(str), index=False)
+            h.update(rows.to_numpy().tobytes())
+        for name in sorted(arrays or {}):
+            a = np.asarray(arrays[name])
+            if a.dtype == object:
+                return None
+            h.update(b"A" + name.encode() + a.dtype.str.encode() + str(a.shape).encode())
+            h.update(np.ascontiguousarray(a).tobytes())
+    except Exception:                           # noqa: BLE001 -- no digest, no cutoff
+        return None
+    return h.hexdigest()[:32]
 
 
 class RunLock:
@@ -108,6 +140,7 @@ class ResultStore:
             created_utc=d["created_utc"], tables=tuple(d.get("tables") or ()),
             has_arrays=bool(d.get("has_arrays")), run_id=d.get("run_id"),
             elapsed_s=d.get("elapsed_s"), error=d.get("error"), extra=d.get("extra") or {},
+            digest=d.get("digest"),
         )
 
     def status(self, stage: str, unit: str, expected_key: str | None = None) -> Status:
@@ -218,6 +251,7 @@ class ResultStore:
                 "created_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
                 "tables": names, "has_arrays": bool(arrays), "run_id": run_id,
                 "elapsed_s": elapsed_s, "error": error, "extra": extra or {},
+                "digest": content_digest(tables, arrays) if status == "ok" else None,
             }
             (tmp / "meta.json").write_text(json.dumps(meta, indent=2, default=str), encoding="utf-8")
             old = None

@@ -31,12 +31,12 @@ The board is defined in `calibration.board` of [`optical.yaml`](../../software/o
 | Field | Value |
 |-------|-------|
 | `squares_x × squares_y` | 7 × 5 (→ 6 × 4 inner corners) |
-| `square_length_mm` | 38.52 |
-| `marker_length_mm` | 28.1 |
+| `square_length_mm` | 37.51 (measured on the printed board of the recordings) |
+| `marker_length_mm` | 27.7 (measured) |
 | `dictionary` | `DICT_4X4_50` |
 | `min_corners` | 6 (fewer detected corners → view ignored) |
 
-Print it on a rigid, flat backing (foamcore / aluminium composite) and **measure** the printed square length; enter the measured value, since it sets the metric scale of every extrinsic.
+Generate the board image with `optical markers --charuco --out board.png --square-mm 38 --marker-mm 28` (7 × 5 squares, `DICT_4X4_50`, 300 dpi; choose sizes that fit your paper), print it at 100 % scale and mount it on a rigid, flat backing (foamcore / aluminium composite) and **measure** the printed square length; enter the measured value, since it sets the metric scale of every extrinsic.
 
 Detections whose corners lie on one line (one row / one column / a diagonal) are rejected by the detector: PnP and `calibrateCamera` return garbage or assert on them.
 

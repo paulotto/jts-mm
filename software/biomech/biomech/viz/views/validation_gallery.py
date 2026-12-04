@@ -29,6 +29,7 @@ passed); the caption states that the RMS of the drawn frames equals the table va
 
 from __future__ import annotations
 
+from biomech.viz.labels import label_prefix
 import dataclasses
 
 from pathlib import Path
@@ -172,6 +173,9 @@ def marking_frames_dumbbell(req: ViewRequest) -> FigureSpec:
         notes=["The 95 % CIs of the marked-point angles are in the depiction with intervals."]))
 
 
+# opacity of the own-frame curves (the frames-aligned curve of the same participant is full)
+OWN_TINT = 0.4
+
 # == (II) motion: per-frame error ===============================================================
 @register("val_kin_error_ecdf", "dashboard", "Per-frame disagreement, own vs aligned frames",
           choices={"form": ("ecdf", "dumbbell")}, form="ecdf", **G)
@@ -205,12 +209,17 @@ def kin_error_ecdf(req: ViewRequest) -> FigureSpec:
                 v = np.asarray(a[col], float)[m]
                 name = f"{_who(ctx, pid)}, {fr_lab}"
                 curves[name] = v[np.isfinite(v)]
-                # color = frame form, line style = participant (P1 solid, P2 dashed)
-                roles[name] = f"cat:{2 if fr == 'aligned' else 1}" + (":alt" if i % 2 else "")
+                # colour = participant (vermillion / sky, solid: dashes mean the commercial
+                # reference); own frames in a pale tint of it (Sensors revision 2026-11-19)
+                roles[name] = f"participant:{i % 2}"
                 shown.add(pid)
                 if key == "incisor":
                     n_txt.append(f"{_who(ctx, pid)} {fr_lab}: {np.isfinite(v).sum()} frames")
-        p = B.ecdf(curves, lab, Axis("Disagreement", unit, lim=None), roles=roles, points=False)
+        p = B.ecdf(curves, lab, Axis("Difference", unit, lim=None), roles=roles, points=False)
+        own_lab = next(fl for fr_, fl, _ in FRAMES if fr_ != "aligned")
+        for s in p.series:
+            if s.kind == "line" and str(s.label or "").endswith(own_lab):
+                s.style["alpha"] = OWN_TINT
         bound = TOL["application"][0 if u == "mm" else 1]
         p.series.append(Series("vline", x=np.array([bound]), role="reference",
                                label=f"application bound {bound:g}" + ("\u00a0mm" if u == "mm" else "°")))
@@ -225,13 +234,13 @@ def kin_error_ecdf(req: ViewRequest) -> FigureSpec:
                       sources=["ref_kinematics:arrays", "ref_kinematics:segments",
                                "ref_kinematics:segments_aligned"])
     return attach(spec, CaptionSpec(
-        "per-frame disagreement of JTS-MM and Qualisys in the movement tasks (lower incisor "
+        "per-frame difference of JTS-MM and Qualisys in the movement tasks (lower incisor "
         "distance and rotation angle between the jaw-in-head poses), each system in its own "
         "anatomical frames and after the constant frame alignment (leave-one-task-out)",
-        [("steps", "share of frames at or below a disagreement, one curve per participant and "
+        [("steps", "share of frames at or below a difference, one curve per participant and "
                    "frame form"),
-         ("color", "frame form (orange own frames, green frames aligned)"),
-         ("line style", "participant (solid P1, dashed P2)"),
+         ("color", "participant (vermillion T1, sky blue T2); pale: own frames, full: frames "
+                   "aligned"),
          ("vertical line", "application bound (labeled)")],
         n_text(ctx, shown) + "; frames per participant: " + "; ".join(n_txt),
         statistic="empirical cumulative distribution of the per-frame values, per participant "
@@ -604,7 +613,7 @@ def emg_quality_dumbbell(req: ViewRequest) -> FigureSpec:
         "signal-to-noise ratio (MVC p95 over the rest envelope) and the MVC level, same "
         "processing chain for both systems",
         [("blue", "JTS-MM"), ("black", "Delsys"), ("line", "joins the two systems"),
-         ("marker", "the participant's shape (circle P1, square P2)")],
+         ("marker", "the participant's shape (circle T1, square T2)")],
         f"{_who(ctx, pid)}, one value per muscle and system",
         statistic="rest values from the rest phase; MVC level: maximum of the masked envelope "
                   "over the MVC phases",
@@ -614,15 +623,16 @@ def emg_quality_dumbbell(req: ViewRequest) -> FigureSpec:
 
 # == bench ======================================================================================
 @register("val_bench", "dashboard", "Bench trueness and precision",
-          choices={"form": ("panels", "dumbbell", "strip", "merged")}, form="panels", **G)
+          choices={"form": ("panels", "dumbbell", "strip", "merged", "steps")}, form="panels",
+          **G)
 def bench(req: ViewRequest) -> FigureSpec:
     """Trueness (step error against the nominal 20-mm ladder) and precision (static SD) of
     both systems in one figure (the separate views keep the drift and the traces). Forms
     ``dumbbell`` / ``strip``: ``validation_r8`` (J2.6); ``merged``:
     :func:`bench_merged`."""
     form = str(req.options.get("form", "panels"))
-    if form == "merged":
-        return bench_merged(req)
+    if form in ("merged", "steps"):
+        return bench_merged(req, precision=form == "merged")
     if form != "panels":
         from biomech.viz.views.validation_r8 import bench_form
 
@@ -679,22 +689,27 @@ def bench(req: ViewRequest) -> FigureSpec:
                "table and the precision figure."]))
 
 
-BENCH_MARK = {"near": "o", "far": "^"}
+# Sensors revision (2026-11-19): the system's own marker (JTS-MM circle, Qualisys square, as
+# its role), filled at the near and open at the far camera distance -- circle / triangle for
+# near / far read as the participants' shapes elsewhere in the paper
+BENCH_MARK = {("system:jtsmm", "near"): "o", ("system:jtsmm", "far"): "oo",
+              ("system:qualisys", "near"): "s", ("system:qualisys", "far"): "ss"}
 
 
-def bench_merged(req: ViewRequest) -> FigureSpec:
+def bench_merged(req: ViewRequest, precision: bool = True) -> FigureSpec:
     """Form ``merged`` of ``val_bench`` (2026-11-05): near and far camera distance in one
     trueness panel per orientation (4 -> 2 panels): system by colour and line style as
     everywhere (JTS-MM blue solid, Qualisys black dashed), distance by marker (near circles,
     far triangles); the residual lines along the ladder stay in the four-panel form. The
-    precision panels as in ``panels``."""
+    precision panels as in ``panels``. ``precision=False`` (form ``steps``, Sensors page
+    budget 2026-11-30): the two trueness panels alone, the precision in the supplement."""
     from biomech.viz.views.validation_emg import _ladder_n, precision_view, trueness_view
 
     fid, title = "val_bench", "Bench trueness and precision"
     t = trueness_view(req)
     pr = precision_view(req)
     tp = [p for p in t.panels if any(s.kind in ("line", "scatter") for s in p.series)]
-    pp = [p for p in pr.panels if p.title.startswith(("(a)", "(b)"))]
+    pp = [p for p in pr.panels if p.title.startswith(("(a)", "(b)"))] if precision else []
     if not tp and not pp:
         return _empty(fid, title, "no bench results")
     orient: dict[str, Panel] = {}
@@ -710,7 +725,8 @@ def bench_merged(req: ViewRequest) -> FigureSpec:
             if s.kind == "scatter":
                 sysname = "JTS-MM" if s.role == "system:jtsmm" else "Qualisys"
                 q.series.append(dataclasses.replace(
-                    s, style={**(s.style or {}), "ms": BENCH_MARK.get(dist, "o"), "size": 1.6},
+                    s, style={**(s.style or {}), "size": 1.6,
+                              "ms": BENCH_MARK.get((s.role or "", dist), "o")},
                     label=f"{sysname}, {dist}"))
             else:
                 q.series.append(dataclasses.replace(s, label=None))
@@ -721,9 +737,10 @@ def bench_merged(req: ViewRequest) -> FigureSpec:
     for p in pp:
         p.legend = "below" if p.legend_entries() else "none"
     panels += pp
+    # compact rows (Sensors page budget, 2026-11-19): every panel, step and key kept
     spec = FigureSpec(fid, title, panels, rows=int(np.ceil(len(panels) / 2)), cols=2,
-                      width="text", height_in=1.3,
-                      sources=sorted(set(t.sources) | set(pr.sources)),
+                      width="text", height_in=1.0,
+                      sources=sorted(set(t.sources) | (set(pr.sources) if precision else set())),
                       meta={"legend_span": "figure"})
     tt = _table(req.ctx, "ref_trueness", "trueness")
     prt = _table(req.ctx, "ref_trueness", "precision")
@@ -732,8 +749,8 @@ def bench_merged(req: ViewRequest) -> FigureSpec:
     return attach(spec, CaptionSpec(
         "trueness and precision of both systems on the hand-measured 20-mm ladder (bench, no "
         "participant), per orientation; near and far camera distance in one panel",
-        [("solid blue / dashed black", "JTS-MM / Qualisys"),
-         ("circles / triangles", "near / far camera distance"),
+        [("solid blue circles / dashed black squares", "JTS-MM / Qualisys"),
+         ("filled / open markers", "near / far camera distance"),
          ("lines with markers", "measured minus nominal step at the far slot of each step "
                                 "(trueness)"),
          ("markers (precision panels)", "static 3-D SD per condition or take in the system "
@@ -840,10 +857,29 @@ def setup(req: ViewRequest) -> FigureSpec:
 
 
 # == tables =====================================================================================
+def _imu_rate_note(ctx: Any) -> str:
+    """The IMU sampling rates of the comparison takes as reports per recording span (VD38,
+    ``derived:imu_stamps``): range over the takes and both IMUs. 1 / median interval would
+    overstate the orientation rate of the BNO085 (mixed 2.5 and 5 ms intervals)."""
+    from biomech.viz import derived
+
+    try:
+        d = derived.table(ctx, "imu_stamps")
+    except Exception:  # noqa: BLE001 -- the audit file is optional for the gallery
+        d = pd.DataFrame()
+    if d.empty or "delivered_rate_hz" not in d:
+        return "IMUs (BNO085): sampling rates in the IMU time-stamp audit (VD37, VD38)"
+    q = d.loc[d["stream"] == "quat", "delivered_rate_hz"]
+    a = d.loc[d["stream"] == "accel", "delivered_rate_hz"]
+    return (f"IMUs (BNO085): orientation (game rotation vector) at {q.min():.0f}–{q.max():.0f} Hz "
+            f"and accelerometer at {a.min():.0f}–{a.max():.0f} Hz, reports per recording span "
+            "over the takes and both IMUs")
+
+
 @register("val_table_methods", "dashboard", "Table: sensors, rates and clock", **G)
 def table_methods(req: ViewRequest) -> TableSpec:
-    """Sensors, nominal and achieved rates, timing and the clock model of the comparison
-    takes, per participant."""
+    """Sensors, sampling rates, timing and the clock model of the comparison takes, per
+    participant."""
     ctx = req.ctx
     sy = _table(ctx, "ref_sync", "sync")
     tl = _table(ctx, "ref_emg", "timeline")
@@ -872,7 +908,7 @@ def table_methods(req: ViewRequest) -> TableSpec:
                 mixed.append(f"{_who(ctx, pid)}: {', '.join(odd)}, the other sensors "
                              f"{main:.0f} Hz")
         rows.append({
-            "pid": f"P{ctx.pseudonym(pid)}",
+            "pid": f"{label_prefix(ctx)}{ctx.pseudonym(pid)}",
             "jtsmm_rate": f"{1.0 / med:.1f}" if dt.size else "–",
             "jtsmm_jitter": f"{1e6 * np.std(dt[~long_]):.1f}" if dt.size else "–",
             "jtsmm_missing": f"{100 * long_.mean():.1f}" if dt.size else "–",
@@ -890,41 +926,42 @@ def table_methods(req: ViewRequest) -> TableSpec:
         if np.isfinite(rot):
             head_rot.append(f"{_who(ctx, pid)} {rot:.1f}°")
     cols = [Column("pid", "Participant", align="l"),
-            Column("jtsmm_rate", "JTS-MM optics (Hz)", align="r", group="Achieved rate"),
-            Column("jtsmm_jitter", "interval SD (µs)", align="r", group="Achieved rate"),
-            Column("jtsmm_missing", "missing frames (%)", align="r",
-                   group="Achieved rate"),
-            Column("qualisys_rate", "Qualisys (Hz)", align="r", group="Achieved rate"),
-            Column("delsys_rate", "Delsys EMG (Hz)", align="r", group="Achieved rate"),
+            Column("jtsmm_rate", "JTS-MM optics (Hz)", align="r", group="Sampling rate"),
+            Column("jtsmm_jitter", "interval SD (µs)", align="r", group="Sampling rate"),
+            Column("jtsmm_missing", "long intervals (%)", align="r",
+                   group="Sampling rate"),
+            Column("qualisys_rate", "Qualisys (Hz)", align="r", group="Sampling rate"),
+            Column("delsys_rate", "Delsys EMG (Hz)", align="r", group="Sampling rate"),
             Column("emg_grid", "EMG grid (Hz)", align="r"),
-            Column("drift", "drift α (ppm)", align="r", group="Clock model"),
+            Column("drift", "drift γ (ppm)", align="r", group="Clock model"),
             Column("offset_se", "offset SE (ms)", align="r", group="Clock model"),
-            Column("heldout_body", "MP / HP position (mm)", align="r",
+            Column("heldout_body", "jaw / head array position (mm)", align="r",
                    group="Held-out intervals"),
             Column("heldout", "jaw in head (mm / °)", align="r",
                    group="Held-out intervals")]
     # the column definitions as a table note under the table, so the caption stays short
     #
-    defs = ("Achieved rate: median of the recorded camera-frame intervals (JTS-MM), the rate in "
+    defs = ("Sampling rate: from the median of the recorded camera-frame intervals (JTS-MM), the rate in "
             "the Qualisys and Delsys file headers"
             + (" (Delsys sensors at different rates: " + "; ".join(mixed) + ")" if mixed
                else "")
             + ". Interval SD: SD of the JTS-MM frame intervals without the intervals longer "
-            "than 1.5 times the median (hardware-triggered cameras). Missing frames: share of "
-            "JTS-MM frame intervals longer than 1.5 times the median. EMG grid: common rate "
-            "both electromyography (EMG) systems are resampled to. Drift α: clock drift ± its heteroscedasticity- "
+            "than 1.5 times the median (hardware-triggered cameras). Long intervals: share of "
+            "JTS-MM frame intervals longer than 1.5 times the median, one per gap of one or more "
+            "dropped frames. EMG grid: common rate "
+            "both electromyography (EMG) systems are resampled to. Drift γ: clock drift ± its heteroscedasticity- "
             "and autocorrelation-consistent (HAC) standard error, from the per-window offsets. "
             "Offset SE: HAC standard error of the clock offset. Held-out intervals: RMS "
-            "residual on the movement intervals not used for the clock fit; MP / HP position: "
-            "each registered body, mandible plate (MP) and head plate (HP), against Qualisys "
-            "at its body origin; jaw in head: the mandible-plate pose relative to the head plate, position "
-            "/ rotation. The jaw-in-head position is taken at the mandible-plate origin in the "
-            "head-plate frame, so an orientation difference of the head plate between the two "
+            "residual on the movement intervals not used for the clock fit; jaw / head array "
+            "position: each registered array against Qualisys at its body origin; jaw in head: "
+            "the jaw-array pose relative to the head array, position / rotation. The jaw-in-head "
+            "position is taken at the jaw-array origin in the head-array frame, so an orientation "
+            "difference of the head array between the two "
             "systems turns into a position offset proportional to the distance between the two "
             "body origins"
-            + (" (head-plate rotation residual " + ", ".join(head_rot) + ")" if head_rot
+            + (" (head-array rotation residual " + ", ".join(head_rot) + ")" if head_rot
                else "")
-            + "; it is a frame diagnostic, not a timing error. The head-plate rotation "
+            + "; it is a frame diagnostic, not a timing error. The head-array rotation "
             "difference lies almost entirely about the long axis of the Qualisys head-marker "
             "cluster, which nearly coincides with the tag baseline of the JTS-MM head array, "
             "the weakest axis of both; it is not assigned to either system.")
@@ -932,16 +969,14 @@ def table_methods(req: ViewRequest) -> TableSpec:
                   sources=["ref_kinematics:arrays", "ref_sync:sync", "ref_sync:heldout",
                            "ref_emg:timeline"])
     return attach(t, CaptionSpec(
-        "the two measurement systems in the comparison takes: achieved sampling rates, the "
+        "the two measurement systems in the comparison takes: sampling rates, the "
         "timing of the JTS-MM camera frames, and the affine clock that maps Qualisys and Delsys "
         "time onto the JTS-MM master clock (columns defined below the table)", [],
         n_text(ctx, _pids(ctx)),
         statistic="per participant one take: median and SD of the frame intervals, share of "
                   "long intervals; clock drift and offset from the affine fit with HAC "
                   "standard errors",
-        notes=["IMUs (BNO085): game rotation vector requested at 390 Hz and accelerometer "
-               "at 250 Hz (session configuration); their delivered rates are not stored in "
-               "the validation results",
+        notes=[_imu_rate_note(ctx),
                "The held-out residuals are evaluated at the body origins, so they contain "
                "the world and body registrations: a registration diagnostic, not a measure of "
                "the clock (the clock's quality is the offset SE); the motion agreement at the "
@@ -1054,7 +1089,7 @@ def table_features_both(req: ViewRequest) -> TableSpec:
     rows = []
     for r in m.to_dict("records"):
         d = 1 if r["unit"] == "mm/s" else 2
-        row = {"pid": f"P{ctx.pseudonym(r['pid'])}", "task": V.phase_label(r["task"]),
+        row = {"pid": f"{label_prefix(ctx)}{ctx.pseudonym(r['pid'])}", "task": V.phase_label(r["task"]),
                "feature": B.reader_cell("feature", r["feature"]),
                "feature_unit": FEATURE_UNIT.get(str(r["unit"]), str(r["unit"]))}
         for sfx in ("", "__al"):

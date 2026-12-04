@@ -16,6 +16,11 @@ Prices are EUR including 19 % German VAT (late 2025 / early 2026, DE distributor
 
 ## 1. Subsystem cost summary (one benchtop system)
 
+> **Planning estimates.** The tables of §1 and §2 were made before the build. The system as
+> recorded, with the parts actually bought, is [`hardware/bom/bom.yaml`](../hardware/bom/bom.yaml):
+> about 885 EUR, about 935 EUR with the optional SSD and ID EEPROM (no hub, case or LED panel;
+> camera holders instead of tripods).
+
 | Subsystem | Track A (webcams) | Track B (2× Pi GS, default) |
 |-----------|-------------------|-----------------------------|
 | Compute (Pi 5 + storage) | 181 | 181 |
@@ -24,7 +29,7 @@ Prices are EUR including 19 % German VAT (late 2025 / early 2026, DE distributor
 | EMG accessories (electrodes, leads) | 55–175 | 55–175 |
 | IMU (2× BNO085 off-HAT) | 60 | 60 |
 | Cameras + lenses + tripods | 148–198 | 192–287 |
-| Fiducials + scene lighting (AprilTag) | 31–56 | 31–56 |
+| Fiducials + scene lighting (printed ArUco tags) | 31–56 | 31–56 |
 | Cables, hub, enclosure | 90 | 90 |
 | Lab consumables | 40 | 40 |
 | **Total (typical)** | **~820–900** | **~870–990** |
@@ -43,7 +48,7 @@ The totals price every item; with **lab reuse** (no Pi case, shared filament, et
 
 ## 2. Cost scenarios
 
-Summed from [`04_component_catalog.md`](04_component_catalog.md) (one system, default AprilTag, no retroreflective kit).
+The system as recorded costs about **885 EUR** (sum of the priced items in [`hardware/bom/bom.yaml`](../hardware/bom/bom.yaml), the source of the values in the papers). The scenarios below are planning estimates, summed from [`04_component_catalog.md`](04_component_catalog.md) (one system, printed ArUco tags, no retroreflective kit).
 
 | What you buy | Approx. EUR |
 |--------------|-------------|
@@ -71,7 +76,7 @@ Summed from [`04_component_catalog.md`](04_component_catalog.md) (one system, de
 | IMU breakouts + cables | [§7](04_component_catalog.md#7-imu-subsystem-off-hat) | 60 | Mouser (Adafruit 4754) |
 | Cameras Track A | [§8.2](04_component_catalog.md#82-track-a-budget) | 148–198 | Amazon, Arducam |
 | Cameras Track B | [§8.1](04_component_catalog.md#81-track-b-recommended) | 192–287 | Pi-Shop, BerryBase |
-| AprilTag + lighting | [§9](04_component_catalog.md#9-fiducials--scene-lighting) | 31–56 | print shop, Amazon |
+| Printed tags + lighting | [§9](04_component_catalog.md#9-fiducials--scene-lighting) | 31–56 | print shop, Amazon |
 | Bench cables / hub | [§10](04_component_catalog.md#10-cables-lab--enclosure) | 90 | local / Plugable |
 | Consumables | [§11](04_component_catalog.md#11-lab-consumables) | 40 | pharmacy, Weaver |
 | Development / bring-up only | [§12](04_component_catalog.md#12-development--bring-up-only) | ~77 | Pi-Shop, Mouser |
@@ -89,12 +94,12 @@ Summed from [`04_component_catalog.md`](04_component_catalog.md) (one system, de
 
 ### 4.2 HAT assembly model (default)
 
-- **Factory SMT (JLC or AISLER):** jelly-bean parts (RP2350A + 3.3 µH core-regulator inductor, passives, USB-C, LDOs, trigger buffers, I2C mux).
-- **Hand local / Simple Supply:** ADS1299 (TQFP-64), **Pi stacking header**, **EMG patient connector(s)**; **do not** upload hand lines to JLC assembly.
+- **Factory SMT (JLCPCB):** the ADS1299 (TQFP-64, LCSC C476817; placed by JLCPCB on the built boards), RP2350A + 3.3 µH core-regulator inductor, passives, USB-C, LDOs, trigger buffers, I2C mux.
+- **Hand-soldered:** **Pi stacking header**, **EMG patient connector(s)** (through-hole); **do not** upload these lines to JLC assembly.
 - **Off-HAT:** BNO085 on MTA/CRA daughterboards — **not** on the HAT PCB.  
-- **Not on the HAT:** IR ring drivers (no footprints; AprilTag default); the optional retro kit uses **external 5 V** ([`hardware/h07_power_grounding_safety.md`](hardware/h07_power_grounding_safety.md) §1).
+- **Not on the HAT:** IR ring drivers (no footprints; printed tags under visible light by default); the optional retro kit uses **external 5 V** ([`hardware/h07_power_grounding_safety.md`](hardware/h07_power_grounding_safety.md) §1).
 
-### 4.3 Optical default (AprilTag)
+### 4.3 Optical default (printed ArUco tags)
 
 - No IR-pass lenses, IR rings, or Scotchlite in the default BOM.  
 - Diffuse **visible** lighting + locked exposure matter more than extra cameras.  
@@ -138,7 +143,7 @@ Items to order:
 - [ ] 2× BNO085 breakouts (Adafruit / SparkFun)  
 - [ ] JLCPCB: panel + stencil + SMT  
 - [ ] Mouser bag: HAT §4–§5 line items for **one** board (+ spare passives optional)  
-- [ ] AprilTag sheets + PETG — catalog [§9](04_component_catalog.md#9-fiducials--scene-lighting)  
+- [ ] Printed ArUco tag sheets + PETG — catalog [§9](04_component_catalog.md#9-fiducials--scene-lighting)  
 
 All other lines are usually next-day from Mouser / Reichelt / Amazon DE.
 

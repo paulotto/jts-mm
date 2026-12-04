@@ -92,7 +92,7 @@ def run():
     chew = [h for h in held if h.name == "chewing"][0]
     train = win + [h for h in held if h.name in ("open_close", "free_motion")]
     tq = np.arange(chew.t0, chew.t1, 0.005)
-    ctx = VF.prepare(sd, {}, lambda t: mask_of(t, train), lambda t: mask_of(t, [chew]))
+    ctx = VF.prepare(sd, {"seed": 0}, lambda t: mask_of(t, train), lambda t: mask_of(t, [chew]))
     out = VF.fuse(ctx, tq)
     return {"sd": sd, "ctx": ctx, "out": out, "tq": tq, "chew": chew, "train": train,
             "win": win}
@@ -109,7 +109,7 @@ def test_windows_and_masks_are_as_designed(run):
 def test_overlapping_training_and_evaluation_is_refused(run):
     sd, chew = run["sd"], run["chew"]
     with pytest.raises(ValueError, match="overlap"):
-        VF.prepare(sd, {}, lambda t: mask_of(t, run["train"] + [chew]),
+        VF.prepare(sd, {"seed": 0}, lambda t: mask_of(t, run["train"] + [chew]),
                    lambda t: mask_of(t, [chew]))
 
 
@@ -193,7 +193,7 @@ def test_dropout_masks_and_bridging(run):
 
 def test_run_fusion_defaults_to_frame_times(run):
     sd, chew = run["sd"], run["chew"]
-    out = VF.run_fusion(sd, {"lag_mode": 0.010, "noise_source": "rest"},
+    out = VF.run_fusion(sd, {"lag_mode": 0.010, "noise_source": "rest", "seed": 0},
                         lambda t: mask_of(t, run["train"]),
                         eval_mask_fn=lambda t: mask_of(t, [chew]))
     assert len(out["t_query_s"]) == len(out["t_frames_s"])

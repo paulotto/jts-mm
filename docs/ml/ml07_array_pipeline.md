@@ -16,8 +16,8 @@ CLI; the third stage, `ml_online` (pseudo-online replay, registered on import of
 > (2026-10-16) the causal reference segments exclude rail and lead-off samples only.
 
 ```bash
-biomech run --config experiments/icorr2027/study.yaml --stage ml_eval   # + ml_windows if stale
-biomech show --config experiments/icorr2027/study.yaml ml_eval summary  # or the viewer's Results page
+biomech run --config experiments/dataset_study/study.yaml --stage ml_eval   # + ml_windows if stale
+biomech show --config experiments/dataset_study/study.yaml ml_eval summary  # or the viewer's Results page
 ```
 
 ## 1. Data flow

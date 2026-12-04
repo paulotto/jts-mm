@@ -30,7 +30,7 @@
    232.0,
    10.0
   ],
-  "stl": "../../software/jaw_tracking/models/JTS_Calibration_Tool.stl",
+  "stl": "legacy/models/JTS_Calibration_Tool.stl",
   "triangles": 5358,
   "volume_mm3": 32751.0,
   "watertight": true
@@ -120,7 +120,7 @@
    93.48,
    25.0
   ],
-  "stl": "../../software/jaw_tracking/models/JTS_Head_Marker.stl",
+  "stl": "legacy/models/JTS_Head_Marker.stl",
   "triangles": 9194,
   "volume_mm3": 23663.8,
   "watertight": true
@@ -174,7 +174,7 @@
    52.0,
    9.0
   ],
-  "stl": "../../software/jaw_tracking/models/JTS_Mouth_Marker.stl",
+  "stl": "legacy/models/JTS_Mouth_Marker.stl",
   "triangles": 5760,
   "volume_mm3": 12036.4,
   "watertight": true
@@ -228,7 +228,7 @@
    24.25,
    49.25
   ],
-  "stl": "../../software/jaw_tracking/models/JTS_Teeth_Attachment.stl",
+  "stl": "legacy/models/JTS_Teeth_Attachment.stl",
   "triangles": 568,
   "volume_mm3": 1539.1,
   "watertight": true

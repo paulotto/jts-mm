@@ -34,7 +34,8 @@ from biomech.viz.views.validation import pshape_text, shape_by_pid, shape_by_row
 
 G = {"group": "validation", "domain": "validation"}
 DEG, HZ, MM = "\\degree", "\\hertz", "\\milli\\metre"
-COMPARISONS = (("imu_vs_qualisys", "IMU alone vs Qualisys", "cat:2", "^"),
+# IMU in orange (Sensors revision 2026-11-19): green is "frames aligned" there, sky is T2
+COMPARISONS = (("imu_vs_qualisys", "IMU alone vs Qualisys", "cat:1", "^"),
                ("optical_vs_qualisys", "JTS-MM optics vs Qualisys", "system:jtsmm", "o"),
                ("imu_vs_optical", "IMU alone vs JTS-MM optics", "muted", "s"))
 METRICS = {"rmse_deg": ("RMSE", "RMS difference of the opening angle"),
@@ -107,7 +108,7 @@ def val_imu_alone(req: ViewRequest) -> FigureSpec:
         f"opening-angle agreement per movement task ({mdesc}): the IMU alone (the "
         "calibrated head and mouth IMUs, no optical correction) against Qualisys, JTS-MM "
         "optics against Qualisys, and the IMU against the optics; tasks in recording order",
-        [("colors", "IMU alone vs Qualisys (green), JTS-MM optics vs Qualisys (blue), IMU alone vs "
+        [("colors", "IMU alone vs Qualisys (orange), JTS-MM optics vs Qualisys (blue), IMU alone vs "
                     "JTS-MM optics (grey) (legend)"),
          ("circle / square", "panel of " + " / ".join(_who(req.ctx, x) for x in
                                                     sorted(d["pid"].unique())))],
@@ -280,17 +281,98 @@ RATES = {"mixed": "optics at its 40-Hz frames, Qualisys and fusion at 200 Hz",
          "reference": "all at the 200-Hz Qualisys frames (optics linear between its frames)"}
 
 
+SMOOTH_FORMS = ("panels", "column", "total")
+TOTAL_EST = ("F0", "F0_lp6", "F2", "F2P")
+TOTAL_MIN_COVER = 0.9       # share of a task's frames the low-pass must cover (runs >= 1 s)
+# short tick labels (horizontal; 2026-11-24), defined in the caption
+SMOOTH_TICKS = {"F0": "optics", "F0_lp6": "low-pass", "F2": "Kalman", "F2P": "+ position"}
+
+
+def _total_rows(ctx, pids, segments) -> "pd.DataFrame":
+    """Total incisor difference to Qualisys per participant, task and estimator at the 200-Hz
+    reference frames, on the frames where every estimator of ``TOTAL_EST`` is defined (the
+    low-pass is only defined on optical runs >= 1 s), from the stored trajectories
+    (``ref_fusion`` arrays ``incisor_q200_*``); task spans from ``ref_kinematics``. ``cover``
+    is the share of the task's frames that the low-pass covers."""
+    import pandas as pd
+
+    # J42 (2026-11-25): the stage stores these rows (ref_fusion:smoothness_common, the same
+    # rule); the figure reads them, so text and figure share one table. Older snapshots: below.
+    st = _table(ctx, "ref_fusion", "smoothness_common")
+    if not st.empty:
+        return st[st.pid.isin(pids) & st.segment.isin(segments)].reset_index(drop=True)
+    rows = []
+    for p_ in pids:
+        a, k = _arrays(ctx, "ref_fusion", p_), _arrays(ctx, "ref_kinematics", p_)
+        if "t_q200_s" not in a or not k:
+            continue
+        off = float(np.asarray(a["t_master_s"], float)[0] - np.asarray(k["t_s"], float)[0])
+        tq = np.asarray(a["t_q200_s"], float) - off
+        q = np.asarray(a["incisor_q200_qualisys_mm"], float)
+        err = {e: np.linalg.norm(np.asarray(a[f"incisor_q200_{e}_mm"], float) - q, axis=1)
+               for e in TOTAL_EST if f"incisor_q200_{e}_mm" in a}
+        if len(err) != len(TOTAL_EST):
+            continue
+        spans = _spans(k)
+        for seg in segments:
+            m = np.zeros(len(tq), bool)
+            for n, t0, t1 in spans:
+                if n == seg:
+                    m |= (tq >= t0) & (tq <= t1)
+            own = m & np.isfinite(err["F0"])
+            common = m & np.all([np.isfinite(v) for v in err.values()], axis=0)
+            if not common.any():
+                continue
+            cover = float(common.sum() / max(own.sum(), 1))
+            for e, v in err.items():
+                rows.append({"pid": p_, "segment": seg, "estimator": e,
+                             "n": int(common.sum()), "cover": cover,
+                             "err_rms_mm": float(np.sqrt(np.mean(v[common] ** 2)))})
+    return pd.DataFrame(rows)
+
+
+def _task_panel(ctx, title, df, col, order, ylabel="RMS"):
+    """Per participant: one pale line per task over the estimators, the median over the
+    tasks (circle T1, square T2) and the mean of the two medians (grey)."""
+    from biomech.viz.views.validation import EST_SHORT
+
+    xs = np.arange(len(order), dtype=float)
+    pc = Panel(title, Axis("", ticks=list(xs),
+                           ticklabels=[SMOOTH_TICKS.get(e, EST_SHORT.get(e, e)) for e in order]),
+               Axis(ylabel, MM), [], legend="below")
+    pids = sorted(df.pid.unique())
+    for i, p_ in enumerate(pids):
+        segs = sorted(set(df[df.pid == p_].segment))
+        for seg in segs:
+            g = df[(df.pid == p_) & (df.segment == seg)].set_index("estimator").reindex(order)
+            pc.series.append(Series("line", xs, g[col].to_numpy(float),
+                                    role=f"participant:{i % 2}",
+                                    style={"width": 0.6, "alpha": 0.35},
+                                    label=f"tasks, {_who(ctx, p_)}" if seg == segs[0] else None))
+        med = df[(df.pid == p_) & df.estimator.isin(order)].groupby("estimator")[col] \
+            .median().reindex(order).to_numpy(float)
+        pc.series.append(Series("scatter", xs, med, role=f"participant:{i % 2}",
+                                style={"ms": "o" if i == 0 else "s", "size": 1.2},
+                                label=f"{_who(ctx, p_)} median over tasks"))
+    per = df[df.estimator.isin(order)].groupby(["estimator", "pid"])[col].median()
+    mean = per.groupby("estimator").mean().reindex(order).to_numpy(float)
+    pc.series.append(Series("scatter", xs, mean, role="reference", style={"size": 1.6},
+                            label="mean of the participants' medians"))
+    return pc
+
+
 @register("val_fusion_smoothing", "dashboard", "Fusion: smoothing the optical trajectory",
-          params=("pid", "phase"), **G, window_s=4.0, rate="mixed",
-          choices={"rate": tuple(RATES)})
+          params=("pid", "phase"), **G, window_s=4.0, rate="mixed", form="panels",
+          choices={"rate": tuple(RATES), "form": SMOOTH_FORMS})
 def val_fusion_smoothing(req: ViewRequest) -> FigureSpec:
     """VD16: (a) the anterior incisor coordinate and (b) the sagittal incisor path over a few
     cycles of one held-out task, frame-aligned: raw 40-Hz optics, a 6-Hz zero-phase low-pass
     (the dataset's cut-off; 4th order per finite run, not the dataset chain), the position
-    fusion at 200 Hz and Qualisys at 200 Hz; (c) the error jitter above 6 Hz (VD18) per
-    estimator, participant and task."""
-    from biomech.viz.views.validation import EST_SHORT
-
+    fusion at 200 Hz and Qualisys at 200 Hz; (c) the total difference to Qualisys per
+    estimator, participant and task on common frames (2026-11-24: the main-text argument,
+    the gain of fusion lies below the cut-off); (d) the error jitter above 6 Hz (VD18).
+    ``form``: ``panels`` (a-d, text width, supplement) or ``column`` ((a) and (c), one
+    column, main text)."""
     fid, title = "val_fusion_smoothing", "Fusion: smoothing the optical trajectory"
     ctx = req.ctx
     pid = _pid(req)
@@ -299,6 +381,7 @@ def val_fusion_smoothing(req: ViewRequest) -> FigureSpec:
     sm = _table(ctx, "ref_fusion", "smoothness")
     if "t_q200_s" not in a or not k or sm.empty:
         return _empty(fid, title, "no smoothing arrays (ref_fusion, VD16)")
+    form = str(req.options.get("form", "panels"))
     phase = req.phase or "open_close"
     off = float(np.asarray(a["t_master_s"], float)[0] - np.asarray(k["t_s"], float)[0])
     span = next(((t0, t1) for n, t0, t1 in _spans(k) if n == phase), None)
@@ -327,77 +410,122 @@ def val_fusion_smoothing(req: ViewRequest) -> FigureSpec:
                Axis("x (anterior)", MM), [], legend="below")
     pb = Panel("(b) Sagittal incisor path", Axis("x (anterior)", MM), Axis("z (superior)", MM),
                [], equal=True)
-    for key, lab, role in SMOOTH:
+    # draw order: raw optics and low-pass underneath, fusion and Qualisys on top (2026-11-24:
+    # the fused trace was hidden under the others); colours unchanged
+    widths = {"qualisys": 0.9, "F0": 0.5, "F0_lp6": 0.6, "F2": 1.0, "F2P": 1.0}
+    for key, lab, role in sorted(SMOOTH, key=lambda r: ("F0", "F0_lp6", "F2", "F2P",
+                                                       "qualisys").index(r[0])):
         if key not in series:
             continue
         t, x = series[key]
         if not np.isfinite(x).any():
             continue
-        st = {"width": 0.9 if key == "qualisys" else 0.6}
+        st = {"width": widths[key]}
         pa.series.append(Series("line", t, x[:, 0], role=role, style=st, label=lab))
         pb.series.append(Series("line", x[:, 0], x[:, 2], role=role, style=st))
         if key == "F0" and rate != "reference":   # the 40-Hz samples themselves
             pa.series.append(Series("scatter", t, x[:, 0], role=role,
                                     style={"ms": "o", "size": 0.5}))
+    order = [e for e, *_ in SMOOTH if e in set(sm.estimator) and e != "qualisys"]
+    pids = sorted(sm.pid.unique())
+    segs = sorted(set(sm.segment))
+    tot = _total_rows(ctx, pids, segs)
+    dropped = []
+    if not tot.empty:
+        low = tot[(tot.estimator == "F0") & (tot.cover < TOTAL_MIN_COVER)]
+        dropped = [f"{_who(ctx, r.pid)} {V.phase_label(r.segment).lower()} "
+                   f"({100 * r.cover:.0f} %)" for r in low.itertuples()]
+        keep = ~tot.set_index(["pid", "segment"]).index.isin(
+            list(zip(low.pid, low.segment)))
+        tot = tot[keep]
+    pc = _task_panel(ctx, "(c) Total difference to Qualisys", tot, "err_rms_mm",
+                     [e for e in TOTAL_EST if e in order])
     # VD18: the reported jitter is that of the error against Qualisys (jitter_err_rms_mm);
     # Qualisys' own content above 6 Hz is the floor under it (dashed, per participant).
-    order = [e for e, *_ in SMOOTH if e in set(sm.estimator) and e != "qualisys"]
-    xs = np.arange(len(order), dtype=float)
-    pc = Panel("(c) Difference jitter above 6 Hz", Axis("", ticks=list(xs),
-               ticklabels=[EST_SHORT.get(e, e) for e in order]),
-               Axis("RMS", MM), [], legend="below")
-    pids = sorted(sm.pid.unique())
+    pd_ = _task_panel(ctx, "(d) Difference above 6 Hz", sm[sm.estimator.isin(order)],
+                      "jitter_err_rms_mm", order)
     for i, p_ in enumerate(pids):
-        # tasks grey (one line each; the medians carry the result); participant = line style
-        # (P1 solid, P2 dashed)
-        # and marker. Not the task colours: open-close blue would read as JTS-MM in
-        # this figure (colour harmonisation 2026-11-05)
-        for seg, g in sm[sm.pid == p_].groupby("segment"):
-            g = g.set_index("estimator").reindex(order)
-            yv = g["jitter_err_rms_mm"].to_numpy(float)
-            pc.series.append(Series("line", xs, yv, role="context",
-                                    style={"width": 0.6, **({"dash": "dashed"} if i else {})},
-                                    label="tasks (P1 solid, P2 dashed)" if (i == 0 and seg ==
-                                                                            sorted(set(sm.segment))[0])
-                                    else None))
-
-        med = sm[(sm.pid == p_) & sm.estimator.isin(order)].groupby("estimator") \
-            .jitter_err_rms_mm.median().reindex(order).to_numpy(float)
-        pc.series.append(Series("scatter", xs, med, role="accent",
-                                style={"ms": "o" if i == 0 else "s", "size": 1.2},
-                                label=f"{_who(ctx, p_)} median over tasks"))
         floor = sm[(sm.pid == p_) & (sm.estimator == "qualisys")].jitter_rms_mm.median()
         if np.isfinite(floor):
-            pc.series.append(Series("hline", y=np.array([floor]), role="reference",
-                                    style={"dash": "dotted"}))
-            pc.series.append(Series("text", x=np.array([xs[-1]]), y=np.array([floor]),
-                                    text=[f"Qualisys, {_who(ctx, p_)}"],
-                                    style={"anchor": "above"}))
-    per = sm[sm.estimator.isin(order)].groupby(["estimator", "pid"]).jitter_err_rms_mm.median()
-    mean = per.groupby("estimator").mean().reindex(order).to_numpy(float)
-    pc.series.append(Series("scatter", xs, mean, role="reference", style={"size": 1.6},
-                            label="mean of the participants' medians"))
-    spec = FigureSpec(fid, title, [pa, pb, pc], rows=1, cols=3, width="text", height_in=2.2,
+            pd_.series.append(Series("hline", y=np.array([floor]), role="reference"))
+            pd_.series.append(Series("text", x=np.array([len(order) - 1.0]),
+                                     y=np.array([floor]), text=[f"Qualisys, {_who(ctx, p_)}"],
+                                     style={"anchor": "above"}))
+    drop_txt = ("; tasks left out because the low-pass covers less than "
+                f"{100 * TOTAL_MIN_COVER:.0f} % of their frames: " + ", ".join(dropped)) \
+        if dropped else ""
+    if form == "total":         # Sensors page budget 2026-11-30: the total difference alone
+        pc.title = "Total difference to Qualisys"
+        spec = FigureSpec(fid, title, [pc], rows=1, cols=1, width="column", height_in=1.75,
+                          sources=["ref_fusion:smoothness_common"],
+                          meta={"pid": pid, "phase": phase, "rate": rate, "form": form})
+        return attach(spec, CaptionSpec(
+            "RMS difference of the frame-aligned incisor to Qualisys per estimator and task at "
+            "the 200-Hz Qualisys frames, on the frames where every estimator is defined"
+            f"{drop_txt}",
+            [("ticks", "optics: raw 40-Hz optics; low-pass: optics with the 6-Hz low-pass; "
+                       "Kalman: Kalman smoother of the orientation; + position: with the "
+                       "accelerometer-driven position fusion"),
+             ("pale lines", "one movement task each (vermillion T1, sky blue T2)"),
+             ("circle / square", "the participant's median over the tasks"),
+             ("grey dots", "mean of the two medians")],
+            n_text(ctx, tot["pid"] if not tot.empty else sm["pid"]),
+            statistic="RMS per participant and task, the median per participant and the mean "
+                      "of the two medians",
+            evidence="post hoc (descriptive)"))
+    if form == "column":
+        pc.title = "(b) Total difference to Qualisys"
+        pa.height = 0.85
+        spec = FigureSpec(fid, title, [pa, pc], rows=2, cols=1, width="column", height_in=1.75,
+                          sources=["ref_fusion:arrays", "ref_fusion:smoothness_common",
+                                   "ref_kinematics:arrays"],
+                          meta={"pid": pid, "phase": phase, "rate": rate, "form": form})
+        return attach(spec, CaptionSpec(
+            f"frame-aligned incisor of {_who(ctx, pid)} in "
+            f"{V.phase_label(phase).lower()} (held-out task): (a) the anterior coordinate "
+            "over a few cycles, raw 40-Hz optics, a 6-Hz low-pass (the dataset's cut-off), "
+            "the IMU fusion and Qualisys; (b) the RMS difference to Qualisys per estimator "
+            "and task at the 200-Hz Qualisys frames, on the frames where every estimator is "
+            f"defined{drop_txt}",
+            [("colors (a)", "Qualisys, raw optics, 6-Hz low-pass and fusion (legend)"),
+             ("dots (a)", "raw 40-Hz optical samples"),
+             ("ticks (b)", "optics: raw 40-Hz optics; low-pass: optics with the 6-Hz low-pass; "
+                         "Kalman: Kalman smoother of the orientation; + position: with the "
+                         "accelerometer-driven position fusion"),
+         ("pale lines (b)", "one movement task each (vermillion T1, sky blue T2)"),
+             ("circle / square (b)", "the participant's median over the tasks"),
+             ("grey dots (b)", "mean of the two medians")],
+            n_text(ctx, tot["pid"] if not tot.empty else sm["pid"]),
+            statistic="(a) raw signals of one task window; (b) RMS per participant and task, "
+                      "the median per participant and the mean of the two medians",
+            evidence="post hoc (descriptive)"))
+    spec = FigureSpec(fid, title, [pa, pb, pc, pd_], rows=2, cols=2, width="text",
+                      height_in=2.2,
                       sources=["ref_fusion:arrays", "ref_fusion:smoothness",
-                               "ref_kinematics:arrays"],
-                      meta={"pid": pid, "phase": phase, "rate": rate})
+                               "ref_fusion:smoothness_common", "ref_kinematics:arrays"],
+                      meta={"pid": pid, "phase": phase, "rate": rate, "form": form})
     return attach(spec, CaptionSpec(
         f"frame-aligned incisor trajectory of {_who(ctx, pid)} over {t1 - t0:.0f} s of "
         f"{V.phase_label(phase).lower()} (held-out task) with (a) the anterior coordinate and "
         "(b) the sagittal path: the raw 40-Hz optical poses carry frame-to-frame noise; a "
         "6-Hz zero-phase low-pass (the dataset's cut-off) removes it, and the IMU fusion "
         "(Kalman smoother with position, 200 Hz) follows Qualisys between the optical frames. "
-        "(c) RMS of the difference to Qualisys above 6 Hz at the 200-Hz Qualisys frames. "
-        f"Time base of (a, b): {RATES[rate]}",
+        "(c) RMS of the difference to Qualisys and (d) of its part above 6 Hz, at the 200-Hz "
+        "Qualisys frames; (c) on the frames where every estimator is defined"
+        f"{drop_txt}. Time base of (a, b): {RATES[rate]}",
         [("colors (a, b)", "Qualisys, raw optics, 6-Hz low-pass and fusion (legend)"),
          ("dots (a)", "raw 40-Hz optical samples"),
-         ("thin grey lines (c)", "one participant and movement task each, solid / dashed = "
-                                 "first / second participant"),
-         ("black circle / square (c)", "the participant's median over the tasks"),
-         ("grey dots (c)", "mean of the two medians"),
-         ("dotted lines (c)", "Qualisys' own content above 6 Hz, per participant (labeled)")],
+         ("ticks (c, d)", "optics: raw 40-Hz optics; low-pass: optics with the 6-Hz low-pass; "
+                         "Kalman: Kalman smoother of the orientation; + position: with the "
+                         "accelerometer-driven position fusion"),
+         ("pale lines (c, d)", "one movement task each, in the participant's colour "
+                               "(vermillion T1, sky blue T2)"),
+         ("circle / square (c, d)", "the participant's median over the tasks"),
+         ("grey dots (c, d)", "mean of the two medians"),
+         ("dashed grey lines (d)", "Qualisys' own content above 6 Hz, per participant "
+                                   "(labeled)")],
         n_text(ctx, sm["pid"]),
-        statistic="(a, b) raw signals of one task window, no summary; (c) RMS above 6 Hz per "
+        statistic="(a, b) raw signals of one task window, no summary; (c, d) RMS per "
                   "participant and task, the median per participant and the descriptive mean "
                   "of the two medians (no interval)",
         evidence="post hoc (descriptive)"))
@@ -531,7 +659,7 @@ def val_imu_accel(req: ViewRequest) -> FigureSpec:
         "(a) a few seconds of one task; (b) RMS difference per task for the accelerometer with the "
         "Qualisys orientation, the same without the lever arm, and with gravity removed by "
         "the IMU's own orientation (what a wearable alone obtains), against the RMS of the "
-        "Qualisys acceleration (bars). At the P2 head IMU the Qualisys acceleration is limited "
+        "Qualisys acceleration (bars). At the T2 head IMU the Qualisys acceleration is limited "
         "by the nearly collinear head cluster",
         [("lines (a)", "Qualisys at the IMU site, accelerometer with the Qualisys "
                        "orientation, and with the IMU's own orientation (legend)"),

@@ -17,14 +17,14 @@ attachment** bonded to the lower teeth: mandible), the **calibration tool** (poi
 digitisation) — plus bench parts: the **CT calibrater** (pivot cup for the tip calibration), the
 **trueness ladder and array** ([cv05](../calibration_validation/cv05_reference_validation_protocol.md))
 and a small **teeth protector**. The original JTS parts
-([`software/jaw_tracking/models/`](../../software/jaw_tracking/models/)) are the first version of
-each; the head marker, mouth marker and calibration tool were redrawn for 30 mm ArUco tags and the
+([`hardware/mechanical/legacy/`](../../hardware/mechanical/legacy/README.md), also published with
+[JTS](https://github.com/paulotto/jaw_tracking_system)) are the first version of each; the head marker, mouth marker and calibration tool were redrawn for 30 mm ArUco tags and the
 BNO085 IMU ([h04 §3](h04_imu_subsystem.md)), and for the validation study combined with Qualisys
 marker positions.
 
 **Names.** Here and in the CAD, versions are short (V1 … V5, concepts C1 … C5; variant ids
 `v1` … `v5_5mm` in `parts.yaml`). Reader-facing text says "Version 5" and "Concept 1": the paper
-pipeline replaces plan codes such as V5 or C1 by their meaning, so the manifest titles avoid
+pipeline replaces short codes such as V5 or C1 by their meaning, so the manifest titles avoid
 them (a test enforces this).
 
 ## 1. Which version was used
@@ -148,10 +148,13 @@ calibration (`ct_tip_calibration.json`):
 
 - **`usage`** (filled 2026-11-04 from the authors' statement). Dataset: teeth attachment version 5
   (the printed 5-mm part, print record 2026-10-03), mouth marker `aruco` and head marker
-  `aruco_2026-08-18` (the current FreeCAD model), calibration tool `aruco`. Systems study (P1,
-  P2): version 5, mouth, head marker and calibration tool `qualisys_aruco` (the reflective-marker
+  `aruco_2026-08-18` (the current FreeCAD model), calibration tool `aruco`. Systems study (T1,
+  T2): version 5, mouth, head marker and calibration tool `qualisys_aruco` (the reflective-marker
   model), the bench parts `v1`. The version-5 print and the calibration tool per study were
-  confirmed by the authors.
+  confirmed by the authors. **Override (2026-11-24):** T1 of the systems study wore the
+  dataset head marker `aruco_2026-08-18` with the reflective markers stuck directly onto it
+  (e.g. the nose bar); only T2 wore `qualisys_aruco`, whose three sockets lie nearly on
+  one line.
 - **Marker models** (2026-11-04). The Qualisys + ArUco head marker, mouth marker and
   calibration tool have their FreeCAD model: the reflective-marker model
   (a combined FreeCAD file outside the repository), split

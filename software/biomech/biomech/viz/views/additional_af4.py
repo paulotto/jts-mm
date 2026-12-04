@@ -22,6 +22,7 @@ participant recorded outside the protocol is excluded from every analysis and no
 
 from __future__ import annotations
 
+from biomech.viz.labels import label_prefix
 from typing import Any
 
 import numpy as np
@@ -98,7 +99,7 @@ def jnl_table_completeness(req: ViewRequest) -> TableSpec:
     pids, rows = completeness_rows(ctx)
     keys = [f"p{k}" for k in range(len(pids))]
     cols = [Column("item", "", align="l")] + [
-        Column(k, f"P{ctx.pseudonym(p)}", align="c", group="Participant")
+        Column(k, f"{label_prefix(ctx)}{ctx.pseudonym(p)}", align="c", group="Participant")
         for k, p in zip(keys, pids)]
     layout: list[dict[str, Any]] = []
     block = None

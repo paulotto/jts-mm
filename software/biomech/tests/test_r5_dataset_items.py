@@ -116,6 +116,18 @@ def test_stage_keys_use_their_group_hash(monkeypatch, study):
         monkeypatch.setattr(P, "_CODE_HASH", h)
         return P.KeyResolver(cfg, cohort).key(ds, "s01")
 
+    # J43: the group hash is the fallback (BIOMECH_GROUP_CODE_HASH=1 for the full-run check)
+    monkeypatch.setenv("BIOMECH_GROUP_CODE_HASH", "1")
     base = keys({"dataset": "d0", "validation": "v0", None: "a0"})
     assert keys({"dataset": "d0", "validation": "v1", None: "a1"}) == base    # validation edit
     assert keys({"dataset": "d1", "validation": "v0", None: "a1"}) != base    # dataset edit
+    # J43.1 default: the stage's own fingerprint; another stage's edit leaves the key
+    monkeypatch.delenv("BIOMECH_GROUP_CODE_HASH")
+    other = next(n for n in P.registry() if n != ds)
+
+    def stage_keys(h):
+        monkeypatch.setattr(P, "_STAGE_HASH", h)
+        return P.KeyResolver(cfg, cohort).key(ds, "s01")
+    base = stage_keys({ds: "s0", other: "o0"})
+    assert stage_keys({ds: "s0", other: "o1"}) == base
+    assert stage_keys({ds: "s1", other: "o0"}) != base

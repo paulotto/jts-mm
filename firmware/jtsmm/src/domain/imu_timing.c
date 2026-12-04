@@ -11,8 +11,28 @@
 
 #include <string.h>
 
+#pragma message("KNOWN ISSUE: residual IMU latency of ~3-5 ms after SH-2 back-dating (+~9 ms in 3 takes), see h05 Known issues 12.2")
+
 void imu_edge_latch_clear(imu_edge_latch_t *l) {
     l->pending = false;
+    l->later = false;
+}
+
+imu_ts_settle_t imu_edge_latch_settle_after_read(imu_edge_latch_t *l, bool int_asserted) {
+    if (!l->pending) {
+        return IMU_TS_SETTLE_NONE;
+    }
+    if (!int_asserted) {
+        l->pending = false;
+        l->later = false;
+        return IMU_TS_SETTLE_DROPPED;
+    }
+    if (l->later) {
+        l->edge_us = l->last_us;
+        l->later = false;
+        return IMU_TS_SETTLE_RESCUED;
+    }
+    return IMU_TS_SETTLE_NONE;
 }
 
 bool imu_edge_latch_discard_if_released(imu_edge_latch_t *l, bool int_asserted) {
@@ -20,6 +40,7 @@ bool imu_edge_latch_discard_if_released(imu_edge_latch_t *l, bool int_asserted) 
         return false;
     }
     l->pending = false;
+    l->later = false;
     return true;
 }
 
@@ -33,6 +54,7 @@ imu_ts_src_t imu_edge_latch_take(imu_edge_latch_t *l, uint64_t now_us, uint32_t 
     /* Consumed here, before the read is kicked: an INT re-assertion while the
      * read runs is then latched afresh for the next packet. */
     l->pending = false;
+    l->later = false;
     if (edge > now_us) {
         return IMU_TS_SRC_FUTURE;
     }

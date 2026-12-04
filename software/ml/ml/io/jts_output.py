@@ -88,7 +88,8 @@ def load_jts_trajectory(
             from jts import helper as hlp
         except ImportError as exc:
             raise ImportError(
-                "install jaw_tracking to read JTS output: pip install -e software/jaw_tracking"
+                "install the JTS package to read JTS output: pip install jaw-tracking-system "
+                "(https://github.com/paulotto/jaw_tracking_system)"
             ) from exc
 
         data = hlp.load_hdf5_transformations(str(path), group_name=group_name)

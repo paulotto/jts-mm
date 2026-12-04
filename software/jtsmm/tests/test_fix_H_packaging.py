@@ -127,7 +127,11 @@ def test_setup_py_build_hook_bundles_assets(tmp_path):
     shutil.copytree(REPO / "schema" / "v1", repo / "schema" / "v1")
     sw = repo / "software" / "jtsmm"
     (sw / "etc").mkdir(parents=True)
-    for name in ("setup.py", "_bundle_data.py", "pyproject.toml", "README.md", "etc/jtsmm.yaml"):
+    # the package's own pyproject (globbed: a bare name would read as the working repository's
+    # root file, which the public export leaves out)
+    names = ("setup.py", "_bundle_data.py", "README.md", "etc/jtsmm.yaml",
+             *(p.name for p in SW.glob("pyproject*.toml")))
+    for name in names:
         shutil.copy2(SW / name, sw / name)
     shutil.copytree(SW / "jtsmm", sw / "jtsmm", ignore=shutil.ignore_patterns("__pycache__", "*.so"))
     build = tmp_path / "build"

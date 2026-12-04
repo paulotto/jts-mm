@@ -61,7 +61,7 @@ OK_MARK = "<!-- num-ok"
 # A section is a record of its time (not checked for stale snapshot names) when its heading
 # says so or carries a date: a dated entry names the runs of that day by design.
 HISTORY_RE = re.compile(r"^#+ .*(\b(history|status|errat|changelog|old values|superseded|"
-                        r"log|deviations?)\b|\b20\d\d-\d\d-\d\d\b)", re.I)
+                        r"log|records?|deviations?)\b|\b20\d\d-\d\d-\d\d\b)", re.I)
 REF_RE = re.compile(r"(?<![\w/.-])((?:[\w.-]+/)*[\w-]+\.(?:py|yaml|md|tex|sh))(?::(\d+))?")
 SNAP_RE = re.compile(r"(?<![\w/.-])((?:r\d+[ab]?)|(?:v\d+))(?![\w-]|\.\d)")   # not v1.0
 SNAP_TIME_RE = re.compile(r"\b(before|since|until|earlier|first|interim|previous(ly)?|"
@@ -117,7 +117,7 @@ def macro_texts(exports: tuple[Path, ...] = EXPORTS) -> dict[str, str]:
 def pinned_snapshots() -> set[str]:
     from biomech.results.snapshot import pinned
 
-    return set(pinned(REPO / "experiments" / "icorr2027" / "study.yaml"))
+    return set(pinned(REPO / "experiments" / "dataset_study" / "study.yaml"))
 
 
 def _run_in(a: list[float], b: list[float]) -> bool:
@@ -173,7 +173,10 @@ def check_doc(path: Path, macros: dict[str, str], pins: set[str],
             if ref.startswith(("data/", "../", "figures/", "tables/")) \
                     or LOCAL_REF_RE.match(ref) or PLAN_DOC_RE.match(path.name):
                 continue                     # generated outputs; plans name files to come
-            hit = next((r / ref for r in CODE_ROOTS if (r / ref).is_file()), None) \
+            # relative to the document first (a README naming a file next to it, e.g.
+            # supplementary_results/README.md, which exists in both studies), then the roots
+            hit = (path.parent / ref if (path.parent / ref).is_file() else None) \
+                or next((r / ref for r in CODE_ROOTS if (r / ref).is_file()), None) \
                 or _by_suffix(ref)
             if hit is None and "/" in ref:
                 rep.bad_refs.append(f"{where}: {ref} not found")
@@ -223,7 +226,7 @@ def index_missing(docs_dir: Path = DOCS) -> list[str]:
 
 ITEM_RE = re.compile(r"`([a-z][a-z0-9_]+)(?:--[^`]*)?`")
 STORYBOARD = DOCS / "an16_paper_storyboards.md"
-PAPER_SETS = {"1": REPO / "experiments/icorr2027/paper_dataset.yaml",
+PAPER_SETS = {"1": REPO / "experiments/dataset_study/paper_dataset.yaml",
               "2": REPO / "experiments/jtsmm_validation/paper_systems.yaml"}
 
 
@@ -276,7 +279,7 @@ def check_docs(paths: list[Path] | None = None) -> tuple[list[DocReport], list[s
     plans) and the docs missing from the index."""
     macros, pins = macro_texts(), pinned_snapshots()
     paths = paths or (sorted(p for p in DOCS.glob("*.md") if not HISTORY_DOCS.match(p.name))
-                      + [REPO / "experiments/icorr2027/analysis_plan.md",
+                      + [REPO / "experiments/dataset_study/analysis_plan.md",
                          REPO / "experiments/jtsmm_validation/analysis_plan.md"])
     return [check_doc(p, macros, pins) for p in paths], index_missing()
 

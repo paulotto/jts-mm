@@ -11,6 +11,7 @@ value. Pickers: the variant and the table.
 
 from __future__ import annotations
 
+from biomech.viz.labels import label_prefix
 import numpy as np
 
 from biomech import catalog, sensitivity as S
@@ -84,7 +85,7 @@ def _pseudo_keys(ctx, c):
     study ids."""
     if c is None or c.empty:
         return c
-    m = {p: f"P{ctx.pseudonym(p)}" for p in ctx.pids()}
+    m = {p: f"{label_prefix(ctx)}{ctx.pseudonym(p)}" for p in ctx.pids()}
     c = c.copy()
     # any study-id token (pid=, left_out=, test names ...) becomes the pseudonym
     c["key"] = c.key.str.replace(r"(?<![A-Za-z0-9])(s\d{2})(?![0-9])",

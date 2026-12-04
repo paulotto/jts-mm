@@ -43,6 +43,7 @@ Every method parameter in a caption is read from the configuration the stages ra
 
 from __future__ import annotations
 
+from biomech.viz.labels import label_prefix
 import warnings
 from typing import Any
 
@@ -115,7 +116,7 @@ def _pid(req: ViewRequest) -> str | None:
 
 
 def _who(ctx: Any, pid: str) -> str:
-    return f"P{ctx.pseudonym(pid)}"
+    return f"{label_prefix(ctx)}{ctx.pseudonym(pid)}"
 
 
 def _sig(ctx: Any, block: str, *keys: str, default: Any = None) -> Any:

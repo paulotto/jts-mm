@@ -36,6 +36,11 @@ cameras = ["picamera2>=0.3", "opencv-python>=4.8"]
 optical = ["opencv-python>=4.8"]
 # Offline analysis / plotting tools under jtsmm/tools/.
 analysis = ["matplotlib>=3.7", "scipy>=1.10"]
+# JTS, the jaw tracking package the JTS tools import (run_jts_analysis, visualize_session,
+# plot_mp_trajectory): https://github.com/paulotto/jaw_tracking_system. Install with
+# `pip install -e "software/jtsmm[analysis,jts]"`. A working tree that holds a vendored copy at
+# software/jaw_tracking installs that copy instead (scripts/build_install.sh decides).
+jts = ["jaw-tracking-system>=1.2.0"]
 dev = ["pytest>=7.0", "ruff>=0.4", "httpx2>=2.0.0"]
 # Build deps for the optional native capture/storage extension (see
 # software/jtsmm/native/). System packages libusb-1.0-0-dev and libhdf5-dev are

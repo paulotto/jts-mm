@@ -16,7 +16,8 @@ start and end differ by more than that fraction of the amplitude (``no_return``;
 only meaningful for tasks that start and end closed, not for alternating
 excursions such as left/right, whose cycles run from one side to the other).
 
-The evaluation scripts (experiments/5_4_2 and 5_4_3) cut peak-to-peak instead
+The evaluation scripts (experiments/system_checks/motion_trajectories and
+inter_subject_variability) cut peak-to-peak instead
 (:func:`biomech.kinematics.peak_cycles.peak_to_peak_cycles`); the two give
 different windows -- never pool them.
 """

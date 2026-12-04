@@ -41,7 +41,7 @@ namespace {
 
 // Keep in lockstep with STATS_FIELDS in jtsmm/protocol/records.py and with
 // comms_core_send_stats() in the firmware. Append only.
-const std::array<const char *, 36> kStatsFields = {
+const std::array<const char *, 60> kStatsFields = {
     "drdy_count",  "missed_drdy",   "emg_push",       "emg_drops",
     "imu_mta_push", "imu_mta_drops", "imu_cra_push",  "imu_cra_drops",
     "events_push", "events_drops",  "usb_tx_bytes",   "sensor_loop_hz",
@@ -53,6 +53,16 @@ const std::array<const char *, 36> kStatsFields = {
     // Appended 2026-09; older firmware sends only the 28 above (decode is by count).
     "tx_drops_emg", "tx_drops_imu", "tx_drops_other", "imu_mta_seq_gaps",
     "imu_cra_seq_gaps", "imu_mta_resets", "imu_cra_resets", "stats_seq",
+    // Appended in firmware 1.2.0 (2026-11-20, J39): per-slot IMU timestamp counters;
+    // the *_ts_base_* values are int32 (see the decode below and STATS_SIGNED in records.py).
+    "imu_mta_ts_edge", "imu_mta_ts_no_edge", "imu_mta_ts_stale",
+    "imu_mta_ts_spurious", "imu_mta_ts_hdr_drops", "imu_mta_ts_rescued",
+    "imu_mta_ts_base_mean_us", "imu_mta_ts_base_min_us", "imu_mta_ts_base_max_us",
+    "imu_mta_ts_clamp_late", "imu_mta_ts_clamp_early", "imu_mta_ts_lat_max_us",
+    "imu_cra_ts_edge", "imu_cra_ts_no_edge", "imu_cra_ts_stale",
+    "imu_cra_ts_spurious", "imu_cra_ts_hdr_drops", "imu_cra_ts_rescued",
+    "imu_cra_ts_base_mean_us", "imu_cra_ts_base_min_us", "imu_cra_ts_base_max_us",
+    "imu_cra_ts_clamp_late", "imu_cra_ts_clamp_early", "imu_cra_ts_lat_max_us",
 };
 
 int32_t sign_extend24(uint32_t raw) {
@@ -215,7 +225,12 @@ py::dict decode(const Record &rec) {
             case REC_STATS: {
                 size_t count = n / 4;
                 for (size_t i = 0; i < kStatsFields.size() && i < count; ++i) {
-                    d[kStatsFields[i]] = read_u32(p + i * 4);
+                    const uint32_t v = read_u32(p + i * 4);
+                    if (std::strstr(kStatsFields[i], "_ts_base_") != nullptr) {
+                        d[kStatsFields[i]] = static_cast<int32_t>(v);
+                    } else {
+                        d[kStatsFields[i]] = v;
+                    }
                 }
                 return d;
             }

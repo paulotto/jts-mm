@@ -8,7 +8,7 @@ SPDX-License-Identifier: CC-BY-4.0
 
 ```bash
 pip install -e software/biomech[viewer]
-biomech view --config experiments/icorr2027/study.yaml        # http://127.0.0.1:8060
+biomech view --config experiments/dataset_study/study.yaml        # http://127.0.0.1:8060
 biomech view --config ... --verbose                            # keep the per-request log
 ```
 

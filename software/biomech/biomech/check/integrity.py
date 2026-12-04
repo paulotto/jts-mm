@@ -8,7 +8,10 @@ An export folder (paper set target, ``export --all``) is verified in three steps
 
 1. **Files** (:func:`verify_files`): ``manifest.json`` exists, every file it lists exists with
    the recorded sha256, and no exported figure or table is missing from it (a hand-edited
-   or stale file is caught).
+   or stale file is caught); the folder-level files ``numbers.tex``, ``numbers.json``,
+   ``captions.tex`` and ``jtsmm-pgfstyle.tex`` against the hashes under ``artifacts``
+   (:func:`verify_artifacts`), and ``numbers.tex`` regenerated from ``numbers.json`` must
+   equal the file byte for byte (:func:`verify_numbers_tex`; J33 B1).
 2. **Snapshot** (:func:`verify_rebuild`): the export came from the snapshot the paper set
    pins, and every item rebuilt now from that snapshot equals the exported item: the same
    panels, series, values (lossless arrays of ``spec.npz``), labels and caption; for tables
@@ -67,6 +70,101 @@ def verify_files(out: Path) -> list[str]:
     if extra:
         probs.append(f"exported items not in the manifest (left over from an earlier export?): "
                      f"{', '.join(extra[:10])}")
+    return probs + verify_artifacts(out, man) + verify_numbers_tex(out)
+
+
+def verify_artifacts(out: Path, man: dict[str, Any] | None = None) -> list[str]:
+    """The folder-level files (:data:`biomech.viz.manifest.ARTIFACTS`) against the hashes the
+    export recorded under ``artifacts`` (J33 B1): each recorded file present with that sha256,
+    and each present file recorded. A manifest without ``artifacts`` (an export from before
+    B1) is a problem: export again."""
+    from biomech.viz import manifest as M
+
+    out = Path(out)
+    man = M.read(out) if man is None else man
+    present = [n for n in M.ARTIFACTS if (out / n).is_file()]
+    if "artifacts" not in man:
+        return [f"manifest records no hashes of {', '.join(present) or 'the folder files'} "
+                "(an export from before J33 B1: export again)"] if present else []
+    rec = man.get("artifacts") or {}
+    probs = []
+    for n, h in rec.items():
+        if not (out / n).is_file():
+            probs.append(f"{n}: recorded in the manifest, missing")
+        elif M.sha256(out / n) != h:
+            probs.append(f"{n} changed after the export (sha256 differs from the manifest)")
+    for n in present:
+        if n not in rec:
+            probs.append(f"{n}: not recorded in the manifest (written after the export?)")
+    return probs
+
+
+def numbers_from_json(doc: dict[str, Any]) -> list[Any]:
+    """The :class:`biomech.viz.numbers.Number` objects a ``numbers.json`` document records
+    (own numbers first, then the cited ones, each in file order): what
+    :func:`biomech.viz.numbers.write` needs to write ``numbers.tex`` again."""
+    from biomech.viz.numbers import Number
+
+    out = []
+    for group, cited in (("numbers", False), ("cited", True)):
+        for k, e in (doc.get(group) or {}).items():
+            ci_text = e.get("ci_text")
+            ci = e.get("ci")
+            out.append(Number(
+                key=k, value=e.get("value"), text=e.get("text"), unit=e.get("unit") or "",
+                ci=tuple(ci) if ci else None, ci_text=tuple(ci_text) if ci_text else None,
+                n=e.get("n"),
+                cite={"study": e.get("study"), "snapshot": e.get("snapshot"),
+                      "label": e.get("cited_as")} if cited else None))
+    return out
+
+
+def regenerate_numbers_tex(doc: dict[str, Any]) -> str:
+    """``numbers.tex`` as :func:`biomech.viz.numbers.write` writes it from the numbers a
+    ``numbers.json`` document records."""
+    import tempfile
+
+    from biomech.viz import numbers as N
+
+    with tempfile.TemporaryDirectory() as td:
+        N.write(td, numbers_from_json(doc), doc.get("provenance") or {})
+        return (Path(td) / "numbers.tex").read_text(encoding="utf-8")
+
+
+def verify_numbers_tex(out: Path) -> list[str]:
+    """``numbers.tex`` regenerated from ``numbers.json`` must equal the exported file
+    (J33 B1): a hand-edited macro file, or one from another export than the JSON, is
+    caught. Also every recorded ``macro`` name must be the one its key gives."""
+    import json
+
+    out = Path(out)
+    jp, tp = out / "numbers.json", out / "numbers.tex"
+    if not jp.is_file() and not tp.is_file():
+        return []
+    if not (jp.is_file() and tp.is_file()):
+        return [f"{'numbers.json' if not jp.is_file() else 'numbers.tex'} missing next to "
+                f"{tp.name if not jp.is_file() else jp.name}"]
+    try:
+        doc = json.loads(jp.read_text(encoding="utf-8"))
+        want = regenerate_numbers_tex(doc)
+    except Exception as exc:
+        return [f"numbers.tex could not be regenerated from numbers.json: "
+                f"{type(exc).__name__}: {exc}"]
+    probs = []
+    for group in ("numbers", "cited"):
+        for k, e in (doc.get(group) or {}).items():
+            want_macro = "\\num" + k[:1].upper() + k[1:]
+            if e.get("macro") and e["macro"] != want_macro:
+                probs.append(f"numbers.json: {k} records macro {e['macro']}, its key gives "
+                             f"{want_macro}")
+    have = tp.read_text(encoding="utf-8")
+    if have != want:
+        a, b = have.splitlines(), want.splitlines()
+        first = next((i for i, (x, y) in enumerate(zip(a, b)) if x != y), min(len(a), len(b)))
+        x = a[first] if first < len(a) else "<end>"
+        y = b[first] if first < len(b) else "<end>"
+        probs.append(f"numbers.tex differs from the file regenerated from numbers.json "
+                     f"(first at line {first + 1}: {x[:90]!r} vs {y[:90]!r})")
     return probs
 
 

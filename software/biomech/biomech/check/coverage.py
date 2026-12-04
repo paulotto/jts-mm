@@ -23,6 +23,16 @@ from biomech.results.access import AccessLog, family, track
 
 # (stage, table-or-array-family glob) -> why no view needs to show it.
 INTERNAL: dict[tuple[str, str], str] = {
+    # J33 audit intermediates (r19): read by scripts/audit_recompute/recipes, not by views
+    ("ref_sync", "clock_windows"): "per-window clock offsets and HAC SEs: audit recipes (J33)",
+    ("ref_sync", "fit_scale"): "robust residual scales of the clock fit: audit recipes (J33)",
+    ("ref_fusion", "dropout_gaps"): "dropout gap layout: audit recipes (J33)",
+    ("ref_fusion", "calibration_detail"): "fusion calibration parameters per fold: audit recipes (J33)",
+    ("ref_fusion", "opening__*"): "per-frame opening angles: audit recipes (J33)",
+    ("ref_fusion", "dropout__*"): "per-frame dropout errors: audit recipes (J33)",
+    ("ref_fusion", "cal_heading__*"): "heading residual series per fold: audit recipes (J33)",
+    ("ref_trueness", "pnp_precision_takes"): "single-camera precision takes: audit recipes (J33)",
+    ("ref_trueness", "pnp_precision__*"): "per-frame single-camera positions: audit recipes (J33)",
     ("ml_windows", "X_*"): "window feature matrices: input of ml_eval",
     ("ml_windows", "y"): "window labels: input of ml_eval",
     ("ml_windows", "t_end_us"): "window time stamps: input of ml_eval",

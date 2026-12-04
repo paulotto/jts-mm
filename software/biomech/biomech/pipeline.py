@@ -196,6 +196,7 @@ class Stage:
     group: str = "dataset"          # study group (StudyConfig.groups): dataset | validation
     detach: bool = False            # scheduling only, see stage()
     partial: tuple[str, ...] = ()   # participant deps whose failed units do not exclude
+    seeds: tuple[str, ...] = ()     # declared random seeds it reads (``seeds:`` keys, J33 B7)
 
 
 _REGISTRY: dict[str, Stage] = {}
@@ -211,6 +212,7 @@ def stage(
     group: str = "dataset",
     detach: bool = False,
     partial: Iterable[str] = (),
+    seeds: Iterable[str] = (),
 ) -> Callable[[Callable[..., StageResult]], Callable[..., StageResult]]:
     """Register a stage. Bump ``version`` whenever its logic changes results. ``group``
     names the study kind that runs it (a study runs only its ``pipeline.groups``).
@@ -226,15 +228,21 @@ def stage(
     such a dependency does not exclude the participant from the stage -- each input keeps
     its own participant set (``ctx.upstream`` reads the units that exist), and the
     ``coverage`` table names what the participant lacks. Stale or missing units still
-    block, as for every dependency."""
+    block, as for every dependency.
+
+    ``seeds`` (J33 B7, decision 2026-11-23): the keys of the configuration's ``seeds:`` block
+    that the stage reads (``ctx.config.seed_of(key)``; tests/test_seed_config.py checks the
+    declaration against the code). Their resolved values enter the stage's cache key, so a
+    changed seed re-runs exactly the stages that use it (and their downstream)."""
     partial = tuple(partial)
+    seeds = tuple(seeds)
     if bad := [d for d in partial if d not in tuple(depends)]:
         raise ValueError(f"stage {name!r}: partial dependencies {bad} not in depends")
 
     def deco(fn: Callable[..., StageResult]) -> Callable[..., StageResult]:
         _REGISTRY[name] = Stage(name, fn, scope, tuple(depends), version,
                                 description or (fn.__doc__ or "").strip().split("\n")[0],
-                                group, detach, partial)
+                                group, detach, partial, seeds)
         return fn
 
     return deco
@@ -347,6 +355,8 @@ NOT_ANALYSIS = {("cli.py",), ("pipeline.py",), ("catalog.py",), ("etc", "catalog
                 ("papers.py",),
                 # Parts manifest loader (hardware/mechanical): read by views only (J13).
                 ("hwparts.py",),
+                # Bill of materials loader (hardware/bom): read by views and numbers only.
+                ("hwbom.py",),
                 # Read-side helpers used only by views, the viewer and reports.
                 ("io", "context.py"), ("ensembles.py",), ("report.py",),
                 ("sensitivity.py",),
@@ -356,10 +366,19 @@ NOT_ANALYSIS = {("cli.py",), ("pipeline.py",), ("catalog.py",), ("etc", "catalog
 # Data files that change results (literature norms, defaults) are hashed with the code.
 HASHED_SUFFIXES = (".py", ".yaml", ".yml", ".json")
 # jtsmm: whole signal packages, plus single files the analysis imports from the viewer and
-# tools packages (the rest of those is the live viewer and plotting scripts).
-JTSMM_DIRS = ("config", "emg", "imu", "io")
+# tools packages (the rest of those is the live viewer and plotting scripts). ``sync``: the
+# recorder's ClockAligner, which ref_assoc replays (J33 B7).
+JTSMM_DIRS = ("config", "emg", "imu", "io", "sync")
 JTSMM_FILES = ("viewer/processing.py", "tools/run_jts_analysis.py",
                "tools/plot_mp_trajectory.py", "tools/mock_session.py", "tools/timegrid.py")
+# The optical package (software/optical): tracker, PnP / triangulation and marker model that
+# ref_trueness and qc/stereo_cal import (J33 B7); its CLI is presentation
+# (PLUGIN_PRESENTATION). Plus the operator config the loaders read by default
+# (``optical.config.loader.default_config_path``; a ``~/optical.yaml`` override is not hashed).
+OPTICAL_FILES = ("etc/optical.yaml",)        # relative to software/optical
+# Files outside the packages that a hashed module loads by path (relative to the repository):
+# ref_trueness loads the 5.1.1 pose loader from its file (J33 B7 follow-up).
+REPO_FILES = ("experiments/system_checks/pnp_vs_triangulation/array_pose.py",)
 # Subpackages of stage plugins (e.g. ml) that never change results: CLI, labelling app,
 # training CLI runs.
 PLUGIN_PRESENTATION = ("cli", "labeling", "training")
@@ -397,10 +416,26 @@ def code_hash(group: str | None = None) -> str:
             files = [(r, f) for r, f in files if f in mine]
         h = hashlib.sha256()
         for root, f in files:
-            h.update(str(f.relative_to(root.parent)).encode())
+            h.update(_hash_key(root, f).encode())
             h.update(f.read_bytes())
         _CODE_HASH[group] = h.hexdigest()[:16]
     return _CODE_HASH[group]
+
+
+def _hash_key(root: Path, f: Path) -> str:
+    """The name under which file ``f`` (of :func:`hashed_files`, root ``root``) enters a code
+    hash: the path below the root's parent for the package files (``biomech/...``,
+    ``jtsmm/...``, ``etc/optical.yaml``), the path inside the repository for
+    :data:`REPO_FILES`. Never the name of the checkout folder, so a clone under any folder
+    name (the public ``jts-mm``) gives the same hash (fixed 2026-12-01, before r21: until r20
+    the key of ``REPO_FILES`` started with the name of the checkout folder)."""
+    if root == _repo_root():
+        return f.relative_to(root).as_posix()
+    return f.relative_to(root.parent).as_posix()
+
+
+def _repo_root() -> Path:
+    return Path(__file__).resolve().parents[3]
 
 
 def _module_name(root: Path, f: Path) -> str:
@@ -466,6 +501,232 @@ def group_files(group: str, files: list[tuple[Path, Path]] | None = None) -> lis
     return [f for _, f in files if f in data or f in {index[m] for m in seen}]
 
 
+_STAGE_HASH: dict[str, str] = {}
+# names whose use makes the static analysis unreliable (J43.1: fall back to the group hash)
+_DYNAMIC_NAMES = {"importlib", "__import__", "eval", "exec", "globals", "import_module"}
+
+
+def _top_level(tree: Any) -> tuple[dict[str, Any], dict[str, set[str]]]:
+    """Top-level definitions (name -> node) and import bindings (name -> modules) of a module."""
+    import ast
+
+    defs: dict[str, Any] = {}
+    binds: dict[str, set[str]] = {}
+    for node in tree.body:
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            defs[node.name] = node
+        elif isinstance(node, (ast.Assign, ast.AnnAssign, ast.AugAssign)):
+            targets = node.targets if isinstance(node, ast.Assign) else [node.target]
+            for t in targets:
+                for n in ast.walk(t):
+                    if isinstance(n, ast.Name):
+                        defs.setdefault(n.id, node)
+        elif isinstance(node, ast.Import):
+            for a in node.names:
+                binds.setdefault((a.asname or a.name).split(".")[0], set()).add(a.name)
+        elif isinstance(node, ast.ImportFrom) and node.module and not node.level:
+            for a in node.names:
+                binds.setdefault(a.asname or a.name, set()).update(
+                    {node.module, f"{node.module}.{a.name}"})
+    return defs, binds
+
+
+def _stage_sources(st: "Stage", index: dict[str, Path]
+                   ) -> tuple[list[str], set[str], set[str]] | None:
+    """J43.1: the source segments of the stage function and of every top-level definition of
+    its module it references (transitively), the modules they import and the attribute names
+    they use; None when the analysis is not reliable (fallback to the group hash)."""
+    import ast
+
+    mod = st.func.__module__
+    f = index.get(mod)
+    if f is None:
+        return None
+    try:
+        text = f.read_text(encoding="utf-8")
+        tree = ast.parse(text, filename=str(f))
+    except (OSError, SyntaxError, ValueError):
+        return None
+    defs, binds = _top_level(tree)
+    pkg = mod.rpartition(".")[0]
+    start = defs.get(st.func.__name__)
+    if start is None:
+        return None
+    seen: set[int] = set()
+    segs: list[tuple[str, str]] = []
+    mods: set[str] = set()
+    attrs: set[str] = set()
+    todo = [(st.func.__name__, start)]
+    while todo:
+        name, node = todo.pop()
+        if id(node) in seen:
+            continue
+        seen.add(id(node))
+        segs.append((name, ast.get_source_segment(text, node) or ast.dump(node)))
+        for n in ast.walk(node):
+            if isinstance(n, ast.Name):
+                if n.id in _DYNAMIC_NAMES:
+                    return None
+                if n.id in defs and defs[n.id] is not node:
+                    todo.append((n.id, defs[n.id]))
+                if n.id in binds:
+                    mods |= binds[n.id]
+            elif isinstance(n, ast.Attribute):
+                if n.attr in _DYNAMIC_NAMES:
+                    return None
+                attrs.add(n.attr)
+            elif isinstance(n, ast.Import):
+                mods |= {a.name for a in n.names}
+            elif isinstance(n, ast.ImportFrom):
+                base = n.module or ""
+                if n.level:
+                    anchor = pkg.split(".")[:len(pkg.split(".")) - (n.level - 1)]
+                    base = ".".join([*anchor, base] if base else anchor)
+                mods.add(base)
+                mods |= {f"{base}.{a.name}" for a in n.names}
+    return [f"{k}\n{v}" for k, v in sorted(segs)], mods, attrs
+
+
+def _module_closure(start: set[str], index: dict[str, Path], owners: dict[str, set[str]],
+                    keep: set[str]) -> set[str] | None:
+    """Hashed modules reachable from ``start`` (transitive imports, parent packages). Stage
+    modules reached only transitively (registry side effects) are left out, except those in
+    ``keep``. None on a parse problem."""
+    todo, seen = [m for m in start if m in index], set()
+    try:
+        while todo:
+            m = todo.pop()
+            if m in seen or m not in index:
+                continue
+            if m in owners and m not in keep:
+                continue
+            seen.add(m)
+            parts = m.split(".")
+            todo += [".".join(parts[:i]) for i in range(1, len(parts))]
+            todo += [x for x in _imports(index[m], m) if x in index]
+    except (SyntaxError, ValueError, OSError):
+        return None
+    return seen
+
+
+CONTEXT_CLASSES = ("_Context", "UnitCache", "ParticipantContext", "CohortContext")
+
+
+def _context_modules() -> tuple[set[str], dict[str, set[str]]]:
+    """Modules the stage context runs (J43.1): (always, per method name). ``always``: the
+    class-level code of the context classes of this file; per method: the imports a method
+    uses (``emg_prep`` -> the EMG preparation, ``session`` -> the session reader). The rest of
+    pipeline.py is orchestration and hashing, never run by a stage."""
+    import ast
+
+    tree = ast.parse(Path(__file__).read_text(encoding="utf-8"))
+    _, binds = _top_level(tree)
+
+    def used(node: Any) -> set[str]:
+        mods: set[str] = set()
+        for n in ast.walk(node):
+            if isinstance(n, ast.ImportFrom) and n.module:
+                mods |= {n.module, *(f"{n.module}.{a.name}" for a in n.names)}
+            elif isinstance(n, ast.Import):
+                mods |= {a.name for a in n.names}
+            elif isinstance(n, ast.Name) and n.id in binds:
+                mods |= binds[n.id]
+        return mods
+    always: set[str] = set()
+    methods: dict[str, set[str]] = {}
+    for c in tree.body:
+        if isinstance(c, ast.ClassDef) and c.name in CONTEXT_CLASSES:
+            for item in c.body:
+                if isinstance(item, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                    methods.setdefault(item.name, set()).update(used(item))
+                else:
+                    always |= used(item)
+    # methods that call other context methods (session -> UnitCache.session)
+    for _ in range(3):
+        for c in tree.body:
+            if isinstance(c, ast.ClassDef) and c.name in CONTEXT_CLASSES:
+                for item in c.body:
+                    if isinstance(item, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                        for n in ast.walk(item):
+                            if isinstance(n, ast.Attribute) and n.attr in methods \
+                                    and n.attr != item.name:
+                                methods[item.name] |= methods[n.attr]
+    return always, methods
+
+
+def _attributes(f: Path) -> set[str]:
+    """Attribute names used anywhere in a source file (for the context methods, J43.1)."""
+    import ast
+
+    return {n.attr for n in ast.walk(ast.parse(f.read_bytes(), filename=str(f)))
+            if isinstance(n, ast.Attribute)}
+
+
+def stage_code_hash(st: "Stage") -> str:
+    """J43.1 code fingerprint of one stage (J43): its own source and the definitions
+    of its module it reaches, the hashed files its imports reach, the context code
+    (``pipeline.py``'s imports, for ``ctx.emg_prep`` and the sessions) and every hashed data
+    file. The context code is that of the context classes (:func:`_context_modules`).
+    Falls back to :func:`code_hash` of the group where the static analysis is not
+    reliable; the environment variable ``BIOMECH_GROUP_CODE_HASH=1`` forces the fallback
+    (the full-run check of J43)."""
+    if os.environ.get("BIOMECH_GROUP_CODE_HASH") == "1":
+        return code_hash(st.group)
+    if st.name in _STAGE_HASH:
+        return _STAGE_HASH[st.name]
+    import hashlib
+
+    files = hashed_files()
+    index: dict[str, Path] = {}
+    data: list[tuple[Path, Path]] = []
+    for root, f in files:
+        if f.suffix == ".py":
+            index[_module_name(root, f)] = f
+        else:
+            data.append((root, f))
+    owners: dict[str, set[str]] = {}
+    for other in registry().values():
+        owners.setdefault(other.func.__module__, set()).add(other.group)
+    src = _stage_sources(st, index)
+    if src is None:
+        out = code_hash(st.group)
+    else:
+        segs, mods, attrs = src
+        direct = {m for m in mods if m in owners and m != st.func.__module__}
+        try:
+            always, methods = _context_modules()
+            # the context methods the stage (or any file it reaches) calls, to a fixed point
+            ctx_mods = set(always)
+            closure: set[str] | None = set()
+            while True:
+                closure = _module_closure((mods | ctx_mods) - {st.func.__module__}, index,
+                                          owners, direct)
+                if closure is None:
+                    break
+                seen_attrs = set(attrs)
+                for m in closure:
+                    seen_attrs |= _attributes(index[m])
+                more = set().union(*(methods[a] for a in seen_attrs if a in methods)) - ctx_mods
+                if not more:
+                    break
+                ctx_mods |= more
+        except (OSError, SyntaxError, ValueError):
+            closure = None
+        if closure is None:
+            out = code_hash(st.group)
+        else:
+            h = hashlib.sha256(b"J43.1")
+            for seg in segs:
+                h.update(seg.encode())
+            roots = {f: r for r, f in files}
+            for f in sorted({index[m] for m in closure} | {f for _, f in data}):
+                h.update(_hash_key(roots[f], f).encode())
+                h.update(f.read_bytes())
+            out = h.hexdigest()[:16]
+    _STAGE_HASH[st.name] = out
+    return out
+
+
 def hashed_files() -> list[tuple[Path, Path]]:
     """(package root, file) pairs that enter :func:`code_hash`."""
     import jtsmm
@@ -476,6 +737,9 @@ def hashed_files() -> list[tuple[Path, Path]]:
     # jtsmm.config holds the channel LSB scaling to µV; jtsmm.viewer the causal
     # filters the ml stage uses.
     roots += [jroot / d for d in JTSMM_DIRS]
+    oroot = _optical_root()
+    if oroot is not None:
+        roots.append(oroot)
     # Plugin packages that registered stages (e.g. ml) count as analysis code too.
     for st in registry().values():
         top = sys.modules.get(st.func.__module__.split(".")[0])
@@ -496,7 +760,21 @@ def hashed_files() -> list[tuple[Path, Path]]:
             out.append((root, f))
     # Single jtsmm files the analysis imports from otherwise presentation packages.
     out += [(jroot, jroot / f) for f in JTSMM_FILES if (jroot / f).is_file()]
+    if oroot is not None:
+        out += [(oroot, oroot.parent / f) for f in OPTICAL_FILES if (oroot.parent / f).is_file()]
+    repo = _repo_root()
+    out += [(repo, repo / f) for f in REPO_FILES if (repo / f).is_file()]
     return out
+
+
+def _optical_root() -> Path | None:
+    """Directory of the ``optical`` package (None when it is not installed)."""
+    try:
+        import optical
+    except ImportError:
+        return None
+    roots = _package_roots(optical)
+    return roots[0] if roots else None
 
 
 def _depends_on_cohort(name: str) -> bool:
@@ -518,6 +796,22 @@ class KeyResolver:
         self.cohort = cohort
         self.store = store
         self._memo: dict[tuple[str, str], str] = {}
+
+    def invalidate(self) -> None:
+        """Forget the keys computed so far: units were written since (J43.3, the keys chain
+        the stored output digests of current upstream units)."""
+        self._memo = {}
+
+    def token(self, stage_name: str, unit: str) -> str:
+        """J43.3: what a downstream key holds for one upstream unit -- its output digest
+        when the unit is current (stored key = expected key, status ok, digest stored),
+        else its expected key (the downstream then reads stale, as before)."""
+        k = self.key(stage_name, unit)
+        if self.store is not None:
+            m = self.store.meta(stage_name, unit)
+            if m is not None and m.key == k and m.status == "ok" and m.digest:
+                return "d:" + m.digest
+        return "k:" + k
 
     def coverage(self, stage_name: str) -> tuple[list[str], dict[str, str], list[str]]:
         """Participants a cohort stage uses: (available pids, excluded pid -> reason,
@@ -564,9 +858,11 @@ class KeyResolver:
             return memo
         st = get_stage(stage_name)
         payload: dict[str, Any] = {
-            "stage": st.name, "version": st.version, "code": code_hash(st.group),
+            "stage": st.name, "version": st.version, "code": stage_code_hash(st),
             "params": self.config.params_hash(st.name), "seed": int(self.config.seed),
         }
+        if st.seeds:                    # J33 B7: the declared seeds this stage reads
+            payload["seeds"] = {k: self.config.seed_of(k) for k in st.seeds}
         if st.scope == "participant":
             p = self.cohort.get(unit)
             payload["participant"] = asdict(p)
@@ -574,20 +870,21 @@ class KeyResolver:
                 _fingerprint(self.cohort.session_path(p.motion)),
                 _fingerprint(self.cohort.session_path(p.mvc)) if p.mvc else None,
             ]
-            payload["upstream"] = {d: self.key(d, unit if get_stage(d).scope == "participant"
-                                               else COHORT_UNIT) for d in st.depends}
+            payload["upstream"] = {d: self.token(d, unit if get_stage(d).scope == "participant"
+                                                 else COHORT_UNIT) for d in st.depends}
         else:
             units, excluded, _ = self.coverage(stage_name)
             payload["units"] = units
             payload["excluded"] = excluded
             payload["upstream"] = {
-                d: [self.key(d, COHORT_UNIT)] if get_stage(d).scope == "cohort"
-                else [self.key(d, u) for u in units]
+                d: [self.token(d, COHORT_UNIT)] if get_stage(d).scope == "cohort"
+                else [self.token(d, u) for u in units]
                 for d in st.depends
             }
+        payload["keys"] = "J43"                     # key format of J43
         out = stable_hash(payload, 24)
         if not _depends_on_cohort(stage_name):
-            self._memo[(stage_name, unit)] = out    # cohort keys follow the store state
+            self._memo[(stage_name, unit)] = out    # until invalidate(); cohort keys: always fresh
         return out
 
 
@@ -673,7 +970,8 @@ def _exec_unit(stage_name: str, config: StudyConfig, cohort: Cohort, pid: str, k
 
 def _exec_segment(plan: list[tuple[str, str, str | None]], config: StudyConfig, cohort: Cohort,
                   pid: str, run_id: str, single_thread: bool = False,
-                  external: dict[str, bool | str] | None = None
+                  external: dict[str, bool | str] | None = None,
+                  forced: frozenset[str] = frozenset()
                   ) -> tuple[str, list[tuple[str, str, float, str | None]]]:
     """One participant's chain of participant stages in dependency order, one UnitCache.
 
@@ -690,7 +988,8 @@ def _exec_segment(plan: list[tuple[str, str, str | None]], config: StudyConfig, 
             from threadpoolctl import threadpool_limits
 
             with threadpool_limits(limits=1):
-                return _exec_segment(plan, config, cohort, pid, run_id, False, external)
+                return _exec_segment(plan, config, cohort, pid, run_id, False, external,
+                                     forced)
         except ImportError:
             pass
     cache = UnitCache(cohort, cohort.get(pid))
@@ -707,6 +1006,13 @@ def _exec_segment(plan: list[tuple[str, str, str | None]], config: StudyConfig, 
                 done[name] = "skipped"
                 reason = f"upstream {bad} " + ", ".join(sorted({done.get(d, "?") for d in bad}))
                 if key:
+                    # the key now, after the upstream units of this chain ran (as J43.3 does
+                    # for the units that run): keys chain upstream output digests, so the
+                    # planning key would read as stale and block the cohort stages (r21)
+                    try:
+                        key = KeyResolver(config, cohort, store).key(name, pid)
+                    except Exception:
+                        pass
                     try:
                         store.write(name, pid, key, status="skipped", error=reason,
                                     run_id=run_id)
@@ -716,7 +1022,15 @@ def _exec_segment(plan: list[tuple[str, str, str | None]], config: StudyConfig, 
             elif what == "cached":
                 done[name] = "cached"
             else:
-                status, dt, err = _exec_unit(name, config, cohort, pid, key or "", run_id, cache)
+                # J43.3: the key now, after the upstream units of this chain ran: a unit whose
+                # upstream re-ran with identical output is current (early cutoff)
+                keys = KeyResolver(config, cohort, store)
+                key = keys.key(name, pid)
+                if name not in forced and store.status(name, pid, key) == "up-to-date":
+                    done[name] = "cached"
+                    out.append((name, "cached", 0.0, None))   # J43 cutoff
+                    continue
+                status, dt, err = _exec_unit(name, config, cohort, pid, key, run_id, cache)
                 done[name] = status
                 out.append((name, status, dt, err))
     finally:
@@ -915,6 +1229,7 @@ def _run_stages(order: list[str], participants: list[Participant], cohort: Cohor
     for name in order:
         if _is_cancelled(cancel):
             return True
+        keys.invalidate()                                 # J43.3: earlier stages were written
         st = get_stage(name)
         statuses[name] = {}
         if st.scope == "participant":
@@ -1214,7 +1529,7 @@ def _run_participant_major(order: list[str], participants: list[Participant], co
         todo = [n for n, what, _ in plan if what == "todo"]
         prio = (1 if kind == "head" else 2, -expect(todo, pid)) if parallel else (0,)
         pool.add(prio, (kind, pid), _exec_segment, plan, config, cohort, pid, run_id,
-                 parallel, ext)
+                 parallel, ext, frozenset(forced))
 
     def plan_wave(w: int) -> None:
         names = [n for n in pstages if wave[n] == w]
@@ -1269,6 +1584,7 @@ def _run_participant_major(order: list[str], participants: list[Participant], co
             emit("stage_start", stage=n, n_todo=len(todo), n_cached=len(present) - len(todo))
 
     def collect_segment(kind: str, r: tuple[str, list]) -> None:
+        keys.invalidate()                                 # J43.3: units were written
         pid, results = r
         got: dict[str, str] = {}
         for name, status, dt, err in results:
@@ -1328,6 +1644,7 @@ def _run_participant_major(order: list[str], participants: list[Participant], co
             emit("stage_end", stage=n, statuses=statuses[n])
 
     def handle(tag: tuple[str, str], r: Any) -> None:
+        keys.invalidate()                                 # J43.3: a unit was written
         kind, what = tag
         if kind == "cohort":
             _cohort_finish(what, *r, emit, statuses)
@@ -1346,6 +1663,7 @@ def _run_participant_major(order: list[str], participants: list[Participant], co
         for fut in done:
             n = running.pop(fut)
             fut.result()
+            keys.invalidate()                             # J43.3
             finished.add(n)
             emit("stage_end", stage=n, statuses=statuses[n])
 

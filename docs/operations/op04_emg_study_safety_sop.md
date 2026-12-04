@@ -20,7 +20,7 @@ SPDX-License-Identifier: CC-BY-4.0
 | **Use** | Non-invasive surface EMG (+ multimodal jaw tracking) on **healthy adult volunteers** in a university research study |
 | **Classification** | **Research instrument** — not a medical device; **not** IEC 60601-1 certified |
 | **Patient contact** | 6 bipolar EMG sites + 1 driven-right-leg (DRL) reference on the face/jaw; no needles, no broken skin |
-| **Ethics protocol** | TU Darmstadt ethics approval EK 3/2025 (covers optical motion capture and surface EMG in general terms) |
+| **Ethics protocol** | TU Darmstadt ethics approval EK 73/2026 (covers optical motion capture and surface EMG in general terms) |
 | **Study lead / session operator** | *[Name]* / *[Name, trained on this SOP]* |
 
 **Out of scope (do not use):** clinical diagnosis, treatment, vulnerable patients without separate approval, environments with electrosurgery / defibrillation / high-voltage procedures.
@@ -57,7 +57,7 @@ Complete **before** attaching electrodes. Initial each line in the session log.
 | # | Check | Pass criterion |
 |---|--------|----------------|
 | E1 | **Power** | Pi 5 powered from **USB-C PD battery bank** (≥27 W capable) **or** CE-marked PSU on bench **≥1 m from subject**; operator laptop **not** in physical contact with subject |
-| E2 | **USB** | No mains-tied USB peripherals on Pi except via **isolated USB hub** if required |
+| E2 | **USB** | No mains-tied USB peripherals on the Pi; the recordings ran it from a USB-C power bank. If a peripheral is unavoidable, connect it through a USB isolator rated for the purpose |
 | E3 | **Cables** | **Shielded patient leads** with touch-proof or snap connectors at the electrode; **no bare 2.54 mm pin headers** at the subject interface |
 | E4 | **Visual** | HAT, cables, and electrodes intact — no frayed insulation, exposed copper, or liquid on electronics |
 | E5 | **Leakage sanity** (weekly or after any repair) | With system **off**, DMM: resistance from any EMG snap to Pi USB shell **>1 MΩ**; with system **on**, no tingling when operator touches electrode snaps with dry fingers |
@@ -69,7 +69,7 @@ Complete **before** attaching electrodes. Initial each line in the session log.
 
 1. Subject seated on **non-conductive** chair; remove **metal jewelry** near electrodes.
 2. Skin prep and electrode placement per [`op02`](op02_subject_preparation.md) §2–§3; **fresh single-use** Ag/AgCl electrodes.
-3. DRL on **mastoid** (or approved alternative in op02 §3.4).
+3. DRL on the **forehead**, as recorded (or an approved alternative in op02 §3.4).
 4. Route cables with strain relief at collar; subject confirms **no tugging** (op02 §6–§7).
 5. Operator station **separate** from subject (Wi‑Fi/SSH to Pi); live viewer on operator display only.
 6. Brief subject: *“Tell me immediately if you feel tingling, burning, or discomfort.”*

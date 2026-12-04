@@ -1,0 +1,13 @@
+# This file is part of JTS-MM (https://github.com/paulotto/jts-mm).
+# SPDX-FileCopyrightText: 2026 Paul-Otto Müller
+# SPDX-License-Identifier: MIT
+
+# Comparison data of the Sensors graphical abstract (2026-11-24): T1 (s10), JTS-MM with the frames
+# aligned against Qualisys. The manuscript's tools/fig_ga_compose.py draws the exported data files.
+#   biomech export --config experiments/jtsmm_validation/study.yaml --paper experiments/jtsmm_validation/paper_sensors_ga.yaml
+venue: ieee
+snapshot: v19   # v18 until 2026-12-02 (values equal, J40.1 re-run r21); v17 until 2026-11-26 (stale under the r20 code; the traces differ by at most 0.0005 mm)
+out_dir: ../../data/analysis/jtsmm_validation/paper_sensors_ga
+items:
+  - {id: sensors_ga_compare, pid: s10, phase: open_close, part: core}
+  - {id: sensors_ga_compare, pid: s10, phase: chewing, part: core}

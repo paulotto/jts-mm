@@ -28,7 +28,8 @@ a pure hinge about a moved axis and leaves the residual at zero; the JSON record
 Reproduction first: the stored ``ref_hinge:hinge`` ``hinge_fit_mm`` and ``hinge_tmj_mm``
 (qualisys, open_close) of both takes are recomputed from the same openings (to 1e-6 mm), the
 stored ``ref_quality:sigma_ref`` of ``open_close`` from the re-derived templates and frames
-(to 1e-9 mm), and the jaw poses rebuilt from the three stored points (max point error 1e-9 mm);
+with the stage's seed ``seeds.sigma_ref_mc`` (to 1e-9 mm), and the jaw poses rebuilt from the
+three stored points (max point error 1e-9 mm);
 the script stops otherwise. Synthetic checks on the noise-free reconstruction: σ̂_m = 0 gives a
 refit residual ~0 (< 1e-3 mm); the floor scales linearly with σ̂_m (factors 0.25, 0.5, 2).
 
@@ -230,7 +231,7 @@ def participant(cfg: Any, pid: str, draws: int = DRAWS,
         k = (sy.t_qm >= iv.t0) & (sy.t_qm <= iv.t1)
         rel = se3.relative(sy.qtm.pose("HP"), sy.qtm.pose("MP"))
         sref = QY.sigma_ref(tm["HP"], tm["MP"], sig_h, sig_j, rel[k], fr.F_max, fr.F_mand,
-                            fr.tmj_mand)
+                            fr.tmj_mand, seed=int(cfg.seed_of("sigma_ref_mc")))   # as the stage
         repro["sigma_ref_incisor_mm"] = sref["incisor_mm"]
         repro["stored_sigma_ref_incisor_mm"] = float(sr["sigma_ref_incisor_mm"])
         repro["sigma_ref_equal"] = bool(
@@ -318,21 +319,24 @@ def main() -> None:
     ap.add_argument("--draws", type=int, default=DRAWS, help="timing tests only (output _partial)")
     ap.add_argument("--noise-scale", choices=["none", "vd34"], default="none",
                     help="vd34: scale each body's marker noise by its VD34 3-D ratio (VD36)")
+    ap.add_argument("--out", type=Path, default=None,
+                    help="output folder (default: <store>/audit, read by the export and recompute)")
     a = ap.parse_args()
     from biomech import sensitivity as S
 
     t0 = time.perf_counter()
     cfg = _config(a.snapshot)
     scales = {pid: (1.0, 1.0) for pid in a.pids}
-    out_dir0 = S.primary_out_dir(cfg) / "audit"
     if a.noise_scale == "vd34":
-        v = pd.read_parquet(out_dir0 / f"vd34_qualisys_noise_{a.snapshot}.parquet")
+        from biomech.results import audit as AU   # the verified audit-file reader (J33 B3)
+
+        v = AU.read_parquet(cfg, f"vd34_qualisys_noise_{a.snapshot}.parquet")
         v = v[(v.part == "rho") & (v.task == "median") & (v.axis_group == "3d")]
         scales = {pid: tuple(min(1.0, float(v[(v.pid == pid) & (v.body == b)].rho.iloc[0]))
                              for b in ("HP", "MP")) for pid in a.pids}
     res = {pid: participant(cfg, pid, a.draws, scales[pid]) for pid in a.pids}
     out = pd.DataFrame([r for v in res.values() for r in v["rows"]])
-    out_dir = S.primary_out_dir(cfg) / "audit"
+    out_dir = a.out or S.primary_out_dir(cfg) / "audit"
     out_dir.mkdir(parents=True, exist_ok=True)
     sha = subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, text=True,
                          cwd=_pins.ROOT).stdout.strip()

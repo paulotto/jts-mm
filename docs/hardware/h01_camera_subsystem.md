@@ -8,7 +8,7 @@ SPDX-License-Identifier: CC-BY-4.0
 
 The camera subsystem replaces the Qualisys Oqus rig used in the IEEE SENSORS 2025 paper. We document two tracks because they correspond to two different price–performance points and to two distinct lab realities.
 
-**Default optical markers:** **AprilTag 36h11** (OpenCV `DICT_APRILTAG_36h11`) printed on matte black PETG pads on the MTA and CRA. Retroreflective spheres and IR illumination are **optional** (Qualisys comparison only); see [`../04_component_catalog.md`](../04_component_catalog.md#9-fiducials--scene-lighting).
+**Optical markers:** printed **ArUco `DICT_4X4_50`** tags of 30 mm, two per array on the MTA and CRA, as in the recordings (configured in [`software/optical/etc/optical.yaml`](../../software/optical/etc/optical.yaml)). An AprilTag dictionary (OpenCV `DICT_APRILTAG_36h11`) is an alternative that needs only a dictionary change. Retroreflective spheres and IR illumination are **optional** (Qualisys comparison only); see [`../04_component_catalog.md`](../04_component_catalog.md#9-fiducials--scene-lighting).
 
 ## 1. Requirements
 
@@ -18,11 +18,11 @@ The first-generation JTS records at 200 Hz with ~182 µm precision. We do not ai
 |---|-------------|-------------------|---------------------|
 | R1 | 2–3 cameras with overlapping FOV covering ±200 mm around the head | yes | yes |
 | R2 | Frame rate ≥30 fps | 30–60 fps | 60–120 fps |
-| R3 | Tracking precision better than ±2 mm RMS | target 1–2 mm | target 0.5–1.5 mm (AprilTag, good lighting) |
+| R3 | Tracking precision better than ±2 mm RMS | target 1–2 mm | target 0.5–1.5 mm (printed tags, good lighting) |
 | R4 | Hardware-trigger sync option | no | yes |
 | R5 | Open-source software stack | OpenCV / V4L2 | libcamera / picamera2 / OpenCV |
 | R6 | Total optical BOM ≤ 500 EUR | ~120 EUR | ~260 EUR |
-| R7 | Tracking compatible with the existing MTA + CRA arrays | yes (AprilTag pads on MTA/CRA) | yes (same fiducials) |
+| R7 | Tracking compatible with the existing MTA + CRA arrays | yes (printed tag pads on MTA/CRA) | yes (same fiducials) |
 
 ## 2. Track A — USB webcams (cheapest path)
 
@@ -33,12 +33,12 @@ The first-generation JTS records at 200 Hz with ~182 µm precision. We do not ai
   - Cons: rolling shutter (skew on fast motion), no hardware trigger, vendor-specific PTS quality.
 - Alternative: **Arducam B0298** (OV9281 USB, global shutter, monochrome, ~100 fps). Pricier (~80 EUR) but global shutter; still no HW trigger over USB.
 
-### 2.2 Optical setup (AprilTag)
+### 2.2 Optical setup (printed tags)
 
 - Disable autofocus, auto-exposure, auto-white-balance, autogain via `v4l2-ctl`.
-- Lock exposure to freeze motion (e.g. 2–8 ms) and set gain so AprilTag borders are sharp (not blown out).
+- Lock exposure to freeze motion (e.g. 2–8 ms) and set gain so the tag borders are sharp (not blown out).
 - Use **diffuse visible lighting** (LED panel or softboxes); avoid windows behind the subject and specular glare on tags.
-- **3× AprilTag 36h11** per array (MTA + CRA), 15–25 mm tag size, high contrast (black tag on matte white or white tag on matte black PETG — pick one scheme and stay consistent).
+- **Two ArUco `DICT_4X4_50` tags** of 30 mm per array (MTA + CRA), as recorded, high contrast (black tag on matte white or white tag on matte black PETG — pick one scheme and stay consistent). An AprilTag dictionary works the same way.
 
 ### 2.3 Synchronization
 
@@ -60,7 +60,7 @@ See [`../calibration_validation/cv01_camera_calibration.md`](../calibration_vali
 
 ### 2.5 Marker detection
 
-- **Primary:** `cv2.aruco.ArucoDetector` with the dictionary from `software/optical/etc/optical.yaml` (currently `DICT_4X4_50`; AprilTag 36h11 is the design target and only needs a dictionary change).
+- **Primary:** `cv2.aruco.ArucoDetector` with the dictionary from `software/optical/etc/optical.yaml` (`DICT_4X4_50`, as recorded). An AprilTag dictionary such as 36h11 is an alternative and only needs a dictionary change.
 - Per frame: detect tags → `solvePnP` per tag → fuse to MTA/CRA rigid pose (quaternion average + outlier rejection).
 - Minimum **~30 px** per tag side at runtime; verify in the `jtsmm view` camera preview before recording.
 
@@ -68,10 +68,17 @@ See [`../calibration_validation/cv01_camera_calibration.md`](../calibration_vali
 
 ### 3.1 Hardware
 
+> **As built (both studies):** two **InnoMaker IMX296** modules with 6 mm CS-mount lenses (CLENS-6WW)
+> in two-axis metal holders (BBG-CAM-H) on a wooden base, on the two CSI ports of the Raspberry Pi 5, triggered through the **Trig+ / Trig−** header pins by
+> twisted-pair cables from `J_TRIG_CSI1` / `J_TRIG_CSI2`
+> ([`h06_trigger_cable_assembly.md`](h06_trigger_cable_assembly.md)). The planning text below
+> names the Raspberry Pi Global Shutter Camera as default; it works the same way, with the
+> board preparation noted under "Electrical notes".
+
 - **2× IMX296 global-shutter CSI modules** (1456×1088, 60 fps full resolution), native Pi 5 CSI-2.
   - **Default BOM:** [Raspberry Pi Global Shutter Camera](https://www.raspberrypi.com/products/global-shutter-camera/) (official module).
   - **Alternates:** Waveshare IMX296 Global Camera (A), InnoMaker IMX296 MIPI module — same sensor and **libcamera `imx296` driver**; see [§3.1.1](#311-imx296-trigger-and-sync-pins) for the **XTR+ / XTR−** header (not a single “XTR” pin).
-  - **Visible-spectrum** C/CS or M12 lens (4–6 mm); do **not** use 850 nm IR-pass lenses with AprilTag.
+  - **Visible-spectrum** C/CS or M12 lens (4–6 mm); do **not** use 850 nm IR-pass lenses with printed tags.
 - **Optional 3rd camera:** Arducam UC-599 (OV9281 USB3, global shutter, hardware trigger via HAT opto).
 
 #### 3.1.1 IMX296 trigger and sync pins
@@ -102,7 +109,7 @@ There is **not** a differential trigger pair in the sense of two driven signals:
 |--------|----------------|-----------------|-------|
 | **Raspberry Pi Global Shutter Camera** | Solder **XTR** + **GND** touchpads | Best documented; `imx296` in Pi OS | **Recommended default** |
 | **Waveshare IMX296 Global Camera (A)** | **XTR+**, **XTR−**, XVS, XHS, MAS | Pi-compatible CSI; same sensor | Good if you want pre-populated headers; ignore unused sync pins |
-| **InnoMaker IMX296 (Amazon etc.)** | **Trig+**, **Trig−** (same as XTR+/−) | Claims Pi OS / external trigger | Verify board revision, ribbon (15→22 pin), and GPL/support before bulk buy |
+| **InnoMaker IMX296 (Amazon etc.)** | **Trig+**, **Trig−** (same as XTR+/−) | `imx296` in Pi OS, external trigger works | **Used in the recordings** (88 EUR the pair); check the ribbon for the Pi 5 (22-pin) |
 
 Do **not** use IMX296 **XVS/XHS master–slave** wiring unless you deliberately abandon the MCU trigger path — the Pi **imx296** stack is built around **external trigger on XTRIG**, not multi-camera XVS chaining.
 
@@ -110,7 +117,7 @@ Do **not** use IMX296 **XVS/XHS master–slave** wiring unless you deliberately 
 
 - Two tripods, ~60 cm apart, ~80 cm from the subject; baseline ~30°.
 - Wall-mounted ChArUco board for calibration and optional extrinsic drift checks.
-- Same **AprilTag pads** on MTA/CRA as Track A (identical software pipeline).
+- Same **tag pads** on MTA/CRA as Track A (identical software pipeline).
 
 ### 3.3 Synchronization
 
@@ -129,17 +136,17 @@ ChArUco intrinsics + multi-camera extrinsics (same as Track A). Global shutter i
 
 ### 3.5 Marker detection
 
-- **Primary:** AprilTag 36h11 on MTA/CRA (same as Track A).
+- **Primary:** ArUco `DICT_4X4_50` on MTA/CRA (same as Track A).
 - Multi-tag fusion → rigid-body pose → existing JTS kinematic pipeline unchanged downstream.
 
 ### 3.6 Triangulation
 
 - If multiple tags are visible per array per camera, use tag corner 3D points from known tag geometry on the CAD model, or triangulate tag origins across cameras then Kabsch to the array frame.
-- Software default: `marker_detector: apriltag` in `~/jtsmm.yaml` (a label; markers are configured in `software/optical/etc/optical.yaml`) ([`../software/s03_camera_pipeline.md`](../software/s03_camera_pipeline.md)).
+- Markers are configured in `software/optical/etc/optical.yaml`. The key `marker_detector` in `~/jtsmm.yaml` is only a label and has no effect ([`../software/s03_camera_pipeline.md`](../software/s03_camera_pipeline.md)).
 
 ## 4. Bandwidth and Pi 5 CSI feasibility
 
-Two IMX296 @ 60 fps fit Pi 5 CSI bandwidth; encode to FFV1/H.264 on NVMe. AprilTag detection runs on **downscaled** previews or full frames depending on CPU budget (~5–10 ms per camera per frame).
+Two IMX296 @ 60 fps fit Pi 5 CSI bandwidth; encode to FFV1/H.264 on NVMe. Tag detection runs on **downscaled** previews or full frames depending on CPU budget (~5–10 ms per camera per frame).
 
 ## 5. Camera-trigger electrical interface (HAT)
 
@@ -155,12 +162,12 @@ See [`h02_custom_hat_shield.md`](h02_custom_hat_shield.md) §7 and [`h06_trigger
 
 | Camera | Shutter | Trigger | Cost (EUR) | Markers | Notes |
 |--------|---------|---------|-----------|---------|-------|
-| Logitech C920 | rolling | software + sync LED | ~55 | AprilTag | Cheapest |
-| Arducam B0298 USB GS | global | software + sync LED | ~80 | AprilTag | Better motion freeze |
-| Pi GS Camera (IMX296) | global | XTR+ / XTR− | ~55 | AprilTag | **Recommended** |
-| Waveshare IMX296 Global (A) | global | XTR+ / XTR− (+ unused XVS/XHS/MAS) | ~50–70 | AprilTag | Pre-broken-out headers |
-| InnoMaker IMX296 MIPI | global | Trig+ / Trig− | ~40–60 | AprilTag | Verify driver + cable kit |
-| Arducam UC-599 USB3 | global | HW TRIG (opto) | ~95 | AprilTag | 3rd view |
+| Logitech C920 | rolling | software + sync LED | ~55 | ArUco / AprilTag | Cheapest |
+| Arducam B0298 USB GS | global | software + sync LED | ~80 | ArUco / AprilTag | Better motion freeze |
+| Pi GS Camera (IMX296) | global | XTR+ / XTR− | ~55 | ArUco / AprilTag | **Recommended** |
+| Waveshare IMX296 Global (A) | global | XTR+ / XTR− (+ unused XVS/XHS/MAS) | ~50–70 | ArUco / AprilTag | Pre-broken-out headers |
+| InnoMaker IMX296 MIPI | global | Trig+ / Trig− | ~40–60 | ArUco / AprilTag | Verify driver + cable kit |
+| Arducam UC-599 USB3 | global | HW TRIG (opto) | ~95 | ArUco / AprilTag | 3rd view |
 
 **Retroreflective + IR rings:** optional for Qualisys side-by-side only; not the default software path.
 

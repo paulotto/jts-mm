@@ -13,6 +13,7 @@ only read stored results; nothing is recomputed beyond quantiles of stored draws
 
 from __future__ import annotations
 
+from biomech.viz.labels import label_prefix
 import re
 import warnings
 from typing import Any
@@ -40,7 +41,7 @@ def _pid(req: ViewRequest) -> str | None:
 
 def who(ctx: Any, pid: str) -> str:
     """Pseudonym of an included participant; anything else is never named."""
-    return f"P{ctx.pseudonym(pid)}" if pid in ctx.pids() else "not included"
+    return f"{label_prefix(ctx)}{ctx.pseudonym(pid)}" if pid in ctx.pids() else "not included"
 
 
 def _f(a: dict, key: str) -> np.ndarray | None:

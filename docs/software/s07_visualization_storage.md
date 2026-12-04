@@ -138,7 +138,7 @@ The original JTS code reads `/optical/*` only and is unmodified. Running it on a
 ## 4. Data retention and privacy
 
 - HDF5 files contain `/meta/subject_id` as the **anonymized hash**, not any personal information.
-- The mapping from real subject identity to subject hash lives in a separate **password-protected encrypted file** held by the study lead, in line with TU Darmstadt ethics approval EK 3/2025.
+- The mapping from real subject identity to subject hash lives in a separate **password-protected encrypted file** held by the study lead, in line with TU Darmstadt ethics approval EK 73/2026.
 - Raw video files contain the subject's face. They are treated as personal data: stored on encrypted disks, transferred only over TLS, and deleted from working copies once the analysis is complete (per the consent form).
 - A future v2 will support face-anonymization on the camera output (blur or replace with synthetic face) if the dataset is to be released publicly.
 

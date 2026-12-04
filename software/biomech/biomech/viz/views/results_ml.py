@@ -12,6 +12,7 @@ block, few-shot calibration and the D13 fusion diagnostics are exploratory.
 
 from __future__ import annotations
 
+from biomech.viz.labels import label_prefix
 import numpy as np
 import pandas as pd
 
@@ -130,7 +131,7 @@ def ml_timeline(req: ViewRequest) -> FigureSpec:
     else:
         p.note = "no decoder output"
     p.y.ticks, p.y.ticklabels = [float(i) for i in range(len(cls))], cls
-    who = f"P{ctx.pseudonym(pid)}" if pid else "no participant"
+    who = f"{label_prefix(ctx)}{ctx.pseudonym(pid)}" if pid else "no participant"
     return FigureSpec("ml_timeline", "Decision timeline", [p], width="text", height_in=2.0,
                       caption=f"{who}, {_fset(fs)}, {V.MODEL_LABEL.get(PRIMARY[1])}: "
                               "window-level output of the leave-one-subject-out decoder "

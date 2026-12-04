@@ -13,7 +13,7 @@ import pytest
 from biomech import papers
 from biomech.viz.export import caption_override_problems, caption_words
 
-STUDY = Path(__file__).resolve().parents[3] / "experiments" / "icorr2027"
+STUDY = Path(__file__).resolve().parents[3] / "experiments" / "dataset_study"
 
 
 def test_caption_words_skips_commands_and_panel_letters():

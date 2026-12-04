@@ -12,4 +12,4 @@
  */
 #pragma once
 
-#define JTSMM_FW_VERSION "1.1.0"
+#define JTSMM_FW_VERSION "1.2.0"

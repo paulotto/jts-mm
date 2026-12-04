@@ -27,7 +27,7 @@ from biomech.viz.spec import KINDS_3D, FigureSpec, Series
 
 _LS = {"solid": "-", "dashed": (0, (4, 2.5)), "dotted": (0, (1, 1.6))}
 _MK = {"o": "o", "s": "s", "^": "^", "d": "D", "v": "v", "x": "x", "|": "|", "oo": "o",
-       "none": "o"}                                          # "oo": open circle
+       "ss": "s", "none": "o"}                               # "oo" / "ss": open circle / square
 GLYPH = 1.16          # DejaVu Sans is wider than the layout's Computer Modern estimate
 _LOC = {"north east": "upper right", "north west": "upper left", "south east": "lower right",
         "south west": "lower left", "outer north east": "upper left"}
@@ -81,10 +81,10 @@ def _draw(ax, s: Series, pl: L.PanelLayout, theme: str, scale: float,
             h = ax.scatter(s.x, s.y, c=s.c, cmap=_cmap(), s=ms ** 2 * 0.6, marker=_MK.get(m, "o"),
                            edgecolors=surface, linewidths=0.4 * scale, zorder=4)
         else:
-            line_mark = m in ("|", "x", "oo")   # unfilled markers are drawn by their edge
+            line_mark = m in ("|", "x", "oo", "ss")   # unfilled markers: drawn by their edge
             (h,) = ax.plot(s.x, s.y, linestyle="none", marker=_MK.get(m, "o"), ms=ms, color=c,
                            alpha=alpha, markeredgecolor=c if line_mark else surface,
-                           markerfacecolor="none" if m == "oo" else c,
+                           markerfacecolor="none" if m in ("oo", "ss") else c,
                            markeredgewidth=(1.2 if line_mark
                                             else (style.halo_pt(s) or 0.4)) * scale,
                            zorder=4)

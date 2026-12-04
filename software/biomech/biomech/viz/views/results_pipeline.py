@@ -11,6 +11,7 @@ missing from a statistic must be visible next to the statistic.
 
 from __future__ import annotations
 
+from biomech.viz.labels import label_prefix
 import numpy as np
 
 from biomech.viz.spec import Column, FigureSpec, TableSpec
@@ -51,7 +52,7 @@ def pipeline_coverage(req: ViewRequest) -> FigureSpec | TableSpec:
                       rows=stages, cols=pids, row_labels=[V.term("stage", s) for s in stages],
                       col_labels=B.pseudo_rows(ctx, pids), fmt="{:.0f}")
     out = cov[cov.used < 1]
-    lab = {pid: f"P{ctx.pseudonym(pid)}" for pid in pids}
+    lab = {pid: f"{label_prefix(ctx)}{ctx.pseudonym(pid)}" for pid in pids}
     note = "; ".join(f"{V.term('stage', r.stage)}: {lab.get(r.pid, 'excluded')} ({r.reason})"
                      for r in out.itertuples()) or "every included participant used everywhere"
     return FigureSpec("pipeline_coverage", "Participants per cohort statistic", [p],

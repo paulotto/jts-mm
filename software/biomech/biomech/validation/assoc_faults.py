@@ -21,7 +21,8 @@ id recorded for each frame (the replay without faults reproduces it for every fr
 checked and reported). Each delivered frame ends *correct*, *wrong* (another id) or
 *unassigned* (discarded by the aligner, or still held at the end).
 
-**Faults** (each at several levels, ``seeds`` runs per level and recording): extra single
+**Faults** (each at several levels, one run per seed of ``run_seeds`` -- the stage passes
+``seeds.assoc_fault_runs``, J33 B7 -- per level and recording): extra single
 camera drops (% of frames), ten bursts of L consecutive dropped frames per camera, lost
 TRIGGER_EVENTs (%), Gaussian jitter on the trigger master time and on the SensorTimestamp
 (sigma, ms), and late TRIGGER_EVENTs (fixed delay plus an exponential share of mean
@@ -45,7 +46,7 @@ import pandas as pd
 DEFAULTS: dict[str, Any] = {
     "trigger_usb_ms": 2.0,
     "frame_latency_ms": 40.0,
-    "seeds": 10,
+    "run_seeds": None,      # required: the replay seeds, seeds.assoc_fault_runs (J33 B7, F10)
     "faults": {
         "frame_drop": [0, 5, 10, 20, 35, 50],
         "burst": [1, 5, 10, 20, 29, 30, 40, 60],
@@ -174,11 +175,14 @@ def run_recording(cams: dict[str, Any], trig_id: np.ndarray, trig_t: np.ndarray,
                   p: dict[str, Any] | None = None) -> pd.DataFrame:
     """Every fault, level and seed on one recording, plus the clean replay and the ablation."""
     p = {**DEFAULTS, **(p or {})}
+    if not p.get("run_seeds"):
+        raise ValueError("assoc_faults.run_recording: p['run_seeds'] is not set (the stage "
+                         "passes seeds.assoc_fault_runs, J33 B7)")
     rows = [replay(cams, trig_id, trig_t, "clean", 0, 0, p),
             replay(cams, trig_id, trig_t, "cadence_off", 0, 0, p, delta_tracking=False)]
     for fault, levels in p["faults"].items():
         for lv in levels:
-            for s in range(int(p["seeds"])):
+            for s in p["run_seeds"]:
                 rows.append(replay(cams, trig_id, trig_t, fault, lv, s, p))
     df = pd.DataFrame(rows)
     cs = sorted({c.split("_")[0] for c in df.columns if c.endswith("_n")})

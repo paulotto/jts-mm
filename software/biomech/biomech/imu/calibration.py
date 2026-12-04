@@ -31,6 +31,11 @@ from scipy.spatial.transform import Rotation as Rot
 from jtsmm.imu.batch import quat_to_matrix
 from jtsmm.imu.mounting import MountingFitError, park_martin_axxb
 
+# Hand-eye calibration (J33 B5 code literals turned constants, 2026-11-25; values unchanged)
+MIN_PAIR_ROTATION_DEG = 3.0      # pose pairs with less relative rotation are left out
+START_YAW_STEP_DEG = 45          # multi-start yaws 0, 45, ..., 315 deg
+START_YAW_LAST_DEG = 360 - START_YAW_STEP_DEG
+
 
 @dataclass
 class ImuCalibration:
@@ -70,7 +75,7 @@ def _park_martin_X(Rm: np.ndarray, Ro: np.ndarray, n_pairs: int = 400,
         i, j = rng.integers(0, n, 2)
         a = Ro[i].T @ Ro[j]
         b = Rm[i].T @ Rm[j]
-        if np.linalg.norm(Rot.from_matrix(a).as_rotvec()) < np.radians(3):
+        if np.linalg.norm(Rot.from_matrix(a).as_rotvec()) < np.radians(MIN_PAIR_ROTATION_DEG):
             continue
         A.append(a)
         B.append(b)
@@ -103,7 +108,7 @@ def fit(q_cra: np.ndarray, q_mta: np.ndarray, R_opt: np.ndarray, max_samples: in
     x_list += [Rot.random(random_state=rng.integers(1 << 31)).as_rotvec() for _ in range(6)]
     for k, xr in enumerate(x_list):
         X = Rot.from_rotvec(xr).as_matrix()
-        for psi in np.radians(np.arange(0, 360, 45)):
+        for psi in np.radians(np.arange(0, 360, START_YAW_STEP_DEG)):
             Rz = Rot.from_rotvec([0, 0, psi]).as_matrix()
             M = np.swapaxes(Rc, 1, 2) @ Rz @ Rm @ X
             A0 = Rot.from_matrix(Ro @ np.swapaxes(M, 1, 2)).mean().as_matrix()

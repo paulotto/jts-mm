@@ -12,6 +12,7 @@ involved: these views show intent detection only, without closed-loop effects.
 
 from __future__ import annotations
 
+from biomech.viz.labels import label_prefix
 import numpy as np
 
 from biomech.results import COHORT_UNIT
@@ -101,7 +102,7 @@ def online_timeline(req: ViewRequest) -> FigureSpec:
     # Never substitute silently: say whose stream is shown instead of the requested one.
     sub = ""
     if req.pid is not None and req.pid != pid:
-        asked = (f"P{ctx.pseudonym(req.pid)}" if req.pid in ctx.pids()
+        asked = (f"{label_prefix(ctx)}{ctx.pseudonym(req.pid)}" if req.pid in ctx.pids()
                  else "The requested participant")
         sub = (f"{asked} has no data; showing P{ctx.pseudonym(pid)}" if pid is not None
                else f"{asked} has no data")
@@ -135,7 +136,7 @@ def online_timeline(req: ViewRequest) -> FigureSpec:
             p.series.append(Series("vline", x=(rel - t0) * 1e-6, role="reference",
                                    label="causal release decision"))
     p.y.ticks, p.y.ticklabels = [float(i) for i in range(len(CLASSES))], list(CLASSES)
-    who = f"P{ctx.pseudonym(pid)}" if pid is not None else "none"
+    who = f"{label_prefix(ctx)}{ctx.pseudonym(pid)}" if pid is not None else "none"
     return FigureSpec("online_timeline", "Simulated real-time decision timeline", [p],
                       width="text", height_in=2.4,
                       caption=(f"{sub}. " if sub else "") +

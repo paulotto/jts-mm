@@ -1,0 +1,11 @@
+# cf_table_results; source r21a, run 20261202T135806Z_41460d, exported 2026-12-03T09:21:08Z
+Step,"Opening, all tasks (°)","Incisor, rotational tasks (mm)","Incisor, translational tasks (mm)",Contrast: HL [95 % CI],p (Holm)
+In-take fit,"0.83 [0.57, 0.93], within",--,--,--,
+Optical heading,"0.78 [0.74, 0.87], within",--,--,"vs in-take fit: −0.03 [−0.33, 0.09]",0.875
+IMU heading,"0.82 [0.74, 0.87], within",--,--,"vs optical heading: 0.00 [−0.01, 0.05]",0.875
+Resets (primary),"0.88 [0.77, 1.08], within",--,--,"vs optical heading: 0.15 [0.01, 0.47]",0.09814453125
+Condyle hinge,--,"5.85 [4.48, 6.69], exceeds","4.93 [4.55, 6.62]",--,
+Generic model,--,"5.31 [4.15, 6.16], exceeds","5.59 [4.89, 6.63]","vs condyle hinge: −0.35 [−0.84, 0.29]",0.414306640625
+Own model,--,"4.31 [3.41, 6.52], exceeds","5.12 [4.29, 6.74]","vs generic model: −0.44 [−1.00, 0.27]",0.3818359375
+Accelerometers,--,"127 [67, 676], exceeds","208 [70, 653]","vs own model: 329 [66, 1215]",0.0009765625
+Accelerometers + own model,--,"4.15 [3.14, 6.25], exceeds","5.20 [3.96, 6.40]","vs own model: −0.17 [−0.33, 0.01]",0.204345703125

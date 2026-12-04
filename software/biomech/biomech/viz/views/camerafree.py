@@ -31,6 +31,7 @@ Stored results only; nothing is recomputed.
 
 from __future__ import annotations
 
+from biomech.viz.labels import label_prefix
 from typing import Any
 
 import numpy as np
@@ -775,7 +776,7 @@ def cf_decomposition(req: ViewRequest) -> FigureSpec:
                 hi_all = max(hi_all, float(both.to_numpy().max()))
                 q.series.append(Series("scatter", both["rot"].to_numpy(float),
                                        both["mod"].to_numpy(float), role="primary",
-                                       text=[f"P{req.ctx.pseudonym(x)}" for x in both.index]))
+                                       text=[f"{label_prefix(req.ctx)}{req.ctx.pseudonym(x)}" for x in both.index]))
             panels.append(q)
         lim = (0.0, max(1.0, hi_all * 1.08))
         for q in panels:

@@ -1,0 +1,145 @@
+# This file is part of JTS-MM (https://github.com/paulotto/jts-mm).
+# SPDX-FileCopyrightText: 2026 Paul-Otto Müller
+# SPDX-License-Identifier: CERN-OHL-P-2.0
+
+# Bill of materials of ONE JTS-MM system as used for the recordings (the comparison study of
+# the systems paper and the requirements study). Single source of the cost values in the papers:
+# the export reads this file directly (source "bom:groups" of the number macros, table view
+# val_table_bom -> supplement table "suppBom"). Never type a price into a paper; change it here,
+# then `make -C experiments/jtsmm_validation paper sync-paper`.
+#
+# Edit freely:
+#   groups      one row of the paper table each, in this order; `label` is the row text (LaTeX)
+#   items       the line items of a group
+#     id        catalog ID of docs/04_component_catalog.md (or a new one)
+#     item      what it is; product: manufacturer / MPN as bought
+#     qty       number of pieces (a positive number)
+#     unit      price per piece in EUR incl. VAT: a number, a range [low, high], or null when
+#               the price is still MISSING. A missing price is shown as "+ ?" in the table, the
+#               totals then leave it out, and tools/make_submission.py of the Sensors paper fails
+#               until every price is filled in.
+#     optional  true: counted only in the upper end of the range (default false)
+#     note      free text, not printed
+# The papers print per group the sum of qty x unit (rounded to whole euros) and the total over
+# the groups (sum of the unrounded values). Values were transferred from docs/04_component_catalog.md
+# (2026-11-30); where the recordings used another product than the catalog's plan (catalog
+# section 6.1), the item names the product used and its price is null until filled in.
+# Left out on purpose (not part of the recorded system): third camera CAM-B-05, third IMU
+# (I-01..I-03 optional), shield can H-MECH-01, connector options H-CON-01T/R/C/F, matte tape F-05,
+# retroreflective kit, development and bring-up items (catalog section 12; the Debug Probe D-03
+# is listed because the first flash needs it), lab assets (section 15). Removed 2026-12-03 as not
+# used in the recordings: powered USB hub L-01 (the Pi ran from a power bank), scope leads L-02,
+# printed IMU clips I-04 (cable ties instead), paper ArUco tags F-02 (printed into the parts),
+# tripods (camera holders CAM-B-04 instead), M12 lenses (CS-mount lenses instead), Pi case C-07 and
+# printed enclosure L-04 (none used), LED panel F-04 (not used). Optional (upper end of the range
+# only): M.2 HAT+ and SSD (C-04, C-05), HAT ID EEPROM (H-IC-14). Net prices of TME were given
+# without VAT and are entered with 19 % VAT; Mouser and Amazon prices include VAT.
+
+meta:
+  currency: EUR
+  vat: German VAT (19 %) included
+  prices_date: late 2025 and early 2026
+  uncertainty_pct: 20
+
+groups:
+  - id: compute
+    label: Raspberry~Pi~5 with power and storage
+    items:
+      - {id: C-01, item: "Raspberry Pi 5", product: "SC1111 (8 GB)", qty: 1, unit: 89}
+      - {id: C-02, item: "USB-C power supply", product: "SC1112 (27 W)", qty: 1, unit: 13}
+      - {id: C-03, item: "Active cooler", product: "SC1148", qty: 1, unit: 6}
+      - {id: C-04, item: "M.2 HAT+ for the SSD", product: "Raspberry Pi SC1206", qty: 1, unit: 14, optional: true, note: "optional, with C-05; without it the HAT sits directly on the Pi GPIO pins"}
+      - {id: C-05, item: "NVMe SSD for the sessions", product: "WD SN740 256 GB", qty: 1, unit: 35, optional: true, note: "optional: used in the recordings; any storage that sustains the write rate works (docs/hardware/h00_build_guide.md 3)"}
+      - {id: C-06, item: "microSD card", product: "SanDisk Extreme 32 GB A2", qty: 1, unit: 12}
+      - {id: C-08, item: "5 V / 5 A power module between power bank and Pi", product: "Geekworm TB-25-0925-EU (two inputs, two outputs, 30 W)", qty: 1, unit: 25.50}
+      - {id: C-09, item: "USB-C power bank (battery supply with participants)", product: "Hama High Power 150 W, 24000 mAh (00201724)", qty: 1, unit: 89}
+      - {id: D-03, item: "Debug probe for the first firmware flash", product: "Raspberry Pi Debug Probe", qty: 1, unit: 12}
+      - {id: C-10, item: "GPIO stacking extension, 13.3 mm (only with the M.2 HAT+)", product: "BerryBase RPI-CGST-133", qty: 1, unit: 2.20, optional: true, note: "as bought; h02 11.5.1 reports intermittent contact of rectangular-pin headers in the HAT socket on the bench"}
+      - {id: C-11, item: "Standoffs, screws and nuts", product: "M2.5 nylon set, 335 pieces (Ewwtrey)", qty: 1, unit: 7.99}
+      - {id: C-12, item: "USB cable HAT to Pi, USB-A to USB-C, 6 inch", product: "Adafruit 4472", qty: 1, unit: 2.45, note: "Mouser 485-4472"}
+
+  - id: hat_fab
+    label: HAT, fabrication (order of five boards)
+    items:
+      - {id: H-PCB-01, item: "Fabricated PCB", product: "JLCPCB, 4-layer FR4, ENIG", qty: 5, unit: 8}
+      - {id: H-PCB-02, item: "Stencil", product: "0.1 mm laser steel", qty: 1, unit: 14}
+      - {id: H-PCB-03, item: "Factory SMT assembly", product: "JLCPCB", qty: 5, unit: 11}
+
+  - id: hat_parts
+    label: HAT, components of one board
+    items:
+      - {id: H-IC-01, item: "EMG converter", product: "ADS1299IPAG", qty: 1, unit: 38}
+      - {id: H-IC-03, item: "Analog LDO", product: "ADP7142AUJZ-5.0", qty: 1, unit: 3}
+      - {id: H-IC-03b, item: "Analog-rail boost", product: "TPS61252DSG", qty: 1, unit: 1.2}
+      - {id: H-IC-04, item: "Digital LDO", product: "TPS73633DBV", qty: 1, unit: 1.5}
+      - {id: H-IC-05, item: "Microcontroller", product: "RP2350A", qty: 1, unit: 1.3}
+      - {id: H-IC-06, item: "QSPI flash", product: "W25Q128JVP", qty: 1, unit: 1.0}
+      - {id: H-IC-07, item: "Trigger buffer", product: "SN74LVC2G241DCUR", qty: 2, unit: 0.5}
+      - {id: H-IC-09, item: "ESD protection of the inputs", product: "TPD4E1B06DRLR", qty: 4, unit: 1}
+      - {id: H-IC-10, item: "Common-mode choke", product: "Murata DLW21SN900SQ2L", qty: 7, unit: 0.5}
+      - {id: H-IC-13, item: "I2C multiplexer", product: "PCA9546APW", qty: 1, unit: 0.8}
+      - {id: H-IC-14, item: "HAT ID EEPROM", product: "AT24CS64-SSHM-B", qty: 1, unit: 1.2, optional: true, note: "optional: identifies the board to Raspberry Pi OS; the recorder does not need it"}
+      - {id: H-IC-15, item: "USB ESD protection", product: "USBLC6-2SC6", qty: 1, unit: 0.05}
+      - {id: H-CON-01CY, item: "sEMG pin headers, 1 x 6, gold, 11.4 mm", product: "Amphenol 77311-118-06LF", qty: 2, unit: 0.37, note: "as bought (Mouser 649-77311-118-06LF)"}
+      - {id: H-CON-01DRL, item: "DRL pin header, 1 x 1", product: "Amphenol 77311-118-01LF", qty: 1, unit: 0.172, note: "as bought (Mouser 649-77311-118-01LF)"}
+      - {id: H-CON-02, item: "IMU connectors on the HAT", product: "JST-SH 7-pin SM07B", qty: 3, unit: 1}
+      - {id: H-CON-03, item: "Trigger connectors and harness", product: "JST-SH 2-pin", qty: 1, unit: 1}
+      - {id: H-CON-06, item: "USB-C receptacle", product: "GCT USB4105-GF-A", qty: 1, unit: 1}
+      - {id: H-CON-07, item: "Pi header socket", product: "Samtec HLE-120-02-L-DV-BE-A", qty: 1, unit: 5.91, note: "as bought (Mouser 200-HLE12002LDVBEA)"}
+      - {id: H-CON-08, item: "SWD connector", product: "JST SM03B-SRSS-TB", qty: 1, unit: 0.2}
+      - {id: H-PAS-01, item: "12 MHz crystal", product: "Abracon ABM8-272-T3", qty: 1, unit: 0.3}
+      - {id: H-PAS-02, item: "EMG input network", product: "Bourns CAY16-1000F4LF and C0G capacitors", qty: 1, unit: 4}
+      - {id: H-PAS-04, item: "Decoupling capacitors", product: "assortment", qty: 1, unit: 4}
+      - {id: H-PAS-05, item: "Panel LEDs and switch", product: "Lite-On LTST-C190 series, AO3400A", qty: 13, unit: 0.05}
+      - {id: H-PAS-06, item: "Buttons", product: "RS-282G05A3-SMRT", qty: 4, unit: 0.3}
+      - {id: H-PAS-08, item: "MCU core regulator parts", product: "inductor and capacitors", qty: 1, unit: 0.6}
+      - {id: H-PAS-09, item: "User RGB LED", product: "WS2812B-2020", qty: 1, unit: 0.15}
+
+  - id: emg
+    label: sEMG electrodes and leads
+    items:
+      - {id: E-01, item: "Disposable electrodes", product: "Ambu BlueSensor P-00-S", qty: 100, unit: 0.4}
+      - {id: E-LEAD, item: "sEMG cable, 2 x 2 x 22 AWG, pairs individually shielded (3 cables of 1.5 m)", product: "Belden 8723 (8723.0030)", qty: 4.5, unit: 4.62, note: "metres; 3.88 EUR/m net (TME)"}
+      - {id: E-DRL, item: "DRL lead, single 0.25 mm2 silicone wire (1.5 m)", product: "HELU SiF 0.25 mm2 (MPN 23205)", qty: 1.5, unit: 0.386, note: "metres; 3.24 EUR per 10 m net (TME)"}
+      - {id: E-SNAP, item: "Electrode snaps, 3.5 mm (from TENS/EMS lead cables, 2 cables with 2 snaps each per pack)", product: "axion TENS-EMS connection cable with 3.5 mm snaps", qty: 4, unit: 9.95, note: "packs; 16 snaps, 13 used (12 sEMG + DRL), cut off with a short lead and soldered"}
+
+  - id: imu
+    label: Two BNO085 IMUs
+    items:
+      - {id: I-01, item: "IMU breakout", product: "Adafruit 4754 (BNO085)", qty: 2, unit: 22}
+      - {id: I-02, item: "IMU cable, 3 x 2 x 0.14 mm2, twisted pairs, braid (jaw 1 m, head 1.5 m)", product: "LAPP UNITRONIC LiYCY (TP) (MPN 0035141)", qty: 2.5, unit: 1.404, note: "metres; 1.18 EUR/m net (TME)"}
+      - {id: I-03, item: "Crimp kit", product: "JST SHR-07V-S-B + SSH-003T-P0.2-H contacts", qty: 2, unit: 1, note: "HAT ends of the IMU cables (soldered at the breakout). One more SHR-07V-S-B housing with one contact carries the sEMG shield wire to J_IMU_DP1 pin 7 (AGND); two SHR-02V-S-B housings for the camera trigger cables"}
+
+  - id: cameras
+    label: Two global-shutter cameras, lenses, mounts
+    items:
+      - {id: CAM-B-01c, item: "Global-shutter camera (Sony IMX296, external trigger input)", product: "InnoMaker IMX296 global-shutter camera module (Trig+/Trig- pins)", qty: 2, unit: 44, note: "as used, 88 EUR for the pair as bought; the catalog planned the Raspberry Pi Global Shutter Camera (CAM-B-01, 55 EUR)"}
+      - {id: CAM-B-02, item: "Lens, 6 mm wide angle, CS mount", product: "CLENS-6WW", qty: 2, unit: 28.90, note: "as bought (BerryBase)"}
+      - {id: CAM-B-03, item: "Camera cable, standard to mini (Pi 5), 500 mm", product: "Raspberry Pi Camera Cable RPI-CC-SM-50", qty: 2, unit: 3.50, note: "as bought (BerryBase)"}
+      - {id: CAM-B-04, item: "Camera holder, 2-axis rotation, metal", product: "BerryBase BBG-CAM-H", qty: 2, unit: 6.90, note: "as bought; replaces the planned tripods"}
+      - {id: CAM-B-06, item: "Base for the two camera holders", product: "self-made wooden board", qty: 1, unit: 0, note: "preliminary mount of the recordings, not priced; any rigid base works"}
+
+  - id: fiducials
+    label: Filament and cleaning
+    items:
+      - {id: F-01, item: "Biocompatible filament for the printed parts", product: "as used: PLA white and black (arrays, pointer, tags), PETG (teeth attachment)", qty: 1, unit: 20}
+      - {id: F-03, item: "Cleaning kit", product: "IPA and microfiber", qty: 1, unit: 5}
+
+  - id: cables
+    label: Cables and ties
+    items:
+      - {id: L-03, item: "Dupont wires and headers", product: "assortment", qty: 1, unit: 12, note: "also the Dupont sockets of the sEMG cables and the camera trigger cables, and 28 AWG stranded wire for the trigger cables"}
+      - {id: L-05, item: "Cable ties (also hold the IMU breakouts in their seats)", product: null, qty: 1, unit: 3.49, note: "as bought (Amazon)"}
+      - {id: L-06, item: "Heat-shrink kit", product: null, qty: 1, unit: 7.39, note: "as bought (Amazon)"}
+
+  - id: consumables
+    label: Consumables
+    items:
+      - {id: X-01, item: "Skin preparation gel", product: "Weaver Nuprep", qty: 1, unit: 12}
+      - {id: X-02, item: "Alcohol wipes", product: "Medi-Inn 30 x 65 mm, 2 x 100", qty: 1, unit: 7.69}
+      - {id: X-03, item: "Dental bite-registration material (adhesive of the teeth attachment)", product: "Kanibite hart, 50 ml cartridge, 90 Shore A (Kaniedenta 12999)", qty: 1, unit: 16.99}
+      - {id: X-06, item: "Hook-and-loop tape for the head strap", product: "2 cm wide, 10 m with 50 buckles", qty: 1, unit: 8.09}
+      - {id: X-07, item: "2BA thread adapters for the pointer tip (brass, male and female 2BA, 10 pieces)", product: "VGOL 2BA dart thread, 1.5 g", qty: 1, unit: 8.99}
+      - {id: X-08, item: "Dart points for the pointer tip", product: "L-style Lippoint", qty: 1, unit: 10.40}
+      - {id: X-04, item: "Tape", product: "3M Micropore", qty: 1, unit: 5}
+      - {id: X-05, item: "Gloves", product: "disposable nitrile", qty: 1, unit: 5}

@@ -12,19 +12,20 @@ This document details how to prepare the subject for a JTS-MM session: skin prep
 
 Per subject (single-use unless noted):
 
-- 7 disposable Ag/AgCl electrodes (Ambu BlueSensor P-00-S, as used in the recordings; any pre-gelled Ag/AgCl snap electrode fits).
+- 13 disposable Ag/AgCl electrodes, two per sEMG channel and one for the bias (DRL) electrode (Ambu BlueSensor P-00-S, as used in the recordings; any pre-gelled Ag/AgCl snap electrode fits).
 - 1 jar of skin-prep gel (Nuprep), shared (apply with a fresh cotton swab per site).
 - ~20 alcohol pads.
 - 1 roll of 3M Micropore tape (~30 cm needed).
 - Disposable gloves.
-- Fresh MTA dental-resin printout (or a sterilized re-usable one) — biocompatible material (IBT Resin, medical-grade PETG).
-- The CRA forehead band — fabric, wipeable, re-used between subjects after disinfection.
-- Sterile dental cotton rolls (for MVC bite trials). *Not used in the 2026 dataset: the closers were clenched with the teeth in contact (cv03 §6).*
+- A fresh teeth attachment (printed in PETG, [`hardware/mechanical/`](../../hardware/mechanical/README.md)) with the jaw array (MTA).
+- Dental bite-registration material as the adhesive of the teeth attachment (recordings: Kanibite hart, Kaniedenta).
+- The head array (CRA) with its hook-and-loop strap (2 cm wide), re-used between subjects after disinfection.
+- Sterile dental cotton rolls (for bite trials of the maximum voluntary contraction). *Not used in the 2026 dataset: the closing muscles were contracted with the teeth in contact ([`cv03`](../calibration_validation/cv03_emg_setup_mvc.md) §6).*
 - Tongue depressor (gauze-wrapped) for digastric MVC.
 
 ## 2. Skin preparation procedure
 
-For each of the 7 electrode sites (6 EMG + DRL):
+For each of the 13 electrode sites (two for each of the six sEMG channels, one DRL):
 
 1. **Identify the landmark** using the diagrams in §3 below.
 2. **Wipe with alcohol pad**; let dry (~10 s).
@@ -33,7 +34,7 @@ For each of the 7 electrode sites (6 EMG + DRL):
 5. **Apply the electrode** firmly; press for 5 s.
 6. **Connect the lead wire** with a gentle but firm push onto the snap.
 
-Total time per site: ~1 min, so ~7 min for all electrodes.
+Total time per site: ~1 min, so ~13 min for all electrodes.
 
 ## 3. Electrode placement (with landmarks)
 
@@ -63,42 +64,41 @@ Channel numbers follow the cable labels and the montage table of [an03 §1](../a
 
 ### 3.4 DRL / bias (separate lead)
 
-> **As run in the 2026 dataset:** the DRL / bias electrode was on the **forehead**, not on the mastoid.
+> **As run in the 2026 dataset:** the DRL / bias electrode was on the **forehead**.
 
-- Place a single electrode on the **mastoid process** (bony bump behind the ear) of either side.
-- The mastoid is bony, away from muscle, and provides a stable common-mode reference.
-- Alternative: earlobe (some operators prefer this); both work.
+- Place a single electrode on the **forehead**, clear of the CRA band.
+- Alternatives are the **mastoid process** (bony bump behind the ear) of either side or the earlobe. Both are bony or away from muscle and give a stable common-mode reference.
 - With the bias drive on (`bias.enabled: true` in the config, the default, or `--bias-drive`), the DRL electrode **must** be connected — otherwise 50 Hz common-mode rejection is not improved.
 
 ## 4. CRA mounting
 
-- The CRA is a soft fabric headband with the marker carrier on the forehead.
-- Place it on the forehead such that the **three AprilTag pads** face the cameras (cheek/forehead arc unobstructed).
-- Verify each tag is clean, unscratched, and matte (no specular tape); replace worn PETG pads before the session if needed.
+- The CRA is the printed head array, worn on the forehead and held by a 2 cm hook-and-loop strap around the head (as in the first-generation JTS).
+- Place it on the forehead such that the **two ArUco tags** face the cameras (cheek/forehead arc unobstructed).
+- Verify each tag is clean and undamaged (the tags are printed into the array in black and white).
 - Tighten the strap behind the head; verify it does not slip when the subject nods.
 - Verify the CRA-mounted IMU sits flat against the headband (not twisted).
-- Route the IMU cable along the band to the back of the head, down the back, and to the patient cable strain-relief clip on the subject's collar.
+- Route the IMU cable along the band to the back of the head, and on to the point where the cables are fixed (§6).
 
 ## 5. MTA mounting
 
-The MTA is the most invasive piece of the system (it sits on the teeth). Use the procedure from the IEEE SENSORS 2025 paper §II.A:
+The MTA is the most invasive piece of the system (it sits on the teeth). The teeth attachment carries it and is fixed to the lower front teeth with a dental bite-registration material (recordings: Kanibite hart, Kaniedenta), the procedure of the first-generation JTS ([JTS README, participant preparation](https://github.com/paulotto/jaw_tracking_system#participant-preparation)):
 
 1. Subject is seated upright, mouth open.
-2. Operator dries the lower-front-teeth surface with a tissue.
-3. Operator applies a small amount of biocompatible dental adhesive to the MTA's flat tooth-contact surface.
-4. Operator presses the MTA onto the lower teeth, holds for 30 s (per adhesive directions).
+2. Operator dries the lower front teeth with a tissue or an air blower.
+3. Operator applies a small amount of the bite-registration material to the tooth-contact surface of the teeth attachment.
+4. Operator presses the teeth attachment onto the lower teeth and holds it until the material has set (per its instructions).
 5. Verify the MTA does not move when the subject moves their tongue or smiles.
-6. Confirm the **three AprilTag pads** on the MTA arc point toward the cameras and are not covered by the cheek or lips at rest.
+6. Confirm the **two ArUco tags** on the MTA arc point toward the cameras and are not covered by the cheek or lips at rest.
 
-The IMU breakout on the MTA sits on the cheek-side, outside the mouth. Its cable exits the corner of the mouth, runs along the cheek, and joins the patient cable at the collar.
+The IMU breakout on the MTA sits on the cheek side, outside the mouth. Its cable runs along the cheek and joins the sEMG cables (§6).
 
 ## 6. Cable management
 
-- All cables (EMG + DRL + 2 IMU + MTA-IMU) join at a single strain-relief clip on the subject's collar.
-- **Regional harness (Option B):** three face/chin cables + DRL — velcro-bundle at collar ([`h03`](../hardware/h03_emg_frontend.md) §10.2.2).
-- **Bring-up (Option 0):** thirteen separate unshielded leads to pin headers — **short bench runs only** ([`h03`](../hardware/h03_emg_frontend.md) §10.2.0).
+- **sEMG cables as recorded:** three shielded 2-channel cables (right face CH1 + CH2, chin CH3 + CH4, left face CH5 + CH6), one DRL lead and the shield wire on `J_IMU_DP1` ([`h03_emg_cable_assembly.md`](../hardware/h03_emg_cable_assembly.md)). Snap each pair onto the two electrodes of its channel as labelled.
+- Lead the sEMG and IMU cables together over the shoulder to the HAT and fix them at one point near the participant (clip or tape on the clothing), so a pull on a cable does not reach an electrode or the arrays.
+- Bought unshielded snap leads (bring-up, [`h03`](../hardware/h03_emg_frontend.md) §10.2.0) are for **short bench runs only**, not for recordings.
 - Provide a service loop of ~5 cm at the electrode end so head motion does not tug.
-- Collar → HAT run: **~1.2–1.5 m** per EMG cable (length budget: [`h03_emg_frontend.md`](../hardware/h03_emg_frontend.md) §10.1); IMU I2C budget: [`h04_imu_subsystem.md`](../hardware/h04_imu_subsystem.md) §3.3.1.
+- Cable length to the HAT: as short as the set-up allows, about **1.2–1.5 m** (length budget: [`h03_emg_frontend.md`](../hardware/h03_emg_frontend.md) §10.1); IMU I2C budget: [`h04_imu_subsystem.md`](../hardware/h04_imu_subsystem.md) §3.3.1.
 - Tape any cable bend that the subject is likely to disturb (e.g. behind the ear) with Micropore.
 - **IMU cables:** use the **7-pin** harness only at the HAT (**SH** plug). Do not solder the cable shield to the BNO085 breakout **GND** pad — pin **7** is for the braid only ([`h04_imu_cable_assembly.md`](../hardware/h04_imu_cable_assembly.md)).
 
@@ -122,7 +122,8 @@ The IMU breakout on the MTA sits on the cheek-side, outside the mouth. Its cable
 ## 9. Subject comfort and safety
 
 - The whole setup is non-invasive and the patient sees only research-grade equipment (no high voltages, no needles).
-- The maximum current the subject can ever see, in any fault condition we have identified, is ≈23 µA (full 5 V AVDD rail through the 220 kΩ DRL series resistor; see [`../hardware/h07_power_grounding_safety.md`](../hardware/h07_power_grounding_safety.md) §3). This is well below the 100 µA IEC 60601 / AAMI limit for patient leakage current.
+- JTS-MM is a research instrument, not certified to IEC 60601-1, and its front end is **not galvanically isolated** ([`h07`](../hardware/h07_power_grounding_safety.md) §3). The recordings therefore ran the Raspberry Pi from a USB-C power bank, with no mains-powered device connected to it while electrodes were on the participant. Keep it that way.
+- The bias (DRL) electrode is current-limited by its 220 kΩ series resistor: at most ≈23 µA from the 5 V analog rail. The twelve signal electrodes have only 100 Ω per input in series and rely on the battery supply and the absence of mains; a fault that brings a higher voltage onto the board can drive more current through them.
 - If the subject reports any discomfort, stop immediately, investigate, and document.
 - Hypoallergenic electrodes are the default; if the subject reports skin irritation in a prior session, document and switch to a different brand (Skintact F-301 is a common alternative).
 
@@ -141,4 +142,4 @@ A note for the operator's well-being: subject preparation involves leaning over 
 - Original JTS paper (IEEE SENSORS 2025) §II.A — MTA attachment procedure.
 - SENIAM project — electrode placement for masseter and temporalis.
 - Castroflorio T. et al., 2005 — anterior digastric placement.
-- TU Darmstadt Ethics Approval EK 3/2025 — consent and data handling.
+- Ethics approval of your study for consent and data handling (the recordings of this project: TU Darmstadt EK 73/2026).

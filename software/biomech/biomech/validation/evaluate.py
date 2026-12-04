@@ -162,8 +162,10 @@ def pivot_record(pivot: dict[str, Any], take_geometry: dict[str, float],
 
 
 def run_ref_tip(sy: Systems, registration: pd.DataFrame,
-                pivot: dict[str, Any] | None = None
+                pivot: dict[str, Any] | None = None, *, boot_seed: int
                 ) -> tuple[dict[str, pd.DataFrame], dict[str, np.ndarray]]:
+    """``boot_seed``: the hold bootstrap of the tip-estimate covariances
+    (``seeds.tip_hold_bootstrap``, J33 B7, F2)."""
     pid = sy.pid
     reg = registration.set_index("transform")
     X = pose_from_row(reg.loc["X"])
@@ -180,7 +182,7 @@ def run_ref_tip(sy: Systems, registration: pd.DataFrame,
     rows = []
 
     def with_boot(e: TP.TipEstimate, fit, groups) -> TP.TipEstimate:
-        e.cov = TP.hold_bootstrap(fit, groups, seed=7)       # holds are the sampling units
+        e.cov = TP.hold_bootstrap(fit, groups, seed=int(boot_seed))   # holds = sampling units
         return e
 
     g_q = [_rel_ct(Tq[AN.BODY_OF[n]], T_qct, holds_q0[n].idx) for n in main]
@@ -356,8 +358,10 @@ def segment_list(sy: Systems) -> list[tuple[str, str, Any]]:
 
 
 def run_ref_quality(sy: Systems, ref: dict[str, Any], landmarks: pd.DataFrame,
-                    tip_decision: pd.Series
+                    tip_decision: pd.Series, *, sigma_seed: int
                     ) -> tuple[dict[str, pd.DataFrame], dict[str, np.ndarray]]:
+    """``sigma_seed``: the Monte-Carlo marker-noise draws of σ_ref per segment
+    (``seeds.sigma_ref_mc``, J33 B7, F3)."""
     from biomech.io.reference import read_qca_txt
 
     pid = sy.pid
@@ -451,7 +455,7 @@ def run_ref_quality(sy: Systems, ref: dict[str, Any], landmarks: pd.DataFrame,
             if k.sum() < 5 or not (np.isfinite(sh) and np.isfinite(sj)):
                 continue
             r = QY.sigma_ref(tm["HP"], tm["MP"], sh, sj, rel[k], fr.F_max, fr.F_mand,
-                             fr.tmj_mand)
+                             fr.tmj_mand, seed=int(sigma_seed))
             sig_rows.append({"pid": pid, "segment": seg, "kind": kind, "sigma_head_mm": sh,
                              "sigma_jaw_mm": sj, **{f"sigma_ref_{a}": v for a, v in r.items()}})
     except (LookupError, ValueError):
@@ -603,12 +607,13 @@ def rot_rel_rest(o: dict[str, np.ndarray], k_rest: np.ndarray) -> tuple[np.ndarr
     return out[0], out[1]
 
 
-def aligned_pooled(sy: Systems, o: dict[str, np.ndarray], mov: list, gate: np.ndarray
-                   ) -> dict[str, float]:
+def aligned_pooled(sy: Systems, o: dict[str, np.ndarray], mov: list, gate: np.ndarray, *,
+                   seed: int) -> dict[str, float]:
     """Pooled movement-task agreement (gated) of outcome ``o`` after the constant frame
     alignment fitted leave-one-task-out on ``o`` itself (the ``segments_aligned`` rule,
     incisor and rotation only): ``incisor_aligned_rms_mm``, ``rot_aligned_rms_deg``. Used to
-    re-score the clock and tip variants (VD19) in frames aligned."""
+    re-score the clock and tip variants (VD19) in frames aligned. ``seed``: the RANSAC start
+    of the alignment (``seeds.kinematics_align_init_xy``, J33 B7, F4)."""
     from biomech.validation import kinematics as VK
 
     okM = se3.valid(o["M_S"]) & se3.valid(o["M_Q"]) & ~gate
@@ -618,7 +623,7 @@ def aligned_pooled(sy: Systems, o: dict[str, np.ndarray], mov: list, gate: np.nd
         if ktr.sum() < 50:
             continue
         try:
-            A0, B0 = REG.init_xy(o["M_Q"][ktr], o["M_S"][ktr])
+            A0, B0 = REG.init_xy(o["M_Q"][ktr], o["M_S"][ktr], seed=int(seed))
             rg = REG.register_paired({"jaw": (o["M_Q"][ktr], o["M_S"][ktr])}, A0, {"jaw": B0})
         except (ValueError, np.linalg.LinAlgError):
             continue
@@ -637,10 +642,13 @@ def run_ref_kinematics(sy: Systems, session: Any, ref: dict[str, Any], bodies: d
                        clock_variants: pd.DataFrame, landmarks: pd.DataFrame,
                        sigma_ref: pd.DataFrame, gate_at_s: np.ndarray | None,
                        dev_at_s: np.ndarray | None, params: dict[str, Any],
-                       chain: dict[str, Any] | None = None
+                       chain: dict[str, Any] | None = None, *, align_seed: int
                        ) -> tuple[dict[str, pd.DataFrame], dict[str, np.ndarray]]:
     """... ``chain``: the dataset study's pose processing (``signals.kinematics``: gap
-    bridging and zero-phase low-pass) for the VD12 sensitivity ``segments_filtered``."""
+    bridging and zero-phase low-pass) for the VD12 sensitivity ``segments_filtered``.
+    ``align_seed``: the RANSAC start of every VD3 frame alignment (leave-one-task-out folds,
+    in-sample, free-motion only, the VD19 re-scoring; ``seeds.kinematics_align_init_xy``,
+    J33 B7, F4)."""
     from biomech.validation import kinematics as VK
 
     pid = sy.pid
@@ -675,7 +683,7 @@ def run_ref_kinematics(sy: Systems, session: Any, ref: dict[str, Any], bodies: d
                     "incisor_rms_mm": st.get("incisor_rms_mm", np.nan),
                     "incisor_dyn_rms_mm": st.get("incisor_dyn_rms_mm", np.nan),
                     "rot_rms_deg": st.get("rot_rms_deg", np.nan),
-                    **aligned_pooled(sy, ov, mov, gate)})     # VD19: also frames aligned
+                    **aligned_pooled(sy, ov, mov, gate, seed=align_seed)})   # VD19: aligned
     for v in ("shared", "own_origin"):
         hv = holds_from_table(landmarks, "qualisys", v)
         if len(hv) >= 6:
@@ -685,7 +693,7 @@ def run_ref_kinematics(sy: Systems, session: Any, ref: dict[str, Any], bodies: d
                         "incisor_rms_mm": st.get("incisor_rms_mm", np.nan),
                         "incisor_dyn_rms_mm": st.get("incisor_dyn_rms_mm", np.nan),
                         "rot_rms_deg": st.get("rot_rms_deg", np.nan),
-                        **aligned_pooled(sy, ov, mov, gate)})
+                        **aligned_pooled(sy, ov, mov, gate, seed=align_seed)})
 
     # error budget (V9): σ_obs = bias-removed RMS of the gated segment vs σ_ref
     bud = []
@@ -725,7 +733,7 @@ def run_ref_kinematics(sy: Systems, session: Any, ref: dict[str, Any], bodies: d
         if ktr.sum() < 50:
             continue
         try:
-            A0, B0 = REG.init_xy(o["M_Q"][ktr], o["M_S"][ktr])
+            A0, B0 = REG.init_xy(o["M_Q"][ktr], o["M_S"][ktr], seed=int(align_seed))
             rg = REG.register_paired({"jaw": (o["M_Q"][ktr], o["M_S"][ktr])}, A0, {"jaw": B0})
             A_, B_ = rg.X, rg.Y["jaw"]
         except (ValueError, np.linalg.LinAlgError):
@@ -772,7 +780,7 @@ def run_ref_kinematics(sy: Systems, session: Any, ref: dict[str, Any], bodies: d
     ktr = (VK.mask_of(sy.tS, fm) & okM) if fm else np.zeros(len(sy.tS), bool)
     if ktr.sum() >= 50:
         try:
-            A0, B0 = REG.init_xy(o["M_Q"][ktr], o["M_S"][ktr])
+            A0, B0 = REG.init_xy(o["M_Q"][ktr], o["M_S"][ktr], seed=int(align_seed))
             rg = REG.register_paired({"jaw": (o["M_Q"][ktr], o["M_S"][ktr])}, A0, {"jaw": B0})
             A_, B_ = rg.X, rg.Y["jaw"]
         except (ValueError, np.linalg.LinAlgError):
@@ -947,8 +955,109 @@ def _opening_deg(M: np.ndarray, k_rest: np.ndarray) -> np.ndarray:
     return np.degrees(se3.rotvec_rel(M, REG.mean_pose(M[ok])))[:, 1]
 
 
+# J42: the total difference on common frames (one definition for the text and Fig. 8)
+COMMON_EST = ("F0", "F0_lp6", "F2", "F2P")
+COMMON_COLUMNS = ["pid", "segment", "estimator", "n", "cover", "err_rms_mm"]
+
+
+def common_frame_rows(pid: str, segment: str, tr: dict[str, np.ndarray], pq: np.ndarray
+                      ) -> list[dict[str, Any]]:
+    """RMS incisor difference to Qualisys of each estimator of ``COMMON_EST`` on the 200-Hz
+    frames of one task where every one of them is defined (the low-pass needs optical runs of
+    >= 1 s); ``cover`` = those frames over the frames where the raw optics are defined. The
+    rule of ``val_fusion_smoothing`` (c) (2026-11-24), now stored (J42, 2026-11-25)."""
+    if not all(e in tr for e in COMMON_EST):
+        return []
+    errs = {e: np.linalg.norm(tr[e] - pq, axis=1) for e in COMMON_EST}
+    own = np.isfinite(errs["F0"])
+    common = np.all([np.isfinite(v) for v in errs.values()], axis=0)
+    if not common.any():
+        return []
+    cover = float(common.sum() / max(int(own.sum()), 1))
+    return [{"pid": pid, "segment": segment, "estimator": e, "n": int(common.sum()),
+             "cover": cover, "err_rms_mm": float(np.sqrt(np.mean(v[common] ** 2)))}
+            for e, v in errs.items()]
+
+
+def fused_trajectories(M2: np.ndarray, Ma2: np.ndarray, M_opt: np.ndarray, k_rest: np.ndarray,
+                       rq_rest: np.ndarray, fs_: Any, fq: Any) -> dict[str, np.ndarray]:
+    """J42 fused ranges of motion: the F2 trajectories in the form of the ref_kinematics
+    arrays (``fused_F2__*``), for the cycle features of ref_agreement. Own frames: incisor and
+    condyle points of the F2 pose (:func:`AN.points_of`), rotation since the optical rest pose
+    (fusion runs in the movement folds only; rest is optical in every estimator). Aligned:
+    as ref_kinematics' VD3 arrays (incisor = the aligned translation, rotation since the
+    Qualisys rest pose, condyle = the Qualisys mandibular condyle point carried by the pose)."""
+    out: dict[str, np.ndarray] = {}
+    n = len(M2)
+    ok_r = k_rest & se3.valid(M_opt)
+    ref_s = REG.mean_pose(M_opt[ok_r]) if ok_r.sum() >= 3 else REG.mean_pose(M_opt[se3.valid(M_opt)])
+    v2, va = se3.valid(M2), se3.valid(Ma2)
+
+    def rv(M: np.ndarray, ok: np.ndarray, ref: np.ndarray) -> np.ndarray:
+        r = np.full((n, 3), np.nan)
+        if ok.any():
+            r[ok] = np.degrees(se3.rotvec_rel(M[ok], ref))
+        return r
+    pts = AN.points_of(np.where(v2[:, None, None], M2, np.eye(4)), fs_)
+    for name, x in pts.items():
+        if name in ("incisor", "tmj_left", "tmj_right"):
+            y = np.full((n, 3), np.nan)
+            y[v2] = x[v2]
+            out[f"fused_F2__{name}_s_mm"] = y
+    out["fused_F2__rot_s_deg"] = rv(M2, v2, ref_s)
+    inc_a = np.full((n, 3), np.nan)
+    inc_a[va] = Ma2[va, :3, 3]
+    out["fused_F2__incisor_s_aligned_mm"] = inc_a
+    out["fused_F2__rot_s_aligned_deg"] = rv(Ma2, va, rq_rest)
+    for t_ in ("tmj_left", "tmj_right"):
+        if t_ in fq.tmj_mand:
+            y = np.full((n, 3), np.nan)
+            if va.any():
+                y[va] = se3.apply(Ma2[va], fq.tmj_mand[t_])
+            out[f"fused_F2__{t_}_s_aligned_mm"] = y
+    return out
+
+
+# J33 B4 audit intermediates of ref_fusion
+DROPOUT_AUDIT = ("F0", "F2P")          # estimators whose per-frame dropout errors are stored
+DROPOUT_GAP_COLUMNS = ["pid", "segment", "dropout_s", "gap", "n_frames", "n_scored", "t0_s",
+                       "t1_s"]
+
+
+def _dropout_gap_ids(dm: np.ndarray, offset: int = 0) -> np.ndarray:
+    """Gap number of every frame of the dropout mask ``dm`` (contiguous runs, counted from
+    ``offset``); -1 outside the gaps."""
+    dm = np.asarray(dm, bool)
+    start = dm & ~np.r_[False, dm[:-1]]
+    return np.where(dm, np.cumsum(start) - 1 + int(offset), -1).astype(np.int32)
+
+
+def heading_residual_series(cal: Any, t_s: np.ndarray, R_opt: np.ndarray, imu: Any,
+                            train_mask: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """The heading residual of a fusion calibration on its training frames, with the drift
+    left out: ``h_i = log(R_opt,i (Z R_imu(t_i + lag) X)ᵀ) · Z e_z`` (deg) at the frames
+    :func:`jtsmm.imu.fusion.calibrate` may use (valid optical rotation, training mask, IMU
+    covered; before its random subsample). Under the model ``h_i ≈ (w · Z e_z)(t_i − t_ref)``,
+    so its slope is the heading drift that ``drift_heading_deg_min`` reports (the stored
+    value is the joint robust fit, so the slope is a check, not an identity)."""
+    from jtsmm.imu import fusion as FU
+
+    t_all = np.asarray(t_s, dtype=np.float64)
+    Rv, ok = FU.valid_rotations(R_opt)
+    m = ok & np.asarray(train_mask, bool) & (imu.segment(t_all) >= 0)
+    idx = np.flatnonzero(m)
+    if idx.size == 0:
+        return np.zeros(0), np.zeros(0)
+    t = t_all[idx]
+    Rp = np.einsum("ij,njk,kl->nil", cal.Z, imu.rot(t, cal.lag_s), cal.X)
+    E = np.einsum("nij,nkj->nik", Rv[idx], Rp)
+    h = np.degrees(FU.log_so3(E) @ cal.Z[:, 2])
+    return t, h
+
+
 def run_ref_fusion(sy: Systems, session: Any, landmarks: pd.DataFrame,
-                   gate_at_s: np.ndarray | None, params: dict[str, Any] | None = None
+                   gate_at_s: np.ndarray | None, params: dict[str, Any] | None = None, *,
+                   seed: int, align_seed: int
                    ) -> tuple[dict[str, pd.DataFrame], dict[str, np.ndarray]]:
     """Fused (F1, F2) vs optical-only (F0), one leave-one-task-out fold per movement task:
     calibration and lag on the sync windows plus the other tasks (JTS-MM optical only),
@@ -956,7 +1065,21 @@ def run_ref_fusion(sy: Systems, session: Any, landmarks: pd.DataFrame,
     at the 200-Hz reference frames between them; simulated dropouts; the descriptive τ curve
     of F1. Both outcomes of equal value (user, 2026-10-23): each system's own anatomical
     frames (end-to-end) and frame-aligned (VD3: ``A M_S B`` fitted on the *optical-only*
-    jaw-in-head poses of the other movement tasks, so fusion never shapes the alignment)."""
+    jaw-in-head poses of the other movement tasks, so fusion never shapes the alignment).
+
+    Seeds (J33 B7, all from the configuration's ``seeds:`` block): ``seed`` for the
+    block-bootstrap CIs of the paired differences (``fusion_paired_ci``, the study seed),
+    ``align_seed`` for the RANSAC start of the VD3 fold alignment (``fusion_align_init_xy``),
+    and ``params["seed"]`` for the calibration (``fusion_calibrate``, required by
+    :func:`biomech.validation.fusion.prepare`).
+
+    Audit intermediates (J33 B4, stored next to the results, values above unchanged): per
+    task the per-frame opening angles of the IMU alone, JTS-MM optical and Qualisys
+    (``opening__{task}__*``); per dropout length the aligned incisor error of F0 and F2P on
+    every scored dropped frame with its gap (``dropout__{ms}ms__*``, table ``dropout_gaps``);
+    per fold and body the calibration's drift vector and heading axis (table
+    ``calibration_detail``) and the heading residual series on the training frames with the
+    drift left out (``cal_heading__{task}__{body}__*``)."""
     from dataclasses import replace
 
     from scipy.stats import chi2
@@ -980,12 +1103,23 @@ def run_ref_fusion(sy: Systems, session: Any, landmarks: pd.DataFrame,
     mov = [h for h in sy.held if h.name in SEL.MOVEMENT_TASKS]
     # "I": the IMU alone -- each body's IMU orientation through the fold's
     # calibration, no optical correction: the stand-alone IMU validated against Qualisys.
-    est = ("F0", "F0_hold", "I", "F1", "F2", "F2_causal", "F2P", "F2P_causal") + (
-        ("F1_precal", "F2_precal") if mounting else ())
+    # VD42 (2026-11-25, definition fixed before computing): F2_head fuses only the
+    # cranial array (head IMU), the jaw orientation stays optical (F0) -- the rule for intent
+    # references that must not contain the jaw IMU; same folds, outcomes and pairing as F2
+    est = ("F0", "F0_hold", "I", "F1", "F2", "F2_causal", "F2P", "F2P_causal",
+           "F2_head", "F2_head_causal") + (("F1_precal", "F2_precal") if mounting else ())
     seg_rows, drop_rows, tau_rows, cal_rows, diag_rows, pair_rows = [], [], [], [], [], []
     open_rows: list[dict[str, Any]] = []
     smooth_rows: list[dict[str, Any]] = []
+    common_rows: list[dict[str, Any]] = []
     n = len(sy.tS)
+    # J33 B4 audit intermediates (no stored value above depends on them)
+    audit: dict[str, np.ndarray] = {}
+    gap_rows: list[dict[str, Any]] = []
+    caldet_rows: list[dict[str, Any]] = []
+    drop_err: dict[tuple[float, str], np.ndarray] = {}
+    drop_gap: dict[float, np.ndarray] = {}
+    n_gap: dict[float, int] = {}
     # VD16: aligned incisor trajectories in the Qualisys maxillary frame, at the optical
     # frames (each fold's held-out frames) and at the 200-Hz reference frames of the folds
     TRAJ = ("F0", "F0_lp6", "F2", "F2P")
@@ -994,6 +1128,8 @@ def run_ref_fusion(sy: Systems, session: Any, landmarks: pd.DataFrame,
     fs_opt = 1.0 / float(np.median(np.diff(sy.tS)))
     err = {e: {oc: np.full(n, np.nan) for oc in ("inc", "rot", "dyn", "inc_al", "rot_al")}
            for e in est}
+    M2_full = np.full((n, 4, 4), np.nan)        # J42: F2 jaw-in-head poses of the held frames
+    Ma2_full = np.full((n, 4, 4), np.nan)       # and frame-aligned (VD3) like ref_kinematics
     M_opt = AN.jaw_in_head(sy.S["HP"], sy.S["MP"], fs_)
     ok_al = se3.valid(M_opt) & se3.valid(M_Q) & ~gate
 
@@ -1003,7 +1139,7 @@ def run_ref_fusion(sy: Systems, session: Any, landmarks: pd.DataFrame,
         if ktr.sum() < 50:
             return None
         try:
-            A0, B0 = REG.init_xy(M_Q[ktr], M_opt[ktr])
+            A0, B0 = REG.init_xy(M_Q[ktr], M_opt[ktr], seed=int(align_seed))
             rg = REG.register_paired({"jaw": (M_Q[ktr], M_opt[ktr])}, A0, {"jaw": B0})
         except (ValueError, np.linalg.LinAlgError):
             return None
@@ -1049,6 +1185,13 @@ def run_ref_fusion(sy: Systems, session: Any, landmarks: pd.DataFrame,
             return float(np.sqrt(np.nanmean(x ** 2))) if np.isfinite(x).any() else np.nan
 
         outs = {e: (out["HP"]["T"][e], out["MP"]["T"][e]) for e in est if e in out["HP"]["T"]}
+        for e_h, e_src in (("F2_head", "F2"), ("F2_head_causal", "F2_causal")):
+            if e_src in out["HP"]["T"] and "F0" in out["MP"]["T"]:
+                outs[e_h] = (out["HP"]["T"][e_src], out["MP"]["T"]["F0"])
+        if "F2" in outs:                       # J42 fused ranges of motion: the F2 poses
+            M2 = AN.jaw_in_head(*outs["F2"], fs_)
+            M2_full[k] = M2[k]
+            Ma2_full[k] = aligned(M2, AB)[k]
         T_imu = {}
         for name, b in ctx.bodies.items():          # IMU only, at the optical frame times
             T = out[name]["T"]["F0"].copy()
@@ -1096,6 +1239,9 @@ def run_ref_fusion(sy: Systems, session: Any, landmarks: pd.DataFrame,
         theta = {"imu": _opening_deg(AN.jaw_in_head(*outs["I"], fs_), k_rest),
                  "optical": _opening_deg(AN.jaw_in_head(*outs["F0"], fs_), k_rest),
                  "qualisys": _opening_deg(M_Q, k_rest)}
+        audit[f"opening__{h.name}__t_s"] = sy.tS[k]
+        for nm_, th_ in theta.items():
+            audit[f"opening__{h.name}__{nm_}_deg"] = th_[k]
         for a_, b_ in (("imu", "qualisys"), ("optical", "qualisys"), ("imu", "optical")):
             d = (theta[a_] - theta[b_])[k]
             d = d[np.isfinite(d)]
@@ -1136,6 +1282,7 @@ def run_ref_fusion(sy: Systems, session: Any, landmarks: pd.DataFrame,
             for e, x in (("qualisys", pq), *tr.items()):
                 smooth_rows.append({"pid": pid, "segment": h.name, "estimator": e,
                                     **smoothness_row(x, pq, fs_q, is_ref=e == "qualisys")})
+            common_rows += common_frame_rows(pid, h.name, tr, pq)
             for e in ("F0", "F1", "F2", "F2P"):
                 if e not in outq["HP"]["T"]:
                     continue
@@ -1156,6 +1303,16 @@ def run_ref_fusion(sy: Systems, session: Any, landmarks: pd.DataFrame,
                 continue
             od = VF.fuse(ctx, drop_mask=dm, pos_window=win,
                          estimators=("F0", "F0_hold", "F1", "F2", "F2P", "F2P_causal"))
+            gid = _dropout_gap_ids(dm, n_gap.get(L, 0))
+            g_ = drop_gap.setdefault(L, np.full(n, -1, np.int32))
+            g_[kd] = gid[kd]
+            for gi in np.unique(gid[dm]):
+                in_g = gid == gi
+                tg_ = sy.tS[in_g]
+                gap_rows.append({"pid": pid, "segment": h.name, "dropout_s": L, "gap": int(gi),
+                                 "n_frames": int(in_g.sum()), "n_scored": int((in_g & kd).sum()),
+                                 "t0_s": float(tg_[0]), "t1_s": float(tg_[-1])})
+            n_gap[L] = int(gid.max()) + 1 if (gid >= 0).any() else n_gap.get(L, 0)
             for e in ("F0", "F0_hold", "F1", "F2", "F2P", "F2P_causal"):
                 if e not in od["HP"]["T"]:
                     continue
@@ -1164,6 +1321,9 @@ def run_ref_fusion(sy: Systems, session: Any, landmarks: pd.DataFrame,
                 ed = dyn_err(M_S, k)
                 ei = np.linalg.norm(M_S[:, :3, 3] - M_Q[:, :3, 3], axis=1)
                 Ma = aligned(M_S, AB)
+                if e in DROPOUT_AUDIT:
+                    dv = drop_err.setdefault((L, e), np.full(n, np.nan))
+                    dv[kd] = np.linalg.norm(Ma[:, :3, 3] - M_Q[:, :3, 3], axis=1)[kd]
                 drop_rows.append({"pid": pid, "segment": h.name, "dropout_s": L, "estimator": e,
                                   "n": int(kd.sum()), "rot_rms_deg": rms(er[kd]),
                                   "rot_dyn_rms_deg": rms(ed[kd]), "incisor_rms_mm": rms(ei[kd]),
@@ -1185,6 +1345,21 @@ def run_ref_fusion(sy: Systems, session: Any, landmarks: pd.DataFrame,
             tau_rows.append({"pid": pid, "segment": h.name, "tau_s": tau,
                              "rot_rms_deg": float(np.sqrt(np.nanmean(er[k] ** 2))),
                              "rot_dyn_rms_deg": float(np.sqrt(np.nanmean(ed[k] ** 2)))})
+        for name, b in ctx.bodies.items():
+            cb = b.calibration
+            th_t, th_r = heading_residual_series(cb, ctx.t_frames_s, b.R_opt, b.imu,
+                                                 ctx.train_mask)
+            audit[f"cal_heading__{h.name}__{name}__t_s"] = th_t
+            audit[f"cal_heading__{h.name}__{name}__resid_deg"] = th_r
+            caldet_rows.append({
+                "pid": pid, "fold": h.name, "body": name, "t_ref_s": float(cb.t_ref_s),
+                "lag_s": float(cb.lag_s),
+                **{f"drift_{a}_rad_s": float(cb.drift_rad_s[j]) for j, a in enumerate("xyz")},
+                **{f"heading_axis_{a}": float(cb.Z[j, 2]) for j, a in enumerate("xyz")},
+                "drift_fitted": bool(np.any(cb.drift_rad_s != 0.0)),
+                "drift_se_rad_s": float(cb.drift_se_rad_s), "n_train": int(cb.n_train),
+                "n_used": int(cb.n_used), "span_s": float(cb.span_s),
+                "n_series": int(len(th_t))})
         for name in ("HP", "MP"):
             c, s_ = out[name]["calibration"], out[name]["settings"]
             cal_rows.append({"pid": pid, "fold": h.name, "body": name,
@@ -1205,11 +1380,11 @@ def run_ref_fusion(sy: Systems, session: Any, landmarks: pd.DataFrame,
                               if len(nis) else np.nan,
                               "n_gated": int(np.asarray(d2.get("gated", []), bool).sum())})
     # paired differences fused − optical (pooled over the folds, block bootstrap)
-    for e in ("I", "F1", "F2", "F2_causal", "F2P", "F2P_causal") + (
+    for e in ("I", "F1", "F2", "F2_causal", "F2P", "F2P_causal", "F2_head", "F2_head_causal") + (
             ("F1_precal", "F2_precal") if mounting else ()):
         for oc in ("dyn", "rot", "inc", "rot_al", "inc_al"):
             d = err[e][oc] - err["F0"][oc]
-            lo, hi = _block_ci(d, sy.tS)
+            lo, hi = _block_ci(d, sy.tS, seed=seed)
             pair_rows.append({"pid": pid, "estimator": e, "outcome": oc,
                               "mean_diff": float(np.nanmean(d)), "ci_lo": lo, "ci_hi": hi,
                               "n": int(np.isfinite(d).sum())})
@@ -1221,15 +1396,26 @@ def run_ref_fusion(sy: Systems, session: Any, landmarks: pd.DataFrame,
         arrays[f"err_rot_aligned_{e}_deg"] = err[e]["rot_al"]
         arrays[f"err_incisor_aligned_{e}_mm"] = err[e]["inc_al"]
     arrays["incisor_q_mm"] = M_Q[:, :3, 3]
+    arrays.update(fused_trajectories(M2_full, Ma2_full, M_opt, k_rest, rq_rest, fs_, fq))
     for e, x in inc40.items():
         arrays[f"incisor_aligned_{e}_mm"] = x
     if q200["t"]:
         arrays["t_q200_s"] = np.concatenate(q200["t"])
         for e in ("qualisys", *TRAJ):
             arrays[f"incisor_q200_{e}_mm"] = np.concatenate(q200[e])
+    for L, g_ in drop_gap.items():
+        tag = f"dropout__{int(round(L * 1000))}ms"
+        arrays[f"{tag}__gap"] = g_
+        for e in DROPOUT_AUDIT:
+            if (L, e) in drop_err:
+                arrays[f"{tag}__{e}__incisor_aligned_err_mm"] = drop_err[(L, e)]
+    arrays.update(audit)
     return ({"segments": pd.DataFrame(seg_rows), "paired": pd.DataFrame(pair_rows),
              "smoothness": pd.DataFrame(smooth_rows),
+             "smoothness_common": pd.DataFrame(common_rows, columns=COMMON_COLUMNS),
              "dropout": pd.DataFrame(drop_rows), "tau": pd.DataFrame(tau_rows),
              "calibration": pd.DataFrame(cal_rows), "diagnostics": pd.DataFrame(diag_rows),
-             "imu_opening": pd.DataFrame(open_rows)},
+             "imu_opening": pd.DataFrame(open_rows),
+             "dropout_gaps": pd.DataFrame(gap_rows, columns=DROPOUT_GAP_COLUMNS),
+             "calibration_detail": pd.DataFrame(caldet_rows)},
             arrays)

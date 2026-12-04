@@ -38,6 +38,14 @@ from biomech.imu.preprocess import ImuStream, load
 from biomech.io.session import SessionData
 from biomech.timing.coupling import lagged_corr, peak_lag
 
+# Movement bandwidth and optics-IMU coherence (J33 B5 code literals turned constants,
+# 2026-11-25; values unchanged)
+BANDWIDTH_SEG_S = 4.0            # Welch segment of the angular-rate spectra (Hann)
+BANDWIDTH_F_MIN_HZ = 0.05        # lowest frequency of the power quantiles
+COHERENCE_GRID_HZ = 40.0         # common grid of optics and IMU for the coherence
+COHERENCE_ANTIALIAS_HZ = 16.0    # IMU rate low-passed before resampling to that grid
+COHERENCE_BAND_MAX_HZ = 20.0     # band of the coherence (0 < f < this)
+
 EY = np.array([0.0, 1.0, 0.0])
 ESTIMATORS = ("quat", "tilt", "comp")
 
@@ -166,8 +174,10 @@ def own_model_openings(cyc: pd.DataFrame, opening_model: pd.DataFrame,
 
 def analyse(sd: SessionData, pid: str, kin_arrays: dict[str, Any], kin_cycles: pd.DataFrame,
             opening_model: pd.DataFrame, p: dict[str, Any],
-            opening_loco: pd.DataFrame | None = None
+            opening_loco: pd.DataFrame | None = None, *, seed: int
             ) -> tuple[dict[str, pd.DataFrame], dict[str, np.ndarray]]:
+    """``seed``: the multi-start initial mountings of the IMU calibration
+    (``seeds.imu_calibration_fit``, J33 B7, F8)."""
     mta, cra = load(sd, "mta"), load(sd, "cra")
     if mta is None or cra is None:
         raise LookupError("IMU streams missing")
@@ -179,7 +189,7 @@ def analyse(sd: SessionData, pid: str, kin_arrays: dict[str, Any], kin_cycles: p
     cal_ph = p["calibration_phase"]
     tc = kin_arrays[f"{cal_ph}__t_us"]
     R_opt = kin_arrays[f"{cal_ph}__T"][:, :3, :3].astype(np.float64)
-    cal = fit(cra.quat_at(tc), mta.quat_at(tc), R_opt)
+    cal = fit(cra.quat_at(tc), mta.quat_at(tc), R_opt, seed=int(seed))
     R_closed = kin_arrays["T_closed"][:3, :3]
     tables: dict[str, pd.DataFrame] = {}
     arrays: dict[str, np.ndarray] = {}
@@ -301,8 +311,8 @@ def movement_bandwidth(pid: str, arrays: dict[str, np.ndarray], grid_hz: float,
         w = np.asarray(arrays[key], float)
         if np.isfinite(w).sum() < 4 * grid_hz:
             continue
-        f, psd, per = welch_masked(w, grid_hz, None, seg_s=4.0)
-        q = power_quantiles(f, psd[0], (0.5, 0.95, 0.99), f_min=0.05)
+        f, psd, per = welch_masked(w, grid_hz, None, seg_s=BANDWIDTH_SEG_S)
+        q = power_quantiles(f, psd[0], (0.5, 0.95, 0.99), f_min=BANDWIDTH_F_MIN_HZ)
         if spectra is not None:
             keep = f <= 50.0
             spectra[f"bandwidth__{task}__freq"] = f[keep].astype(np.float32)
@@ -318,19 +328,19 @@ def movement_bandwidth(pid: str, arrays: dict[str, np.ndarray], grid_hz: float,
             ti = np.asarray(arrays[f"{task}__t_us"], float)
             ok = np.isfinite(tho)
             if ok.sum() > 8 * 40:
-                g = np.arange(max(to[ok][0], ti[0]), min(to[ok][-1], ti[-1]), 1e6 / 40.0)
-                wo = np.gradient(np.interp(g, to[ok], tho[ok]), 1 / 40.0)
+                g = np.arange(max(to[ok][0], ti[0]), min(to[ok][-1], ti[-1]), 1e6 / COHERENCE_GRID_HZ)
+                wo = np.gradient(np.interp(g, to[ok], tho[ok]), 1 / COHERENCE_GRID_HZ)
                 fin = np.isfinite(w)
-                wi = np.interp(g, ti[fin], _antialias(ti[fin], w[fin], 16.0))
+                wi = np.interp(g, ti[fin], _antialias(ti[fin], w[fin], COHERENCE_ANTIALIAS_HZ))
                 if g.size >= 2 * 160:
-                    fc, C = coherence(wo, wi, 40.0, nperseg=160)
-                    _, Pi = welch(wi, 40.0, nperseg=160)
-                    _, Po = welch(wo, 40.0, nperseg=160)
+                    fc, C = coherence(wo, wi, COHERENCE_GRID_HZ, nperseg=160)
+                    _, Pi = welch(wi, COHERENCE_GRID_HZ, nperseg=160)
+                    _, Po = welch(wo, COHERENCE_GRID_HZ, nperseg=160)
                     # Unrelated signals have E[C] ≈ 1/K for K averaged segments (50 %
                     # overlap): remove that bias before weighting the power.
                     K = max(1, 2 * (g.size // 160) - 1)
                     Cu = np.clip((C - 1.0 / K) / (1.0 - 1.0 / K), 0.0, 1.0) if K > 1 else C
-                    band = (fc > 0) & (fc < 20.0)
+                    band = (fc > 0) & (fc < COHERENCE_BAND_MAX_HZ)
                     hi = np.flatnonzero(band)
                     run = hi[np.cumprod(Cu[hi] >= COHERENCE_MIN).astype(bool)]
                     edge = float(fc[run[-1]]) if run.size else 0.0

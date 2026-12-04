@@ -4,6 +4,18 @@ SPDX-FileCopyrightText: 2026 Paul-Otto Müller
 SPDX-License-Identifier: MIT
 -->
 
-# platform/ — RP2350 system config (clocks, SPI/I2C/USB/PIO, IRQ, buffers)
+-->
 
-`platform_config.c` (applied before the domain blocks), `spi_dma.c` (ADS1299 SPI DMA), `i2c_dma.c` (BNO085 I2C/SHTP reads), `dma_irq.c` / `gpio_irq.c` (shared IRQ dispatch), `usb/usb_descriptors.c` (CDC + vendor bulk).
+# platform/
+
+RP2350 system configuration (clocks, SPI, I2C, USB, PIO, interrupts, buffers).
+
+| File | Role |
+|---|---|
+| `platform_config.c` | platform settings, applied before the domain blocks |
+| `spi_dma.c` | ADS1299 SPI with DMA |
+| `i2c_dma.c` | BNO085 I2C and SHTP reads with DMA |
+| `dma_irq.c`, `gpio_irq.c` | shared interrupt dispatch |
+| `usb/usb_descriptors.c` | USB descriptors (CDC and vendor bulk) |
+
+Up: [`firmware/jtsmm/`](../../README.md).

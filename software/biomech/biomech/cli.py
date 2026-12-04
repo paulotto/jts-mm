@@ -21,7 +21,7 @@ from biomech.pipeline import registry, run, stage_status
 from biomech.results import ResultStore
 
 _config_opt = click.option("--config", "config_path", type=click.Path(exists=True, dir_okay=False),
-                           required=True, help="Study YAML (e.g. experiments/icorr2027/study.yaml).")
+                           required=True, help="Study YAML (e.g. experiments/dataset_study/study.yaml).")
 _data_opt = click.option("--data-dir", type=click.Path(file_okay=False), default=None,
                          help="Session root (overrides $JTSMM_DATA_DIR and the config).")
 _out_opt = click.option("--out-dir", type=click.Path(file_okay=False), default=None,
@@ -363,6 +363,12 @@ def bundle_cmd(config_path: str, data_dir: str | None, out_dir: str | None, name
     if not pins:
         click.echo(f"note: snapshot {name} is not pinned by a paper set; readers refuse an "
                    "unpinned bundle by default", err=True)
+    from biomech.results import audit as AU
+
+    if not AU.manifest_path(cfg.read_dir).is_file():
+        click.echo(f"note: snapshot {name} has no audit manifest yet (biomech audit-manifest "
+                   f"{name}{' --variant ' + variant if variant else ''}; then bundle again "
+                   "with --overwrite)", err=True)
     try:
         p = BD.write(cfg.read_dir, overwrite=overwrite, pinned_by=pins)
         click.echo(f"{p}: {p.stat().st_size / 1e6:.1f} MB, verified against snapshot {name}; "
@@ -372,6 +378,53 @@ def bundle_cmd(config_path: str, data_dir: str | None, out_dir: str | None, name
             click.echo(f"{a}: {a.stat().st_size / 1e6:.1f} MB, verified")
     except (FileExistsError, BD.BundleError) as exc:
         raise click.ClickException(str(exc)) from exc
+
+
+@main.command("audit-manifest")
+@_config_opt
+@_data_opt
+@_out_opt
+@click.argument("name")
+@click.option("--variant", default=None,
+              help="The snapshot belongs to this sensitivity variant's store (e.g. "
+                   "reporting_population).")
+@click.option("--check", "check_", is_flag=True,
+              help="Check the snapshot's audit manifest instead of writing it.")
+@click.option("--overwrite", is_flag=True, help="Replace an existing audit manifest.")
+def audit_manifest_cmd(config_path: str, data_dir: str | None, out_dir: str | None, name: str,
+                       variant: str | None, check_: bool, overwrite: bool) -> None:
+    """Freeze the audit files of snapshot NAME (``<store>/audit/*_NAME*``, the audit scripts'
+    results) as ``audit_manifest.json`` in the snapshot directory: path, sha256, size,
+    producing script, snapshot, code hash, date (J33 B3; biomech.results.audit). Works post
+    hoc on a copied snapshot. The next ``biomech bundle NAME`` holds it (a bundle written
+    before: ``--overwrite``). --check: every listed file unchanged and none unlisted; exit 1
+    on any problem."""
+    from biomech.results import audit as AU
+    from biomech.results import bundle as BD
+    from biomech.results import snapshot as SN
+
+    cfg = _load(config_path, data_dir, out_dir, None, variant)
+    try:
+        snap_dir = SN.path(cfg.out_dir, name)
+    except FileNotFoundError as exc:
+        raise click.ClickException(str(exc)) from exc
+    if check_:
+        probs = AU.check(snap_dir)
+        for p in probs:
+            click.echo(f"PROBLEM {p}", err=True)
+        click.echo(f"audit manifest of {name}: {len(probs)} problems")
+        sys.exit(1 if probs else 0)
+    try:
+        p = AU.write(snap_dir, overwrite=overwrite)
+    except (FileExistsError, AU.AuditFileError) as exc:
+        raise click.ClickException(str(exc)) from exc
+    doc = AU.load(snap_dir) or {}
+    click.echo(f"{p}: {len(doc.get('entries') or [])} audit files of {name} "
+               f"(from {AU.audit_dir(snap_dir)})")
+    if BD.bundle_path(snap_dir).is_file():
+        click.echo(f"note: {BD.bundle_path(snap_dir).name} was written before the manifest; "
+                   f"write it again: biomech bundle {name}"
+                   + (f" --variant {variant}" if variant else "") + " --overwrite", err=True)
 
 
 @main.command("describe")
@@ -663,6 +716,10 @@ def numbers_cmd(config_path: str, data_dir: str | None, out_dir: str | None, pap
         tgt = pset.target(target)
         if not dry_run:
             N.write(tgt.out_dir, nums, serialize.provenance(ctx), pset.numbers)
+            if (tgt.out_dir / "manifest.json").is_file():   # an export folder: new hashes
+                from biomech.viz import manifest as M          # (J33 B1)
+
+                M.record_artifacts(tgt.out_dir)
     except (ValueError, KeyError, FileNotFoundError) as exc:
         raise click.ClickException(f"{pset.numbers.name} ({_store_label(ctx.config)}): "
                                    f"{exc}") from exc
@@ -691,7 +748,7 @@ def check_docs_cmd(docs: tuple[str, ...], verbose: bool, fill: bool) -> None:
     if fill:
         macros = macro_texts()
         targets = [Path(d) for d in docs] or sorted(DOCS.glob("an1[4-9]*.md")) + [
-            REPO / "experiments/icorr2027/analysis_plan.md",
+            REPO / "experiments/dataset_study/analysis_plan.md",
             REPO / "experiments/jtsmm_validation/analysis_plan.md"]
         for d in targets:
             n, left = fill_doc(d, macros)
@@ -732,13 +789,47 @@ def check_docs_cmd(docs: tuple[str, ...], verbose: bool, fill: bool) -> None:
 @click.option("--export", "exports", multiple=True, required=True,
               type=click.Path(exists=True, file_okay=False),
               help="Export folder(s) whose numbers.tex / captions.tex the manuscript uses.")
-def check_paper_cmd(tex_dir: str, exports: tuple[str, ...]) -> None:
+@click.option("--strict", is_flag=True,
+              help="Also (J33 B2): every \\resultfig / \\resulttable / \\resultcaption label "
+                   "resolves in the results folder; the results files against their manifest "
+                   "and the export manifest; the recorded verify-export passed; the export "
+                   "came from the pinned snapshot and a clean git tree.")
+@click.option("--root", "roots", multiple=True,
+              help="With --strict: root .tex file(s) of the manuscript, relative to TEX_DIR "
+                   "(default: every file with \\documentclass that inputs the results folder).")
+@click.option("--typed-allow", "typed_allow", default=None,
+              type=click.Path(exists=True, dir_okay=False),
+              help="With --strict: allow list of typed numbers (J33 B2/B5); every other digit "
+                   "in the prose fails, unused allow entries warn.")
+def check_paper_cmd(tex_dir: str, exports: tuple[str, ...], strict: bool,
+                    roots: tuple[str, ...], typed_allow: str | None) -> None:
     """Check a LaTeX manuscript (TEX_DIR) against the exports: every \\numX macro and
     \\figcaption{label} it uses must be defined, and all exports must come from one
     reporting population (the same sensitivity variant) -- exit 1 otherwise;
-    unused numbers are listed."""
+    unused numbers are listed. --strict adds the checks of :mod:`biomech.check.paper`."""
     from biomech.viz import numbers as N
 
+    strict_fail = 0
+    if strict:
+        from biomech.check import paper as CP
+
+        sr = CP.strict_problems(tex_dir, list(exports), list(roots) or None)
+        for p in sr["problems"]:
+            click.echo(f"STRICT {p}", err=True)
+        n_labels = sum(len(v) for v in sr["labels"].values())
+        click.echo(f"strict: {len(sr['roots'])} root files, {len(sr['files'])} tex files, "
+                   f"{n_labels} result labels, {len(sr['problems'])} problems")
+        strict_fail = len(sr["problems"])
+        if typed_allow:
+            from biomech.check import text as TX
+
+            iss = TX.typed_numbers(TX.manuscript_prose_files(tex_dir, typed_allow), typed_allow)
+            bad = [i for i in iss if getattr(i, "kind", "typed") == "typed"]
+            for i in iss:
+                tag = "STRICT typed number" if i in bad else "warning: unused allow entry"
+                click.echo(f"{tag}: {i}", err=True)
+            click.echo(f"typed numbers: {len(bad)} outside the allow list")
+            strict_fail += len(bad)
     r = N.check_manuscript(tex_dir, list(exports))
     for u in r["undefined"]:
         click.echo(f"UNDEFINED {u}", err=True)
@@ -753,7 +844,8 @@ def check_paper_cmd(tex_dir: str, exports: tuple[str, ...]) -> None:
         click.echo(f"unused numbers ({len(r['unused'])}): {', '.join(r['unused'])}")
     click.echo(f"{len(r['undefined'])} undefined; reporting population: "
                f"{', '.join(pops) or 'unknown'}")
-    sys.exit(1 if r["undefined"] or len(pops) > 1 or r["other_population"] else 0)
+    sys.exit(1 if r["undefined"] or len(pops) > 1 or r["other_population"] or strict_fail
+             else 0)
 
 
 @main.command("paper-sync")
@@ -769,12 +861,23 @@ def check_paper_cmd(tex_dir: str, exports: tuple[str, ...]) -> None:
               help="Also copy the additional files (interactive HTML, supplementary videos; "
                    "tens of MB) to additional/<label>.html|.mp4.")
 @click.option("--dry-run", is_flag=True, help="List what would change; write nothing.")
+@click.option("--config", "config_path", type=click.Path(exists=True, dir_okay=False),
+              default=None, help="Study YAML for the verify-export run (default: the "
+                                 "study.yaml next to the paper set the export names).")
+@_data_opt
+@_out_opt
+@click.option("--no-verify", is_flag=True,
+              help="Skip verify-export before the sync (development only: recorded as "
+                   "skipped, and check-paper --strict fails on it).")
 def paper_sync_cmd(export_dir: str, dest: str, manuscript: str | None, source_data: bool,
-                   additional: bool, dry_run: bool) -> None:
+                   additional: bool, dry_run: bool, config_path: str | None,
+                   data_dir: str | None, out_dir: str | None, no_verify: bool) -> None:
     """Copy a paper export (EXPORT_DIR, from `biomech export --paper ...`) into a manuscript
     repository: numbers, captions, caption-free figure PDFs and table bodies named by their
     paper labels, with a manifest (sha256, snapshot, code) and a README. Every source file is
-    checked against the export manifest first."""
+    checked against the export manifest first, and `biomech verify-export` runs on the export
+    before anything is copied (J33 B1): a failing export is not synced; the result is
+    recorded in the results manifest (``verify``) and the README."""
     from biomech.viz import numbers as N
     from biomech.viz import paper_sync as P
 
@@ -783,9 +886,21 @@ def paper_sync_cmd(export_dir: str, dest: str, manuscript: str | None, source_da
                    + (["--manuscript", str(Path(manuscript).resolve())] if manuscript else [])
                    + (["--source-data"] if source_data else [])
                    + (["--additional"] if additional else []))
+    if no_verify:
+        ver = {"status": "skipped", "problems": []}
+    else:
+        ver = _verify_for_sync(export_dir, config_path, data_dir, out_dir)
+        for p in ver["problems"]:
+            click.echo(f"PROBLEM {p}", err=True)
+        click.echo(f"verify-export: {ver['status']} ({len(ver['problems'])} problems, "
+                   f"{ver.get('store', '?')})")
+        if ver["status"] != "pass":
+            click.echo("paper-sync: the export does not verify; nothing synced (export "
+                       "again, or --no-verify for a development sync)", err=True)
+            sys.exit(1)
     try:
         r = P.sync(export_dir, dest, source_data=source_data, command=cmd, dry_run=dry_run,
-                   additional=additional)
+                   additional=additional, verify=ver)
     except (FileNotFoundError, FileExistsError, ValueError) as e:
         click.echo(f"paper-sync: {e}", err=True)
         sys.exit(1)
@@ -805,6 +920,39 @@ def paper_sync_cmd(export_dir: str, dest: str, manuscript: str | None, source_da
         click.echo(f"check-paper: {len(c['undefined'])} undefined, "
                    f"{len(c['unused'])} numbers not used yet")
         sys.exit(1 if c["undefined"] or c["other_population"] else 0)
+
+
+def _verify_for_sync(export_dir: str, config_path: str | None, data_dir: str | None,
+                     out_dir: str | None) -> dict:
+    """``verify-export`` on EXPORT_DIR for paper-sync: ``{"status": "pass" | "fail",
+    "problems": [...], "store": ...}``. The store is the one the export's provenance names;
+    the study file defaults to the ``study.yaml`` next to the paper set in its manifest."""
+    from biomech.check import integrity as I
+    from biomech.io.context import DataContext
+    from biomech.viz import manifest as M
+
+    try:
+        man = M.read(Path(export_dir))
+    except (FileNotFoundError, ValueError) as exc:
+        return {"status": "fail", "problems": [f"manifest.json unreadable: {exc}"]}
+    prov, meta = man.get("provenance") or {}, man.get("meta") or {}
+    if config_path is None:
+        from biomech.papers import current_path
+
+        cand = current_path(str(meta.get("paper_file") or "")).parent / "study.yaml"
+        if not cand.is_file():
+            return {"status": "fail", "problems": [
+                "no study file for verify-export (the export names no paper set with a "
+                "study.yaml next to it): pass --config"]}
+        config_path = str(cand)
+    cfg = _load(config_path, data_dir, out_dir, prov.get("snapshot"), prov.get("variant"))
+    ctx = DataContext(cfg)
+    try:
+        probs = I.verify(Path(export_dir), ctx)
+    finally:
+        ctx.close()
+    return {"status": "fail" if probs else "pass", "problems": probs,
+            "store": _store_label(cfg)}
 
 
 @main.command("export-data")
@@ -880,15 +1028,17 @@ def render_cmd(spec_path: str, fmt: str, out_path: str | None) -> None:
 @click.option("--no-pgf", is_flag=True, help="Skip the LuaLaTeX export and size checks.")
 @click.option("--no-videos", is_flag=True, help="Skip the video checks.")
 @_snap_opt
+@_variant_opt
 @click.option("-j", "--jobs", "n_jobs", default=0, show_default=True,
               help="Check workers (0 = up to 8, 1 = in-process); the same report.")
 def check_outputs_cmd(config_path: str, data_dir: str | None, out_dir: str | None,
                       report_dir: str | None, no_figures: bool, no_pgf: bool,
-                      no_videos: bool, snapshot: str | None, n_jobs: int) -> None:
+                      no_videos: bool, snapshot: str | None, variant: str | None,
+                      n_jobs: int) -> None:
     """Check every generated analysis, table, figure and video (pass/warn/fail report)."""
     from biomech.check.outputs import check_outputs
 
-    cfg = _load(config_path, data_dir, out_dir, snapshot)
+    cfg = _load(config_path, data_dir, out_dir, snapshot, variant)
     rep = check_outputs(cfg, report_dir, figures=not no_figures, pgf=not no_pgf,
                         videos=not no_videos, n_jobs=n_jobs, groups=cfg.groups)
     for i in rep.items:
@@ -902,7 +1052,7 @@ def check_outputs_cmd(config_path: str, data_dir: str | None, out_dir: str | Non
 
 @main.command("animate")
 @click.option("--config", "config_path", type=click.Path(exists=True, dir_okay=False),
-              default=None, help="Study YAML (e.g. experiments/icorr2027/study.yaml); not "
+              default=None, help="Study YAML (e.g. experiments/dataset_study/study.yaml); not "
                                  "needed with --from-clip.")
 @_data_opt
 @_out_opt

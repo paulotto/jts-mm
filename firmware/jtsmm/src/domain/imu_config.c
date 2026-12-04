@@ -291,19 +291,36 @@ bool imu_config_validate_slot(const imu_slot_config_t *cfg, uint16_t emg_fs_hz) 
 }
 
 /**
- * @brief Internal helper (sensor core): drop @p slot's latched edge if INT is released.
- * @return true if an edge was dropped.
+ * @brief Internal helper (sensor core): settle @p slot's latch at a read's completion
+ *        (@ref imu_edge_latch_settle_after_read under masked IRQs).
  */
-static bool imu_edge_drop_if_released(imu_slot_t slot) {
+static imu_ts_settle_t imu_edge_settle_after_read(imu_slot_t slot) {
     bno085_t *dev = imu_bus_dev(slot);
     if (dev == NULL || !imu_int_edge_armed(slot)) {
-        return false;
+        return IMU_TS_SETTLE_NONE;
     }
     uint32_t irq = save_and_disable_interrupts();
-    bool dropped = imu_edge_latch_discard_if_released(imu_int_edge_latch(slot), bno085_int_asserted(dev));
+    imu_ts_settle_t st = imu_edge_latch_settle_after_read(imu_int_edge_latch(slot),
+                                                          bno085_int_asserted(dev));
     restore_interrupts(irq);
-    return dropped;
+    return st;
 }
+
+/*
+ * KNOWN ISSUE (open, found 2026-11-19, narrowed 2026-11-20 by trace-level analysis;
+ * docs/hardware/h05_microcontroller_firmware.md "Known issues" 12.1): IMU INT-edge
+ * association. Packet A's second falling edge (the continuation re-assertion after the
+ * header read) can enter the latch just after imu_dma_body_start() cleared it. INT goes
+ * high, then packet B's first falling edge pulls it low before the post-body check, so
+ * imu_dma_complete() keeps A's edge (it drops only edges whose INT is high), B's edge is
+ * not stored, and B gets A's edge (about 0.7 ms early). Rate: 6 of 22,857 reads (0.026 %).
+ * The ~0.3-0.5 % backward IMU stamps of the recordings are NOT this: they remain when the
+ * physical edges are used and come from the BNO085's own report timing (SH-2 delays), at
+ * orientation rates above 200 Hz. FIXED in 1.2.0 (2026-11-20): at completion, a later
+ * edge seen while one was pending replaces it (imu_edge_latch_settle_after_read, counted as
+ * `rescued`). Host-tested; verify with a recording on the HAT (REC_STATS imu_*_ts_rescued).
+ */
+#pragma message("KNOWN ISSUE: IMU INT-edge mismatch fixed in 1.2.0 (verify on the HAT); backward IMU stamps above 200 Hz come from the BNO085 (see h05 Known issues 12.1)")
 
 /**
  * @brief Internal helper (sensor core): the header-only read is done, the full re-read starts.
@@ -311,7 +328,8 @@ static bool imu_edge_drop_if_released(imu_slot_t slot) {
  * @details The BNO085 still holds the packet after the 4-byte header read and
  *          may re-assert INT until the re-read starts. That edge belongs to the
  *          packet being read, not to the next one: forget it, so the first
- *          edge from here on (the next packet) is the one kept.
+ *          edge from here on (the next packet) is the one kept. See KNOWN ISSUE
+ *          above: an edge arriving just after this clear is not caught.
  */
 static void imu_dma_body_start(i2c_dma_slot_t dma_slot) {
     imu_slot_t slot = (dma_slot == I2C_DMA_SLOT_CRA) ? IMU_SLOT_CRA : IMU_SLOT_MTA;
@@ -328,13 +346,44 @@ static void imu_dma_body_start(i2c_dma_slot_t dma_slot) {
     }
 }
 
+/**
+ * @brief REC_STATS (1.2.0, J39.2): @ref IMU_TS_STATS_U32 timestamp counters of @p slot.
+ *
+ * @details Order (mirrored by STATS_FIELDS / kStatsFields on the host): reads stamped by an
+ *          edge, by the poll time without an edge, by the poll time for a stale edge;
+ *          spurious, header-dropped and rescued edges; SH-2 base delta of the last full
+ *          window (mean, min, max; µs, int32 as u32); reports clamped late and early;
+ *          largest edge-to-kick latency (µs).
+ */
+void imu_config_ts_stats_u32(uint8_t slot, uint32_t out[IMU_TS_STATS_U32]) {
+    const imu_ts_stats_t *s = &ts_stats[slot < 2u ? slot : 0u];
+    out[0] = s->src[IMU_TS_SRC_EDGE];
+    out[1] = s->src[IMU_TS_SRC_NO_EDGE];
+    out[2] = s->src[IMU_TS_SRC_STALE];
+    out[3] = s->spurious;
+    out[4] = s->hdr_drops;
+    out[5] = s->rescued;
+    out[6] = (uint32_t)(s->base_w_valid ? s->base_mean_w : 0);
+    out[7] = (uint32_t)(s->base_w_valid ? s->base_min_w : 0);
+    out[8] = (uint32_t)(s->base_w_valid ? s->base_max_w : 0);
+    out[9] = s->clamp_late;
+    out[10] = s->clamp_early;
+    out[11] = s->lat_max_all;
+}
+
 /** @brief Internal helper: imu_dma_complete. */
 static void imu_dma_complete(i2c_dma_slot_t dma_slot, uint64_t t_us, const uint8_t *pkt, uint16_t len) {
     imu_slot_t slot = (dma_slot == I2C_DMA_SLOT_CRA) ? IMU_SLOT_CRA : IMU_SLOT_MTA;
     /* An edge latched during this read whose INT is high again was transient
-     * (or its packet came with this read): it must not stamp the next one. */
-    if (imu_edge_drop_if_released(slot)) {
+     * (or its packet came with this read): it must not stamp the next one. With
+     * INT low and a later edge seen, the earlier one was this packet's
+     * continuation edge and the later one the next packet's data-ready (1.2.0,
+     * J39.1 fix; before, the next packet got the earlier edge). */
+    imu_ts_settle_t st = imu_edge_settle_after_read(slot);
+    if (st == IMU_TS_SETTLE_DROPPED) {
         ts_stats[slot].spurious++;
+    } else if (st == IMU_TS_SETTLE_RESCUED) {
+        ts_stats[slot].rescued++;
     }
     imu_stream_on_complete(slot, t_us, pkt, len);
 }

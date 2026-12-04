@@ -55,7 +55,7 @@ DEFAULTS: dict[str, Any] = {
     "exposure_s": 0.012,
     "imu_max_gap_s": 0.05,           # IMU track gaps (as the audit)
     "lag_range_s": (-0.05, 0.08),
-    "seed": 0,
+    "seed": None,                    # None: the study seed (the stage sets it; J33 B7, was 0)
     "rel_rot_lag_frames": 25,        # frame pairs of the excitation SVD
     "quat_match_s": 0.02,            # imu-stage estimator: nearest quaternion within 20 ms
     "imu_stage_task": "free_motion",
@@ -63,6 +63,15 @@ DEFAULTS: dict[str, Any] = {
     **DYNCAL_DEFAULTS,
 }
 BODY_SLOT = {"HP": "cra", "MP": "mta"}       # validation body -> IMU slot / optical body
+
+
+def _seed(p: dict[str, Any]) -> int:
+    """The RNG seed of the mounting audit: ``p["seed"]``, which the stage sets to the study
+    seed (J33 B7); a direct call without it is an error rather than a hidden literal."""
+    if p.get("seed") is None:
+        raise ValueError("diagnostics: params['seed'] is not set (the stage passes the study "
+                         "seed)")
+    return int(p["seed"])
 
 
 # == frame timing =================================================================================
@@ -187,7 +196,7 @@ def run_mounting(session: Any, pid: str, he: dict[str, dict[str, np.ndarray]], o
                 continue
             R, ok = FU.valid_rotations(Ropt[s])
             cfree = FU.calibrate(t, R, tracks[s], tr, lag_range_s=lag_range, fit_drift=None,
-                                 seed=int(p["seed"]))
+                                 seed=_seed(p))
             X_free[body].append(cfree.X)
             fold_rows.append({"pid": pid, "fold": h.name, "body": body, "mounting": "in_take",
                               "own": False, "rms_deg": float(cfree.rms_deg),
@@ -196,7 +205,7 @@ def run_mounting(session: Any, pid: str, he: dict[str, dict[str, np.ndarray]], o
                 if s not in M:
                     continue
                 cpre = FU.calibrate(t, R, tracks[s], tr, lag_range_s=lag_range, fit_drift=None,
-                                    seed=int(p["seed"]), X_fixed=M[s].T)
+                                    seed=_seed(p), X_fixed=M[s].T)
                 fold_rows.append({"pid": pid, "fold": h.name, "body": body, "mounting": lab,
                                   "own": lab == own, "rms_deg": float(cpre.rms_deg),
                                   "lag_ms": float(cpre.lag_s * 1e3),
@@ -257,7 +266,7 @@ def imu_stage_estimator(t: np.ndarray, held: Sequence[Any], Ropt: dict[str, np.n
     q = {s: nearest_quat(tracks[s].t_s, tracks[s].q, t, float(p["quat_match_s"]))
          for s in ("cra", "mta")}
     sel = k & okh & okm
-    cal = IC.fit(q["cra"][sel], q["mta"][sel], Rrel[sel])
+    cal = IC.fit(q["cra"][sel], q["mta"][sel], Rrel[sel], seed=_seed(p))
     rows = [{"pid": pid, "task": task, "handeye_session": lab, "own": lab == own, "n": int(sel.sum()),
              "rms_deg": float(cal.rms_deg),
              "head_angle_deg": angle_deg(cal.A, M["cra"]) if "cra" in M else np.nan,

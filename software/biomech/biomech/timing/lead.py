@@ -75,6 +75,12 @@ from biomech.timing.release import analyse as analyse_release
 from biomech.timing import surrogates
 from biomech.timing.surrogates import null_seed
 
+# Burst-onset windows (J33 B5 code literals turned constants, 2026-11-25; values unchanged):
+# the RMS envelope whose peak marks a burst, and the stretch at the window start that decides
+# "active at the start".
+BURST_ENVELOPE_S = 0.05
+ACTIVE_START_S = 0.05
+
 DETECTORS = ("tkeo", "hodges_bui", "envelope")
 
 
@@ -340,7 +346,7 @@ class WindowOnsets:
             xi = x[sel, i]
             xci = xc_all[sel, i]
             # Masked samples left out of the RMS, not zero-filled (E18).
-            env = masked_envelope(cleaned[sel, i], mask[sel, i], fs, 0.05)
+            env = masked_envelope(cleaned[sel, i], mask[sel, i], fs, BURST_ENVELOPE_S)
             peak = float(np.nanmax(env)) if np.isfinite(env).any() else np.nan
             rem = self.rest_env_med[i]
             burst_db = float(20 * np.log10(peak / rem)) if rem > 0 and peak > 0 else np.nan
@@ -350,7 +356,7 @@ class WindowOnsets:
                 if not np.isfinite(thr[(d, i)]):
                     continue
                 sig = detector_signal(np.nan_to_num(xi), fs, op)
-                n0 = max(int(0.05 * fs), 1)
+                n0 = max(int(ACTIVE_START_S * fs), 1)
                 active0 = bool(np.median(sig[:n0]) > thr[(d, i)])
                 on = (detect_onsets(xi, fs, None, op, baseline_stats=self.rest_thr(d, i, False))
                       if rest_rules else _NONE)
@@ -427,7 +433,7 @@ class WindowOnsets:
                 s_ = sel[a:a + chunk]
                 X = x[s_, i]
                 fin = np.isfinite(X)
-                env = masked_envelope(cleaned[s_, i].T, mask[s_, i].T, fs, 0.05)
+                env = masked_envelope(cleaned[s_, i].T, mask[s_, i].T, fs, BURST_ENVELOPE_S)
                 ok = np.isfinite(env).any(axis=0)
                 peak = np.full(len(s_), np.nan)
                 peak[ok] = np.nanmax(env[:, ok], axis=0)
@@ -479,7 +485,7 @@ def _tkeo_taskbase_rows(X: np.ndarray, fs: float, op: OnsetParams, i_mech: int
     sp = uniform_filter1d(rp, size=w, axis=1, mode="nearest")
     thr = sp.mean(axis=1) + op.k_sd * sp.std(axis=1)
     raw_thr = rp.mean(axis=1) + op.k_sd * rp.std(axis=1)
-    n0 = max(int(0.05 * fs), 1)
+    n0 = max(int(ACTIVE_START_S * fs), 1)
     active = np.median(sig[:, :n0], axis=1) > thr
     above = sig > thr[:, None]
     # Runs of `above` per row (detect_onsets), in row-major order.

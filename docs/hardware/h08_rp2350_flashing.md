@@ -44,6 +44,12 @@ The **Raspberry Pi Debug Probe** ([`D-03`](../04_component_catalog.md)) ships wi
 
 There is **no VCC / 3.3 V line** on any of these cables.
 
+> **As built: the pin order of `J_SWD1` differs from the probe cable.** `J_SWD1` (JST-SH 3-pin)
+> has **pin 1 = DGND, pin 2 = SWCLK, pin 3 = SWDIO**. The Debug Probe's JST cable has
+> **SWCLK on pin 1 and GND on pin 2** (SWDIO on pin 3 in both). Swap the contacts of pins 1
+> and 2 in one housing of the JST ↔ JST cable, or use cable 2 with jumper wires. A later board
+> revision swaps the pins ([`IMPROVEMENTS.md`](../../IMPROVEMENTS.md)).
+
 ---
 
 ## 3. How +3V3D is provided (not over the debug cable)
@@ -58,7 +64,7 @@ On the RP2350A the **+3V3D** rail also feeds the **on-chip SMPS core regulator**
 
 **Bring-up sequence:**
 
-1. Apply **5 V** to the HAT (Pi on, or bench supply on the 5 V input).
+1. Mount the HAT on the Pi 5 and switch the Pi on. The HAT takes its 5 V from the Pi header; it has no power input of its own.
 2. Confirm **+3V3D ≈ 3.3 V** at **`TP_3V3D1`** (or **`J_IMU_MTA1` pin 1** vs pin 2). Core **`DVDD`** is not probed at a test pad — see [`h05_mcu_schematic_build_guide.md`](h05_mcu_schematic_build_guide.md) §1.6b.
 3. Connect the Debug Probe **USB** to the PC.
 4. Connect only **GND, SWCLK, SWDIO** from the probe cable to the HAT.
@@ -225,7 +231,7 @@ VS Code extension **“Raspberry Pi Pico”** → interface **Raspberry Pi Debug
 | — | USB-C data cable (HAT → PC) | 1 | UF2 / USB-CDC tests |
 | — | Multimeter | 1 | Verify **+3V3D** before first SWD session |
 
-Everything in §4.1 is on the **HAT BOM** ([`04_component_catalog.md`](../04_component_catalog.md)); optional **JST-SH 3-pin** land can be added as a footprint on the `mcu` sheet.
+Everything in §4.1 is on the **HAT BOM** ([`04_component_catalog.md`](../04_component_catalog.md)). The board has the **JST-SH 3-pin** socket `J_SWD1` (option A of §4.2); mind its pin order (§2).
 
 ---
 

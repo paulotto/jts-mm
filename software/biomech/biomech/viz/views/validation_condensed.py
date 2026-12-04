@@ -131,7 +131,7 @@ def marking_combined(req: ViewRequest) -> FigureSpec:
              ("black / grey markers (c, d)", "frame difference from the marked points (with its 95 % "
                                              "CI) / the constant frame offset estimated from "
                                              "motion"),
-             ("circle / square", "P1 / P2")]
+             ("circle / square", "T1 / T2")]
     return attach(spec, CaptionSpec(
         "point marking of JTS-MM against Qualisys: (a) distance of each JTS-MM landmark from "
         "the Qualisys landmark after the motion-based body registration (rows: L1–L3 / U1–U3 "
@@ -177,7 +177,7 @@ def motion_agreement(req: ViewRequest) -> FigureSpec:
     ce, cg, cb = _cap(ec), _cap(ag), _cap(bud)
     marks = [("steps (a, b)", "share of frames at or below a disagreement; color: frame form "
                               "(orange own frames, green frames aligned); line style: "
-                              "participant (solid P1, dashed P2)"),
+                              "participant (solid T1, dashed T2)"),
              ("wide bar / narrow bar / black marker (c)", "observed difference / JTS-MM part / "
                                                           "Qualisys part, at rest and in the "
                                                           "tasks"),
@@ -186,7 +186,7 @@ def motion_agreement(req: ViewRequest) -> FigureSpec:
                                              "cycles; arrow with value: a CI end beyond the "
                                              "axis"),
              ("dashed lines", "application bound (2 mm, 1.2°)"),
-             ("circle / square", "P1 / P2")]
+             ("circle / square", "T1 / T2")]
     return attach(spec, CaptionSpec(
         "agreement of the jaw-in-head motion of JTS-MM and Qualisys in the movement tasks: "
         "(a, b) per-frame incisor and rotation disagreement, each system in its own anatomical "
@@ -228,9 +228,9 @@ def sync_combined(req: ViewRequest) -> FigureSpec:
     if vis is None and om is None and rl is None:
         return _empty(fid, title, f"no sync results for {_who(ctx, pid)}")
     if vis is not None:
-        vis.title, vis.height = "CT visible, with the detected edges", 0.75
+        vis.title, vis.height = "Pointer visible, with the detected edges", 0.75
     if om is not None:
-        om.title, om.legend, om.height = "CT speed in the start window", "below", 0.6
+        om.title, om.legend, om.height = "Pointer speed in the start window", "below", 0.6
         om.sharex = None
     others = [q for q in sorted(ctx.pids()) if q != pid] \
         if req.options.get("form", "both_lag") == "both_lag" else []
@@ -297,13 +297,176 @@ def sync_combined(req: ViewRequest) -> FigureSpec:
         evidence=co.get("evidence") or "", notes=co.get("notes") or []))
 
 
+# -- Sensors revision (2026-11-19): one figure per research question ----------------------------
+MOVEMENT_TASKS = ("open_close", "protrusion_retrusion", "left_right", "chewing", "free_motion")
+
+
+def _movement_spans(req: ViewRequest) -> list:
+    """Shaded spans of the movement tasks (``ref_sync:heldout``) of every take on the time
+    axis of the residual-lag panel: seconds from the take's first sliding window
+    (``ref_sync:sliding_lag``), in the take's participant colour, the example take first as in
+    ``sync_combined``."""
+    from biomech.viz.spec import Series
+
+    ctx = req.ctx
+    pid = _pid(req)
+    if pid is None:
+        return []
+    order = [pid] + [q for q in sorted(ctx.pids()) if q != pid]
+    out = []
+    for j, q in enumerate(order):
+        sl = _table(ctx, "ref_sync", "sliding_lag", [q])
+        hd = _table(ctx, "ref_sync", "heldout", [q])
+        if sl.empty or hd.empty:
+            continue
+        t0 = float(sl["t_centre_s"].min())
+        iv = hd[hd["interval"].isin(MOVEMENT_TASKS)].drop_duplicates("interval")
+        if iv.empty:
+            continue
+        out.append(Series("hspan", x=iv["t0_s"].to_numpy(float) - t0,
+                          y2=iv["t1_s"].to_numpy(float) - t0, role=f"participant:{j}",
+                          style={"alpha": 0.15}))
+    return out
+
+
+@register("val_timebase", "dashboard", "The time base in one figure", params=("pid",), **G)
+def timebase(req: ViewRequest) -> FigureSpec:
+    """RQ1 of the systems paper in one row: (a) the deviation of the regular frame intervals
+    from their median (``val_frame_intervals`` (b)), (b, c) the frame-trigger association
+    under drop bursts and under time-stamp and trigger jitter (``val_assoc_faults``; the
+    faults that never caused a wrong assignment are reported in the text), (d) the residual
+    lag of both takes to Qualisys over the take (``val_sync_combined`` (c))."""
+    from biomech.viz.spec import Series
+    from biomech.viz.views.acquisition_j14 import val_assoc_faults
+    from biomech.viz.views.validation_r8 import val_frame_intervals
+
+    fid, title = "val_timebase", "The time base"
+    fi, af, sc = val_frame_intervals(req), val_assoc_faults(req), sync_combined(req)
+    a = _panel(fi, "Trigger jitter")
+    b = _panel(af, "Drop bursts")
+    c = _panel(af, "Sensor time-stamp jitter")
+    tj = _panel(af, "Trigger time jitter")
+    d = _panel(sc, "Residual lag")
+    if b is not None:
+        for s in b.series:
+            if s.kind == "line" and s.role == "accent":
+                s.label = "wrong trigger"
+            elif s.kind == "line" and s.label:
+                s.label = "unassigned"
+    if c is not None and tj is not None:
+        # both jitters share the axis (SD in ms): time-stamp jitter circles (as drawn), trigger
+        # jitter triangles; the legend of (b) explains band and grey line once
+        for s in c.series:                 # keys on the markers, so the legend shows them
+            if s.role == "accent" and s.kind in ("line", "scatter"):
+                s.label = "time stamps" if s.kind == "scatter" else None
+            elif s.kind == "line":
+                s.label = None
+        for s in tj.series:
+            if s.kind in ("line", "scatter") and s.role == "accent":
+                c.series.append(dataclasses.replace(
+                    s, style={**(s.style or {}), "ms": "^"},
+                    label="triggers" if s.kind == "scatter" else None))
+        c.title = "Time-stamp and trigger jitter"
+        c.y.lim = None
+    if d is not None:
+        for s in d.series:
+            if s.label:
+                s.label = (s.label.replace("angular speed, head and jaw", "angular speed")
+                           .replace("registered poses", "poses"))
+        # shaded: the movement tasks of each take in its colour (2026-11-30),
+        # on the panel's time axis (seconds from the take's first sliding window)
+        d.series[:0] = _movement_spans(req)
+    if a is not None:
+        a.title = "Frame-interval deviation"
+    if b is not None:
+        b.title = "Drop bursts"
+    if d is not None:
+        d.title = "Residual lag to Qualisys"
+    panels = [p for p in (a, b, c, d) if p is not None]
+    if not panels:
+        return _empty(fid, title, "no timing results")
+    for p in panels:
+        p.height = 1.0
+        if p.legend_entries():
+            p.legend = "below"
+    _letter(panels)
+    spec = FigureSpec(fid, title, panels, rows=1, cols=len(panels), width="text",
+                      height_in=1.55, sources=_sources(fi, af, sc))
+    cf, ca, cs = _cap(fi), _cap(af), _cap(sc)
+    return attach(spec, CaptionSpec(
+        "the time base of JTS-MM: (a) deviation of the regular camera-frame intervals from "
+        "their median, (b, c) frames assigned to a wrong trigger when the recorded streams are "
+        "replayed with injected faults, (d) residual lag to Qualisys over the take after the "
+        "offline clock fit",
+        [("vermillion / sky blue", "T1 / T2"), ("black", "wrongly assigned frames (mean; band: "
+                                                       "largest over the runs)"),
+         ("grey line", "unassigned frames"),
+         ("dashed lines", "30 trigger periods (b); zero residual lag (d)")],
+        "; ".join(x for x in (cf.get("n"), ca.get("n"), cs.get("n")) if x),
+        statistic="; ".join(x for x in (cf.get("statistic"), ca.get("statistic"),
+                                          cs.get("statistic")) if x),
+        evidence="descriptive"))
+
+
+@register("val_difference_sources", "dashboard", "Where the system difference comes from",
+          **G)
+def difference_sources(req: ViewRequest) -> FigureSpec:
+    """RQ3 of the systems paper: (a, b) per-frame incisor and rotation difference in own vs
+    aligned frames (``val_kin_error_ecdf``), (c) the frame angle from the marked points vs
+    from motion (``val_marking_frames``), (d) the error budget of the motion (``val_budget``
+    (b)); the cycle-feature biases go into the agreement table."""
+    from biomech.viz.views.validation import marking_frames
+    from biomech.viz.views.validation_gallery import kin_error_ecdf
+    from biomech.viz.views.validation_part_i import val_budget
+
+    fid, title = "val_difference_sources", "Where the difference comes from"
+    ec, frm, bud = kin_error_ecdf(req), marking_frames(req), val_budget(req)
+    a, b = _panel(ec, "Incisor"), _panel(ec, "Rotation")
+    c = _panel(frm, "Frame angle")
+    d = _panel(bud, "Motion: incisor")
+    _keys_from(d, _panel(bud, "Point marking"))
+    if c is not None:
+        c.title = "Frame angle: marks vs motion"
+        c.legend = "below"
+    if d is not None:
+        d.title = "Error budget, motion"
+    panels = [p for p in (a, b, c, d) if p is not None]
+    if not panels:
+        return _empty(fid, title, "no agreement results")
+    for p in panels:
+        p.height = 1.0
+    _letter(panels)
+    # compact rows (Sensors page budget, 2026-11-19): every panel, row and key kept
+    spec = FigureSpec(fid, title, panels, rows=2, cols=2, width="text", height_in=1.25,
+                      sources=_sources(ec, frm, bud))
+    ce, cf, cb = _cap(ec), _cap(frm), _cap(bud)
+    return attach(spec, CaptionSpec(
+        "where the difference between JTS-MM and Qualisys comes from: (a, b) per-frame incisor "
+        "and rotation difference in the movement tasks, each system in its own anatomical "
+        "frames and after the constant frame alignment; (c) rotation of the anatomical frames "
+        "built from the marked points next to the frame offset estimated from motion; (d) the "
+        "error budget of the motion split into the Qualisys and the JTS-MM part",
+        [("vermillion / sky blue, circle / square", "T1 / T2"),
+         ("pale / full curves (a, b)", "own frames / frames aligned"),
+         ("dashed line (a, b)", "application bound"),
+         ("wide bar / narrow bar / black marker (d)", "observed difference / JTS-MM part / "
+                                                      "Qualisys part")],
+        ce.get("n") or cf.get("n") or "",
+        statistic="; ".join(x for x in (ce.get("statistic"), cb.get("statistic")) if x),
+        evidence=cb.get("evidence") or ce.get("evidence") or ""))
+
+
 # -- tables --------------------------------------------------------------------------------------
 def _fmt(v: Any, d: int) -> str:
+    """A table cell with ``d`` decimals: the rounding of the in-text numbers
+    (:func:`biomech.viz.numfmt.fmt_value`, J33 B6); non-finite as a dash."""
+    from biomech.viz.numfmt import fmt_value
+
     try:
         x = float(v)
     except (TypeError, ValueError):
         return "–"
-    return f"{x:.{d}f}" if np.isfinite(x) else "–"
+    return fmt_value(x, d, nan="–") if np.isfinite(x) else "–"
 
 
 def _mean_cell(vals: list[float], d: int) -> str:
@@ -385,6 +548,175 @@ def table_integrity(req: ViewRequest) -> TableSpec:
         "systems on the movement tasks (columns defined below the table)", [],
         n_text(ctx, pids, "one take each"),
         statistic="per take: shares and extremes over the take; mean of the participants",
+        evidence="descriptive"))
+
+
+@register("val_table_timebase", "dashboard", "Table: the time base per take", **G)
+def table_timebase(req: ViewRequest) -> TableSpec:
+    """Table III of the systems paper (Sensors revision 2026-11-19): the time base of the two
+    comparison takes in one table -- JTS-MM frame intervals (SD of the regular intervals,
+    dropped frames, longest gap, assignment drift), the IMU-to-camera lag, and the affine
+    clock to Qualisys (drift and offset SE). Merges the integrity table, the timing columns
+    of the methods table and the lag; the fault-replay tolerances are pooled over takes and
+    stay in the text and the time-base figure."""
+    ctx = req.ctx
+    pids = list(ctx.pids())
+    ft, gp = _table(ctx, "ref_diagnostics", "frame_timing"), _table(ctx, "ref_diagnostics",
+                                                                   "frame_gaps")
+    sy, lag = _table(ctx, "ref_sync", "sync"), _table(ctx, "ref_assoc", "lag")
+    keys = ("sd", "dropped", "longest", "assign", "imu_lag", "drift", "offset_se")
+    dec = {"sd": 1, "dropped": 1, "longest": 0, "assign": 1, "imu_lag": 1, "drift": 1,
+           "offset_se": 2}
+    rows, vals = [], {k: [] for k in keys}
+    for pid in pids:
+        n_int = _pick(ft, "n_intervals", pid=pid)
+        miss = (float(np.sum(gp.loc[gp["pid"] == pid, "missing_frames"]
+                             * gp.loc[gp["pid"] == pid, "n"])) if not gp.empty else np.nan)
+        v = {"sd": _pick(ft, "interval_sd_us", pid=pid),
+             "dropped": 100 * miss / (n_int + miss) if np.isfinite(n_int) else np.nan,
+             "longest": _pick(ft, "long_max_ms", pid=pid),
+             "assign": _pick(sy, "cam_assign_drift_ppm", pid=pid),
+             "imu_lag": _pick(lag, "lag_ms", pid=pid, take="comparison"),
+             "drift": _pick(sy, "alpha_ppm", pid=pid),
+             "offset_se": _pick(sy, "se_offset_ms_hac", pid=pid)}
+        se_drift = _pick(sy, "se_alpha_ppm_hac", pid=pid)
+        for k in keys:
+            vals[k].append(v[k])
+        row = {"pid": _who(ctx, pid), **{k: _fmt(v[k], dec[k]) for k in keys}}
+        if np.isfinite(se_drift) and row["drift"] != "–":
+            row["drift"] = f"{row['drift']} ± {_fmt(se_drift, 1)}"
+        rows.append(row)
+    if len(pids) > 1:
+        rows.append({"_rule": True})
+        rows.append({"pid": "Mean", **{k: _mean_cell(vals[k], dec[k]) for k in keys}})
+    cols = [Column("pid", "Participant", align="l"),
+            Column("sd", "interval SD (µs)", align="r", group="JTS-MM camera frames"),
+            Column("dropped", "dropped (%)", align="r", group="JTS-MM camera frames"),
+            Column("longest", "longest gap (ms)", align="r", group="JTS-MM camera frames"),
+            Column("assign", "assignment drift (µs/s)", align="r",
+                   group="JTS-MM camera frames"),
+            Column("imu_lag", "IMU behind optics (ms)", align="r"),
+            Column("drift", "drift (ppm)", align="r", group="Clock to Qualisys"),
+            Column("offset_se", "offset SE (ms)", align="r", group="Clock to Qualisys")]
+    notes = ("Interval SD: SD of the regular frame intervals (at most 1.5 times the median). "
+             "Dropped: frames missing from the triggered sequence, share of the expected "
+             "frames. Assignment drift: slope of the frame-to-trigger residual. IMU behind "
+             "optics: lag of the jaw IMU behind the optical exposure centre. Clock: affine "
+             "fit with HAC standard errors.")
+    t = TableSpec("val_table_timebase", "", cols, rows, notes=notes, width="text",
+                  sources=["ref_diagnostics:frame_timing", "ref_diagnostics:frame_gaps",
+                           "ref_sync:sync", "ref_assoc:lag"])
+    return attach(t, CaptionSpec(
+        "the time base of the two comparison takes: JTS-MM camera frames, the lag of the "
+        "IMU behind the optics, and the affine clock that maps Qualisys onto the JTS-MM "
+        "master clock", [], n_text(ctx, pids, "one take each"),
+        statistic="per take; mean of the participants (descriptive)", evidence="descriptive"))
+
+
+def _median_of(df: pd.DataFrame, col: str, **filt: Any) -> float:
+    """Median of ``col`` over the rows where every filter matches (NaN when none)."""
+    if df.empty or col not in df:
+        return float("nan")
+    m = np.ones(len(df), bool)
+    for k, v in filt.items():
+        if k not in df:
+            return float("nan")
+        m &= df[k].isin(v if isinstance(v, (list, tuple)) else [v]).to_numpy()
+    d = pd.to_numeric(df.loc[m, col], errors="coerce").dropna()
+    return float(d.median()) if len(d) else float("nan")
+
+
+@register("val_table_agreement", "dashboard", "Table: agreement per participant", **G)
+def table_agreement(req: ViewRequest) -> TableSpec:
+    """Table IV of the systems paper (Sensors revision 2026-11-19): the agreement of JTS-MM
+    with Qualisys per participant in one table -- RMS differences in own frames and with
+    the frames aligned (incisor, rotation, condyles; movement tasks pooled), the Qualisys
+    share of the observed incisor variance (budget, median over the tasks), the equivalence
+    margins of the cycle amplitude and of the incisor and rotation excursion (median over the
+    tasks, frames aligned), and (2026-11-30, J44) the observed incisor scatter at rest
+    next to that of the tasks; the IMU opening column left the table (it is in the text).
+    Each value is computed as the paper's macro of the same quantity."""
+    ctx = req.ctx
+    pids = list(ctx.pids())
+    own = _table(ctx, "ref_kinematics", "segments")
+    al = _table(ctx, "ref_kinematics", "segments_aligned")
+    bud = _table(ctx, "ref_budget", "budget")
+    fa = _table(ctx, "ref_agreement", "features_aligned")
+    if "gated" in own:
+        own = own[own["gated"].astype(bool)]
+    keys = ("own_inc", "own_rot", "own_tmj", "al_inc", "al_rot", "al_tmj", "s_rest", "s_task",
+            "share", "m_amp", "m_inc", "m_rot")
+    pair = {"own_tmj", "al_tmj"}
+    rows, vals = [], {k: [] for k in keys if k not in pair}
+    tmj_vals: dict[str, list[tuple[float, float]]] = {"own_tmj": [], "al_tmj": []}
+
+    def tmj(d: pd.DataFrame, pid: str) -> tuple[float, float]:
+        return (_pick(d, "tmj_left_rms_mm", pid=pid, segment="movement_pooled"),
+                _pick(d, "tmj_right_rms_mm", pid=pid, segment="movement_pooled"))
+
+    for pid in pids:
+        v = {"own_inc": _pick(own, "incisor_rms_mm", pid=pid, segment="movement_pooled"),
+             "own_rot": _pick(own, "rot_rms_deg", pid=pid, segment="movement_pooled"),
+             "al_inc": _pick(al, "incisor_rms_mm", pid=pid, segment="movement_pooled"),
+             "al_rot": _pick(al, "rot_rms_deg", pid=pid, segment="movement_pooled"),
+             "s_rest": _pick(bud, "sigma_obs", pid=pid, part="motion", segment="rest",
+                             outcome="incisor"),
+             "s_task": _median_of(bud, "sigma_obs", pid=pid, part="motion", kind="movement",
+                                  outcome="incisor"),
+             "share": 100 * _median_of(bud, "ref_var_share", pid=pid, part="motion",
+                                       kind="movement", outcome="incisor"),
+             "m_amp": _median_of(fa, "equiv_margin", pid=pid, feature="amp_mm"),
+             "m_inc": _median_of(fa, "equiv_margin", pid=pid, feature="excursion_mm"),
+             "m_rot": _median_of(fa, "equiv_margin", pid=pid, feature="rot_excursion_deg")}
+        for k in vals:
+            vals[k].append(v[k])
+        t_own, t_al = tmj(own, pid), tmj(al, pid)
+        tmj_vals["own_tmj"].append(t_own)
+        tmj_vals["al_tmj"].append(t_al)
+        rows.append({"pid": _who(ctx, pid),
+                     "own_inc": _fmt(v["own_inc"], 1), "own_rot": _fmt(v["own_rot"], 1),
+                     "own_tmj": f"{_fmt(t_own[0], 1)} / {_fmt(t_own[1], 1)}",
+                     "al_inc": _fmt(v["al_inc"], 2), "al_rot": _fmt(v["al_rot"], 2),
+                     "al_tmj": f"{_fmt(t_al[0], 1)} / {_fmt(t_al[1], 1)}",
+                     "scatter": f"{_fmt(v['s_rest'], 2)} / {_fmt(v['s_task'], 2)}",
+                     "share": _fmt(v["share"], 0), "m_amp": _fmt(v["m_amp"], 1),
+                     "m_inc": _fmt(v["m_inc"], 1), "m_rot": _fmt(v["m_rot"], 1)})
+    if len(pids) > 1:
+        dec = {"own_inc": 1, "own_rot": 1, "al_inc": 2, "al_rot": 2, "s_rest": 2, "s_task": 2,
+               "share": 0, "m_amp": 1, "m_inc": 1, "m_rot": 1}
+        mean = {k: _mean_cell(vals[k], dec[k]) for k in vals}
+        mean["scatter"] = f"{mean.pop('s_rest')} / {mean.pop('s_task')}"
+        for k in ("own_tmj", "al_tmj"):
+            lr = list(zip(*tmj_vals[k]))
+            mean[k] = f"{_mean_cell(list(lr[0]), 1)} / {_mean_cell(list(lr[1]), 1)}"
+        rows += [{"_rule": True}, {"pid": "Mean", **mean}]
+    cols = [Column("pid", "Participant", align="l"),
+            Column("own_inc", "incisor (mm)", align="r", group="Own frames, RMS"),
+            Column("own_rot", "rotation (°)", align="r", group="Own frames, RMS"),
+            Column("own_tmj", "condyles L / R (mm)", align="r", group="Own frames, RMS"),
+            Column("al_inc", "incisor (mm)", align="r", group="Frames aligned, RMS"),
+            Column("al_rot", "rotation (°)", align="r", group="Frames aligned, RMS"),
+            Column("al_tmj", "condyles L / R (mm)", align="r", group="Frames aligned, RMS"),
+            Column("scatter", "scatter rest / tasks (mm)", align="r", group="Incisor budget"),
+            Column("share", "Qualisys share (%)", align="r", group="Incisor budget"),
+            Column("m_amp", "amplitude (mm)", align="r", group="Equivalence margin"),
+            Column("m_inc", "incisor excursion (mm)", align="r", group="Equivalence margin"),
+            Column("m_rot", "rotation excursion (°)", align="r", group="Equivalence margin")]
+    notes = ("RMS differences over the movement tasks pooled. Scatter: bias-removed RMS "
+             "difference at the incisor in the rest phase and in the tasks (median). Qualisys "
+             "share of that variance in the tasks with the planned white noise model, an "
+             "upper bound (see text). Equivalence margin: smallest symmetric bound the bias CI "
+             "lies inside, frames aligned, median over the tasks with cycles (T2: open-close "
+             "and protrusion only). Per-task values in the supplement.")
+    t = TableSpec("val_table_agreement", "", cols, rows, notes=notes, width="text",
+                  sources=["ref_kinematics:segments", "ref_kinematics:segments_aligned",
+                           "ref_budget:budget", "ref_agreement:features_aligned"])
+    return attach(t, CaptionSpec(
+        "agreement of JTS-MM with Qualisys per participant: RMS differences in own frames "
+        "and with the frames aligned, the Qualisys share of the error budget, equivalence "
+        "margins of the cycle features, and the IMU opening angle", [],
+        n_text(ctx, pids, "one take each"),
+        statistic="per participant; mean of the participants (descriptive)",
         evidence="descriptive"))
 
 
@@ -475,7 +807,7 @@ FITNESS: tuple[tuple[str, str, int, str, str, str, dict[str, Any]], ...] = (
      {"task": "open_close", "system": "jtsmm"}),
     ("", "axis through the condyles, Qualisys (mm)", 2, "ref_hinge", "hinge", "hinge_tmj_mm",
      {"task": "open_close", "system": "qualisys"}),
-    ("Camera-free opening (pooled movement tasks, RMSE against Qualisys)",
+    ("Camera-free (four tasks pooled, RMS difference to Qualisys)",
      "opening, JTS-MM optics (°)", 2, "ref_camerafree", "cf_val_segments", "rmse_open_deg",
      {"segment": "movement_pooled", "estimator": "F0"}),
     ("", "opening, anchored IMU rotation (°)", 2, "ref_camerafree", "cf_val_segments",
@@ -523,7 +855,8 @@ def table_fitness(req: ViewRequest) -> TableSpec:
             + [Column(f"p{i}", w, align="r") for i, w in enumerate(who)]
             + [Column("mean", "Mean", align="r")])
     notes = ("Hinge models: incisor RMS residual of the dataset's fixed-axis models over the "
-             "same openings in both systems. Camera-free: the opening angle and incisor of the "
+             "same openings in both systems, unfiltered, with the incisor and the condyle "
+             "points. Camera-free: the opening angle and incisor of the "
              "estimators that need no camera, against Qualisys; the optics (JTS-MM) as the "
              "comparator. Sampling chain: the dataset's 40 Hz pose chain run on Qualisys, its "
              "peak opening velocity over Qualisys at 200 Hz (median per-cycle ratio), and the "

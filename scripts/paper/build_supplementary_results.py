@@ -3,27 +3,43 @@
 # SPDX-FileCopyrightText: 2026 Paul-Otto Müller
 # SPDX-License-Identifier: MIT
 
-"""Build the release folder ``experiments/icorr2027/supplementary_results/`` from the JNER export.
+"""Build the release folders ``experiments/*/supplementary_results/`` from the paper exports.
 
-The JNER shortening round (2026-11-11, the authors) and the split into two papers
-(2026-11-12) moved the items below out of Additional file 1 Part B into the public release: the paper states each outcome in one
-sentence and cites this folder. Per item the folder holds
+Two folders, one per paper study:
+
+* ``experiments/dataset_study/supplementary_results/`` (study ``dataset``): the items that the
+  JNER data-set paper states in one sentence each and cites from the release. The JNER
+  shortening round (2026-11-11) and the split into two papers (2026-11-12) moved them out of
+  Additional file 1 Part B.
+* ``experiments/jtsmm_validation/supplementary_results/`` (study ``systems``, release v1.1.0):
+  every result figure and table of the main text and the supplement of the systems paper (IEEE
+  Sensors Journal), which states that the analysis code and its results are openly available,
+  plus ``numbers.csv`` with every number macro of its paper set.
+
+Per item a folder holds
 
 * ``<label>.pdf``: the figure or table with its full caption, sources, snapshot and code
-  version (the export's ``captioned/`` PDF, the view's generated caption);
+  version (the export's ``captioned/`` PDF);
 * ``<label>.csv``: the data behind it (the figure's ``source_data.csv`` or the table's CSV;
-  first line: a provenance comment);
+  first line: a provenance comment). A CSV above ``ZIP_ABOVE_MB`` is stored as
+  ``<label>.csv.zip`` (one member ``<label>.csv``, deterministic), so that per-frame data
+  stay small in the repository;
 
-plus ``index.csv`` (item, files, claim label of the paper, store tables, what it shows) and a
-``README.md``. Items, claims and the one-line descriptions are fixed in ``RELEASE`` below;
-every file comes from the export (``biomech export --paper paper_dataset.yaml``), never from
-hand edits.
+plus ``index.csv`` and a ``README.md`` with the snapshot and the bundle checksums. Items and
+the one-line descriptions are fixed in the study specs below. Every file comes from the export
+(``biomech export --paper ...``), never from hand edits.
 
-A file is rewritten only when its content changed (CSV: the rows after the provenance line;
-PDF: the text before the provenance line), so a re-export with unchanged results leaves the
-repository clean.
+**Pins.** The export folder, the pinned snapshot and the variant come from the paper set
+(``experiments/<study>/paper_*.yaml``). The build refuses an export whose snapshot is not the
+pinned one. After a pin move, one command exports both paper sets again and rebuilds both
+folders (``--export`` runs the study's ``make`` export target first):
 
-    software/jtsmm/.venv/bin/python scripts/paper/build_supplementary_results.py
+    software/jtsmm/.venv/bin/python scripts/paper/build_supplementary_results.py --export
+
+Without ``--export`` the existing exports are read. A file is rewritten only when its content
+changed (CSV: the rows and the provenance line without its export time; PDF: the whole text,
+provenance line included), so a re-export of the same snapshot from the same commit leaves the
+repository clean. Files of items that are no longer released are listed, never deleted.
 """
 
 from __future__ import annotations
@@ -35,20 +51,25 @@ import json
 import re
 import shutil
 import subprocess
+import sys
+import zipfile
+from dataclasses import dataclass, field
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-EXPORT = ROOT / "data/analysis/icorr2027/paper_dataset/journal"
-OUT = ROOT / "experiments/icorr2027/supplementary_results"
+ZIP_ABOVE_MB = 5.0      # the exporter's warn level per file (file size limit of the public export)
+FORCE_PDF = False       # --force-figures: a design change leaves the PDF text unchanged
+
+# -- data-set paper (JNER) -------------------------------------------------------------------
 
 # (export label, claim label of the paper, one line on what it shows); paper order A, B, C
-RELEASE = [
+RELEASE_DATASET = [
     ("suppTabAcquisition", "methods (X11)",
      "Acquisition quality per take: camera frame drops, camera time-base residual, lag of the "
      "jaw IMU behind the optics, epipolar error of the stereo calibration in use."),
     ("suppLowpassBound", "S2",
      "Peak opening angular velocity under the primary pose low-pass and the low-pass "
-     "sensitivity runs: the velocity requirement is a lower bound."),
+     "sensitivity runs, which shows that the velocity requirement is a lower bound."),
     ("suppBandwidth", "X1",
      "Jaw angular-velocity bandwidth per task and participant: raw IMU power quantiles and the "
      "part confirmed by the IMU-optical coherence."),
@@ -67,7 +88,7 @@ RELEASE = [
      "Opening-angle waveform similarity (CMC) within and between participants, and the cycles "
      "needed for a stable participant mean."),
     ("suppUsabilityFlow", "C2",
-     "Channel-cycles through the gates of the onset analysis (first-onset rule): the "
+     "Channel-cycles through the gates of the onset analysis (first-onset rule), the "
      "denominator of the C2 test."),
     ("suppDetectors", "C2",
      "Opening lead under every combination of onset detector, mechanical onset and onset rule."),
@@ -109,144 +130,542 @@ RELEASE = [
 ]
 
 # Data files of the export's `additional` list released as they are (label, claim, shows)
-RELEASE_DATA = [
+RELEASE_DATA_DATASET = [
     ("workspaceEnvelope", "requirements",
      "Coordinates of the cohort workspace envelope of the incisal point in the sagittal and the "
      "frontal plane (the blue area of the requirements figure (a, b)), mm from the rest position."),
 ]
 
-README = """# Supplementary results of the JNER data-set paper
+README_DATASET = """# Supplementary results of the requirements paper (JNER)
 
-Figures and tables that the paper states in one sentence each and cites from here
-(\"supplementary_results\" of the public release). Generated from the paper export by
-`scripts/paper/build_supplementary_results.py`; do not edit by hand.
+This folder holds the figures and tables that the paper states in one sentence each and cites
+from the public release. `scripts/paper/build_supplementary_results.py` generates every file
+from the paper export, so nothing here is edited by hand.
 
-- `index.csv`: one row per item: `item` (the paper's label), `figure` (PDF), `data` (CSV),
-  `claim` (the paper's claim label; \"methods\" = a quality check of the methods, with the
-  analysis-plan entry), `sources` (store tables of the analysis pipeline), `shows`.
-- `<item>.pdf`: the figure or table with its full caption; the line under the caption names
-  the store tables, the snapshot and the code version it was exported from.
-- `<item>.csv`: the data behind it. The first line is a provenance comment (`#`); figures
-  are in long format (`panel`, `series`, `kind`, `x`, `y`, ...), tables as printed.
-- Data files without a figure (`figure` empty in the index), e.g. `workspaceEnvelope.csv`:
-  the coordinates as the paper cites them.
+| File | Content |
+|---|---|
+| `index.csv` | One row per item with `item` (the paper's label), `figure` (PDF), `data` (CSV), `kind`, `claim`, `sources` and `shows`. `claim` is the paper's claim label, and "methods" marks a quality check of the methods with its analysis-plan entry. `sources` names the store tables of the analysis pipeline. |
+| `<item>.pdf` | The figure or table with its full caption. The line under the caption names the store tables, the snapshot and the code version it was exported from. |
+| `<item>.csv` | The data behind it. The first line is a provenance comment (`#`). Figures are in long format (`panel`, `series`, `kind`, `x`, `y`, ...), tables as printed. A file above {zip_mb:g} MB is stored as `<item>.csv.zip` with the CSV as its only member. |
+| `workspaceEnvelope.csv` | A data file without a figure (`figure` empty in the index), with the coordinates as the paper cites them. |
 
-Population: the 13 adult participants (pseudonymised P1 to P13, store `reporting_population`, snapshot
-`{snapshot}`). Claim labels and the analysis plan: `experiments/icorr2027/analysis_plan.md`.
+The population is the 13 adult participants (pseudonymized P1 to P13, store `{variant}`,
+snapshot `{snapshot}`). Claim labels and the analysis plan are in
+[`../analysis_plan.md`](../analysis_plan.md), later changes in
+[`../change_log.md`](../change_log.md).
 
 ## Data snapshot
 
-Every item was computed from one frozen snapshot of the processed data:
+Every item was computed from one frozen snapshot of the processed data.
 
-- snapshot: `{snapshot}` (store `{variant}`)
-- bundle file: `{bundle_file}`
-- checksum of the content (sha256 over the bundle's manifest, which lists the sha256 of every
-  table, and its provenance): `{bundle_sha256}`
-- checksum of the bundle file (sha256): `{file_sha256}`
+- snapshot `{snapshot}` (store `{variant}`)
+- analysis code hash `{code_hash}`
+- bundle file `{bundle_file}`
+- checksum of the content (sha256 over the bundle's manifest, which lists the sha256 of
+  every table, and its provenance) `{bundle_sha256}`
+- checksum of the bundle file (sha256) `{file_sha256}`
 
-The data set is not part of this release. A copy of the bundle can be checked against these
-values with `biomech bundle --verify <file>`.
+The data set is not part of this release. The bundle comes with the data, which are available
+from the authors on request (see the top README). A copy of the bundle can be checked against
+these values with `biomech bundle --config experiments/dataset_study/study.yaml --verify <file>`
+(from the repository root).
 """
 
+# -- systems paper (IEEE Sensors Journal) ----------------------------------------------------
 
-def _csv_body(f: Path) -> str:
-    """The CSV without its provenance comment (first line, when it starts with #)."""
+# (export label, place in the paper, one line on what it shows); paper order, main text first.
+# Numbering as in the manuscript of 2026-11-30 (review round 4); `--manuscript DIR` checks it
+# against the manuscript's .aux files.
+RELEASE_SYSTEMS = [
+    ("valTimebase", "Fig. 3",
+     "Time base of both takes: deviation of the frame intervals from their median, frames "
+     "assigned to a wrong trigger in a fault replay, and the residual lag to Qualisys in "
+     "15-s windows."),
+    ("valTableTimebase", "Table III",
+     "Camera frame timing, the lag of the jaw IMU behind the optics, and the affine clock "
+     "that maps Qualisys onto the JTS-MM master clock, per take."),
+    ("valBenchSteps", "Fig. 4",
+     "Length trueness of both systems on the 20-mm bench ladder, step error per step in the "
+     "frontal and the lateral orientation at near and far camera distance."),
+    ("valKinErrorEcdf", "Fig. 5",
+     "Share of frames at or below an incisor and a rotation difference to Qualisys in the "
+     "movement tasks, in own and in aligned anatomical frames."),
+    ("valTableAgreement", "Table IV",
+     "RMS differences to Qualisys in own and aligned frames, the incisor scatter at rest and "
+     "in the tasks with the Qualisys share, and the equivalence margins."),
+    ("valFusionSmoothingOpenCloseTotal", "Fig. 6",
+     "RMS incisor difference to Qualisys on common frames for the optics, the 6-Hz low-pass, "
+     "the Kalman smoother and the smoother with position fusion."),
+    ("valTableFitness", "Table V",
+     "Fitness for purpose: the data set's hinge models on both systems, the camera-free "
+     "opening against Qualisys, and the data set's sampling chain."),
+    ("valSyncCombined", "Fig. S1",
+     "Shared clock of JTS-MM and Qualisys from the pointer waved at the start and end of the "
+     "take, with the residual lag of 15-s windows."),
+    ("assocFaults", "Fig. S2",
+     "Frame-trigger association of four takes replayed with injected faults, frames assigned "
+     "to a wrong trigger and unassigned frames per fault level."),
+    ("valFrameIntervals", "Fig. S3",
+     "Camera frame intervals of both takes in frame periods, and the deviation of the regular "
+     "intervals from their median."),
+    ("valTableMethods", "Table S2",
+     "Sampling rates, camera frame timing and the affine clocks of Qualisys and Delsys with "
+     "their held-out residuals."),
+    ("valBench", "Fig. S4",
+     "Bench trueness and precision of both systems on the ladder, residuals along the ladder, "
+     "static precision and drift."),
+    ("valTableLadder", "Table S3",
+     "Trueness, scale error, accuracy and static precision on the bench ladder per system, "
+     "orientation and camera distance."),
+    ("valTableEmgBench", "Table S4",
+     "The sEMG front end on the bench per channel, impedance scale against known resistors "
+     "and noise with shorted inputs next to the in-vivo check."),
+    ("valMarkingCombined", "Fig. S5",
+     "Point marking of JTS-MM against Qualisys, landmark distances, the error budget of teeth "
+     "and condyles, and the frame errors from the marks and from motion."),
+    ("valTableMarking", "Table S5",
+     "Point marking as RMS difference of the tooth distances, frame angle differences, the "
+     "incisor offset at rest and the precision of the pointer tip."),
+    ("valLabelSwaps", "Fig. S6",
+     "Marker label swaps of the motion-capture software, corrected before every result, with "
+     "the label margin of each Qualisys body."),
+    ("valKinPlanesPaperGrid", "Fig. S7",
+     "Lower-incisor paths of both systems in the sagittal and the frontal plane for the four "
+     "protocol tasks, frames aligned."),
+    ("valKinWaveformsSensors", "Fig. S8",
+     "Open-close cycles of both systems, frames aligned, with the mean difference, its 95 % "
+     "band and the SPM clusters."),
+    ("valMotionAgreement", "Fig. S9",
+     "Motion agreement in the movement tasks, the per-frame differences, the error budget of "
+     "the motion and the bias of three cycle features."),
+    ("valTableSegmentsBoth", "Table S6",
+     "Jaw-in-head difference per movement task, RMS of the incisor distance and of the "
+     "rotation angle, in own and aligned frames."),
+    ("valTableFeaturesBoth", "Table S7",
+     "Cycle-feature agreement in own and aligned frames, Bland-Altman bias with its 95 % CI, "
+     "concordance and margin."),
+    ("valBudget", "Fig. S10",
+     "Error budget of the difference to Qualisys, split in quadrature into a Qualisys and a "
+     "JTS-MM part, for marking, motion and rotation."),
+    ("valImuAlone", "Fig. S11",
+     "Opening angle from the calibrated IMUs alone against Qualisys per movement task in "
+     "recording order, next to the optics."),
+    ("valFusionDropout", "Fig. S12",
+     "Difference to Qualisys on simulated optical dropouts against the gap length, per "
+     "estimator, rotation and incisor."),
+    ("valFusionSmoothingOpenClose", "Fig. S13",
+     "Incisor of T1 over 4 s of open-close for the optics and the fused estimates, with the "
+     "difference to Qualisys and its part above 6 Hz per task."),
+    ("valErrorsVsEffects", "Fig. S14",
+     "Equivalence margins of the matching cycle features next to the effects in the data set, "
+     "and their ratio."),
+    ("valHinge", "Fig. S15",
+     "The data set's two fixed-hinge models fitted to the same openings on both systems, "
+     "incisor residuals for open-close and chewing."),
+    ("valCamerafree", "Fig. S16",
+     "Camera-free estimators of the ICORR paper against Qualisys, opening-angle and incisor "
+     "differences pooled over the protocol tasks."),
+    ("valSampling", "Fig. S17",
+     "Peak velocities after 40-Hz optics and the data-set processing, and the opening-rate "
+     "bandwidth of Qualisys."),
+    ("valEmgProfilesBothOpenCloseOverlayAll", "Fig. S18",
+     "Open-close activation profiles of the six muscles, JTS-MM (data-set take) and Delsys "
+     "(comparison take), with Pearson's r, CMC and SPM clusters."),
+    ("valTableEmgAgreement", "Table S8",
+     "sEMG profile agreement of JTS-MM and Delsys in open-close and chewing, medians over the "
+     "muscles."),
+    ("valEmgSide", "Fig. S19",
+     "Side check of the JTS-MM electrode montage against the side-labelled Delsys sensors for "
+     "masseter, temporalis and digastric."),
+    ("suppParts", "Fig. S20",
+     "The 3D-printed parts of the system, rendered from the print geometry."),
+    ("suppBom", "Table S9",
+     "Cost of one system by subsystem, summed from the line items of the bill of materials."),
+]
+
+# aux labels of the main-text items (the supplement uses fig:s-<label> / tab:s-<label>)
+MAIN_AUX_SYSTEMS = {
+    "valTimebase": "fig:timebase", "valTableTimebase": "tab:timebase",
+    "valBenchSteps": "fig:bench", "valKinErrorEcdf": "fig:difference-sources",
+    "valTableAgreement": "tab:agreement", "valFusionSmoothingOpenCloseTotal": "fig:fusion",
+    "valTableFitness": "tab:fitness",
+}
+
+README_SYSTEMS = """# Supplementary results of the systems paper
+
+This folder holds every result figure and table of the systems paper (IEEE Sensors Journal,
+JTS-MM against the commercial references Qualisys and Delsys), main text and supplement,
+with the data behind each one and every number macro of the paper.
+`scripts/paper/build_supplementary_results.py` generates every file from the paper export, so
+nothing here is edited by hand.
+
+| File | Content |
+|---|---|
+| `index.csv` | One row per item with `item` (the paper's label), `figure` (PDF), `data` (CSV), `kind`, `paper` (place in the paper, `S` for the supplement), `sources` and `shows`. `sources` names the store tables of the analysis pipeline. |
+| `<item>.pdf` | The figure or table with its full caption. The line under the caption names the store tables, the snapshot and the code version it was exported from. |
+| `<item>.csv` | The data behind it. The first line is a provenance comment (`#`). Figures are in long format (`panel`, `series`, `kind`, `x`, `y`, ...), tables as printed. A file above {zip_mb:g} MB is stored as `<item>.csv.zip` with the CSV as its only member. |
+| `numbers.csv` | Every number macro of the paper set (`\\num<Key>` in the manuscript, which prints a subset), with the printed text, the unrounded value, the unit, the interval, n, and the source as store table, filter and column. |
+
+Not in this folder are the setup photograph (Fig. 1), the architecture diagram (Fig. 2) and the
+tables that the manuscript writes as text (Tables I, II and S1). The values in Table II are
+macros of `numbers.csv`.
+
+## Participant labels
+
+The paper calls the two comparison participants T1 and T2, after their comparison take, so
+that they are not read as P1 and P2 of the requirements paper (JNER). The analysis plan, the
+change log and the configuration files of this study were written before that and call them
+P1 and P2.
+{label_lines}
+Number macros keep the older form (`...POne` for T1, `...PTwo` for T2).
+
+## Data snapshot
+
+Every item was computed from one frozen snapshot of the processed data.
+
+- snapshot `{snapshot}` (system validation study, two participants)
+- analysis code hash `{code_hash}`
+- bundle file `{bundle_file}`
+- checksum of the content (sha256 over the bundle's manifest, which lists the sha256 of
+  every table, and its provenance) `{bundle_sha256}`
+- checksum of the bundle file (sha256) `{file_sha256}`
+
+The recordings are not part of this release. The bundle comes with the data, which are
+available from the authors on request (see the top README). A copy of the bundle can be checked
+against these values with
+`biomech bundle --config experiments/jtsmm_validation/study.yaml --verify <file>` (from the
+repository root). The analysis plan is
+[`../analysis_plan.md`](../analysis_plan.md), later changes are in
+[`../change_log.md`](../change_log.md).
+"""
+
+# siunitx unit macros of numbers.json in plain text
+UNITS = {
+    r"\milli\metre": "mm", r"\degree": "deg", r"\percent": "%", r"\hertz": "Hz",
+    r"\milli\second": "ms", r"\second": "s", r"\micro\second": "us",
+    r"\milli\metre\per\second\squared": "mm/s^2", r"\milli\metre\per\second": "mm/s",
+    r"\micro\volt": "uV", r"\degree\per\minute": "deg/min", r"\kilo\ohm": "kOhm",
+    r"\gram": "g", r"\euro": "EUR", r"\degree\per\second": "deg/s", "px": "px", "": "",
+}
+
+
+# a session name carries its recording time: never in a released file
+SESSION = re.compile(r"session_\w*?\d{8}T\d{6}Z(?:_[0-9a-f]+)?")
+SESSION_TEXT = "(recording session, name not released)"
+
+
+@dataclass(frozen=True)
+class Study:
+    name: str
+    paper: str                  # paper set, relative to the repository
+    target: str | None          # export target of the paper set (None: its default)
+    out: str                    # release folder, relative to the repository
+    make_dir: str               # folder of the study's Makefile
+    make_target: str            # its export target
+    release: list               # (label, place, shows)
+    readme: str
+    place_column: str           # header of the place column in index.csv
+    release_data: list = field(default_factory=list)
+    numbers: bool = False       # write numbers.csv
+    main_aux: dict = field(default_factory=dict)
+
+
+STUDIES = {
+    "dataset": Study("dataset", "experiments/dataset_study/paper_dataset.yaml", "journal",
+                     "experiments/dataset_study/supplementary_results",
+                     "experiments/dataset_study", "paper-journal",
+                     RELEASE_DATASET, README_DATASET, "claim", RELEASE_DATA_DATASET),
+    "systems": Study("systems", "experiments/jtsmm_validation/paper_systems.yaml", None,
+                     "experiments/jtsmm_validation/supplementary_results",
+                     "experiments/jtsmm_validation", "paper",
+                     RELEASE_SYSTEMS, README_SYSTEMS, "paper", numbers=True,
+                     main_aux=MAIN_AUX_SYSTEMS),
+}
+
+
+# -- comparison: rewrite a file only when its content changed --------------------------------
+
+_EXPORTED = re.compile(r",? exported \S+")
+
+
+def _csv_text(t: str) -> str:
+    """CSV text without the export time of its provenance comment (first line, ``#``)."""
+    if not t.startswith("#"):
+        return t
+    head, _, body = t.partition("\n")
+    return _EXPORTED.sub("", head) + "\n" + body
+
+
+def _csv_key(f: Path) -> str:
     if not f.exists():
         return ""
-    t = f.read_text(encoding="utf-8")
-    return t.split("\n", 1)[-1] if t.startswith("#") else t
+    if f.suffix == ".zip":
+        with zipfile.ZipFile(f) as z:
+            return _csv_text(z.read(z.namelist()[0]).decode("utf-8"))
+    return _csv_text(f.read_bytes().decode("utf-8"))   # bytes: keep the \r\n of the export
 
 
 def _pdf_text(f: Path) -> str:
-    """The PDF's text without the provenance line (its code version changes every export)."""
+    """The PDF's text, whitespace normalized (the layout shifts with the provenance line)."""
     if not f.exists():
         return ""
     t = subprocess.run(["pdftotext", str(f), "-"], capture_output=True, text=True).stdout
-    # whitespace normalized: the layout of the text shifts with the length of that line
-    return " ".join(re.split(r"·\s*Sources:", t, maxsplit=1)[0].split()).rsplit(" ", 1)[0]
+    return " ".join(t.split())
 
 
-FORCE_PDF = False       # --force-figures: a design change leaves the PDF text unchanged
-
-
-def _copy_if_changed(src: Path, dst: Path, same) -> bool:
-    if dst.exists() and same(src) == same(dst) and not (FORCE_PDF and dst.suffix == ".pdf"):
+def _copy_pdf(src: Path, dst: Path) -> bool:
+    if dst.exists() and not FORCE_PDF and _pdf_text(src) == _pdf_text(dst):
         return False
     shutil.copyfile(src, dst)
     return True
 
 
-def _write_if_changed(dst: Path, text: str) -> bool:
-    if dst.exists() and dst.read_text(encoding="utf-8") == text:
+def _zip_bytes(name: str, data: bytes) -> bytes:
+    """A zip with one member, byte-identical for identical input (fixed time and mode)."""
+    buf = io.BytesIO()
+    info = zipfile.ZipInfo(name, date_time=(1980, 1, 1, 0, 0, 0))
+    info.compress_type = zipfile.ZIP_DEFLATED
+    info.external_attr = 0o644 << 16
+    with zipfile.ZipFile(buf, "w") as z:
+        z.writestr(info, data, compresslevel=9)
+    return buf.getvalue()
+
+
+def _copy_csv(src: Path, out: Path, label: str) -> tuple[str, bool]:
+    """Copy the CSV as ``<label>.csv`` or, above ZIP_ABOVE_MB, ``<label>.csv.zip``."""
+    data = src.read_bytes()
+    if len(data) > ZIP_ABOVE_MB * 1e6:
+        dst = out / f"{label}.csv.zip"
+        if dst.exists() and _csv_key(dst) == _csv_text(data.decode("utf-8")):
+            return dst.name, False
+        dst.write_bytes(_zip_bytes(f"{label}.csv", data))
+        return dst.name, True
+    dst = out / f"{label}.csv"
+    if dst.exists() and _csv_key(dst) == _csv_text(data.decode("utf-8")):
+        return dst.name, False
+    shutil.copyfile(src, dst)
+    return dst.name, True
+
+
+def _write_if_changed(dst: Path, text: str, key=lambda t: t) -> bool:
+    if dst.exists() and key(dst.read_text(encoding="utf-8")) == key(text):
         return False
     dst.write_text(text, encoding="utf-8")
     return True
 
 
-def build(export: Path, out: Path) -> list[str]:
+# -- pins and exports -----------------------------------------------------------------------
+
+def _paper_set(st: Study):
+    from biomech import papers   # the venv's biomech (outside the analysis code hash)
+    return papers.load(ROOT / st.paper)
+
+
+def export_dir(st: Study) -> tuple[Path, str | None, str | None]:
+    """Export folder, pinned snapshot and variant of the study's paper set."""
+    ps = _paper_set(st)
+    return ps.target(st.target).out_dir, ps.snapshot, ps.variant
+
+
+def run_export(st: Study) -> None:
+    cmd = ["make", "-C", str(ROOT / st.make_dir), st.make_target]
+    print("+", " ".join(cmd), flush=True)
+    subprocess.run(cmd, check=True)
+
+
+def load_manifest(st: Study, export: Path, pinned: str | None, variant: str | None,
+                  other_snapshot: bool) -> dict:
+    if not (export / "manifest.json").exists():
+        raise SystemExit(f"{st.name}: no export in {export}: run `make -C {st.make_dir} "
+                         f"{st.make_target}` or pass --export")
     manifest = json.loads((export / "manifest.json").read_text())
+    prov = manifest.get("provenance") or {}
+    got = prov.get("snapshot")
+    if (got != pinned or (prov.get("variant") or None) != (variant or None)) and not other_snapshot:
+        raise SystemExit(f"{st.name}: the export in {export} is from snapshot {got!r} "
+                         f"(variant {prov.get('variant')!r}), the paper set {st.paper} pins "
+                         f"{pinned!r} (variant {variant!r}): export again (--export)")
+    if (prov.get("git") or {}).get("dirty"):
+        print(f"warning: {st.name}: the export was made from a working tree with changes "
+              f"({', '.join((prov['git'].get('dirty_paths') or [])[:5])})", file=sys.stderr)
+    return manifest
+
+
+# -- the build ------------------------------------------------------------------------------
+
+def _label_lines(st: Study) -> str:
+    """T<k> = P<k> and the participant id, from the per-participant items of the paper set.
+
+    The pseudonym is the 1-based index of the id among the included participants
+    (``DataContext.pseudonym``); both comparison participants have items of their own."""
+    if not st.numbers:
+        return ""
+    pids = sorted({str(i.params["pid"]) for i in _paper_set(st).items if i.params.get("pid")})
+    if len(pids) != 2:
+        raise SystemExit(f"{st.paper}: expected the two comparison participants, got {pids}")
+    return (f"T1 is P1 (participant id `{pids[0]}` in the paper set `../paper_systems.yaml`), "
+            f"and T2 is P2 (id `{pids[1]}`).")
+
+
+def _numbers_csv(export: Path) -> tuple[str, int]:
+    doc = json.loads((export / "numbers.json").read_text())
+    prov = doc.get("provenance") or {}
+    rows = []
+    for key, v in sorted(doc["numbers"].items(), key=lambda kv: kv[0].lower()):
+        unit = v.get("unit") or ""
+        if unit not in UNITS:
+            raise SystemExit(f"numbers.csv: unit {unit!r} of {key} has no plain-text name (UNITS)")
+        filt = v.get("filter") or {}
+        rows.append({
+            "key": key, "macro": v.get("macro") or "", "text": v.get("text") or "",
+            "unit": UNITS[unit], "ci_text": v.get("ci_text") or "",
+            "value": "" if v.get("value") is None else repr(float(v["value"])),
+            "ci_low": "" if not v.get("ci") else repr(float(v["ci"][0])),
+            "ci_high": "" if not v.get("ci") else repr(float(v["ci"][1])),
+            "n": "" if v.get("n") is None else str(v["n"]), "n_of": v.get("n_of") or "",
+            "source": v.get("source") or "",
+            "filter": SESSION.sub(SESSION_TEXT, "; ".join(f"{k}={filt[k]}" for k in filt)),
+            "column": v.get("column") or "",
+            "mean_of": "; ".join(v.get("mean_of") or []),
+            "what": SESSION.sub(SESSION_TEXT, " ".join(str(v.get("what") or "").split())),
+        })
+    buf = io.StringIO()
+    buf.write(f"# numbers of {export.name}; source {prov.get('snapshot')}, run "
+              f"{prov.get('newest_run')}, exported {prov.get('exported_utc')}\n")
+    w = csv.DictWriter(buf, fieldnames=list(rows[0]), lineterminator="\n")
+    w.writeheader()
+    w.writerows(rows)
+    return buf.getvalue(), len(rows)
+
+
+def build(st: Study, export: Path, out: Path, manifest: dict) -> tuple[list[str], list[str], int]:
+    """Write the folder; returns (changed files, stale files, item count)."""
     by_label = {it["label"]: it for it in manifest["items"]}
-    missing = [lab for lab, _, _ in RELEASE if lab not in by_label]
+    missing = [lab for lab, _, _ in st.release if lab not in by_label]
     if missing:
-        raise SystemExit(f"not in the export: {missing}")
+        raise SystemExit(f"{st.name}: not in the export: {missing}")
     out.mkdir(parents=True, exist_ok=True)
-    changed, rows = [], []
-    for lab, claim, shows in RELEASE:
+    changed, rows, keep = [], [], {"README.md", "index.csv"}
+    for lab, place, shows in st.release:
         it = by_label[lab]
         files = list(it["files"])
         pdf = next(f for f in files if f.startswith("captioned/"))
         data = next(f for f in files if f.endswith(".csv"))
-        if _copy_if_changed(export / pdf, out / f"{lab}.pdf", _pdf_text):
+        if _copy_pdf(export / pdf, out / f"{lab}.pdf"):
             changed.append(f"{lab}.pdf")
-        if _copy_if_changed(export / data, out / f"{lab}.csv", _csv_body):
-            changed.append(f"{lab}.csv")
-        rows.append({"item": lab, "figure": f"{lab}.pdf", "data": f"{lab}.csv",
-                     "kind": it["kind"], "claim": claim,
-                     "sources": "; ".join(it.get("sources") or []), "shows": shows})
+        name, ch = _copy_csv(export / data, out, lab)
+        if ch:
+            changed.append(name)
+        keep |= {f"{lab}.pdf", name}
+        rows.append({"item": lab, "figure": f"{lab}.pdf", "data": name, "kind": it["kind"],
+                     st.place_column: place, "sources": "; ".join(it.get("sources") or []),
+                     "shows": shows})
     extra = {a["label"]: a for a in manifest.get("additional", [])}
-    for lab, claim, shows in RELEASE_DATA:
+    for lab, place, shows in st.release_data:
         if lab not in extra or "file" not in extra[lab]:
-            raise SystemExit(f"not in the export's additional files: {lab}")
+            raise SystemExit(f"{st.name}: not in the export's additional files: {lab}")
         a = extra[lab]
-        if _copy_if_changed(export / a["file"], out / f"{lab}.csv", _csv_body):
-            changed.append(f"{lab}.csv")
-        rows.append({"item": lab, "figure": "", "data": f"{lab}.csv", "kind": "data",
-                     "claim": claim, "sources": "; ".join(a.get("sources") or []), "shows": shows})
+        name, ch = _copy_csv(export / a["file"], out, lab)
+        if ch:
+            changed.append(name)
+        keep.add(name)
+        rows.append({"item": lab, "figure": "", "data": name, "kind": "data",
+                     st.place_column: place, "sources": "; ".join(a.get("sources") or []),
+                     "shows": shows})
     buf = io.StringIO()
     w = csv.DictWriter(buf, fieldnames=list(rows[0]), lineterminator="\n")
     w.writeheader()
     w.writerows(rows)
     if _write_if_changed(out / "index.csv", buf.getvalue()):
         changed.append("index.csv")
+    if st.numbers:
+        text, _ = _numbers_csv(export)
+        keep.add("numbers.csv")
+        if _write_if_changed(out / "numbers.csv", text, key=_csv_text):
+            changed.append("numbers.csv")
     prov = manifest.get("provenance") or {}
-    snap = prov.get("snapshot") or "r16a"
     bundle = prov.get("bundle") or {}
-    readme = README.format(snapshot=snap, variant=prov.get("variant") or "primary",
-                           bundle_file=bundle.get("file") or "not recorded",
-                           bundle_sha256=bundle.get("bundle_sha256") or "not recorded",
-                           file_sha256=bundle.get("sha256") or "not recorded")
+    readme = st.readme.format(
+        snapshot=prov.get("snapshot") or "not recorded",
+        variant=prov.get("variant") or "primary",
+        code_hash=prov.get("code_hash") or "not recorded",
+        bundle_file=bundle.get("file") or "not recorded",
+        bundle_sha256=bundle.get("bundle_sha256") or "not recorded",
+        file_sha256=bundle.get("sha256") or "not recorded",
+        zip_mb=ZIP_ABOVE_MB, label_lines=_label_lines(st))
     if _write_if_changed(out / "README.md", readme):
         changed.append("README.md")
-    keep = {lab for lab, _, _ in RELEASE} | {lab for lab, _, _ in RELEASE_DATA}
-    stale = sorted(p.name for p in out.iterdir() if p.suffix in (".pdf", ".csv")
-                   and p.stem not in keep and p.name != "index.csv")
-    if stale:
-        raise SystemExit(f"files of items no longer released (remove them by hand): {stale}")
-    return changed
+    stale = sorted(p.name for p in out.iterdir() if p.is_file() and p.name not in keep)
+    return changed, stale, len(rows)
+
+
+def check_numbering(st: Study, manuscript: Path) -> list[str]:
+    """Places of the index against the manuscript's .aux files (systems paper)."""
+    labels: dict[str, str] = {}
+    for aux in ("sensors_journal_2026_jtsmm.aux", "supplementary.aux"):
+        f = manuscript / aux
+        if not f.exists():
+            return [f"{f} not found (compile the manuscript first)"]
+        for m in re.finditer(r"\\newlabel\{([^}]+)\}\{\{([^}]+)\}", f.read_text(errors="replace")):
+            labels[m.group(1)] = m.group(2)
+    bad = []
+    for lab, place, _ in st.release:
+        kind = "Table" if place.startswith("Table") else "Fig."
+        aux = st.main_aux.get(lab) or f"{'tab' if kind == 'Table' else 'fig'}:s-{lab}"
+        got = labels.get(aux)
+        if got is None or f"{kind} {got}" != place:
+            bad.append(f"{lab}: index says {place}, manuscript {aux} = {got}")
+    return bad
 
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("--export", type=Path, default=EXPORT)
-    ap.add_argument("--out", type=Path, default=OUT)
+    ap.add_argument("--study", choices=[*STUDIES, "all"], default="all")
+    ap.add_argument("--export", action="store_true",
+                    help="export the paper set(s) again first (`make -C <study> <target>`), "
+                         "after a pin move")
+    ap.add_argument("--export-dir", type=Path,
+                    help="read this export instead of the paper set's (one study only)")
+    ap.add_argument("--out", type=Path, help="write here instead of the release folder (one "
+                                             "study only; for a comparison)")
+    ap.add_argument("--allow-other-snapshot", action="store_true",
+                    help="accept an export whose snapshot is not the pinned one")
+    ap.add_argument("--manuscript", type=Path,
+                    help="systems paper: check the figure and table numbers of the index "
+                         "against the manuscript's .aux files")
     ap.add_argument("--force-figures", action="store_true",
                     help="copy every PDF again (after a change of the figure design, which "
                          "the text comparison cannot see)")
     a = ap.parse_args()
     global FORCE_PDF
     FORCE_PDF = a.force_figures
-    changed = build(a.export, a.out)
-    print(f"{a.out}: {len(RELEASE) + len(RELEASE_DATA)} items; changed: {', '.join(changed) or 'nothing'}")
+    names = list(STUDIES) if a.study == "all" else [a.study]
+    if (a.export_dir or a.out) and len(names) != 1:
+        ap.error("--export-dir and --out need one --study")
+    failed = False
+    for name in names:
+        st = STUDIES[name]
+        if a.export:
+            run_export(st)
+        export, pinned, variant = export_dir(st)
+        export = a.export_dir or export
+        manifest = load_manifest(st, export, pinned, variant, a.allow_other_snapshot)
+        out = a.out or ROOT / st.out
+        changed, stale, n = build(st, export, out, manifest)
+        snap = (manifest.get("provenance") or {}).get("snapshot")
+        print(f"{out.relative_to(ROOT) if out.is_relative_to(ROOT) else out}: {n} items from "
+              f"{snap}; changed: {', '.join(changed) or 'nothing'}")
+        if stale:
+            failed = True
+            print(f"  files of items no longer released (remove them by hand): {stale}",
+                  file=sys.stderr)
+        if a.manuscript and st.main_aux:
+            bad = check_numbering(st, a.manuscript)
+            for b in bad:
+                print(f"  numbering: {b}", file=sys.stderr)
+            failed |= bool(bad)
+    if failed:
+        raise SystemExit(1)
 
 
 if __name__ == "__main__":

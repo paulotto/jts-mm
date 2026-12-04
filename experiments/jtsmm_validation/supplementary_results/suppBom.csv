@@ -1,0 +1,12 @@
+# val_table_bom; source v19, run 20261201T143930Z_0a7486, exported 2026-12-03T09:26:27Z
+Subsystem,Cost (EUR)
+Raspberry~Pi~5 with storage,181
+"HAT, fabrication (order of five boards)",109
+"HAT, components of one board",92
+sEMG electrodes and leads,40 + ?
+Two BNO085 IMUs,50 + ?
+"Two global-shutter cameras, lenses, tripods",192
+Printed fiducials and lighting,31–56
+"Cables, hub, enclosure",90
+Consumables,40
+Total,825–850 + ?

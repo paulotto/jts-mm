@@ -26,24 +26,24 @@ EXP = REPO / "experiments"
 
 # Session-based scripts that run here; the rest need hardware recordings.
 RUNNABLE = {
-    "5_3_1_trigger_frame_assoc_stats/eval_assoc_stats.py",
-    "5_3_2_timing_residuals/eval_timing_residuals.py",
-    "5_4_1_emg_properties/eval_emg_properties.py",
-    "5_4_2_motion_trajectory_analysis/eval_motion_trajectories.py",
-    "5_4_3_inter_subject_variability/eval_spm.py",
-    "5_4_4_imu_only_motion_quality/eval_imu_only.py",
+    "system_checks/trigger_frame_association/eval_assoc_stats.py",
+    "system_checks/timing_residuals/eval_timing_residuals.py",
+    "system_checks/emg_properties/eval_emg_properties.py",
+    "system_checks/motion_trajectories/eval_motion_trajectories.py",
+    "system_checks/inter_subject_variability/eval_spm.py",
+    "system_checks/imu_only_motion_quality/eval_imu_only.py",
     "data/check_subject.py",
     "data/preview_imu_rotation.py",
 }
 NOT_RUN = {
-    "5_1_1_pnp_vs_triangulation/eval_precision.py": "needs persisted optical frame recordings",
-    "5_1_1_pnp_vs_triangulation/eval_trueness.py": "needs persisted optical frame recordings",
-    "5_1_1_pnp_vs_triangulation/eval_accuracy.py": "needs eval_precision/eval_trueness reports",
-    "5_1_2_marker_size_tradeoff/eval_marker_size.py": "needs persisted optical frame recordings",
-    "5_2_1_pivot_calibration_repeatability/eval_repeatability.py": "needs CT pivot recordings",
-    "5_2_1_pivot_calibration_repeatability/analyze_repeatability.py": "needs CT pivot recordings",
-    "5_2_2_imu_optical_handeye/eval_handeye.py": "needs IMU hand-eye recordings",
-    "5_2_2_imu_optical_handeye/eval_repeatability.py": "alias of eval_handeye",
+    "system_checks/pnp_vs_triangulation/eval_precision.py": "needs persisted optical frame recordings",
+    "system_checks/pnp_vs_triangulation/eval_trueness.py": "needs persisted optical frame recordings",
+    "system_checks/pnp_vs_triangulation/eval_accuracy.py": "needs eval_precision/eval_trueness reports",
+    "system_checks/marker_size_tradeoff/eval_marker_size.py": "needs persisted optical frame recordings",
+    "system_checks/pivot_calibration_repeatability/eval_repeatability.py": "needs CT pivot recordings",
+    "system_checks/pivot_calibration_repeatability/analyze_repeatability.py": "needs CT pivot recordings",
+    "system_checks/imu_optical_handeye/eval_handeye.py": "needs IMU hand-eye recordings",
+    "system_checks/imu_optical_handeye/eval_repeatability.py": "alias of eval_handeye",
     "data/eval_trajectory_quality.py": "needs a JTS-calibrated take (landmark phases + jts config)",
     "data/plot_mp_in_hp_all.py": "needs a JTS-calibrated take (landmark phases + jts config)",
     "data/plot_tmj_subjects.py": "needs a JTS-calibrated take (landmark phases + jts config)",
@@ -65,16 +65,16 @@ def load(rel: str, monkeypatch):
 
 
 def test_every_script_is_covered():
-    found = {str(p.relative_to(EXP)) for p in EXP.glob("[0-9]_*/*.py")}
+    found = {str(p.relative_to(EXP)) for p in EXP.glob("system_checks/*/*.py")}
     found |= {str(p.relative_to(EXP)) for p in EXP.glob("data/*.py")}
-    found.discard("5_1_1_pnp_vs_triangulation/array_pose.py")      # helper module, no main
+    found.discard("system_checks/pnp_vs_triangulation/array_pose.py")      # helper module, no main
     assert found == set(SCRIPTS)
 
 
 def test_no_sys_path_edits_or_pi_paths_in_experiments():
     bad = []
     for p in EXP.rglob("*.py"):
-        if "icorr2027" in p.parts:
+        if "dataset_study" in p.parts:
             continue
         text = p.read_text(encoding="utf-8")
         for needle in ("sys.path", "/home/pi", "_lib", "session_index"):
@@ -85,7 +85,8 @@ def test_no_sys_path_edits_or_pi_paths_in_experiments():
 
 @pytest.mark.parametrize("rel", SCRIPTS)
 def test_script_imports_and_has_main(rel, monkeypatch):
-    if rel.startswith("5_1_"):                    # optical bench scripts: need optical + OpenCV
+    if rel.startswith(("system_checks/pnp_vs_triangulation/",        # optical bench scripts:
+                        "system_checks/marker_size_tradeoff/")):   # need optical + OpenCV
         pytest.importorskip("cv2")
         pytest.importorskip("optical")
     mod = load(rel, monkeypatch)
@@ -112,7 +113,7 @@ def env(tmp_path, monkeypatch, cohort):
 
 
 def test_5_3_1_assoc(env, monkeypatch, cohort):
-    mod = load("5_3_1_trigger_frame_assoc_stats/eval_assoc_stats.py", monkeypatch)
+    mod = load("system_checks/trigger_frame_association/eval_assoc_stats.py", monkeypatch)
     assert mod.main(["--subject", "s01"]) == 0           # data dir from $JTSMM_DATA_DIR
     out = env / "results" / "5_3_1_trigger_frame_assoc_stats" / "results"
     rows = json.loads((out / "derived" / "assoc_sessions.json").read_text())
@@ -123,7 +124,7 @@ def test_5_3_1_assoc(env, monkeypatch, cohort):
 
 
 def test_5_3_2_timing(env, monkeypatch, cohort):
-    mod = load("5_3_2_timing_residuals/eval_timing_residuals.py", monkeypatch)
+    mod = load("system_checks/timing_residuals/eval_timing_residuals.py", monkeypatch)
     out = env / "o532"
     assert mod.main(["--data-dir", str(cohort), "--out-dir", str(out), "--no-plot"]) == 0
     doc = json.loads((out / "residual_summary.json").read_text())
@@ -133,7 +134,7 @@ def test_5_3_2_timing(env, monkeypatch, cohort):
 def test_5_4_1_emg(env, monkeypatch, cohort):
     import csv
 
-    mod = load("5_4_1_emg_properties/eval_emg_properties.py", monkeypatch)
+    mod = load("system_checks/emg_properties/eval_emg_properties.py", monkeypatch)
     out = env / "o541"
     assert mod.main(["--data-dir", str(cohort), "--out-dir", str(out)]) == 0
     rows = list(csv.DictReader((out / "emg_properties.csv").open()))
@@ -154,7 +155,7 @@ def test_5_4_1_flags_low_mvc_instead_of_substituting(tmp_path, monkeypatch):
 
     make_take(tmp_path, "session_s05_f_30_mvc_20250310T090000Z_aa", kind="mvc", burst_uv=12.0)
     make_take(tmp_path, "session_s05_f_30_20250310T091000Z_bb", kind="motion")
-    mod = load("5_4_1_emg_properties/eval_emg_properties.py", monkeypatch)
+    mod = load("system_checks/emg_properties/eval_emg_properties.py", monkeypatch)
     takes = scan(tmp_path)
     motion = next(t for t in takes if t.take_kind == "motion")
     mvc = next(t for t in takes if t.take_kind == "mvc")
@@ -167,7 +168,7 @@ def test_5_4_1_flags_low_mvc_instead_of_substituting(tmp_path, monkeypatch):
 
 
 def test_5_4_2_then_5_4_3(env, monkeypatch, cohort):
-    m542 = load("5_4_2_motion_trajectory_analysis/eval_motion_trajectories.py", monkeypatch)
+    m542 = load("system_checks/motion_trajectories/eval_motion_trajectories.py", monkeypatch)
     assert m542.main(["--data-dir", str(cohort), "--subject", "s01,s02"]) == 0
     out542 = env / "results" / "5_4_2_motion_trajectory_analysis" / "results"
     docs = sorted((out542 / "derived").glob("cycles_*.json"))
@@ -179,7 +180,7 @@ def test_5_4_2_then_5_4_3(env, monkeypatch, cohort):
     assert (out542 / "cycle_xy_paths.png").is_file()
 
     pytest.importorskip("spm1d")
-    m543 = load("5_4_3_inter_subject_variability/eval_spm.py", monkeypatch)
+    m543 = load("system_checks/inter_subject_variability/eval_spm.py", monkeypatch)
     out = env / "o543"
     assert m543.main(["--data-dir", str(cohort), "--out-dir", str(out), "--no-plot"]) == 0
     summary = json.loads((out / "spm_summary.json").read_text())   # cycles dir from env root
@@ -192,7 +193,7 @@ def test_5_4_2_then_5_4_3(env, monkeypatch, cohort):
 
 
 def test_5_4_4_imu_only(env, monkeypatch, cohort):
-    mod = load("5_4_4_imu_only_motion_quality/eval_imu_only.py", monkeypatch)
+    mod = load("system_checks/imu_only_motion_quality/eval_imu_only.py", monkeypatch)
     out = env / "o544"
     rc = mod.main(["--data-dir", str(cohort), "--out-dir", str(out),
                    "--mounting-dir", str(env / "no_mounting"), "--no-plot"])
@@ -205,7 +206,7 @@ def test_5_4_4_imu_only(env, monkeypatch, cohort):
 def test_5_4_4_reads_latest_mounting(env, monkeypatch, tmp_path):
     import numpy as np
 
-    mod = load("5_4_4_imu_only_motion_quality/eval_imu_only.py", monkeypatch)
+    mod = load("system_checks/imu_only_motion_quality/eval_imu_only.py", monkeypatch)
     rec = tmp_path / "rec"
     for stamp, angle in (("20250301T000000Z", 0.0), ("20250302T000000Z", 90.0)):
         leaf = rec / f"handeye_run_{stamp}"

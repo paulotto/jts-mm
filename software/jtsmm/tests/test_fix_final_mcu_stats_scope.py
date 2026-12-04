@@ -98,3 +98,21 @@ def test_tx_drops_imu_fraction_uses_this_takes_pushes(tmp_path: Path):
     make_session_h5(path, sync_extra={"mcu_stats_start": dict(_BOOT), "mcu_stats_end": end})
     r = check_session(path)
     assert any("40 IMU records" in e and "budget" in e for e in r.issues), r.issues
+
+
+def test_imu_timestamp_gauges_of_firmware_120_are_not_differenced():
+    """The SH-2 base delta (signed) and the largest edge latency are values of the last window,
+    not counters: a take keeps them as they are, while the counters become take deltas."""
+    from jtsmm.integrity.checker import take_scoped_mcu_stats
+
+    start = {"imu_mta_ts_rescued": 3, "imu_mta_ts_base_mean_us": -1200,
+             "imu_mta_ts_lat_max_us": 900, "imu_cra_ts_base_max_us": 40}
+    end = {"imu_mta_ts_rescued": 5, "imu_mta_ts_base_mean_us": -1150,
+           "imu_mta_ts_lat_max_us": 650, "imu_cra_ts_base_max_us": 35}
+    out, info = take_scoped_mcu_stats(end, start)
+    assert info["scope"] == "take"
+    assert out["imu_mta_ts_rescued"] == 2
+    assert out["imu_mta_ts_base_mean_us"] == -1150
+    assert out["imu_mta_ts_lat_max_us"] == 650
+    assert out["imu_cra_ts_base_max_us"] == 35
+    assert "reset_during_take" not in info

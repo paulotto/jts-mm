@@ -24,7 +24,7 @@ Stages and code:
 |---|---|---|---|
 | `imu` | participant | `biomech/imu/preprocess.py`, `calibration.py`, `analysis.py`; primitives `jtsmm.imu.batch`, `jtsmm.imu.tilt`, `jtsmm.imu.mounting` | `stages.imu` in `software/biomech/biomech/etc/biomech.yaml`: `calibration_phase` = `free_motion`, `grid_hz` = 200, `quasi_static_tol` = 0.05, `tau_s` = 1.0, `omega_smooth_s` = 0.02; `stages.qc.imu.gap_s` = 0.05 |
 | `stats_imu` | cohort | `biomech/stats/cohort_misc.py:imu_tables` | — |
-| `camerafree` | participant | `biomech/imu/camerafree.py` (methods), `biomech/imu/stage_camerafree.py` (stage), `biomech/imu/lever.py` (lever arms); `jtsmm.imu.position.position_kf` | `stages.camerafree` in `experiments/icorr2027/study.yaml` (code defaults `stage_camerafree.DEFAULTS`) |
+| `camerafree` | participant | `biomech/imu/camerafree.py` (methods), `biomech/imu/stage_camerafree.py` (stage), `biomech/imu/lever.py` (lever arms); `jtsmm.imu.position.position_kf` | `stages.camerafree` in `experiments/dataset_study/study.yaml` (code defaults `stage_camerafree.DEFAULTS`) |
 | `camerafree_cohort` | cohort | `biomech/stats/cohort_camerafree.py` | `stages.camerafree_cohort` (`exclude_generic` = [], `n_boot` = 4000) |
 | `imu_dyncal` | participant (depends on `camerafree`) | `biomech/imu/stage_dyncal.py`, `biomech/imu/dyncal.py` (helpers shared with the validation stage `ref_diagnostics`) | none: `dyncal.DEFAULTS` (hard-coded, §1) |
 | `imu_dyncal_cohort` | cohort | `biomech/imu/stage_dyncal.py:transition_test` | `STILL_MIN_S` = 2 s (module constant) |
@@ -110,7 +110,7 @@ Tables: `imu_dyncal:dyncal_summary` (per take; a note when there is no camera-fr
 dyncal_transition_test` (one row: medians, counts, `p_mannwhitney`, `n_participants`) and the
 stacked `dyncal_summary`. The paper macros `dyncalJump*` / `dyncalStillN` / `dyncalOtherN` /
 `dyncalStillMin` read `imu_dyncal_cohort:dyncal_transition_test`
-(`experiments/icorr2027/numbers_dataset.yaml`). Audit only: no stage reads these tables.
+(`experiments/dataset_study/numbers_dataset.yaml`). Audit only: no stage reads these tables.
 `scripts/audit_recompute/imu_dyncal.py` stays the independent recomputation.
 - **No step aligned with stillness:** no block-to-block change of the dataset traces exceeded
   the step threshold ($\max(0.25°, 5\,\mathrm{robust\ SD})$ = 0.7–4.2°; largest change per take 0.37–2.4°);
@@ -157,6 +157,9 @@ noise-derived step threshold)."
 acceleration separately). Timestamps are sorted (stable)
 and de-duplicated, first occurrence kept (`jtsmm.imu.batch.sanitize_stream`, 1–1158
 non-monotonic stamps per stream), so that every stream is strictly increasing.
+The cause is a firmware edge-association issue (h05 §12.1, open): about 0.5 % of the
+orientation intervals step backwards; sorting leaves at most 0.06° (P99.9) in the analysed
+orientation.
 `calibration.dropped_*` counts both: the accuracy-0 samples plus the removed duplicate stamps
 (raw count minus kept samples, `imu/preprocess.py:80-86`).
 

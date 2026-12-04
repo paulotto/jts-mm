@@ -55,7 +55,8 @@ MIN_RUN_S = 0.10
 SG_S = 0.25
 EDGE_FRAMES = 2          # +-2 frames (about +-50 ms at 40 Hz) around a label transition
 VARIANTS = ("fixed", "rest_floor")
-DEFAULTS: dict[str, Any] = {"windows": 10, "window_s": 2.0, "seed": 20261029}
+# "seed" is required: the stage passes seeds.label_kappa_windows (J33 B7, F9; was 20261029 here)
+DEFAULTS: dict[str, Any] = {"windows": 10, "window_s": 2.0, "seed": None}
 
 
 def kappa(a: np.ndarray, b: np.ndarray) -> float:
@@ -164,6 +165,9 @@ def run_variant(data: dict[str, tuple[dict, dict]], variant: str,
                 params: dict[str, Any] | None = None) -> list[dict[str, Any]]:
     """Rows of one threshold variant; ``data``: pid -> (labels arrays, kinematics arrays)."""
     p = {**DEFAULTS, **(params or {})}
+    if p.get("seed") is None:
+        raise ValueError("labels.kappa: params['seed'] is not set (the stage passes "
+                         "seeds.label_kappa_windows, J33 B7)")
     rng = np.random.default_rng(int(p["seed"]))      # same windows for both variants
     rows: list[dict[str, Any]] = []
     smp: dict[str, list] = {"a": [], "b": [], "pid": [], "phase": []}

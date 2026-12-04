@@ -106,7 +106,7 @@ def test_load_optical_with_jts(tmp_path: Path):
     try:
         ensure_jts_on_path()
     except ImportError:
-        pytest.skip("jts (software/jaw_tracking) is not importable")
+        pytest.skip('jts is not importable (pip install "jaw-tracking-system>=1.2.0")')
 
     h5 = tmp_path / "session.h5"
     make_session_h5(h5, duration_s=0.3, emg_samples=60, optical=True)
@@ -128,7 +128,7 @@ def test_write_jts_sidecar_and_cli_png(tmp_path: Path, capsys):
     try:
         ensure_jts_on_path()
     except ImportError:
-        pytest.skip("jts (software/jaw_tracking) is not importable")
+        pytest.skip('jts is not importable (pip install "jaw-tracking-system>=1.2.0")')
 
     h5 = tmp_path / "session.h5"
     out = tmp_path / "viz"
@@ -182,7 +182,7 @@ def test_cli_writes_plotly_html(tmp_path: Path):
     try:
         ensure_jts_on_path()
     except ImportError:
-        pytest.skip("jts (software/jaw_tracking) is not importable")
+        pytest.skip('jts is not importable (pip install "jaw-tracking-system>=1.2.0")')
 
     h5 = tmp_path / "session.h5"
     out = tmp_path / "viz"

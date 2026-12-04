@@ -309,7 +309,7 @@ Applied by [`capture_cam.py`](../../software/jtsmm/jtsmm/capture/capture_cam.py)
 | Key | Default | Notes |
 |-----|---------|-------|
 | `track` | `B` | `A` = webcam + LED sync; `B` = CSI + MCU trigger |
-| `marker_detector` | `apriltag` | See [`s03`](s03_camera_pipeline.md) |
+| `marker_detector` | `apriltag` | Label only, no reader. Markers are set in `software/optical/etc/optical.yaml` (ArUco `DICT_4X4_50`). See [`s03`](s03_camera_pipeline.md) |
 | `list[].id` | `cam0`, `cam1` | HDF5 group name |
 | `list[].device` | `csi0`, `csi1` | picamera2 index alias (`csiN` or integer) |
 | `list[].resolution` | `[1456, 1088]` | IMX296 full / binned mode |
@@ -503,7 +503,7 @@ Remote access: [`op05_remote_viewer.md`](../operations/op05_remote_viewer.md).
 | `ct_tip_calibration` | tip JSON path | Written on calib; loaded when `ct_calibration` is false |
 | `persist_ct_calibration` | `false` | Save calib poses + frames under `ct_calibration_recordings_dir` |
 | `ct_calibration_recordings_dir` | `~/experiments/5_2_1_pivot_calibration_repeatability/recordings` | Base dir for persisted CT tip calib runs; optional `{experiment_name}`; leaf is `{slug}_{timestamp}` |
-| `persist_imu_calibration` | `true` | Copy IMU mounting `session.h5` + `imu_mounting.json` under `imu_calibration_recordings_dir` (repeatability study `experiments/5_2_2_imu_optical_handeye`, and the archive analyses read the mounting from: the measurement sessions do not contain it). CLI: `--persist-imu-calibration` / `--no-persist-imu-calibration`. Not a per-subject cal. |
+| `persist_imu_calibration` | `true` | Copy IMU mounting `session.h5` + `imu_mounting.json` under `imu_calibration_recordings_dir` (repeatability study `experiments/system_checks/imu_optical_handeye`, and the archive analyses read the mounting from: the measurement sessions do not contain it). CLI: `--persist-imu-calibration` / `--no-persist-imu-calibration`. Not a per-subject cal. |
 | `imu_mounting_calibration` | `software/jtsmm/etc/imu_mounting_calibration.json` | Stable IMU mounting (`R_mount` per IMU). `jtsmm imu calibrate` merges every **accepted** fit into it (a rejected fit never replaces a good one); every recorded session embeds it after the take as `/calibration/imu_*/mounting_transform` (attrs `embedded`, `source`, `source_session`, `date`, fit metrics), as the CT tip goes into `/meta`. Not embedded into the IMU calibration take itself. |
 | `imu_calibration_recordings_dir` | `~/experiments/5_2_2_imu_optical_handeye/recordings` | Base dir for persisted IMU–optical hand-eye takes; optional `{experiment_name}`; leaf is `{slug}_{timestamp}` |
 | `use_experiment_plan` | `true` (template) | Walk SPACE phases from `session.experiment`. CLI `--use-experiment-plan` / `--no-use-experiment-plan`. `--experiment-plan PATH` implies on unless `--no-use-experiment-plan`. Cannot combine with `--mvc`. |

@@ -40,7 +40,7 @@ Per comparison take (P1 = s10, P2 = s14; never pooled) on the frozen systems sto
   (Monte Carlo on synthetic corners, with a 30-mm synthetic control), (b) r_CRA to the incisor
   halved (equation only).
 
-    software/jtsmm/.venv/bin/python scripts/audit_recompute/vd29_array_noise.py [--snapshot v14]
+    software/jtsmm/.venv/bin/python scripts/audit_recompute/vd29_array_noise.py [--snapshot v19]
 
 Output (``<validation store>/audit/``): ``vd29_array_noise_<snap>.parquet`` (tidy: pid, take,
 array, quantity, axis, point, value, unit, source, variant), ``vd29_array_noise_frames_<snap>
@@ -808,6 +808,8 @@ def main() -> None:
     ap.add_argument("--snapshot", default=_pins.systems())
     ap.add_argument("--draws", type=int, default=N_DRAWS, help="smoke runs only")
     ap.add_argument("--no-bench", action="store_true", help="smoke runs only")
+    ap.add_argument("--out", type=Path, default=None,
+                    help="output folder (default: <store>/audit, read by the export and recompute)")
     a = ap.parse_args()
     N_DRAWS = a.draws
     from biomech.config import load_config
@@ -1010,7 +1012,7 @@ def main() -> None:
                                 "source": v.get("source")}
             for k, v in nums.items() if k.startswith("markPrecJtsmm")}
 
-    out_dir = Path(cfg.out_dir) / "audit"
+    out_dir = a.out or Path(cfg.out_dir) / "audit"
     out_dir.mkdir(parents=True, exist_ok=True)
     sha = subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, text=True,
                          cwd=_pins.ROOT).stdout.strip()

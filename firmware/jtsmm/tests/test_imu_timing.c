@@ -118,6 +118,36 @@ static void test_latch_reassert_during_read(void) {
     CHECK_EQ(t, 1600);
 }
 
+static void test_latch_settle_rescues_next_packet_edge(void) {
+    /* 1.2.0 (J39.1, trace analysis 2026-11-20): packet A's continuation
+     * edge E2 enters the latch after the clear before the body read (1300). INT
+     * rises, packet B's data-ready E1 pulls it low again at 1700 before the
+     * completion check: E1 is coalesced. Before 1.2.0 B got A's E2 (1300, about
+     * 0.7 ms early); now the settle keeps the later edge. */
+    imu_edge_latch_t l;
+    memset(&l, 0, sizeof(l));
+    uint64_t t = 0;
+    imu_edge_latch_on_edge(&l, 1300);
+    imu_edge_latch_on_edge(&l, 1700);
+    CHECK_EQ(l.coalesced, 1);
+    CHECK_EQ(imu_edge_latch_settle_after_read(&l, true), IMU_TS_SETTLE_RESCUED);
+    CHECK_EQ(imu_edge_latch_take(&l, 1800, 20000, &t), IMU_TS_SRC_EDGE);
+    CHECK_EQ(t, 1700);
+    /* An edge during the read with no later one stays (the existing case). */
+    imu_edge_latch_on_edge(&l, 2600);
+    CHECK_EQ(imu_edge_latch_settle_after_read(&l, true), IMU_TS_SETTLE_NONE);
+    CHECK_EQ(imu_edge_latch_take(&l, 2700, 20000, &t), IMU_TS_SRC_EDGE);
+    CHECK_EQ(t, 2600);
+    /* INT released at completion: dropped, as imu_edge_latch_discard_if_released. */
+    imu_edge_latch_on_edge(&l, 3000);
+    imu_edge_latch_on_edge(&l, 3400);
+    CHECK_EQ(imu_edge_latch_settle_after_read(&l, false), IMU_TS_SETTLE_DROPPED);
+    CHECK(!l.pending);
+    CHECK(!l.later);
+    /* Nothing pending: nothing to do. */
+    CHECK_EQ(imu_edge_latch_settle_after_read(&l, true), IMU_TS_SETTLE_NONE);
+}
+
 static void test_latch_released_edge_dropped(void) {
     /* An edge whose INT line is high again (glitch, or a header-phase
      * re-assertion whose packet the finished read consumed) is dropped, so
@@ -557,6 +587,7 @@ int main(void) {
     test_latch_first_edge_kept();
     test_latch_reassert_during_read();
     test_latch_released_edge_dropped();
+    test_latch_settle_rescues_next_packet_edge();
     test_latch_stale_and_future();
     test_latch_cleared_on_stream_start();
     test_max_age();

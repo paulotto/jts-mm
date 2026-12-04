@@ -1237,7 +1237,7 @@ z_quality: {label: "Contact quality", symbol: "", unit: "", decimals: 0, desc: "
 contact_ok: {label: "Contact within limit", symbol: "", unit: "", decimals: 0, desc: "Electrode impedance at most 50 kΩ (the check's contact limit)"}
 noise_rms_uv: {label: "Check noise", symbol: "", unit: "\\micro\\volt", decimals: 1, desc: "20–450 Hz RMS of the pre-take check capture after removing the mains fit", range: [0, 500]}
 noise_total_uv: {label: "Check noise with mains", symbol: "", unit: "\\micro\\volt", decimals: 1, desc: "20–450 Hz RMS of the pre-take check capture including mains", range: [0, 1000]}
-noise_ok: {label: "Check noise within limit", symbol: "", unit: "", decimals: 0, desc: "Check noise at most the check's limit (10 µV; 15 µV on channels 5–6)"}
+noise_ok: {label: "Check noise within limit", symbol: "", unit: "", decimals: 0, desc: "Check noise at most the check's limit (10 µV; 15 µV on the digastric channels)"}
 line_peak_uv: {label: "Check line peak", symbol: "", unit: "\\micro\\volt", decimals: 1, desc: "Mains amplitude in the pre-take check capture", range: [0, 5000]}
 line_ok: {label: "Check line within limit", symbol: "", unit: "", decimals: 0, desc: "Line peak at most 50 µV"}
 check_passed: {label: "Check passed", symbol: "", unit: "", decimals: 0, desc: "The whole pre-take EMG check passed (every channel's contact, noise and line, and the reference electrode)"}
@@ -1766,3 +1766,21 @@ mount_cra_s:     {label: "Mounting tumble, head array", symbol: "", unit: "\\sec
 mount_cra_rms_deg: {label: "Mounting fit RMS, head array", symbol: "", unit: "\\degree", decimals: 2, desc: "RMS of the hand-eye (AX = XB) mounting fit of the head array IMU"}
 mount_cra_n_selected: {label: "Mounting pose pairs used, head array", symbol: "", unit: "", decimals: 0, desc: "Pose pairs selected for the hand-eye fit of the head array IMU"}
 mount_cra_n_pairs: {label: "Mounting pose pairs, head array", symbol: "", unit: "", decimals: 0, desc: "Candidate pose pairs of the hand-eye fit of the head array IMU"}
+# J44 (2026-11-30): columns of the tables that got a table view in the review round
+hac_lags: {label: "HAC lags", symbol: "", unit: "", decimals: 0, desc: "Number of lags of the Newey-West estimator of the window offset"}
+se_ms_hac: {label: "Offset SE (HAC)", symbol: "", unit: "\\milli\\second", decimals: 2, desc: "Heteroscedasticity- and autocorrelation-consistent standard error of the time shift of a sync window"}
+se_ms_white: {label: "Offset SE (white)", symbol: "", unit: "\\milli\\second", decimals: 2, desc: "Standard error of the time shift of a sync window for uncorrelated residuals"}
+scale_pos_mm: {label: "Position residual scale", symbol: "", unit: "\\milli\\metre", decimals: 2, desc: "Robust scale of the position residuals of the clock and registration fit"}
+scale_rot_deg: {label: "Rotation residual scale", symbol: "", unit: "\\degree", decimals: 2, desc: "Robust scale of the rotation residuals of the clock and registration fit"}
+drift_fitted: {label: "Drift fitted", symbol: "", unit: "", decimals: 0, desc: "Whether the heading drift of the IMU was fitted in this fold"}
+drift_se_rad_s: {label: "Drift SE", symbol: "", unit: "\\radian\\per\\second", decimals: 5, desc: "Standard error of the fitted drift rate"}
+drift_x_rad_s: {label: "Drift rate, x", symbol: "", unit: "\\radian\\per\\second", decimals: 5, desc: "Fitted drift rate of the IMU orientation about x"}
+drift_y_rad_s: {label: "Drift rate, y", symbol: "", unit: "\\radian\\per\\second", decimals: 5, desc: "Fitted drift rate of the IMU orientation about y"}
+drift_z_rad_s: {label: "Drift rate, z", symbol: "", unit: "\\radian\\per\\second", decimals: 5, desc: "Fitted drift rate of the IMU orientation about z"}
+heading_axis_x: {label: "Heading axis, x", symbol: "", unit: "", decimals: 3, desc: "Component of the heading (gravity) axis in the reference frame of the fit"}
+heading_axis_y: {label: "Heading axis, y", symbol: "", unit: "", decimals: 3, desc: "Component of the heading (gravity) axis in the reference frame of the fit"}
+heading_axis_z: {label: "Heading axis, z", symbol: "", unit: "", decimals: 3, desc: "Component of the heading (gravity) axis in the reference frame of the fit"}
+n_scored: {label: "Scored frames", symbol: "", unit: "", decimals: 0, desc: "Frames of a simulated gap on which the bridged pose is scored"}
+cover: {label: "Coverage", symbol: "", unit: "", decimals: 2, desc: "Share of the frames of a task on which every estimator is defined"}
+array_key: {label: "Stored array", symbol: "", unit: "", decimals: 0, desc: "Key of the stored array that holds the positions of the take"}
+

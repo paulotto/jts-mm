@@ -136,6 +136,14 @@ class Manifest:
             vid = (self.usage.get(study) or {}).get(part)
         return self.parts[part].variants[vid] if vid else None
 
+    def overridden(self, study: str) -> dict[str, dict[str, list[str]]]:
+        """{part: {variant id: [pid, ...]}} of the per-participant overrides of ``study``."""
+        out: dict[str, dict[str, list[str]]] = {}
+        for pid, by_part in (self.overrides.get(study) or {}).items():
+            for part, vid in (by_part or {}).items():
+                out.setdefault(part, {}).setdefault(vid, []).append(pid)
+        return out
+
     def shown(self, study: str, part: str) -> tuple[Variant | None, bool]:
         """(variant, specified): the used variant, else the part's ``candidate``."""
         v = self.used(study, part)

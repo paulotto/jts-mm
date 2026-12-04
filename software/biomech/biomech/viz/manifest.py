@@ -13,6 +13,11 @@ Every export folder gets
      "items": [{"label", "part", "section", "view", "params", "kind", "id", "caption",
                 "caption_latex", "sources", "files": {"figures/x/fig.tex": "<sha256>", ...}}]}
 
+  plus ``"artifacts"``: the sha256 of the folder-level files a manuscript inputs
+  (:data:`ARTIFACTS`: ``numbers.tex``, ``numbers.json``, ``captions.tex``,
+  ``jtsmm-pgfstyle.tex``; J33 B1), written by :func:`record_artifacts` at the end of every
+  export (and by ``biomech numbers`` when it rewrites the numbers of an export folder);
+
 * ``captions.tex`` (items with a label): ``\\figcaption{<label>}`` expands to the item's
   caption, ``\\figsources{<label>}`` to its sources; it needs ``jtsmm-pgfstyle.tex`` (written
   by the same export) for the symbols.
@@ -29,6 +34,9 @@ from pathlib import Path
 from typing import Any
 
 SCHEMA = 1
+# Folder-level files of an export that a manuscript inputs (paper-sync copies them); their
+# hashes are recorded under ``artifacts`` (J33 B1) and checked by ``verify-export``.
+ARTIFACTS = ("numbers.tex", "numbers.json", "captions.tex", "jtsmm-pgfstyle.tex")
 
 
 def sha256(path: Path) -> str:
@@ -99,7 +107,27 @@ def write(out: Path, done: dict[str, Any], ctx: Any, *, venue: str,
             src = caption_latex(", ".join(i["sources"]))
             lines.append(f"\\expandafter\\def\\csname jtsmmsrc@{i['label']}\\endcsname{{{src}}}")
         (out / "captions.tex").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    record_artifacts(out)
     return path
+
+
+def artifact_hashes(out: Path) -> dict[str, str]:
+    """sha256 of each of :data:`ARTIFACTS` present in ``out``."""
+    out = Path(out)
+    return {n: sha256(out / n) for n in ARTIFACTS if (out / n).is_file()}
+
+
+def record_artifacts(out: Path) -> dict[str, str]:
+    """Record the hashes of the folder-level files (:data:`ARTIFACTS`) in ``manifest.json``
+    under ``artifacts`` (J33 B1). Called after every writer of those files: the end of
+    :func:`write` (captions, style) and of the paper-set export (numbers). The rest of the
+    manifest stays as it is."""
+    out = Path(out)
+    mf = out / "manifest.json"
+    man = json.loads(mf.read_text(encoding="utf-8"))
+    man["artifacts"] = artifact_hashes(out)
+    mf.write_text(json.dumps(man, indent=1, ensure_ascii=False, default=str), encoding="utf-8")
+    return man["artifacts"]
 
 
 def prune(out: Path, keep: set[str]) -> list[str]:

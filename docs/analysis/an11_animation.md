@@ -15,15 +15,15 @@ supplementary-video layouts (`v1_hinge`, `v2_intent`, `v3_release`) get a PNG fi
 to the MP4.
 
 ```bash
-biomech animate --config experiments/icorr2027/study.yaml --pid s01 --layout multimodal \
+biomech animate --config experiments/dataset_study/study.yaml --pid s01 --layout multimodal \
     --phase chewing --speed 0.5 --fps 30 --size 1080p
 # -> data/analysis/icorr2027/videos/multimodal_P<n>_chewing.mp4 (+ .json manifest; P<n> = pseudonym)
-make -C experiments/icorr2027 video          # s01, multimodal, chewing, 0.5x, 1080p, plus --filmstrip
+make -C experiments/dataset_study video          # s01, multimodal, chewing, 0.5x, 1080p, plus --filmstrip
 
 # Supplementary videos (<pid> = a study id; files carry only the pseudonym P<n>)
-biomech animate --config experiments/icorr2027/study.yaml --pid <pid> --layout v1_hinge
-biomech animate --config experiments/icorr2027/study.yaml --pid <pid> --layout v2_intent
-biomech animate --config experiments/icorr2027/study.yaml --pid <pid> --layout v3_release
+biomech animate --config experiments/dataset_study/study.yaml --pid <pid> --layout v1_hinge
+biomech animate --config experiments/dataset_study/study.yaml --pid <pid> --layout v2_intent
+biomech animate --config experiments/dataset_study/study.yaml --pid <pid> --layout v3_release
 # -> videos/v1_hinge_P<n>_open_close.mp4, v2_intent_P<n>_open_close_1x.mp4,
 #    v3_release_P<n>_open_close+chewing.mp4, each with .json, .clip.npz/.clip.json, _filmstrip.png
 

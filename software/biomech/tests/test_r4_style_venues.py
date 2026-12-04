@@ -188,15 +188,15 @@ def test_paper_yamls_name_their_venue():
     from biomech.viz.views import registry as R
 
     root = Path(__file__).resolve().parents[3] / "experiments"
-    ds = root / "icorr2027" / "paper_dataset.yaml"
+    ds = root / "dataset_study" / "paper_dataset.yaml"
     if not ds.is_file():
         pytest.skip("not in the repository checkout")
     ps = papers.load(ds)
     assert ps.targets["journal"].venue == "springer"
-    assert ps.targets["conference"].venue == "ieee"
+    assert set(ps.targets) == {"journal"}   # conference target dropped 2026-11-23
     known = {v.id for v in R.views()}
     assert {i.view_id for i in ps.items} <= known
-    assert not (root / "icorr2027" / "paper_icorr.yaml").exists()
+    assert not (root / "dataset_study" / "paper_icorr.yaml").exists()
     store = root.parent / "data" / "analysis" / "icorr2027" / "sensitivity" / "reporting_population"
     if ps.snapshot and (store / "snapshots").is_dir():
         assert (store / "snapshots" / ps.snapshot / "snapshot.json").is_file(), \

@@ -17,7 +17,7 @@ exploratory analysis (analysis_plan §1; X4 in the change log).
 > decoding*: `online_accuracy`, `online_timeline`, `online_compute`, `online_release`,
 > `online_feature_deviation`). Pilot results: §8.
 >
-> `biomech run --config experiments/icorr2027/study.yaml --stage ml_online`
+> `biomech run --config experiments/dataset_study/study.yaml --stage ml_online`
 
 ## 1. What is shown, and what is not
 

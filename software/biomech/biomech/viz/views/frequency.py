@@ -11,6 +11,7 @@ stats_kinematics); nothing is recomputed. Spectral analyses are exploratory (X1,
 
 from __future__ import annotations
 
+from biomech.viz.labels import label_prefix
 
 import numpy as np
 import pandas as pd
@@ -87,7 +88,7 @@ def emg_psd(req: ViewRequest) -> FigureSpec:
     pid = _pid(req)
     a = ctx.arrays("emg", pid) if pid else {}
     f, P = a.get("spectral__freq"), a.get(f"spectral__{task}__psd")
-    who = f"P{ctx.pseudonym(pid)}" if pid else ""
+    who = f"{label_prefix(ctx)}{ctx.pseudonym(pid)}" if pid else ""
     if f is None or P is None:
         return _empty_fig(fid, title, f"no stored EMG spectrum for {who}, "
                                       f"{V.task_label(task)}", src)
@@ -374,7 +375,7 @@ def imu_spectra(req: ViewRequest) -> FigureSpec:
     fid, title = "imu_spectra", "IMU movement spectrum"
     src = ["imu:bandwidth"]
     pid = _pid(req)
-    who = f"P{ctx.pseudonym(pid)}" if pid else ""
+    who = f"{label_prefix(ctx)}{ctx.pseudonym(pid)}" if pid else ""
     a = ctx.arrays("imu", pid) if pid else {}
     k = f"bandwidth__{task}__"
     f, P = a.get(k + "freq"), a.get(k + "psd")

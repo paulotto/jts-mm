@@ -64,7 +64,9 @@ SYS_ROLE = {"jtsmm": "system:jtsmm", "qualisys": "system:qualisys", "delsys": "s
 SYS_NAME = {"jtsmm": "JTS-MM", "qualisys": "Qualisys", "delsys": "Delsys"}
 # one marker for every system: colour is the system, shape the participant
 SYS_MARK = {"jtsmm": "o", "qualisys": "o", "delsys": "o"}
-EFFECT_ROLE = "tertiary"            # dataset effects (green) next to the JTS-MM errors (blue)
+# dataset effects in ink (the cohort summary role) next to the JTS-MM errors (blue); green was
+# "frames aligned" in the agreement figure (Sensors revision 2026-11-19)
+EFFECT_ROLE = "accent"
 
 
 # == helpers =======================================================================================
@@ -299,7 +301,7 @@ def sync_overview_compact(req: ViewRequest) -> FigureSpec:
         "visibility edges under the clock, sync windows shaded; (b) the distribution of the "
         "window residuals (centered on 0 and flat over time = the clock model holds)",
         [("faint markers (a)", "sliding 15-s windows"), ("black markers (a)", "matched CT edges"),
-         ("marker shape", "the participant's (circle P1, square P2)"),
+         ("marker shape", "the participant's (circle T1, square T2)"),
          ("grey bands (a)", "sync windows (CT waved in view)"),
          ("bars (b)", "count of window residuals"), ("lines", "0, the fitted clock")],
         persp, statistic="raw residuals of one take, no summary; one residual per window and "
@@ -611,11 +613,11 @@ def camerafree_form(req: ViewRequest, form: str) -> FigureSpec:
                           height_in=B.rows_height(6, per=0.3),
                           sources=["ref_camerafree:cf_val_segments",
                                    "ref_camerafree:cf_val_noninferiority"])
-        marks = [("lines with markers", "one participant (legend; circle and solid line P1, "
-                                        "square and dashed line P2), rungs in ladder order "
+        marks = [("lines with markers", "one participant (legend; circle and solid line T1, "
+                                        "square and dashed line T2), rungs in ladder order "
                                         "from the top"),
                  ("vertical lines", "each participant's optics RMSE plus the non-inferiority "
-                                    "margin (grey solid P1, dashed P2)")]
+                                    "margin (grey solid T1, dashed T2)")]
     else:
         tested = list(dict.fromkeys(zip(ni["outcome"], ni["estimator"]))) if not ni.empty \
             else []
@@ -656,7 +658,7 @@ def camerafree_form(req: ViewRequest, form: str) -> FigureSpec:
                           sources=["ref_camerafree:cf_val_segments",
                                    "ref_camerafree:cf_val_noninferiority"])
         marks = [("lines", "one participant from the optics to the rung (circle and solid "
-                           "line P1, square and dashed line P2)"),
+                           "line T1, square and dashed line T2)"),
                  ("black / grey", "non-inferior / not non-inferior to the optics")]
     if not panels:
         return _empty(fid, title, "no camera-free rungs")
@@ -983,7 +985,7 @@ def imu_alone_form(req: ViewRequest, form: str) -> FigureSpec:
             f"opening-angle agreement with Qualisys per participant and movement task "
             f"({mdesc}): the IMU alone (the calibrated head and mouth IMUs, no optical "
             "correction) next to the JTS-MM optics, joined per row",
-            [("green", "IMU alone vs Qualisys"), ("blue", "JTS-MM optics vs Qualisys"),
+            [("orange", "IMU alone vs Qualisys"), ("blue", "JTS-MM optics vs Qualisys"),
              pshape_text(ctx, pids), ("grey line", "joins the two of a row")],
             n_text(ctx, pids, "all frames of each task"),
             statistic=f"per participant and task the {mdesc} over the task's frames, no "
@@ -1016,7 +1018,7 @@ def imu_alone_form(req: ViewRequest, form: str) -> FigureSpec:
         "with its limits of agreement",
         [("markers", "bias (mean difference, first minus second)"),
          ("whiskers", "bias ± 1.96 SD of the per-frame difference"),
-         ("green / blue / grey", "IMU vs Qualisys / optics vs Qualisys / IMU vs optics"),
+         ("orange / blue / grey", "IMU vs Qualisys / optics vs Qualisys / IMU vs optics"),
          ("circle / square", "panel of " + " / ".join(_who(ctx, x) for x in pids))],
         n_text(ctx, pids, "all frames of each task"),
         statistic="per participant and task: mean and SD of the per-frame difference (the "
@@ -1441,9 +1443,8 @@ def val_frame_intervals(req: ViewRequest) -> FigureSpec:
                 lim = float(np.ceil(np.nanpercentile(np.abs(reg), 99.9))) or 1.0
                 cnt_j, edges = np.histogram(reg, bins=np.arange(-lim - 0.5, lim + 1.0, 1.0))
                 pb.series.append(Series("line", 0.5 * (edges[:-1] + edges[1:]),
-                                        cnt_j.astype(float), role="accent",
-                                        style={"width": 1.0, "dash": "dashed" if i else
-                                               "solid"}, label=_who(ctx, pid)))
+                                        cnt_j.astype(float), role=f"participant:{i % 2}",
+                                        style={"width": 1.0}, label=_who(ctx, pid)))
     pa.x.lim = (0.4, max(lengths) + 0.6)
     top = max((float(np.nanmax(s_.y)) for s_ in pa.series if s_.kind == "scatter"), default=10)
     pa.y.lim = (0.7, 3.0 * top)
@@ -1459,9 +1460,9 @@ def val_frame_intervals(req: ViewRequest) -> FigureSpec:
         "interval by its length in frame periods, so a long interval is a whole number of "
         "dropped frames, and (b) the trigger jitter of the regular intervals around their "
         "median",
-        [("stems (a)", "count of intervals per length, circle P1, square P2 (log axis)"),
+        [("stems (a)", "count of intervals per length, circle T1, square T2 (log axis)"),
          ("lines (b)", "histogram of the regular intervals' deviation from the median in 1-µs "
-                       "bins, P1 solid, P2 dashed")],
+                       "bins, T1 vermillion, T2 sky blue")],
         n_text(ctx, pids, "every frame interval of the comparison take"),
         statistic=f"counts per participant, no pooling; regular = not longer than {factor:g} "
                   "times the median interval, length = interval / median rounded to whole "
@@ -1483,7 +1484,7 @@ def val_label_swaps(req: ViewRequest) -> FigureSpec:
     if lc.empty:
         return _empty(fid, title, "no label-correction table")
     pids = _pids(lc)
-    body = {"CT": "calibration tool", "HP": "head body", "MP": "jaw body"}
+    body = {"CT": "pointer", "HP": "head body", "MP": "jaw body"}
     rows = [(pid, b) for pid in pids for b in ("CT", "HP", "MP") if
             ((lc.pid == pid) & (lc.body == b)).any()]
     pa = Panel("Label margin", Axis("Margin", MM, log=True), Axis(""), [], legend="below")
@@ -1504,7 +1505,7 @@ def val_label_swaps(req: ViewRequest) -> FigureSpec:
                                            | (cons["frac_label_undetermined"] > 0))]
         if not c.empty:
             c = c.sort_values(["pid", "kind", "segment"])
-            pb = Panel("Calibration-tool frames per segment", Axis("Frames", PCT,
+            pb = Panel("Pointer frames per segment", Axis("Frames", PCT,
                                                                    lim=(0.0, 100.0)),
                        Axis(""), [], legend="below")
             y = np.arange(len(c), dtype=float)
@@ -1558,10 +1559,10 @@ def val_label_swaps(req: ViewRequest) -> FigureSpec:
 
 # -- the key figure: errors next to the effects -------------------------------------------------
 REPO = Path(__file__).resolve().parents[5]
-DATASET_STUDY = REPO / "experiments" / "icorr2027" / "study.yaml"
-DATASET_PAPER = REPO / "experiments" / "icorr2027" / "paper_dataset.yaml"
+DATASET_STUDY = REPO / "experiments" / "dataset_study" / "study.yaml"
+DATASET_PAPER = REPO / "experiments" / "dataset_study" / "paper_dataset.yaml"
 # (row label, unit text, systems feature, the task it is matched to, dataset requirement key)
-EFFECTS = (("Condyle-point excursion", "mm", "tmj_excursion_mm", "open_close", "translation_mm"),
+EFFECTS = (("Condyle-point translation", "mm", "tmj_excursion_mm", "open_close", "translation_mm"),
            ("Incisal opening", "mm", "amp_mm", "open_close", "opening_mm"),
            ("Protrusion", "mm", "amp_mm", "protrusion_retrusion", "protrusion_mm"),
            ("Laterotrusion", "mm", "amp_mm", "left_right", "laterotrusion_mm"),
@@ -1591,8 +1592,9 @@ def dataset_requirements() -> tuple[pd.DataFrame, str]:
 
 
 @register("val_errors_vs_effects", "dashboard", "System differences next to the dataset effects",
-          choices={"frames": ("aligned", "own"), "margin": ("median", "task")},
-          frames="aligned", margin="median", **G)
+          choices={"frames": ("aligned", "own"), "margin": ("median", "task"),
+                   "form": ("both", "ratio")},
+          frames="aligned", margin="median", form="both", **G)
 def val_errors_vs_effects(req: ViewRequest) -> FigureSpec:
     """Each JTS-MM error (equivalence margin of a cycle feature, per participant) next to the
     dataset effect it must resolve (median and P95 across the dataset participants): condyle
@@ -1642,13 +1644,23 @@ def val_errors_vs_effects(req: ViewRequest) -> FigureSpec:
                                         role=SYS_ROLE["jtsmm"],   # as in (a)
                                         style={"ms": _pm(j), "size": 1.2}))
     pb.series.append(Series("vline", x=np.array([1.0]), role="reference"))
+    ratio = str(req.options.get("form", "both")) == "ratio"
     _yrows(pa, labels)
-    _yrows(pb, labels, blank=True)
-    panels = [pa, pb]
+    _yrows(pb, labels, blank=not ratio)
+    if ratio:
+        # form ``ratio`` (Sensors revision 2026-11-19): (b) alone at column width, with the
+        # participant key; the sizes of (a) go into the fitness table
+        pb.title, pb.legend = "", "below"
+        pb.series += [Series("scatter", np.array([np.nan]), np.array([np.nan]),
+                             role=SYS_ROLE["jtsmm"], style={"ms": _pm(j), "size": 1.2},
+                             label=_who(ctx, pid)) for j, pid in enumerate(pids)]
+    panels = [pb] if ratio else [pa, pb]
     if req_t.empty:
         pa.note = "dataset values not available (dataset store not found)"
-    _tags(panels)
-    spec = FigureSpec(fid, title, panels, rows=1, cols=2, width="text",
+    if not ratio:
+        _tags(panels)
+    spec = FigureSpec(fid, title, panels, rows=1, cols=len(panels),
+                      width="column" if ratio else "text",
                       height_in=B.rows_height(len(rows), per=0.32, extra=0.8),
                       sources=[f"ref_agreement:features{'_aligned' if frames == 'aligned' else ''}",
                                "requirements:requirements (dataset paper)"])
@@ -1664,7 +1676,7 @@ def val_errors_vs_effects(req: ViewRequest) -> FigureSpec:
         + "; the smallest symmetric bound the bias CI lies inside, " + m_txt + ") next to the "
         "dataset's value of the same quantity across its participants; (b) the dataset median "
         "divided by each margin (how many times larger the effect is)",
-        [("green diamond and bar (a)", "dataset median to P95 across its participants"),
+        [("black diamond and bar (a)", "dataset median to P95 across its participants"),
          ("blue circle / square (a)", "JTS-MM margin per participant (legend)"),
          ("blue circle / square (b)", "ratio per participant"),
          ("vertical line (b)", "1, effect as large as the margin")],
@@ -1711,7 +1723,7 @@ def val_fusion_accuracy(req: ViewRequest) -> FigureSpec:
                 p.series.append(Series("line", x, np.array([float(h.get(e, np.nan))
                                                             for e in ests]),
                                        role=V.phase_role(task),
-                                       # X1: line style = participant (P2 dashed)
+                                       # X1: line style = participant (T2 dashed)
                                        style={"width": 0.5, "alpha": 0.7,
                                               **({"dash": "dashed"} if j else {})},
                                        label=(V.phase_label(task, short=True)

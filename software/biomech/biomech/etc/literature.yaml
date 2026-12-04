@@ -32,12 +32,12 @@ entries:
   - {quantity: max_observed_opening_mm, sex: f, mean: 44.3, sd: 6.7, lo: 36, hi: 56, n: 431,
      population: "Indian adults, 21-70 years", method: "maximal interincisal distance, calibrated ruler",
      key: khare2012normal, note: "abstract; lo/hi = observed range"}
-  - {quantity: max_observed_opening_mm, sex: m, mean: 43, sd: null, lo: null, hi: null, n: null,
-     population: "Irish adults, 16-99 years (national survey)", method: "maximal mouth opening, clinical survey measurement",
-     key: gallagher2004normal, note: "abstract gives 43 mm (males), 41 mm (females) for 1513 adults in total; per-sex n not in the abstract; opening falls with age"}
-  - {quantity: max_observed_opening_mm, sex: f, mean: 41, sd: null, lo: null, hi: null, n: null,
-     population: "Irish adults, 16-99 years (national survey)", method: "maximal mouth opening, clinical survey measurement",
-     key: gallagher2004normal, note: "see the male row; 1513 adults in total"}
+  - {quantity: max_observed_opening_mm, sex: m, mean: 43.3, sd: null, lo: null, hi: null, n: 657,
+     population: "Irish adults, 16-99 years (national survey)", method: "maximal mouth opening, Willis bite gauge, 5-mm categories (midpoints)",
+     key: gallagher2004normal, note: "full text checked 2026-11-17: Table 2 gives 43.3 mm (657 males), 41.1 mm (856 females), 42.1 mm (1513 in total); the abstract rounds to 43 and 41 mm. Readings in 5-mm categories, category midpoints used as values; opening falls with age"}
+  - {quantity: max_observed_opening_mm, sex: f, mean: 41.1, sd: null, lo: null, hi: null, n: 856,
+     population: "Irish adults, 16-99 years (national survey)", method: "maximal mouth opening, Willis bite gauge, 5-mm categories (midpoints)",
+     key: gallagher2004normal, note: "see the male row (Table 2 of the full text)"}
   - {quantity: max_observed_opening_mm, sex: m, mean: 52.1, sd: null, lo: null, hi: null, n: 29,
      population: "men 23-39 years, class I occlusion, normal TMJ function", method: "optoelectronic jaw tracker, incisor straight-line distance, maximal opening",
      key: lewis2001sex, note: "abstract; curvilinear path 54.8 mm; straight-line incisor-point distance, not interincisal distance"}
@@ -48,8 +48,8 @@ entries:
      population: "women 23-35 years, normal TMJ function, occlusion, and skeletal pattern", method: "Optotrak, incisor straight-line distance, repeated maximal opening",
      key: travers2000associations, note: "abstract; closing 45.9 mm; curvilinear 48.6 mm"}
   - {quantity: max_observed_opening_mm, sex: all, mean: 43.1, sd: 2.49, lo: null, hi: null, n: 1348,
-     population: "Albanian adults, 20-78 years", method: "maximal mouth opening, Vernier calipers",
-     key: beraj2021normal, note: "abstract; males 43.6 +- 3.63, females 40.8 +- 1.38 (per-sex n not given). The SDs are small for this quantity: check the full text before using z-scores"}
+     population: "Albanian adults, 20-78 years", method: "maximal mouth opening plus overbite, Vernier calipers",
+     key: beraj2021normal, note: "full text checked 2026-11-17: the overbite was added to the measured opening (p. 3). Abstract; males 43.6 +- 3.63, females 40.8 +- 1.38 (per-sex n not given). The SDs are small for this quantity: check the full text before using z-scores"}
   - {quantity: max_observed_opening_mm, sex: all, mean: null, sd: null, lo: null, hi: null, n: 87,
      population: "adults, Dunedin (New Zealand)", method: "maximal jaw opening during a force test, extra-oral device with load cell",
      key: xu2020estimation, note: "abstract: median 48 mm, IQR 8 mm (skewed, so no mean)"}
@@ -120,8 +120,8 @@ entries:
      population: "women with clinically normal masticatory function", method: "kinesiograph (K7), maximal voluntary opening velocity at the incisor",
      key: gawriolek2015kinematic, note: "abstract; 36 opening diagrams (participant count not in the abstract); closing 409 +- 94 mm/s; mean opening 222 +- 61 mm/s; peak at 12.8-13.5 mm incisal separation. Linear speed, not deg/s: no verified angular peak velocity was found"}
   - {quantity: chewing_freq_hz, sex: all, mean: 1.57, sd: null, lo: null, hi: null, n: 21,
-     population: "adults, natural environment (3 h on 3 days)", method: "portable unilateral masseter EMG, time-frequency analysis; mean with 95 % CI 1.45-1.68 Hz",
-     key: po2011timefrequency, note: "full text checked 2026-11-16; the 95% CI of the mean (1.45-1.68) moved from lo/hi into the method text, because the table column reads (range); median 1.58 Hz; chewing activity between 0.94 Hz (P5) and 2.17 Hz (P95); real food, whereas the dataset's chewing is mimed"}
+     population: "adults, natural environment (3 h on 3 days)", method: "portable unilateral masseter EMG, time-frequency analysis; mean with 95 % CI 1.44-1.69 Hz",
+     key: po2011timefrequency, note: "full text checked 2026-11-16 and 2026-11-17; the 95% CI of the mean is 1.44-1.69 Hz in the Table (p. 1209), the abstract gives 1.45-1.68 Hz after mean and median together; the CI (1.44-1.69) moved from lo/hi into the method text, because the table column reads (range); median 1.58 Hz; chewing activity between 0.94 Hz (P5) and 2.17 Hz (P95); real food, whereas the dataset's chewing is mimed"}
 
   # ---------------------------------------------------------------- force, timing (for the requirement notes)
   - {quantity: max_jaw_opening_force_n, sex: all, mean: null, sd: null, lo: null, hi: null, n: 87,

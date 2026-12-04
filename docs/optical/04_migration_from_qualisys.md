@@ -6,26 +6,26 @@ SPDX-License-Identifier: CC-BY-4.0
 
 # 04 — Migration from Qualisys to the ArUco optical pipeline
 
-JTS (Jaw Tracking System) lives in this repo at:
+JTS (Jaw Tracking System) is an external package:
+[paulotto/jaw_tracking_system](https://github.com/paulotto/jaw_tracking_system), installed from PyPI as
+`jaw-tracking-system` (version 1.2.0 or newer, `pip install -e "software/jtsmm[analysis,jts]"`).
 
-- `software/jaw_tracking/jts/`
-
-That package currently assumes Qualisys as the only **offline** data source.
-This document explains what must change so ArUco camera tracking can replace Qualisys.
+Up to version 1.1 that package assumed Qualisys as the only **offline** data source.
+This document explains what had to change so ArUco camera tracking can replace Qualisys.
 
 The optical pipeline already produces HDF5 sessions and a matching JTS config
-(`data/optical/tracking/<experiment>_jts_config.json`). The JTS loader for that HDF5 format is implemented in [`software/jaw_tracking/jts/aruco_camera.py`](../../software/jaw_tracking/jts/aruco_camera.py).
+(`data/optical/tracking/<experiment>_jts_config.json`). The JTS loader for that HDF5 format is [`jts/aruco_camera.py`](https://github.com/paulotto/jaw_tracking_system/blob/v1.2.0/jts/aruco_camera.py) of JTS (since version 1.2.0).
 
-## 1. What JTS currently expects from Qualisys
+## 1. What JTS expected from Qualisys (up to version 1.1)
 
-In `software/jaw_tracking/jts/core.py`:
+In [`jts/core.py`](https://github.com/paulotto/jaw_tracking_system/blob/v1.2.0/jts/core.py) of JTS:
 
-- `JawMotionAnalysis._create_motion_data_handler()` only supports:
+- `JawMotionAnalysis._create_motion_data_handler()` supported only (before 1.2.0):
   - `data_source.type == "qualisys"`
 - The pipeline then computes relative motion using:
   - `motion_data.compute_relative_transform(reference_body, moving_body, interval)`
 
-With the default config (`software/jaw_tracking/config/config.json`):
+With the default config of JTS ([`config/config.json`](https://github.com/paulotto/jaw_tracking_system/blob/v1.2.0/config/config.json)):
 
 - **reference_body**: `"HP"` (headpiece / CRA)
 - **moving_body**: `"MP"` (mouthpiece / MTA)
@@ -62,7 +62,7 @@ Pros: minimal edits in JTS. Cons: brittle schema.
 
 ### Strategy B (recommended): add a new offline data source to JTS — **implemented**
 
-`software/jaw_tracking/jts/aruco_camera.py` implements
+[`jts/aruco_camera.py`](https://github.com/paulotto/jaw_tracking_system/blob/v1.2.0/jts/aruco_camera.py) of JTS implements
 `ArucoCameraMotionCaptureData(MotionCaptureData)`, which reads our tracking session HDF5
 (see doc 03 §3 and `tracking/io.py` layout) via the `ArucoCameraData` loader.
 

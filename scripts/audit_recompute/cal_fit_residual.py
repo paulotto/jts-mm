@@ -35,7 +35,7 @@ import pandas as pd
 
 import _pins  # noqa: E402
 
-STUDY = _pins.EXP / "icorr2027" / "study.yaml"
+STUDY = _pins.EXP / "dataset_study" / "study.yaml"
 VARIANT = "reporting_population"
 PHASES = ("rest", "open_close", "protrusion_retrusion", "left_right", "chewing", "free_motion")
 BODIES = {"cra": "HP", "mta": "MP"}          # quality group -> optical.yaml body (stereo_cal)
@@ -83,6 +83,8 @@ def main() -> None:
 
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--snapshot", default=_pins.dataset_paper())
+    ap.add_argument("--out", type=Path, default=None,
+                    help="output folder (default: <store>/audit, read by the export and recompute)")
     a = ap.parse_args()
     cfg = _config(a.snapshot)
     dc = DataContext(cfg)
@@ -139,7 +141,7 @@ def main() -> None:
                              "median_mm": float(np.median(r)) if r.size else np.nan,
                              "p95_mm": float(np.percentile(r, 95)) if r.size else np.nan})
     df = pd.DataFrame(rows)
-    out_dir = Path(cfg.out_dir) / "audit"
+    out_dir = a.out or Path(cfg.out_dir) / "audit"
     out_dir.mkdir(parents=True, exist_ok=True)
     sha = subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, text=True,
                          cwd=_pins.ROOT).stdout.strip()

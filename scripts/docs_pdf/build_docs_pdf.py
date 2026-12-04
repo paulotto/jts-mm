@@ -7,6 +7,9 @@
     software/jtsmm/.venv/bin/python scripts/docs_pdf/build_docs_pdf.py [--volumes]
         [--part KEY ...] [--checks-only] [--jobs N] [--out build/docs_pdf] [--strict]
 
+For the public PDF (``docs/pdf/jtsmm_docs.pdf``), build from a git copy of the exported package,
+so only public documents go in, with ``DOCS_PDF_SOURCE="release X.Y.Z"`` for the title stamp.
+
 Every tracked markdown file (``docs/`` and the READMEs and reports around the code; not
 ``data/``) goes into one part of the book (:data:`PARTS`: overview, hardware, firmware,
 software, optical tracking, calibration and operations, analysis and papers, machine learning,
@@ -77,6 +80,7 @@ PARTS = [
          "architecture and the timing rule everything else builds on, and maps the "
          "repository and the documentation.",
          ("README.md", "docs/00_overview.md", "docs/01_architecture.md", "docs/README.md",
+          "docs/MOVED.md", "docs/README_TEMPLATE.md", "IMPROVEMENTS.md", "docs/LICENSING.md",
           )),
     Part("hardware", "Hardware",
          "The physical system, from the parts list to the boards: the Raspberry Pi 5 with the "
@@ -96,9 +100,9 @@ PARTS = [
     Part("software", "Software and data",
          "The software on the Pi: the capture processes, the HDF5 session format (a superset "
          "of the original JTS format), clock alignment, signal processing, the runtime "
-         "configuration and the live viewer; then the package READMEs and the vendored JTS "
-         "analysis code.",
-         ("docs/software/", "software/jtsmm/", "schema/", "software/jaw_tracking/",
+         "configuration and the live viewer; then the package READMEs"
+         ".",
+         ("software/README.md", "docs/software/", "software/jtsmm/", "schema/",
           "scripts/")),
     Part("optical", "Optical tracking",
          "Marker-based tracking with two hardware-triggered global-shutter cameras: marker "
@@ -116,7 +120,7 @@ PARTS = [
          "statistics, export, viewer), the system validation, and the two studies behind the "
          "dataset paper and the systems paper; then the evaluations of the recording system.",
          ("docs/analysis/README.md", "docs/analysis/", "software/biomech/",
-          "experiments/README.md", "experiments/icorr2027/README.md", "experiments/icorr2027/",
+          "experiments/README.md", "experiments/dataset_study/README.md", "experiments/dataset_study/",
           "experiments/jtsmm_validation/README.md", "experiments/jtsmm_validation/",
           "experiments/data/", "experiments/")),
     Part("ml", "Machine learning",
@@ -402,7 +406,8 @@ def highlight_macros() -> str:
 def pandoc_fragment(path: str, key: str, vol: str, docmap: Path, frag: Path,
                     issues_file: Path, langs: str, mermaid_dir: Path) -> str:
     env = {**os.environ, "DOCS_PDF_ISSUES": str(issues_file), "DOCS_PDF_LANGS": langs,
-           "DOCS_PDF_ROOT": str(ROOT), "DOCS_PDF_MERMAID": str(mermaid_dir)}
+           "DOCS_PDF_ROOT": str(ROOT), "DOCS_PDF_MERMAID": str(mermaid_dir),
+           "DOCS_PDF_RASTER": str(mermaid_dir.parent / "raster")}
     cmd = ["pandoc", str(ROOT / path), "-f", "gfm", "-t", "latex", "--wrap=preserve",
            "--top-level-division=chapter", "--listings",
            "--lua-filter", str(HERE / "docs.lua"),
@@ -475,6 +480,28 @@ def book_tex(title: str, number: int | None, parts: list[tuple[Part, list[tuple[
 {chr(10).join(body)}
 \\end{{document}}
 """
+
+# -- WebP and GIF images ----------------------------------------------------------------------------
+def raster_images(rdir: Path) -> int:
+    """PNG copies of the repository's WebP and GIF images (LaTeX embeds neither): ``<rdir>/<path>.png``,
+    the first frame of an animation, made again only when the source is newer. The Lua filter
+    swaps an image for its copy. Returns the number of images."""
+    from PIL import Image
+    r = subprocess.run(["git", "-C", str(ROOT), "ls-files", "-co", "--exclude-standard",
+                        "*.webp", "*.gif"], capture_output=True, text=True, check=True)
+    n = 0
+    for rel in r.stdout.splitlines():
+        src, dst = ROOT / rel, rdir / (rel + ".png")
+        if not src.is_file():
+            continue
+        n += 1
+        if dst.exists() and dst.stat().st_mtime >= src.stat().st_mtime:
+            continue
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        with Image.open(src) as im:
+            im.seek(0)
+            im.convert("RGBA" if "A" in im.getbands() or "transparency" in im.info else "RGB").save(dst)
+    return n
 
 # -- mermaid ----------------------------------------------------------------------------------------
 NODE_BIN = Path.home() / ".local/opt/node/bin"
@@ -713,7 +740,10 @@ def main() -> int:
                             capture_output=True, text=True).stdout.strip()
     dirty = bool(subprocess.run(["git", "-C", str(ROOT), "status", "--porcelain", "--"]
                                 + files, capture_output=True, text=True).stdout.strip())
-    stamp = (f"Built {dt.datetime.now().strftime('%Y-%m-%d %H:%M')} from commit {commit}"
+    # DOCS_PDF_SOURCE names the source when the book is built from an exported copy (whose own
+    # commit means nothing to a reader), e.g. "release 1.1.0"
+    source = os.environ.get("DOCS_PDF_SOURCE") or f"commit {commit}"
+    stamp = (f"Built {dt.datetime.now().strftime('%Y-%m-%d %H:%M')} from {source}"
              + (" with uncommitted doc changes" if dirty else ""))
 
     iss = Issues()
@@ -734,6 +764,7 @@ def main() -> int:
         frags.mkdir()
         mdir = a.out / "mermaid"
         mdir.mkdir(exist_ok=True)
+        print(f"raster: {raster_images(a.out / 'raster')} WebP / GIF image(s) …", flush=True)
         shutil.copy(HERE / "style.tex", a.out / "style.tex")
         keys = {f: f"d{i:03d}" for i, f in enumerate(files)}
         vol_title = {f: (PART_BY_KEY[part[f]].title if volumes else "all") for f in files}

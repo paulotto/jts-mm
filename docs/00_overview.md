@@ -42,7 +42,7 @@ The published JTS system is **kept intact and extended** rather than replaced. C
 
 | Aspect | Original JTS (IEEE SENSORS 2025) | JTS-MM (this project) |
 |--------|----------------------------------|------------------------|
-| Optical capture | Qualisys Oqus, 3 cameras, ~50 kEUR | 2–3 low-cost cameras, ~150–290 EUR (two tracks: webcams or Pi GS, incl. lenses + tripods); **AprilTag 36h11** on MTA/CRA (not IR retroreflective spheres) |
+| Optical capture | Qualisys Oqus, 3 cameras, ~50 kEUR | 2–3 low-cost cameras, ~150–290 EUR (two tracks: webcams or Pi GS, incl. lenses + tripods); printed **ArUco `DICT_4X4_50`** tags, 30 mm, two per array on MTA/CRA (not IR retroreflective spheres) |
 | Optical precision | (182 ± 47) µm | Track B target (300–500) µm; Track A target 1–2 mm |
 | Optical sample rate | 200 Hz | Track B: 40 Hz default (up to 100 Hz, `imx296_high_fps`; HW-triggered); Track A: 30–60 Hz |
 | EMG | none | 6 channels, 24-bit ADS1299, 4 kHz, gain 1–24 |
@@ -53,11 +53,11 @@ The published JTS system is **kept intact and extended** rather than replaced. C
 | Data processing | Python pipeline at [paulotto/jaw_tracking_system](https://github.com/paulotto/jaw_tracking_system) | Same pipeline; new modalities slot in as extra HDF5 groups |
 | Hardware openness | MTA / CRA / DP printable + CAD published | Same MTA / CRA / DP **plus** open KiCad HAT and open RP2350A firmware |
 
-The original system's mandibular tracking array (MTA), cranial reference array (CRA), and digitizing pointer (DP) are **re-used** with minor mechanical changes: each of MTA and CRA gains an IMU mounting platform and **three flat AprilTag pads** (replacing retroreflective sphere posts in the default build). See [`04_component_catalog.md`](04_component_catalog.md#9-fiducials--scene-lighting). The existing Kabsch-based registration to anatomical landmarks (`CSAnatMand`, `CSAnatMax`) is unchanged. The HDF5 group `/optical/` of the original schema is preserved bit-for-bit.
+The original system's mandibular tracking array (MTA), cranial reference array (CRA), and digitizing pointer (DP) are **re-used** with minor mechanical changes: each of MTA and CRA gains an IMU mounting platform and **flat pads for two printed ArUco tags** (`DICT_4X4_50`, 30 mm, configured in [`software/optical/etc/optical.yaml`](../software/optical/etc/optical.yaml)) in place of the retroreflective sphere posts. See [`04_component_catalog.md`](04_component_catalog.md#9-fiducials--scene-lighting). The existing Kabsch-based registration to anatomical landmarks (`CSAnatMand`, `CSAnatMax`) is unchanged. The HDF5 group `/optical/` of the original schema is preserved bit-for-bit.
 
 ## 4. Scope and non-goals
 
-> **Default build (the configuration this project validates):** Raspberry Pi 5 (8 GB) + custom analog HAT, **2× Pi Global-Shutter cameras (Track B, hardware-triggered via XTR+ / XTR−)** with an optional 3rd USB3 GS camera, **6-channel ADS1299 EMG**, **2× BNO085 IMUs (I2C)**, and **AprilTag 36h11** fiducials under visible light. **Optional HAT blocks:** USB opto **`TRIG_USB`** (3rd camera) and visible **sync LED** (Track A webcams only). Track A (USB webcams) is the documented low-budget alternative. Everywhere the docs say "default", they mean this configuration.
+> **Default build (the configuration this project validates):** Raspberry Pi 5 (8 GB) + custom analog HAT, **2× Pi Global-Shutter cameras (Track B, hardware-triggered via XTR+ / XTR−)** with an optional 3rd USB3 GS camera, **6-channel ADS1299 EMG**, **2× BNO085 IMUs (I2C)**, and printed **ArUco `DICT_4X4_50`** fiducials (30 mm, two per array) under visible light. **Optional HAT blocks:** USB opto **`TRIG_USB`** (3rd camera) and visible **sync LED** (Track A webcams only). Track A (USB webcams) is the documented low-budget alternative. Everywhere the docs say "default", they mean this configuration.
 
 ### 4.1 In scope (delivered by this project)
 

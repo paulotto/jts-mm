@@ -11,7 +11,7 @@ SW="${ROOT}/software/jtsmm"
 FW="${ROOT}/firmware/jtsmm"
 NATIVE="${SW}/native"
 OPTICAL_SW="${ROOT}/software/optical"
-JTS_SW="${ROOT}/software/jaw_tracking"
+JTS_SW="${ROOT}/software/jaw_tracking"   # vendored JTS, if the tree has one (else PyPI)
 BIOMECH_SW="${ROOT}/software/biomech"
 
 PY="${PYTHON:-python3}"
@@ -113,7 +113,9 @@ Host (default on):
                      CT pivot, IMU hand-eye need it)
   --viewer           Install fastapi/uvicorn/msgpack viewer extra
   --analysis         Offline analysis stack for the experiments/ scripts:
-                     jtsmm[analysis] + software/jaw_tracking + software/biomech[plot,stats]
+                     jtsmm[analysis] + JTS + software/biomech[plot,stats]; JTS is the
+                     vendored software/jaw_tracking if the tree has it, else
+                     jaw-tracking-system>=1.2.0 from PyPI
                      (install_pi.sh passes this; --no-analysis skips it)
   --no-analysis      Skip the analysis stack
   --config           Copy etc/jtsmm.yaml -> ${CONFIG_DST} (and set host.paths.data_dir)
@@ -444,14 +446,21 @@ install_analysis() {
   if [[ "${DO_ANALYSIS}" -ne 1 ]]; then
     return 0
   fi
-  # experiments/ scripts (5.3.x, 5.4.x, data/) import biomech, which imports jtsmm
-  # and jts (jaw_tracking); none of the three is on PyPI. biomech[stats] brings
-  # spm1d/statsmodels/pingouin, biomech[plot] matplotlib.
+  # experiments/ scripts (5.3.x, 5.4.x, data/) import biomech, which imports jtsmm,
+  # and the JTS tools import jts. jtsmm and biomech are in this repository; JTS is the
+  # package jaw-tracking-system>=1.2.0 on PyPI (https://github.com/paulotto/jaw_tracking_system),
+  # or the vendored copy at software/jaw_tracking in a tree that still has one.
+  # biomech[stats] brings spm1d/statsmodels/pingouin, biomech[plot] matplotlib.
   local mode=()
   [[ "${EDITABLE}" -eq 1 ]] && mode=(-e)
-  log "pip install analysis stack ($([[ "${EDITABLE}" -eq 1 ]] && echo editable || echo regular)): jtsmm[analysis], jaw_tracking, biomech[plot,stats]"
-  pip_install "${mode[@]}" "${SW}[analysis]"
-  pip_install "${mode[@]}" "${JTS_SW}"
+  if [[ -f "${JTS_SW}/setup.py" || -f "${JTS_SW}/pyproject.toml" ]]; then
+    log "pip install analysis stack ($([[ "${EDITABLE}" -eq 1 ]] && echo editable || echo regular)): jtsmm[analysis], vendored JTS, biomech[plot,stats]"
+    pip_install "${mode[@]}" "${SW}[analysis]"
+    pip_install "${mode[@]}" "${JTS_SW}"
+  else
+    log "pip install analysis stack ($([[ "${EDITABLE}" -eq 1 ]] && echo editable || echo regular)): jtsmm[analysis,jts], biomech[plot,stats]"
+    pip_install "${mode[@]}" "${SW}[analysis,jts]"
+  fi
   pip_install "${mode[@]}" "${BIOMECH_SW}[plot,stats]"
   "${PY}" -c "import biomech.cohort, biomech.emg.pipeline, biomech.kinematics.cycles, jts, numpy; \
 print('analysis stack ok, numpy', numpy.__version__)"
@@ -575,7 +584,7 @@ EOF
 
 Experiment scripts (any working directory; results in ~/experiments/<study>/results,
 \$BIOMECH_RESULTS_DIR overrides; sessions from \$JTSMM_DATA_DIR):
-  python ${ROOT}/experiments/5_4_1_emg_properties/eval_emg_properties.py --subject s01
+  python ${ROOT}/experiments/system_checks/emg_properties/eval_emg_properties.py --subject s01
 EOF
   fi
 }

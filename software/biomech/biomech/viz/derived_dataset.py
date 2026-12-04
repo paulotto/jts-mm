@@ -173,6 +173,7 @@ def _j35_file(ctx: Any) -> pd.DataFrame:
     f = Path(ctx.config.out_dir) / "audit" / f"j35_cf_opening_{snap}.parquet"
     if not f.exists():
         raise FileNotFoundError(f"{f} missing: run scripts/audit_recompute/j35_cf_opening.py")
+    f = _verified(ctx, f)
     return pd.read_parquet(f).assign(sha256=hashlib.sha256(f.read_bytes()).hexdigest())
 
 
@@ -263,6 +264,15 @@ def cf_anchor_offsets(ctx: Any) -> pd.DataFrame:
     return pd.DataFrame(out)
 
 
+def _verified(ctx: Any, f: Any) -> Any:
+    """Audit file ``f`` checked against the audit manifest of the snapshot ``ctx`` reads
+    (J33 B3, :func:`biomech.results.audit.verified`; snapshots frozen before it: unverified,
+    with a warning)."""
+    from biomech.results import audit as AU
+
+    return AU.verified(ctx.config, f.name)
+
+
 def _audit_file(ctx: Any, suffix: str = "") -> Any:
     """``<store>/audit/c2_null_period_<snapshot><suffix>.parquet`` of the store ``ctx`` reads
     (written by ``scripts/audit_recompute/c2_null_period.py``; J17)."""
@@ -286,8 +296,31 @@ def c2_null_period(ctx: Any) -> pd.DataFrame:
     f = _audit_file(ctx)
     if not f.exists():
         raise FileNotFoundError(f"{f} missing: run scripts/audit_recompute/c2_null_period.py")
-    d = pd.read_parquet(f)
+    d = pd.read_parquet(_verified(ctx, f))
     return d.assign(sha256=hashlib.sha256(f.read_bytes()).hexdigest())
+
+
+@_table("seed_spread")
+def seed_spread(ctx: Any) -> pd.DataFrame:
+    """Seed robustness of the printed numbers (J33 B7, VD39 / D41): one row per seed key,
+    paper and number of ``scripts/audit_recompute/seed_robustness.py`` on the store ``ctx``
+    reads, with the value at the declared seed ``ref_value``, the smallest and largest value
+    over the audit seeds ``seed_min`` / ``seed_max`` and their number ``n_seeds`` (rows of
+    role ``seed`` without an error). Read from the audit file, verified against the audit
+    manifest (J33 B3); ``sha256`` identifies the file."""
+    import hashlib
+    from pathlib import Path
+
+    snap = getattr(ctx.config, "snapshot", None) or "live"
+    f = Path(ctx.config.out_dir) / "audit" / f"seed_robustness_{snap}.parquet"
+    if not f.exists():
+        raise FileNotFoundError(f"{f} missing: run scripts/audit_recompute/seed_robustness.py")
+    d = pd.read_parquet(_verified(ctx, f))
+    s = d[(d["role"] == "seed") & (d["error"].fillna("") == "")]
+    out = (s.groupby(["seed_key", "paper", "number"], as_index=False)
+           .agg(ref_value=("ref_value", "first"), seed_min=("value", "min"),
+                seed_max=("value", "max"), n_seeds=("seed", "nunique")))
+    return out.assign(sha256=hashlib.sha256(f.read_bytes()).hexdigest())
 
 
 @_table("c2_null_period_desc")
@@ -304,7 +337,7 @@ def c2_null_period_desc(ctx: Any) -> pd.DataFrame:
     f = _audit_file(ctx, "_desc")
     if not f.exists():
         raise FileNotFoundError(f"{f} missing: run scripts/audit_recompute/c2_null_period.py")
-    d = pd.read_parquet(f)
+    d = pd.read_parquet(_verified(ctx, f))
     d = d[d["band"] == 0]
     sha = hashlib.sha256(f.read_bytes()).hexdigest()
     rows = []
@@ -443,6 +476,7 @@ def _j18_file(ctx: Any, name: str) -> pd.DataFrame:
     f = Path(ctx.config.out_dir) / "audit" / f"j18_{name}_{snap}.parquet"
     if not f.exists():
         raise FileNotFoundError(f"{f} missing: run scripts/audit_recompute/j18_*.py")
+    f = _verified(ctx, f)
     return pd.read_parquet(f).assign(sha256=hashlib.sha256(f.read_bytes()).hexdigest())
 
 
@@ -619,7 +653,7 @@ def cal_check(ctx: Any) -> pd.DataFrame:
     f = Path(ctx.config.out_dir) / "audit" / f"cal_fit_residual_{snap}.parquet"
     if not f.exists():
         raise FileNotFoundError(f"{f} missing: run scripts/audit_recompute/cal_fit_residual.py")
-    d = pd.read_parquet(f)
+    d = pd.read_parquet(_verified(ctx, f))
     late = set(st["pid"])
     for b in ("cra", "mta"):
         s_ = d[(d.part == "stored") & (d.body == b)].set_index("pid")["median_mm"]
@@ -797,7 +831,8 @@ def _j27_file(ctx: Any) -> tuple[pd.DataFrame, dict[str, Any]]:
     f = Path(ctx.config.out_dir) / "audit" / f"j27_h2_power_{snap}.parquet"
     if not f.exists():
         raise FileNotFoundError(f"{f} missing: run scripts/audit_recompute/j27_h2_power.py")
-    meta = json.loads(f.with_suffix(".json").read_text())
+    meta = json.loads(_verified(ctx, f.with_suffix(".json")).read_text())
+    f = _verified(ctx, f)
     return (pd.read_parquet(f).assign(sha256=hashlib.sha256(f.read_bytes()).hexdigest()),
             meta)
 
@@ -1052,6 +1087,7 @@ def _j29_file(ctx: Any) -> pd.DataFrame:
     f = Path(ctx.config.out_dir) / "audit" / f"j29_hinge_small_{snap}.parquet"
     if not f.exists():
         raise FileNotFoundError(f"{f} missing: run scripts/audit_recompute/j29_hinge_small.py")
+    f = _verified(ctx, f)
     return pd.read_parquet(f).assign(sha256=hashlib.sha256(f.read_bytes()).hexdigest())
 
 
@@ -1150,6 +1186,7 @@ def _j34_file(ctx: Any, name: str) -> pd.DataFrame:
     f = Path(ctx.config.out_dir) / "audit" / f"j34_{name}_{snap}.parquet"
     if not f.exists():
         raise FileNotFoundError(f"{f} missing: run scripts/audit_recompute/j34_*.py")
+    f = _verified(ctx, f)
     return pd.read_parquet(f).assign(sha256=hashlib.sha256(f.read_bytes()).hexdigest())
 
 

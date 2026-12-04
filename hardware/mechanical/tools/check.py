@@ -34,8 +34,12 @@ def main(argv=None) -> int:
     ap.add_argument("--no-renders", action="store_true")
     a = ap.parse_args(argv)
     man = manifest()
-    # a usage key must name a study of experiments/
-    studies = tuple(p.name for p in (REPO / "experiments").iterdir() if p.is_dir())
+    # a usage key must name a study of experiments/ (the `study:` id of its study.yaml, which
+    # may differ from the folder name: experiments/dataset_study holds the study icorr2027)
+    import yaml
+    studies = tuple(str((yaml.safe_load(f.read_text(encoding="utf-8")) or {}).get("study")
+                        or f.parent.name)
+                    for f in sorted((REPO / "experiments").glob("*/study.yaml")))
     errors: list[str] = []
     regen = BUILD / "regen"
     for part in man.parts.values():

@@ -50,8 +50,8 @@ There are two camera synchronization paths depending on capability:
 
 | Modality | Source clock | Sync mechanism | Budget |
 |----------|--------------|----------------|--------|
-| EMG | ADS1299 internal oscillator, DRDY edge timestamped by MCU | Direct (MCU is the master) | <1 µs |
-| IMU MTA | BNO085 internal clock, INT edge timestamped by MCU | Direct | <50 µs (INT-to-read jitter from RP2350A IRQ scheduling) |
+| EMG | ADS1299 internal oscillator, DRDY edge timestamped by MCU when the sensor-core loop polls it (no interrupt) | Direct (MCU is the master) | measured in the comparison takes of the systems paper: interval SD ≈ 9.5 µs, P99.9 ≈ 55 µs, max ≈ 130 µs; a late stamp happens when the loop is busy (IMU I2C service). An interrupt latch is planned for a later firmware version |
+| IMU MTA | BNO085 internal clock, INT edge timestamped by MCU | Direct | <50 µs (INT-to-read jitter from RP2350A IRQ scheduling); a mis-associated edge (h05 §12.1, ~0.5 % of samples) errs by about one period |
 | IMU CRA | same | same | <50 µs |
 | Cameras Track B | IMX296 sensor exposure clock, **XTRIG** (XTR+) fast trigger | Hardware trigger | <100 µs (libcamera queue jitter) |
 | Cameras Track A | Webcam internal clock + UVC PTS | LED-flash protocol + affine fit | <2 ms |
@@ -149,11 +149,11 @@ For webcams there is no electrical trigger path. We use **photonic synchronizati
 
 - **White** LED (e.g. 5 mm, 15–25 mA), on a 2-pin cable from the HAT `SYNC_LED` JST ([`h02_custom_hat_shield.md`](h02_custom_hat_shield.md) §7).
 - Driven on GPIO14 by a firmware `repeating_timer` + one-shot alarm (`led_flash.pio` exists but is unused) via a small N-FET on the HAT.
-- Mount near the ChArUco board or above the subject so **all** cameras see it without blocking AprilTags on the face.
+- Mount near the ChArUco board or above the subject so **all** cameras see it without blocking the ArUco tags on the face.
 - Pulse width: 200 µs–2 ms (tune so at least one camera frame captures the flash at 30–60 fps).
 - Pulse rate: 1 Hz nominal; burst at session start for initial affine fit.
 
-**Do not** confuse this with 850 nm IR illumination for retroreflective spheres — that hardware is **not** in the default BOM when using AprilTag tracking, and draws **no power from the HAT** even when used (external 5 V rings; see [`h07_power_grounding_safety.md`](h07_power_grounding_safety.md) §1.2).
+**Do not** confuse this with 850 nm IR illumination for retroreflective spheres — that hardware is **not** in the default BOM when using printed-tag tracking, and draws **no power from the HAT** even when used (external 5 V rings; see [`h07_power_grounding_safety.md`](h07_power_grounding_safety.md) §1.2).
 
 ### 4.2 LED-on detection
 

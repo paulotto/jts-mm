@@ -279,6 +279,10 @@ _MCU_STATS_GAUGES = frozenset({
     "sensor_loop_hz", "comms_loop_hz", "max_drdy_gap_us", "imu_svc_max_us",
     "leadoff_max_us", "poll_max_us", "misalign_max_streak", "stats_seq",
     "t_master_us",
+    # firmware 1.2.0: the SH-2 base delta of the last full window (signed) and the largest
+    # edge latency are values, not counters, so a take keeps them as they are
+    *(f"imu_{s}_ts_{k}" for s in ("mta", "cra")
+      for k in ("base_mean_us", "base_min_us", "base_max_us", "lat_max_us")),
 })
 
 
@@ -915,6 +919,14 @@ def _check_imu_slot(
     slot_cfg = ((mcu_payload or {}).get(label) or {})
     if not slot_cfg.get("enabled", True):
         return
+    if label == "imu_mta" and "t_master_us_quat" in imu_g:
+        # Known residual latency (h05 Known issues 12.2, 2026-11-19): not measurable here
+        # (needs the optics), stated once per session so it is not forgotten.
+        report.add_warn(
+            "imu_mta: stamps are SH-2 sample times, but the jaw IMU still lags the camera "
+            "exposure by about 3-5 ms (about 13 ms in 3 dataset takes) -- known residual IMU "
+            "latency (h05 Known issues 12.2); align with the optics before timing analyses"
+        )
 
     slot = "mta" if label == "imu_mta" else "cra"
     # An enabled slot that pushed nothing is a dead sensor/port, not a "legacy
@@ -1037,14 +1049,38 @@ def _check_imu_slot(
             f"{expected_hz:.0f} Hz ({rel_err * 100:.1f}% off)"
         )
 
-    if not np.all(np.diff(t_us.astype(np.int64)) > 0):
-        report.add_warn(f"{label} timestamps not strictly monotonic")
+    _warn_imu_order(t_us, label, report)
 
     report.summary.setdefault("imu", {})[label] = {
         "quat_samples": int(t_us.size),
         "configured_hz": round(expected_hz, 1),
         "measured_hz": round(measured_hz, 1),
     }
+
+
+def _warn_imu_order(t: np.ndarray, label: str, report: IntegrityReport) -> None:
+    """Backward or repeated IMU timestamps, counted.
+
+    KNOWN ISSUE (open, 2026-11-19, cause narrowed 2026-11-20;
+    docs/hardware/h05_microcontroller_firmware.md "Known issues" 12.1): at orientation rates
+    above 200 Hz the BNO085's report timing (SH-2 delays) makes about 0.3-0.5 % of the
+    orientation intervals step backwards by up to ~2 ms (accelerometer ~0.2 %); the firmware's
+    INT-edge mismatch adds only 0.026 % of the reads. At 200 Hz and below the stamps were
+    strictly increasing. The analysis sorts and de-duplicates the streams
+    (``jtsmm.imu.batch.sanitize_stream``); the effect on the analysed orientation is <= 0.06
+    deg (P99.9). Counts far above that share point to a new fault. The shares are those of the
+    BNO085 (SH-2 hub); another IMU model has its own report timing.
+    """
+    d = np.diff(np.asarray(t, dtype=np.int64))
+    back, equal = int(np.sum(d < 0)), int(np.sum(d == 0))
+    if back == 0 and equal == 0:
+        return
+    worst = float(d.min()) / 1000.0 if back else 0.0
+    report.add_warn(
+        f"{label} timestamps not strictly monotonic: {back} backward ({back / d.size * 100:.2f}%"
+        f", largest {worst:.2f} ms), {equal} repeated -- known BNO085 report-timing issue "
+        "above 200 Hz (h05 Known issues 12.1); sorted in the analysis"
+    )
 
 
 def _check_imu_gaps(
@@ -1116,8 +1152,7 @@ def _check_stream_rate(
     t = np.asarray(imu_g[f"t_master_us_{dsname}"], dtype=np.uint64)
     if t.size < 2:
         return
-    if not np.all(np.diff(t.astype(np.int64)) > 0):
-        report.add_warn(f"{label}/{dsname} timestamps not strictly monotonic")
+    _warn_imu_order(t, f"{label}/{dsname}", report)
     expected_hz = float(report_cfg.get("rate_hz", 0) or 0)
     if expected_hz <= 0:
         return

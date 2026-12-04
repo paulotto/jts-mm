@@ -125,6 +125,8 @@ domains:
     F1: {label: "complementary filter", short: "complementary"}
     F2: {label: "Kalman smoother", short: "Kalman"}
     F2_causal: {label: "Kalman filter (causal)", short: "Kalman causal"}
+    F2_head: {label: "Kalman smoother, head IMU only", short: "Kalman head"}
+    F2_head_causal: {label: "Kalman filter, head IMU only (causal)", short: "Kalman head causal"}
     F2P: {label: "Kalman smoother with position fusion", short: "Kalman + position"}
     F2P_causal: {label: "Kalman filter with position fusion (causal)", short: "Kalman + position causal"}
     F1_precal: {label: "complementary filter (pre-calibrated mounting)", short: "complementary pre-cal."}
@@ -214,6 +216,7 @@ domains:
     antagonist: antagonist
     fit: fit
     heldout: held out
+    chosen: chosen clock
   event:
     rise: agonist rise
     release: antagonist release

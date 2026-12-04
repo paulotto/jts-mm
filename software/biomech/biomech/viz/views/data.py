@@ -31,6 +31,7 @@ are marked *exploratory* in the captions.
 
 from __future__ import annotations
 
+from biomech.viz.labels import label_prefix
 from dataclasses import dataclass, field, replace
 from typing import Callable
 
@@ -75,7 +76,7 @@ def _pid(req: ViewRequest) -> str | None:
 
 
 def _who(ctx, pid: str) -> str:
-    return f"P{ctx.pseudonym(pid)}"
+    return f"{label_prefix(ctx)}{ctx.pseudonym(pid)}"
 
 
 def _arr(a: dict[str, np.ndarray], key: str) -> np.ndarray | None:

@@ -12,6 +12,15 @@ This document defines what you must decide and encode **before** writing the tra
 - how the tags are mounted on the CRA and MTA
 - how detections map to rigid-body poses
 
+> **As built (both studies).** Dictionary `DICT_4X4_50`, tag side **30 mm** (the outer black
+> square, `markers.detector.tag_size_mm` in [`optical.yaml`](../../software/optical/etc/optical.yaml)).
+> Two tags per body: head array `HP` IDs **1 and 8**, jaw array `MP` IDs **13 and 17**, pointer
+> `CT` IDs **20 and 22** (`markers.rigid_bodies`). The tags were printed into the arrays in two
+> colours (black and white filament) as part of the 3-D print; paper tags made with
+> `optical markers --ids 1 --ids 8 …` and glued on work as well. The sections below are the
+> design notes written before the build; where they give other values (25 mm, IDs 0-2 and
+> 10-12), the values above apply.
+
 ## 1. Pick a dictionary and tag size
 
 ### Decision (for this integration)
@@ -35,7 +44,7 @@ For choosing size vs tracking resolution (e.g. half-res lores in `jtsmm record`)
 
 ## 2. Assign IDs to CRA vs MTA vs CT (and to individual tags)
 
-For integration with JTS (`software/jaw_tracking/jts/`), you must track three rigid bodies:
+For integration with [JTS](https://github.com/paulotto/jaw_tracking_system) (package `jts`), you must track three rigid bodies:
 
 - `HP` (headpiece / CRA)
 - `MP` (mouthpiece / MTA)

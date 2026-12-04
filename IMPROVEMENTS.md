@@ -1,0 +1,42 @@
+<!--
+This file is part of JTS-MM (https://github.com/paulotto/jts-mm).
+SPDX-FileCopyrightText: 2026 Paul-Otto Müller
+SPDX-License-Identifier: CC-BY-4.0
+-->
+
+# Planned improvements
+
+Changes planned for the next versions of the hardware. None of them affects the recordings or
+the results published so far: the current board works as documented, and these points make it
+easier to build, wire and use. Reference designators are those of the HAT's KiCad project in
+[`hardware/jtsmm_hat/`](hardware/jtsmm_hat/README.md) (board revision 0.0.1).
+
+## HAT, next board revision
+
+| Change | Why | Where on the board |
+|---|---|---|
+| **Keep only the two camera trigger outputs** | The trigger line drives a second buffer that only feeds a test output. The two camera outputs are all the system needs. | `U_TP_1` with `R55` and `TP_TRIG1` can go. `U_CSI_1` drives `J_TRIG_CSI1` and `J_TRIG_CSI2` |
+| **Solder bridge for a 3.3 V trigger level** | The camera outputs are divided to 1.8 V for the IMX296 cameras. Other cameras need 3.3 V at their trigger input. | Bridge across `R57` / `R59` (1.5 kΩ) with `R58` / `R60` (1.8 kΩ) left out |
+| **One or two AGND pins at the sEMG connector** | The shielded electrode cables need a ground for their shields. The sEMG headers have none, so the recordings took the shields through a separate wire to pin 7 (`AGND`) of the free IMU connector `J_IMU_DP1` ([sEMG cables](docs/hardware/h03_emg_cable_assembly.md)). | Next to `J_EMG_P1` / `J_EMG_N1` |
+| **Angled sEMG headers** | The vertical pin headers stand upright on the board, which suits the cables badly. Right-angle headers let the cables leave flat. | `J_EMG_P1`, `J_EMG_N1`, `J_EMG_DRL1` |
+| **Inputs of channels 2, 4 and 6 the right way round** | On the even channels the resistor arrays cross the two inputs: pin k of `J_EMG_P1` reaches the inverting input `INkN` of the ADS1299 and pin k of `J_EMG_N1` the non-inverting input `INkP` (channels 1, 3 and 5 are straight). The header nets are named the other way round. The raw signal of the even channels therefore has the opposite sign. This did not affect the recordings, whose analyses use amplitudes and the same wiring in all sessions, but both headers should carry one input type each. | `RN1`, `RN2`, `RN3`: swap the nets on their pins 3 and 4 (or 5 and 6), so `J_EMG_P1` pins 2, 4, 6 reach `IN2P`, `IN4P`, `IN6P` |
+| **SWD pin order of the Raspberry Pi Debug Probe** | `J_SWD1` has ground on pin 1 and SWCLK on pin 2, while the Raspberry Pi Debug Probe's 3-pin cable has SWCLK on pin 1 and ground on pin 2, so the cable has to be adapted. Swap the two pins. | `J_SWD1` (pin 1 DGND, pin 2 SWCLK, pin 3 SWDIO) |
+| **Brighter power-good LED of the 6.5 V boost converter** | This LED is clearly dimmer than the other power LEDs: it hangs on the converter's power-good pull-up (15 kΩ from 5 V), so only about 0.2 mA flows. A smaller pull-up within the rating of the power-good pin, or a transistor, makes it as bright as the others. | `LED_6V5D_PG1`, `R33` (15 kΩ), `R34` (470 Ω), `U_BOOST1` |
+| **Pins for an external supply** | Dedicated 5 V, 3.3 V, DGND and AGND pins let the board run from a supply other than the Raspberry Pi, for bench work and other hosts. | New header |
+| **A stacking header that fits the socket** | The HAT's Pi socket (Samtec HLE) takes square 0.64 mm posts. With the M.2 HAT+ in between, the recordings used a 13.3 mm stacking extension with thin rectangular pins (BerryBase RPI-CGST-133), which made intermittent contact on the bench. Name a square-pin extension in the documentation, or choose a socket that also grips rectangular pins. | `J1` |
+
+After these changes, update [`scripts/flash_swd.sh`](scripts/flash_swd.sh) (its help text names
+the pin order of `J_SWD1`) and the build guides in [`docs/hardware/`](docs/hardware/).
+
+## Printed parts
+
+| Change | Why | Part |
+|---|---|---|
+| **Spread the reflective-marker sockets** | The three sockets for reflective markers lie close to a line, so a motion-capture system fixes the rotation about the long axis poorly. Spread them as far as the part allows, ideally with a fourth socket off the line. | Head and mouth markers, Qualisys + ArUco version ([known issues](hardware/mechanical/README.md#known-issues)) |
+| **Holes for the IMU cable ties** | The IMU breakouts are held in their seats by two cable ties through the four corner holes of the board and four holes that were drilled by hand into the printed seat. Holes in the CAD make the mounting repeatable. | IMU seats of the head and mouth markers |
+
+## Firmware
+
+| Change | Why |
+|---|---|
+| **Verify firmware 1.2.0 on the rig** | Version 1.2.0 (edge-latch fix and IMU timestamp counters) is built and host-tested. The bench test [`scripts/bench/fw120_imu_bench.py`](scripts/bench/fw120_imu_bench.py) checks it on the HAT with both IMUs. The recordings of both studies used firmware 1.0.0. |

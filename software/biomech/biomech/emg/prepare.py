@@ -29,6 +29,10 @@ from biomech.emg.artifacts import MaskParams, MaskResult, artifact_mask, lowfreq
 from biomech.emg.pipeline import clean, refine_line_hz, rms_envelope, take_line_hz
 from biomech.io.session import OPENERS, SessionData
 
+# Reference contractions (J33 B5 code literal turned constant, 2026-11-25; value unchanged):
+# the window of the largest mean envelope taken as an alternative reference.
+REF_WINDOW_S = 1.0
+
 
 def max_window_mean(x: np.ndarray, n: int, min_valid: float = 0.5) -> np.ndarray:
     """Largest moving mean over ``n`` samples, per column, NaN-aware.
@@ -248,7 +252,7 @@ class EmgPrep:
             m = self._mask(self.mvc, phase, raw, cl, ref=np.where(sel, p95, np.nan))
             envm = masked_envelope(cl, m.mask, fs, self.p.envelope_s)
             out["p95_uv"][sel] = np.nanpercentile(envm, 95, axis=0)[sel]
-            out["max1s_uv"][sel] = max_window_mean(envm, int(fs))[sel]
+            out["max1s_uv"][sel] = max_window_mean(envm, int(REF_WINDOW_S * fs))[sel]
             with np.errstate(invalid="ignore"):
                 mx = np.nanmax(np.where(np.isfinite(envm), envm, -np.inf), axis=0)
             out["max_uv"][sel] = np.where(np.isfinite(mx), mx, np.nan)[sel]   # fully masked: NaN
@@ -275,7 +279,7 @@ class EmgPrep:
             envm = masked_envelope(cl, m.mask, fs, self.p.envelope_s)
             with np.errstate(invalid="ignore"):
                 mx = np.nanmax(np.where(np.isfinite(envm), envm, -np.inf), axis=0)
-            m1 = np.nan_to_num(max_window_mean(envm, int(fs)), nan=-np.inf)
+            m1 = np.nan_to_num(max_window_mean(envm, int(REF_WINDOW_S * fs)), nan=-np.inf)
             better = mx > out["max_uv"]
             out["phase"][better] = phase
             out["max_uv"] = np.maximum(out["max_uv"], mx)

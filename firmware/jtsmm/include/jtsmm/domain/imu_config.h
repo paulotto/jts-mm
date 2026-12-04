@@ -125,6 +125,12 @@ uint32_t imu_config_seq_gaps(uint8_t slot);
 uint32_t imu_config_reset_count(uint8_t slot);
 
 /**
+ * @brief REC_STATS (1.2.0, J39.2): the per-slot IMU timestamp counters, in the order
+ *        documented at the definition (12 values, see IMU_TS_STATS_U32 in imu_timing.h).
+ */
+void imu_config_ts_stats_u32(uint8_t slot, uint32_t out[12]);
+
+/**
  * @brief Report interval the BNO085 granted for @p report_id on @p slot (µs).
  *
  * @details From the Get Feature Response (0xFC) to Set Feature at apply, kept

@@ -21,6 +21,7 @@ Table I is ``table_requirements`` (paper.py), built from the ``requirements`` st
 
 from __future__ import annotations
 
+from biomech.viz.labels import label_prefix
 import re
 
 import numpy as np
@@ -117,7 +118,7 @@ def _setup_story(ctx, pid: str | None) -> FigureSpec:
     if pid is None:
         return attach(FigureSpec(fid, title, [_empty(Panel("(a) Protocol", Axis(""), Axis("")))]),
                       CaptionSpec("no participant"))
-    who = f"P{ctx.pseudonym(pid)}"
+    who = f"{label_prefix(ctx)}{ctx.pseudonym(pid)}"
     st = R.build("emg_story", R.request(ctx, "emg_story", pid=pid))
     ph = ctx.table("qc", "phases", [pid])
     ph = ph[ph["take"] == "motion"].sort_values("t_start_us") if not ph.empty else ph
@@ -208,7 +209,7 @@ def icorr_setup(req: ViewRequest) -> FigureSpec:
     if form == "story":
         return _setup_story(ctx, pid)
     fid, title = "icorr_setup", "Protocol and synchronized modalities"
-    who = f"P{ctx.pseudonym(pid)}" if pid else "no participant"
+    who = f"{label_prefix(ctx)}{ctx.pseudonym(pid)}" if pid else "no participant"
     # (a) protocol timeline (motion take, session order)
     ph = ctx.table("qc", "phases", [pid]) if pid else pd.DataFrame()
     ph = ph[ph["take"] == "motion"].sort_values("t_start_us") if not ph.empty else ph
@@ -453,7 +454,7 @@ def _hinge_multiples(ctx) -> FigureSpec:
     panels, n_drawn = [], 0
     for k, pid in enumerate(order):
         r = h[(h.pid == pid)].set_index("model")
-        p = Panel(f"P{ctx.pseudonym(pid)}", Axis("Anterior", MM), Axis("Superior", MM),
+        p = Panel(f"{label_prefix(ctx)}{ctx.pseudonym(pid)}", Axis("Anterior", MM), Axis("Superior", MM),
                   legend="none", equal=True, sharex="hinge")
         sg = _sagittal(ctx, pid)
         if sg is None:
@@ -593,7 +594,7 @@ def _hinge_path3d(ctx, pc: Panel, pd_: Panel, n_above: int, n_all: int,
     else:
         _empty(pb)
     pd_.title = "(c) Translation to allow"
-    who = f"P{ctx.pseudonym(pid)}" if pid else "no participant"
+    who = f"{label_prefix(ctx)}{ctx.pseudonym(pid)}" if pid else "no participant"
     hb = 2.1
     n_rows = max(len(pb.y.ticks or []), len(pd_.y.ticks or []))
     pb.height = pd_.height = B.rows_height(n_rows, per=0.125, extra=0.1, lo=hb) / hb

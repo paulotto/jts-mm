@@ -464,3 +464,18 @@ def test_clean_noise_is_reported_alongside_the_total():
     doc = check_result_to_dict(CheckResult([c], True))
     assert doc["channels"][0]["noise_rms_uv"] == 9.0
     assert doc["channels"][0]["noise_total_uv"] == 1800.0
+
+
+def test_noise_limit_follows_the_montage_not_the_channel_number():
+    """cv03 §5.2: 15 µV for the digastric, 10 µV for masseter / temporalis, wherever the
+    montage puts them (the limit used to be keyed to CH5-6)."""
+    from jtsmm.config.catalog import FULL_CHANNEL_NAMES, MUSCLE_CHANNELS
+    from jtsmm.emg.check import NOISE_LIMIT_UV, noise_limit_uv
+
+    for ch in MUSCLE_CHANNELS:
+        muscle = FULL_CHANNEL_NAMES[ch - 1].rsplit("_", 1)[0]
+        want = 15.0 if muscle == "digastric" else 10.0
+        assert noise_limit_uv(ch) == want, (ch, FULL_CHANNEL_NAMES[ch - 1])
+        assert NOISE_LIMIT_UV[ch] == want
+    digastric = [ch for ch in MUSCLE_CHANNELS if FULL_CHANNEL_NAMES[ch - 1].startswith("digastric")]
+    assert digastric == [3, 4]          # the current montage (fixed 2026-11-03)

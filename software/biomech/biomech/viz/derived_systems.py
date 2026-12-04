@@ -33,6 +33,38 @@ fingerprints) already holds; nothing here changes a result:
   the fit RMS and the selected / paired sample counts of ``/calibration/imu_<body>``.
 * ``chewing_opening`` -- for the DATA-SET store (cited by the systems paper): per participant
   the median incisal opening of the usable chewing cycles (``kinematics:cycles``).
+* ``range_shortening`` -- J42 post hoc diagnostic (defined in a6e8cd9a before
+  computing; ``scripts/audit_recompute/j42_range_shortening.py``): per participant, task and
+  filter version (``raw``; ``lp6`` / ``lp3``: the same zero-phase 2nd-order Butterworth on all
+  three series, gaps bridged linearly for the filter only), over the stored cycle windows of
+  ``ref_agreement:cycles_aligned`` and the aligned per-frame arrays (``ref_kinematics`` optics
+  and Qualisys, ``ref_fusion`` ``fused_F2__*_aligned``): the mean amplitude bias against
+  Qualisys of the optics and of the fused poses (amplitude = largest task-signal value of the
+  cycle minus its start value, as ref_agreement), and the gains of the displacement from the
+  cycle start along the task axis (least squares through the origin): fused on optical and
+  optical on Qualisys, with the shrink ``100 (1 - gain)``; since 2026-11-26 also the
+  accelerometer-fused position (F2P, ``ref_fusion`` ``incisor_aligned_F2P_mm``; J42
+  extension, defined before computing): ``amp_bias_f2p_mm``, ``gain_f2p_vs_optical``,
+  ``shrink_f2p_pct``. Descriptive.
+* ``rest_motion`` -- J44 (review round of 2026-11-27, post hoc, descriptive): per
+  participant the bias-removed RMS difference to Qualisys at rest and over the pooled movement
+  tasks with their ratio (``ref_kinematics:segments``, gated rows; incisor and rotation: the
+  four ratios the dataset study cites as its motion-to-rest factor), the largest absolute
+  residual lag of the jaw array over the movement tasks (``ref_sync:heldout``, body MP), and,
+  over the frames of the rest phase that the budget uses (phase ``rest``, evaluated, not
+  gated, finite), the 3-D SD of the incisor of each system in its own frames and the split of
+  the JTS-MM scatter at ``REST_SPLIT_HZ`` (zero-phase 2nd-order Butterworth on the frames in
+  sequence: SD of the low part, RMS of the remainder, variance share of the low part).
+* ``bench_distance`` -- J44 (planned 2026-11-30): per bench distance condition the
+  distance of the JTS-MM two-camera ladder slots from camera 0 (norm of the stored slot mean,
+  ``ref_trueness:slots``), median, smallest and largest over the slots of both orientations.
+* ``assoc_cadence`` -- J44: per camera the largest share of frames assigned to a wrong
+  trigger over the replayed takes without the cadence step (``ref_assoc_cohort:baseline``).
+* ``effect_ratio`` -- J44: per participant and range of motion of the dataset study
+  (median over its participants, ``requirements:requirements`` of the pinned dataset store)
+  the equivalence margin of the matching cycle feature (``ref_agreement:features_aligned``)
+  as the median over the tasks with cycles and for the matching task alone, with both ratios
+  and the cycles of the matching task.
 """
 
 from __future__ import annotations
@@ -238,6 +270,9 @@ def _audit_file(ctx: Any, name: str) -> pd.DataFrame:
     f = Path(ctx.config.out_dir) / "audit" / f"{name}_{snap}.parquet"
     if not f.exists():
         raise FileNotFoundError(f"{f} missing: run scripts/audit_recompute/{name}.py")
+    from biomech.results import audit as AU
+
+    f = AU.verified(ctx.config, f.name)     # against the snapshot's audit manifest (J33 B3)
     return pd.read_parquet(f).assign(sha256=hashlib.sha256(f.read_bytes()).hexdigest())
 
 
@@ -339,3 +374,206 @@ def hinge_floor_scaled(ctx: Any) -> pd.DataFrame:
     each body's marker noise scaled by its VD34 ratio, the lower bound of the floor (VD32 is the
     upper bound); same columns as ``hinge_floor`` plus the two scale factors."""
     return _audit_file(ctx, "vd36_hinge_floor_scaled")
+
+
+@_table("emg_stamps")
+def emg_stamps(ctx: Any) -> pd.DataFrame:
+    """VD40 (J39.6, descriptive): scatter of the sEMG time stamps of the comparison
+    takes (polled data-ready line): per take the median interval, SD of the intervals, P99.9
+    and maximum of |interval - median|, share above 100 us; missed data-ready events excluded.
+    From ``scripts/audit_recompute/emg_stamps.py``."""
+    return _audit_file(ctx, "emg_stamps")
+
+
+@_table("imu_stamps")
+def imu_stamps(ctx: Any) -> pd.DataFrame:
+    """VD37 (J39, descriptive): IMU time stamps of the comparison takes per take and stream
+    (backward share, most negative interval) and the effect on the jaw orientation (sorted as
+    analysed vs. backward-step samples removed, 200-Hz SLERP grid: P99.9 and maximum angle).
+    From ``scripts/audit_recompute/imu_stamps.py``."""
+    return _audit_file(ctx, "imu_stamps")
+
+
+RANGE_LP_HZ = 3.0            # J42 diagnostic: the common low-pass of the range comparison
+_RANGE_SIGNAL = {("open_close", ""): (2, -1.0), ("chewing", ""): (2, -1.0),
+                 ("protrusion_retrusion", ""): (0, 1.0), ("left_right", "left"): (1, 1.0),
+                 ("left_right", "right"): (1, -1.0)}
+
+
+def _range_lowpass(x: np.ndarray, fs: float, fc: float) -> np.ndarray:
+    from scipy.signal import butter, filtfilt
+
+    x = np.asarray(x, float)
+    out = np.full_like(x, np.nan)
+    b, a = butter(2, fc / (fs / 2))
+    for j in range(x.shape[1]):
+        y = x[:, j]
+        ok = np.isfinite(y)
+        if ok.sum() < 20:
+            continue
+        i = np.arange(len(y))
+        out[:, j] = np.where(ok, filtfilt(b, a, np.interp(i, i[ok], y[ok])), np.nan)
+    return out
+
+
+@_table("range_shortening")
+def range_shortening(ctx: Any) -> pd.DataFrame:
+    cyc = ctx.table("ref_agreement", "cycles_aligned")
+    if cyc.empty:
+        return pd.DataFrame()
+    rows = []
+    for pid in ctx.pids():
+        c = cyc[cyc["pid"] == pid]
+        if c.empty:
+            continue
+        k, f = ctx.arrays("ref_kinematics", pid), ctx.arrays("ref_fusion", pid)
+        if "fused_F2__incisor_s_aligned_mm" not in f:
+            continue
+        t = np.asarray(k["t_master_s"], float)
+        fs = 1.0 / float(np.median(np.diff(t)))
+        raw = {"o": np.asarray(k["incisor_s_aligned_mm"], float),
+               "f": np.asarray(f["fused_F2__incisor_s_aligned_mm"], float),
+               "q": np.asarray(k["incisor_q_mm"], float)}
+        if "incisor_aligned_F2P_mm" in f:
+            raw["p"] = np.asarray(f["incisor_aligned_F2P_mm"], float)
+        ver = {"raw": raw}
+        for fc in (6.0, RANGE_LP_HZ):
+            ver[f"lp{fc:g}"] = {n: _range_lowpass(x, fs, fc) for n, x in raw.items()}
+        for task, g in c.groupby("task", sort=False):
+            for v, d in ver.items():
+                amp = {n: [] for n in d}
+                disp = {n: [] for n in d}
+                for r in g.itertuples():
+                    ax, sign = _RANGE_SIGNAL[(r.task, r.side if isinstance(r.side, str) else "")]
+                    i0, i1 = int(r.start), int(r.end)
+                    for n, x in d.items():
+                        sig = sign * x[i0:i1 + 1, ax]
+                        amp[n].append(float(np.nanmax(sig) - sig[0]))
+                        disp[n].append(sig - sig[0])
+                A = {n: np.asarray(x, float) for n, x in amp.items()}
+                D = {n: np.concatenate(x) for n, x in disp.items()}
+                ok = np.isfinite(D["o"]) & np.isfinite(D["f"]) & np.isfinite(D["q"])
+
+                def gain(y: np.ndarray, x: np.ndarray) -> float:
+                    return float(np.sum(x[ok] * y[ok]) / np.sum(x[ok] ** 2))
+                g_fo, g_oq = gain(D["f"], D["o"]), gain(D["o"], D["q"])
+                if "p" in D:
+                    okp = ok & np.isfinite(D["p"])
+                    g_po = float(np.sum(D["o"][okp] * D["p"][okp]) / np.sum(D["o"][okp] ** 2))
+                    g_pq = float(np.sum(D["q"][okp] * D["p"][okp]) / np.sum(D["q"][okp] ** 2))
+                else:
+                    g_po = g_pq = np.nan
+                rows.append({"pid": pid, "task": task, "version": v, "n_cycles": len(g),
+                             "amp_bias_optical_mm": float(np.nanmean(A["o"] - A["q"])),
+                             "amp_bias_fused_mm": float(np.nanmean(A["f"] - A["q"])),
+                             "gain_fused_vs_optical": g_fo,
+                             "gain_optical_vs_qualisys": g_oq,
+                             "shrink_fused_pct": 100.0 * (1.0 - g_fo),
+                             "optical_share_pct": 100.0 * g_oq,
+                             "amp_bias_f2p_mm": float(np.nanmean(A["p"] - A["q"]))
+                             if "p" in A else np.nan,
+                             "gain_f2p_vs_optical": g_po, "gain_f2p_vs_qualisys": g_pq,
+                             "shrink_f2p_pct": 100.0 * (1.0 - g_po)})
+    return pd.DataFrame(rows)
+
+
+
+# -- J44 (review round of 2026-11-27): rest against motion, effect ratios ------------
+REST_SPLIT_HZ = 6.0          # the pose low-pass of the dataset chain
+_MOVEMENT = ("open_close", "protrusion_retrusion", "left_right", "chewing", "free_motion")
+
+
+@_table("rest_motion")
+def rest_motion(ctx: Any) -> pd.DataFrame:
+    seg = ctx.table("ref_kinematics", "segments")
+    if seg.empty:
+        return pd.DataFrame()
+    if "gated" in seg:
+        seg = seg[seg["gated"].astype(bool)]
+    held = ctx.table("ref_sync", "heldout")
+    rows = []
+    for pid in ctx.pids():
+        s = seg[seg["pid"] == pid].set_index("segment")
+        if "rest" not in s.index or "movement_pooled" not in s.index:
+            continue
+        r: dict[str, Any] = {"pid": pid}
+        for name, col in (("inc", "incisor_dyn_rms_mm"), ("rot", "rot_dyn_rms_deg")):
+            rest, move = float(s.loc["rest", col]), float(s.loc["movement_pooled", col])
+            r.update({f"{name}_rest": rest, f"{name}_move": move, f"{name}_ratio": move / rest})
+        if not held.empty:
+            h = held[(held["pid"] == pid) & (held["body"] == "MP")
+                     & held["interval"].isin(_MOVEMENT)]
+            r["lag_resid_tasks_ms"] = float(h["lag_resid_ms"].abs().max()) if len(h) else np.nan
+        a = ctx.arrays("ref_kinematics", pid)
+        ph = np.asarray(a["phase"]).astype(str)
+        js, qs = np.asarray(a["incisor_s_mm"], float), np.asarray(a["incisor_q_mm"], float)
+        m = ((ph == "rest") & np.asarray(a["evaluated"], bool) & ~np.asarray(a["gate"], bool)
+             & np.isfinite(js - qs).all(axis=1) & np.isfinite(np.asarray(a["err_rot_deg"], float)))
+        t = np.asarray(a["t_s"], float)[m]
+        x = js[m]
+        fs = 1.0 / float(np.median(np.diff(t)))
+        lp = _range_lowpass(x, fs, REST_SPLIT_HZ)
+        low = float(np.sqrt(np.sum(np.var(lp, axis=0, ddof=1))))
+        high = float(np.sqrt(np.mean(np.sum((x - lp) ** 2, axis=1))))
+        r.update({"n_rest": int(m.sum()),
+                  "jts_rest_sd3_mm": float(np.sqrt(np.sum(np.var(x, axis=0, ddof=1)))),
+                  "qual_rest_sd3_mm": float(np.sqrt(np.sum(np.var(qs[m], axis=0, ddof=1)))),
+                  "jts_rest_low_mm": low, "jts_rest_high_mm": high,
+                  "jts_low_share_pct": 100.0 * low ** 2 / (low ** 2 + high ** 2)})
+        rows.append(r)
+    return pd.DataFrame(rows)
+
+
+@_table("effect_ratio")
+def effect_ratio(ctx: Any) -> pd.DataFrame:
+    from biomech.viz.views.validation_r8 import EFFECTS, dataset_requirements
+
+    f = ctx.table("ref_agreement", "features_aligned")
+    req, snap = dataset_requirements()
+    if f.empty or req.empty:
+        return pd.DataFrame()
+    req = req.set_index("key")
+    rows = []
+    for pid in ctx.pids():
+        for _lab, _unit, feat, task, key in EFFECTS:
+            g = f[(f["pid"] == pid) & (f["feature"] == feat)]
+            if g.empty or key not in req.index:
+                continue
+            med = float(req.loc[key, "median"])
+            m_med = float(g["equiv_margin"].median())
+            gt = g[g["task"] == task]
+            m_task = float(gt["equiv_margin"].iloc[0]) if len(gt) else np.nan
+            rows.append({"pid": pid, "effect": key, "feature": feat, "task": task,
+                         "dataset_median": med, "dataset_snapshot": snap,
+                         "n_tasks": int(len(g)), "margin_median": m_med,
+                         "ratio_median": med / m_med, "margin_task": m_task,
+                         "ratio_task": med / m_task if np.isfinite(m_task) else np.nan,
+                         "n_cycles_task": int(gt["n"].iloc[0]) if len(gt) else 0})
+    return pd.DataFrame(rows)
+
+
+@_table("bench_distance")
+def bench_distance(ctx: Any) -> pd.DataFrame:
+    s = ctx.table("ref_trueness", "slots")
+    s = s[s["system"] == "jtsmm"]
+    rows = []
+    for dist, g in s.groupby("distance"):
+        d = np.sqrt(g["mean_x_mm"].astype(float) ** 2 + g["mean_y_mm"].astype(float) ** 2
+                    + g["mean_z_mm"].astype(float) ** 2).dropna()
+        rows.append({"distance": dist, "n_slots": int(d.size),
+                     "dist_median_mm": float(d.median()), "dist_min_mm": float(d.min()),
+                     "dist_max_mm": float(d.max())})
+    return pd.DataFrame(rows)
+
+
+@_table("assoc_cadence")
+def assoc_cadence(ctx: Any) -> pd.DataFrame:
+    b = ctx.table("ref_assoc_cohort", "baseline")
+    b = b[b["fault"] == "cadence_off"]
+    rows = []
+    for cam in ("cam0", "cam1"):
+        pct = 100.0 * b[f"{cam}_wrong"].astype(float) / b[f"{cam}_n"].astype(float)
+        rows.append({"camera": cam, "n_takes": int(len(b)), "wrong_pct_max": float(pct.max()),
+                     "wrong_pct_min": float(pct.min())})
+    return pd.DataFrame(rows)
+

@@ -25,7 +25,7 @@ Precision = the spread of measurements around their own mean (i.e. noise). Accur
 
 - Both systems running simultaneously in the same lab.
 - JTS-MM cameras (Track B, 2 Pi GS) on tripods on one side; Qualisys Oqus 3-camera rig on the other side.
-- The MTA and CRA carry **AprilTag 36h11** pads for JTS-MM (default). For Qualisys side-by-side, temporarily add **retroreflective spheres** on the same arrays (optional kit in [`../04_component_catalog.md`](../04_component_catalog.md#9-fiducials--scene-lighting)) so the Oqus rig sees its native markers; JTS-MM software still uses AprilTag on the Pi cameras.
+- The MTA and CRA carry two printed **ArUco `DICT_4X4_50`** tags each (30 mm, `software/optical/etc/optical.yaml`) for JTS-MM. For Qualisys side-by-side, temporarily add **retroreflective spheres** on the same arrays (optional kit in [`../04_component_catalog.md`](../04_component_catalog.md#9-fiducials--scene-lighting)) so the Oqus rig sees its native markers; JTS-MM software still uses the ArUco tags on the Pi cameras.
 - Diffuse visible lighting for JTS-MM; Qualisys uses its own IR strobes — avoid pointing Qualisys strobes directly into the Pi camera lenses (glare on tags).
 - All electrodes and IMUs as for a normal session.
 - The Qualisys rig records its native data at 200 Hz; JTS-MM records at 40 Hz (cameras; template trigger rate), 390/250 Hz (IMU game-rotation-vector quaternion / accelerometer incl. gravity) and 4 kSPS (EMG).
@@ -48,7 +48,7 @@ Fallback (if the Qualisys trigger input is busy or wired for a different experim
 
 Both systems should report the MTA pose in some shared frame. The simplest co-registration:
 
-1. Place a calibration object (e.g. a printed cube with **AprilTag** corners or a ChArUco board) in both systems' FOV; for Qualisys-only alignment, a cube with retroreflective spheres is acceptable.
+1. Place a calibration object (e.g. a printed cube with **ArUco** tags or a ChArUco board) in both systems' FOV; for Qualisys-only alignment, a cube with retroreflective spheres is acceptable.
 2. Each system computes the cube's pose in its world frame.
 3. The transform between the two world frames is one Procrustes solve.
 
@@ -83,7 +83,7 @@ If results are significantly worse, the typical culprits are: (a) miscalibrated 
 
 ### 2.6 Outputs
 
-- A notebook `notebooks/qualisys_side_by_side.ipynb` containing the analysis and plots.
+- A notebook `notebooks/qualisys_side_by_side.ipynb` (to be created) containing the analysis and plots.
 - A summary table in `report.md`.
 - The dual-system HDF5 (JTS-MM + a converted Qualisys HDF5) committed as sample data.
 
@@ -91,7 +91,7 @@ If results are significantly worse, the typical culprits are: (a) miscalibrated 
 
 | Risk | Mitigation |
 |------|-----------|
-| Qualisys IR strobes glare on Pi cameras / wash out AprilTags | Baffle or angle strobes away from Pi lenses; test in a brief pre-experiment |
+| Qualisys IR strobes glare on Pi cameras / wash out the ArUco tags | Baffle or angle strobes away from Pi lenses; test in a brief pre-experiment |
 | Lab schedule conflict for the Qualisys rig | Book early; have a fallback slot |
 | Time alignment poor | Use both the TTL trigger and the LED method redundantly; record both for offline analysis |
 

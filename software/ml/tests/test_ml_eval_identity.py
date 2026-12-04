@@ -15,6 +15,11 @@ pre-change code (the frozen ``ml`` package first on ``PYTHONPATH``)::
 
     PYTHONPATH=<pre-change ml>:. python -m tests.test_ml_eval_identity tests/data/ml_eval_identity_reference.json
 
+One committed change after the reference: the median interval of ``summary`` is the
+exact-bootstrap BCa since D40 (2026-11-23), whose ends are sample values exactly. Five
+``ci_lo``/``ci_hi`` cells differed from the Monte Carlo ends by at most one ulp and were
+replaced in the reference (every other cell and array unchanged).
+
 Excluded: the wall-clock fit times (``fit_time_s`` columns, ``variants_summary`` rows of the
 metric ``fit_time_s``). Floats are compared exactly (JSON keeps the shortest repr, which
 round-trips), NaN equal to NaN.

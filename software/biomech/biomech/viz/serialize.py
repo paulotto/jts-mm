@@ -62,9 +62,11 @@ def provenance(ctx: Any) -> dict[str, Any]:
     # the versions that produced the numbers (the snapshot record; for the live store the
     # newest run's) and the ones that wrote the export
     produced = None
+    code_hash = None   # the analysis-code hash the snapshot was frozen with (prov:code_hash)
     snap_json = root / "snapshot.json"
     if snap_json.is_file():
-        produced = json.loads(snap_json.read_text(encoding="utf-8")).get("versions")
+        snap = json.loads(snap_json.read_text(encoding="utf-8"))
+        produced, code_hash = snap.get("versions"), snap.get("code_hash")
     elif runs and (root / "runs" / runs[-1] / "manifest.json").is_file():
         produced = json.loads((root / "runs" / runs[-1] / "manifest.json")
                               .read_text(encoding="utf-8")).get("versions")
@@ -72,7 +74,7 @@ def provenance(ctx: Any) -> dict[str, Any]:
             "variant": getattr(cfg, "variant", None),
             "snapshot": getattr(cfg, "snapshot", None) or "live",
             "newest_run": runs[-1] if runs else None, "git": git_state(),
-            "bundle": bundle, "versions_analysis": produced,
+            "code_hash": code_hash, "bundle": bundle, "versions_analysis": produced,
             "versions_export": package_versions(),
             "exported_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}
 

@@ -34,6 +34,7 @@ arrays or a long DataFrame, so a new analysis view is mostly a call or two:
 
 from __future__ import annotations
 
+from biomech.viz.labels import label_prefix
 import re
 from typing import Any, Sequence
 
@@ -52,7 +53,7 @@ def _finite(v: Any) -> np.ndarray:
 
 def pseudo_rows(ctx: Any, pids: Sequence[str]) -> list[str]:
     """Row labels for participants: pseudonyms only (never study ids in figures)."""
-    return [f"P{ctx.pseudonym(p)}" for p in pids]
+    return [f"{label_prefix(ctx)}{ctx.pseudonym(p)}" for p in pids]
 
 
 # -- strips -------------------------------------------------------------------------------
@@ -725,7 +726,7 @@ def pseudonymize_cells(df: pd.DataFrame, ctx: Any) -> pd.DataFrame:
 
     names = ctx.pseudonyms()
     def sub(m):
-        return f"P{names[m.group(0)]}" if m.group(0) in names else "excluded"
+        return f"{label_prefix(ctx)}{names[m.group(0)]}" if m.group(0) in names else "excluded"
     d = df.copy()
     for c in d.columns:
         if c != "pid" and d[c].dtype == object:
@@ -754,7 +755,8 @@ def frame_table(df: pd.DataFrame, table_id: str, caption: str, *,
                              "(pseudonyms); study ids are never shown")
         d = d.copy()
         names = ctx.pseudonyms()
-        d["pid"] = [f"P{names[p]}" if p in names else "excluded" for p in d["pid"]]
+        pre = label_prefix(ctx)
+        d["pid"] = [f"{pre}{names[p]}" if p in names else "excluded" for p in d["pid"]]
     cols = [c for c in (columns or list(d.columns)) if c in d.columns]
     out = []
     for c in cols:

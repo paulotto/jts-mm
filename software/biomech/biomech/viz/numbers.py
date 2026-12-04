@@ -15,8 +15,11 @@ number of the manuscript::
                                         #   <table>.csv: CAD masses, cross-check; J13),
                                         #   or bench:<table> (hardware/bench/tables/
                                         #   <table>.csv: bench checks such as B1),
+                                        #   or bom:groups|items (hardware/bom/bom.yaml:
+                                        #   the bill of materials, biomech.hwbom),
                                         #   or derived:<name> (a table computed from the
-                                        #   store with the figures' helpers, viz/derived.py)
+                                        #   store with the figures' helpers, viz/derived.py);
+                                        #   parameters: config:, const:, prov: (below)
       filter: {key: opening_mm}         # must select exactly one row
       column: value
       ci: [ci_lo, ci_hi]                # optional: CI columns
@@ -41,6 +44,17 @@ number of the manuscript::
       scale: 1000                       #   config); no column, filter or n
       fmt: ".0f"
       unit: "\\milli\\second"
+
+    boundAppMm:                         # a code constant (J33 B5): ``const:<module>:<attr>``,
+      source: "const:biomech.validation.agreement:TOL.application.mm"   # the attribute path
+      fmt: ".1f"                        #   walks dict keys, list indices and attributes; read
+      unit: "\\milli\\metre"            #   from the code that runs (check-outputs ties the
+                                        #   pinned snapshot to the code hash)
+
+    exportCommit:                       # provenance (J33 B5): ``prov:<dotted path>`` into the
+      source: "prov:git.sha"            #   export's provenance block (snapshot, git.sha,
+      chars: 8                          #   bundle.sha256, versions_analysis.<package>, ...);
+                                        #   ``chars``: the first characters of a text value
 
     meanOpening:                        # n = 2 rule: a descriptive mean of
       mean_of: [openingPOne, openingPTwo]   #   other numbers of the file (same unit); n = the
@@ -83,6 +97,8 @@ from pathlib import Path
 from typing import Any
 
 import yaml
+
+from biomech.viz import numfmt
 
 KEY_RE = re.compile(r"^[A-Za-z]+$")
 
@@ -212,16 +228,14 @@ def _aggregate(df: Any, filt: dict[str, Any], col: str, agg: str, key: str,
                       "_n_of": "participants" if "pid" in sel.columns else "rows"})
 
 
-UNDEFINED = "--"                           # text of a NaN value (e.g. a test not run)
+UNDEFINED = numfmt.UNDEFINED              # text of a NaN value (e.g. a test not run)
 CI_UNDEFINED_TEX = "\\textup{n/a}"         # a CI macro whose interval is undefined
 
 
 def _fmt(v: float, fmt: str) -> str:
-    if isinstance(v, float) and math.isnan(v):
-        return UNDEFINED
-    t = format(int(round(float(v))), fmt) if fmt.endswith("d") else format(float(v), fmt)
-    # a value that rounds to zero is printed without a sign ("-0.000" -> "0.000")
-    return t[1:] if t.startswith("-") and not t.strip("-0.") else t
+    """The one rounding of printed numbers (:func:`biomech.viz.numfmt.fmt_value`, J33 B6):
+    the figures and tables print a value the same way."""
+    return numfmt.fmt_value(v, fmt)
 
 
 _P_COL = re.compile(r"^p(?:_|$)")
@@ -269,18 +283,29 @@ def _row_n(d: dict[str, Any], row: Any, sel_n: Any = None) -> int | None:
 
 
 def resolve(ctx: Any, decl: dict[str, dict[str, Any]],
-            open_ctx: Any = None) -> list[Number]:
+            open_ctx: Any = None, provenance: dict[str, Any] | None = None) -> list[Number]:
     """Every declared number read from the store ``ctx`` reads (errors name the key); cited
     numbers from their own study's snapshot (``open_ctx(study, snapshot)``, default
-    :func:`open_cited`), means (``mean_of``) from the numbers they name. Order: as declared."""
+    :func:`open_cited`), means (``mean_of``) from the numbers they name. Order: as declared.
+    ``prov:`` numbers read ``provenance`` (the export's provenance block; default: the
+    provenance of ``ctx`` now, :func:`biomech.viz.serialize.provenance`)."""
     own = {k: d for k, d in decl.items() if "_cite" not in d and not d.get("mean_of")}
-    got = {n.key: n for n in _resolve_rows(ctx, own)}
+    if provenance is None and any(str(d.get("source", "")).startswith("prov:")
+                                  for d in own.values()):
+        from biomech.viz import serialize
+
+        provenance = serialize.provenance(ctx)
+    got = {n.key: n for n in _resolve_rows(ctx, own, provenance)}
     groups: dict[tuple[str, str, str], dict[str, dict[str, Any]]] = {}
     for k, d in decl.items():
         if "_cite" in d:
             groups.setdefault((d["_cite"]["study"], d["_cite"]["snapshot"],
                                d["_cite"].get("variant", "")), {})[k] = d
     for (study, snap, var), ds in groups.items():
+        bad = sorted(k for k, d in ds.items() if str(d.get("source", "")).startswith("prov:"))
+        if bad:
+            raise ValueError(f"cited {', '.join(bad)}: a prov: number describes this export "
+                             "and cannot be cited")
         c = (open_ctx or open_cited)(study, snap, **({"variant": var} if var else {}))
         try:
             for n in _resolve_rows(c, ds):
@@ -328,7 +353,8 @@ def _fmt_of(x: Number) -> str:
     return f".{len(t.split('.')[1])}f" if "." in t else ".0f"
 
 
-def _resolve_rows(ctx: Any, decl: dict[str, dict[str, Any]]) -> list[Number]:
+def _resolve_rows(ctx: Any, decl: dict[str, dict[str, Any]],
+                  provenance: dict[str, Any] | None = None) -> list[Number]:
     from biomech import catalog
 
     out: list[Number] = []
@@ -337,9 +363,16 @@ def _resolve_rows(ctx: Any, decl: dict[str, dict[str, Any]]) -> list[Number]:
         if stage == "config":
             out.append(_config_number(ctx, key, table, d))
             continue
+        if stage == "const":
+            out.append(_const_number(key, table, d))
+            continue
+        if stage == "prov":
+            out.append(_prov_number(key, table, d, provenance))
+            continue
         df = (sensitivity_table(ctx, table) if stage == "sensitivity"
               else hw_table(table) if stage == "hw"
               else bench_table(table) if stage == "bench"
+              else bom_table(table) if stage == "bom"
               else _derived(ctx, table) if stage == "derived" else ctx.table(stage, table))
         if df.empty:
             raise ValueError(f"{key}: {stage}:{table} is empty or missing")
@@ -411,14 +444,103 @@ def _config_number(ctx: Any, key: str, path: str, d: dict[str, Any]) -> Number:
         if not isinstance(node, dict) or part not in node:
             raise ValueError(f"{key}: config:{path} not in the configuration")
         node = node[part]
-    if isinstance(node, (list, dict)) or node is None:
-        raise ValueError(f"{key}: config:{path} is not a single value ({node!r})")
-    if isinstance(node, str):
-        return Number(key, node, node, source=f"config:{path}", what=str(d.get("text", "")))
-    val = float(node) * float(d.get("scale", 1.0))
+    return _parameter(key, node, d, f"config:{path}")
+
+
+def _parameter(key: str, node: Any, d: dict[str, Any], source: str) -> Number:
+    """A single value of a parameter source (``config:``, ``const:``, ``prov:``): a text
+    as is (``chars``: its first characters), a number with ``scale``, ``fmt`` (default
+    ``.0f`` for whole numbers, else ``g``) and ``unit``; no n."""
+    if isinstance(node, (list, tuple, dict, set)) or node is None:
+        raise ValueError(f"{key}: {source} is not a single value ({node!r})")
+    if isinstance(node, str) or isinstance(node, bool):
+        text = str(node)
+        if d.get("chars") is not None:
+            text = text[: int(d["chars"])]
+        return Number(key, text, text, source=source, what=str(d.get("text", "")))
+    try:
+        val = float(node) * float(d.get("scale", 1.0))
+    except (TypeError, ValueError) as exc:
+        raise ValueError(f"{key}: {source} is not a number or text ({node!r})") from exc
     fmt = str(d.get("fmt") or ("g" if not float(val).is_integer() else ".0f"))
-    return Number(key, val, _fmt(val, fmt), str(d.get("unit", "")), source=f"config:{path}",
+    return Number(key, val, _fmt(val, fmt), str(d.get("unit", "")), source=source,
                   what=str(d.get("text", "")), n_of="none")
+
+
+def _walk(node: Any, parts: list[str], key: str, source: str) -> Any:
+    """Follow a dotted path through dict keys, list / tuple indices and attributes."""
+    for part in parts:
+        if isinstance(node, dict):
+            if part in node:
+                node = node[part]
+            elif part.lstrip("-").isdigit() and int(part) in node:
+                node = node[int(part)]
+            else:
+                raise ValueError(f"{key}: {source}: no key {part!r}")
+        elif isinstance(node, (list, tuple)):
+            if not (part.isdigit() and int(part) < len(node)):
+                raise ValueError(f"{key}: {source}: no index {part!r}")
+            node = node[int(part)]
+        elif hasattr(node, part):
+            node = getattr(node, part)
+        elif callable(node) and _param_default(node, part) is not _NO_DEFAULT:
+            node = _param_default(node, part)        # a function's keyword default
+        else:
+            raise ValueError(f"{key}: {source}: no attribute {part!r}")
+    return node
+
+
+_NO_DEFAULT = object()
+
+
+def _param_default(fn: Any, name: str) -> Any:
+    """The default of parameter ``name`` of ``fn`` (``_NO_DEFAULT`` when none)."""
+    import inspect
+
+    try:
+        p = inspect.signature(fn).parameters.get(name)
+    except (TypeError, ValueError):
+        return _NO_DEFAULT
+    if p is None or p.default is inspect.Parameter.empty:
+        return _NO_DEFAULT
+    return p.default
+
+
+def const_value(path: str, key: str = "const") -> Any:
+    """The value of ``<module>:<attr>[.<part>...]`` (a constant of the code, J33 B5)."""
+    import importlib
+
+    if ":" not in path:
+        raise ValueError(f"{key}: const:{path} must be <module>:<attribute path>")
+    mod_name, attr = path.split(":", 1)
+    try:
+        mod = importlib.import_module(mod_name)
+    except ImportError as exc:
+        raise ValueError(f"{key}: const:{path}: module {mod_name!r} not importable "
+                         f"({exc})") from exc
+    parts = [p for p in attr.split(".") if p]
+    if not parts:
+        raise ValueError(f"{key}: const:{path} names no attribute")
+    if not hasattr(mod, parts[0]):
+        raise ValueError(f"{key}: const:{path}: {mod_name} has no {parts[0]!r}")
+    return _walk(getattr(mod, parts[0]), parts[1:], key, f"const:{path}")
+
+
+def _const_number(key: str, path: str, d: dict[str, Any]) -> Number:
+    """``source: const:<module>:<attr path>``: a constant of the code (a module-level value,
+    a key of a defaults dict, a dataclass default, a function's keyword default), e.g.
+    ``const:biomech.validation.agreement:TOL.application.mm``."""
+    return _parameter(key, const_value(path, key), d, f"const:{path}")
+
+
+def _prov_number(key: str, path: str, d: dict[str, Any],
+                 provenance: dict[str, Any] | None) -> Number:
+    """``source: prov:<dotted path>``: a value of the export's provenance (``snapshot``,
+    ``git.sha`` -- the export commit --, ``bundle.sha256``, ``versions_analysis.numpy``)."""
+    if provenance is None:
+        raise ValueError(f"{key}: prov:{path} needs the export's provenance")
+    node = _walk(provenance, [p for p in path.split(".") if p], key, f"prov:{path}")
+    return _parameter(key, node, d, f"prov:{path}")
 
 
 HW_TABLES = Path(__file__).resolve().parents[4] / "hardware" / "mechanical" / "tables"
@@ -434,6 +556,15 @@ def hw_table(name: str) -> Any:
 
 
 BENCH_TABLES = Path(__file__).resolve().parents[4] / "hardware" / "bench" / "tables"
+BOM_FILE = Path(__file__).resolve().parents[4] / "hardware" / "bom" / "bom.yaml"
+
+
+def bom_table(name: str) -> Any:
+    """``source: bom:<table>``: the bill of materials (``hardware/bom/bom.yaml``, read and
+    validated by :mod:`biomech.hwbom`): ``groups`` (cost per group) or ``items``."""
+    from biomech import hwbom
+
+    return hwbom.table(name)
 
 
 def bench_table(name: str) -> Any:
@@ -513,6 +644,7 @@ def write(out: str | Path, numbers: list[Number], provenance: dict[str, Any],
 
     doc = {"schema": 2, "provenance": provenance,
            "source_file": str(source_file) if source_file else None,
+           "inputs": input_files(numbers),
            "numbers": {n.key: entry(n) for n in numbers if not n.cite},
            "cited": {n.key: entry(n) for n in numbers if n.cite}}
     jp = out / "numbers.json"
@@ -542,6 +674,38 @@ def write(out: str | Path, numbers: list[Number], provenance: dict[str, Any],
     return jp, tp
 
 
+def input_files(numbers: list[Number]) -> dict[str, str | None]:
+    """The hardware and bench tables the numbers read (``hw:`` / ``bench:`` sources, own and
+    cited), repository path -> sha256 (None: absent): ``inputs`` of ``numbers.json``, checked
+    by :func:`verify` (J33 B3)."""
+    from biomech.viz.manifest import sha256
+
+    out: dict[str, str | None] = {}
+    for n in numbers:
+        stage, _, table = str(n.source or "").partition(":")
+        if stage not in ("hw", "bench", "bom") or not table:
+            continue
+        p = (BOM_FILE if stage == "bom" else
+             (HW_TABLES if stage == "hw" else BENCH_TABLES) / f"{table}.csv")
+        out[p.relative_to(HW_TABLES.parents[2]).as_posix()] = sha256(p) if p.is_file() else None
+    return dict(sorted(out.items()))
+
+
+def input_problems(recorded: dict[str, Any], now: dict[str, Any]) -> list[str]:
+    """``inputs`` written with an export against the hardware / bench tables its numbers read
+    now (:func:`input_files`)."""
+    probs = []
+    for rel in sorted(set(recorded) | set(now)):
+        if rel not in recorded:
+            probs.append(f"input {rel}: read by the numbers but not recorded (export again)")
+        elif rel not in now:
+            probs.append(f"input {rel}: recorded but no longer read (export again)")
+        elif recorded[rel] != now[rel]:
+            probs.append(f"input {rel}: changed since the export (sha256 "
+                         f"{str(now[rel])[:12]} != recorded {str(recorded[rel])[:12]})")
+    return probs
+
+
 def written(doc: dict[str, Any]) -> dict[str, dict[str, Any]]:
     """Every number of a ``numbers.json`` document, own and cited."""
     return {**(doc.get("numbers") or {}), **(doc.get("cited") or {})}
@@ -550,20 +714,30 @@ def written(doc: dict[str, Any]) -> dict[str, dict[str, Any]]:
 def verify(out: str | Path, ctx: Any, open_ctx: Any = None) -> list[str]:
     """``numbers.json`` of an export against the store: every number re-resolved now from
     its declaration (the numbers file named in it) -- cited numbers from their study's
-    snapshot, means from their operands -- must equal the written value, CI and n."""
+    snapshot, means from their operands -- must equal the written value, CI and n; the
+    hardware / bench tables they read must have the sha256 recorded under ``inputs`` (J33 B3;
+    exports written before it have no ``inputs``)."""
     out = Path(out)
     jp = out / "numbers.json"
     if not jp.is_file():
         return []
     doc = json.loads(jp.read_text(encoding="utf-8"))
     src = doc.get("source_file")
+    if src:
+        from biomech.papers import current_path
+
+        src = str(current_path(src))       # recorded before a folder move (J40.1)
     if not src or not Path(src).is_file():
         return [f"numbers.json: declaration file {src} not found"]
     try:
-        now = {n.key: n for n in resolve(ctx, load(src), open_ctx)}
+        # prov: numbers against the provenance written with them (the export's record)
+        now = {n.key: n for n in resolve(ctx, load(src), open_ctx,
+                                         doc.get("provenance") or {})}
     except Exception as exc:
         return [f"numbers: {exc}"]
     probs = []
+    if "inputs" in doc:          # exports since J33 B3: the hw: / bench: tables by sha256
+        probs += input_problems(doc.get("inputs") or {}, input_files(list(now.values())))
     old = written(doc)
     for k in sorted(set(old) | set(now)):
         if k not in now:

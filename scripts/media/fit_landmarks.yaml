@@ -1,0 +1,28 @@
+# This file is part of JTS-MM (https://github.com/paulotto/jts-mm).
+# SPDX-FileCopyrightText: 2026 Paul-Otto Müller
+# SPDX-License-Identifier: MIT
+
+# Model positions of the eight landmarks of biomech.frames.landmarks (recording order) for
+# scripts/media/fit_scene.py. Written by `fit_scene.py --pick-landmarks`; edit by hand only to
+# move a point on purpose (the scene reads the values as they are).
+#
+# frames:
+#   skull: coordinates of 'Skull - Realistic' in the CC0 base-mesh bundle, m (both arches of
+#          teeth of the one CC0 skull, mouth closed)
+#   head:  scene coordinates = the bundle's head, m (x to the head's left, y posterior, z up)
+# how:
+#   incisors: midpoint of the two central incisors' most occlusal points;
+#   molars: tip of the mesiobuccal cusp of the first molar (the most buccal-mesial vertex
+#     within 1.5 mm of the crown's top);
+#   condyles: the skin straight lateral of the lateral pole of the skull's condylar head
+#     (skin-palpated in the recordings).
+
+landmarks:
+  mand_point_1: {frame: skull, point: [2.33732, -0.13793, 0.27333]}
+  mand_point_2: {frame: skull, point: [2.36424, -0.10797, 0.27299]}
+  mand_point_3: {frame: skull, point: [2.31040, -0.10796, 0.27299]}
+  max_point_1: {frame: skull, point: [2.33732, -0.13990, 0.27126]}
+  max_point_2: {frame: skull, point: [2.36679, -0.10629, 0.27507]}
+  max_point_3: {frame: skull, point: [2.30784, -0.10629, 0.27506]}
+  tmj_left: {frame: head, point: [1.86193, -0.05378, 0.74454]}
+  tmj_right: {frame: head, point: [1.70955, -0.05378, 0.74455]}

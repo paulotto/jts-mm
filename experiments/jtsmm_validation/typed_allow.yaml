@@ -1,0 +1,104 @@
+# This file is part of JTS-MM (https://github.com/paulotto/jts-mm).
+# SPDX-FileCopyrightText: 2026 Paul-Otto Müller
+# SPDX-License-Identifier: MIT
+
+# Typed numbers allowed in the prose of the IEEE Sensors manuscript (J33 B2 / B5), read by
+# biomech.check.text.typed_numbers (check-paper --strict). Every other number of the prose is a
+# macro of numbers_systems.yaml (results, and since J33 B5 the method parameters and constants of
+# the code and the study configuration: const: / config:). An entry allows the numbers inside
+# the text its regular expression ``match`` finds on a source line (``file``: only that file);
+# ``why`` says why the number is not a macro. An entry that matches nothing is reported (stale).
+# Single-quoted YAML: a backslash is literal, so ``\\SI`` is the regex for "\SI".
+files: [content/*.tex]
+
+allow:
+  # -- names, standards, identifiers -----------------------------------------------------------
+  - {match: 'IEC~60601-1', why: "standard name"}
+  - {match: 'ISO~5725', why: "standard name"}
+  - {match: 'Raspberry~Pi~5', why: "product name"}
+  - {match: 'I\\textsuperscript\{2\}C', why: "bus name (I2C)"}
+  - {match: 'EK~73/2026', why: "ethics approval number"}
+  - {match: 'camera~0', why: "camera index (camera 0 = world frame), a name"}
+  - {match: 'camera~1', why: "camera index, a name"}
+
+  # -- literature values (cited in the sentence; Table I checked against the PDFs) ---------------
+  - {match: '\\SIrange\{73\}\{97\}\{mm/s\}', file: content/1_introduction.tex, why: "literature value (Grigoriadis2019)"}
+  - {match: 'reached about \\SI\{10\}\{\\micro\\meter\} in a static', file: content/2_related_work.tex, why: "literature value (Nagy2023)"}
+  - {match: 'between 50 and \\SI\{330\}\{\\micro\\meter\}', file: content/2_related_work.tex, why: "literature value (Farook2023)"}
+  - {match: 'ultrasonic, in 25 participants', file: content/2_related_work.tex, why: "literature value (Zhao2025)"}
+  - {match: '\\SI\{14\.79\}\{\\percent\} to \\SI\{4\.27\}\{\\percent\}(, below \\SI\{0\.2\}\{mm\})?', file: content/2_related_work.tex, why: "literature values (Mostashiri2018)"}
+  - {match: 'two \\SI\{30\}\{Hz\} streams', file: content/2_related_work.tex, why: "literature value (Mostashiri2018)"}
+  - {match: 'resolution \$\\leq\$\\SI\{5\}\{\\micro\\meter\} & specification', file: content/2_related_work.tex, why: "manufacturer specification of the OPTIS tracker as reported by Angst2024 (p. 879), Table I"}
+  - {match: 'at least \\SI\{90\}\{dB\}', file: content/2_related_work.tex, why: "literature value (Merletti2020)"}
+  - {match: 'below \\SI\{2\}\{\\micro\\volt\} RMS', file: content/2_related_work.tex, why: "literature value (Merletti2020)"}
+  - {match: '\\SI\{220\}\{Hz\}( has been combined with sEMG at \\SI\{2\}\{kHz\})?', file: content/2_related_work.tex, why: "literature values (Angst2024)"}
+  - {match: 'about \\SI\{2\}\{ms\} already', file: content/2_related_work.tex, why: "literature value (Iwama2024)"}
+  - {match: 'by about \\SI\{24\}\{ppm\}, or \\SI\{88\}\{ms\} per hour', file: content/2_related_work.tex, why: "literature values (Schulte2022, Table I and Discussion: its own measured drift; 2026-11-27, replaces the second-hand 10 ms in 60 to 80 s)"}
+  - {match: 'merged by polling at \\SI\{50\}\{Hz\}', file: content/2_related_work.tex, why: "literature value (Suppelt2025, data polling in a 50 Hz cycle; from the table row cut on 2026-11-30)"}
+  - {match: 'trueness \\SI\{10\.8\}\{\\micro\\meter\}, precision \\SI\{9\.7\}\{\\micro\\meter\}', file: content/2_related_work.tex, why: "Table I, literature (Nagy2023)"}
+  - {match: 'fiducials, 1--2 webcams\), \\SI\{30\}\{Hz\} & NRMSE \\SI\{14\.79\}\{\\percent\} to \\SI\{4\.27\}\{\\percent\}', file: content/2_related_work.tex, why: "Table I, literature (Mostashiri2018)"}
+  - {match: '\\SI\{220\}\{Hz\}, sEMG \\SI\{2\}\{kHz\}', file: content/2_related_work.tex, why: "Table I, literature (Angst2024)"}
+  - {match: 'sound \\SI\{5\}\{kHz\} & bar length \\SI\{0\.03\}\{mm\} static, RMSE \\SI\{0\.16\}\{mm\}', file: content/2_related_work.tex, why: "Table I, literature (Sun2026)"}
+  - {match: '\(\\textit\{Qualisys\}\) \\SI\{200\}\{Hz\} & precision \\SI\{182 \\pm 47\}\{\\micro\\meter\}', file: content/2_related_work.tex, why: "Table I, literature (Mueller2025d, the predecessor; published values)"}
+
+  # -- requirement targets (Table II and the text deriving them; design values, not parameters
+  #    of the code) --
+  - {match: 'noise \$\\lesssim\\SI\{1\}\{\\micro\\volt\}\$', file: content/3_system_design.tex, why: "requirement target R2"}
+  - {match: '\$\\geq\\SI\{200\}\{Hz\}\$', file: content/3_system_design.tex, why: "requirement target R3"}
+  - {match: '\$\\leq\\SI\{100\}\{\\micro\\second\}\$', file: content/3_system_design.tex, why: "requirement target R4"}
+  - {match: '\$<\\SI\{1000\}\{\\euro\}\$', file: content/3_system_design.tex, why: "requirement target R5"}
+  - {match: '\\SI\{1000\}\{\\euro\}', why: "cost target R5 (bill of materials in the supplement)"}
+  - {match: 'uncertainty of \\SI\{100\}\{\\micro\\second\}', file: content/3_system_design.tex, why: "requirement target R4 in the derivation"}
+  - {match: 'near \\SI\{10\}\{\\micro\\meter\} at', file: content/3_system_design.tex, why: "worked example of eq. timing-error (100 mm/s x 100 us)"}
+  - {match: 'speeds of about \\SI\{100\}\{mm/s\}', file: content/3_system_design.tex, why: "round literature-based speed of the worked example (intro: 73-97 mm/s)"}
+  - {match: 'is about \\SI\{5\}\{\\percent\} of the incisal opening', file: content/3_system_design.tex, why: "approximate description of the application bound (validation plan)"}
+  - {match: 'at \\SI\{100\}\{\\micro\\second\} the equivalent', file: content/1_introduction.tex, why: "requirement target R4 in the motivation"}
+  - {match: '^about \\SI\{10\}\{\\micro\\meter\}\.', file: content/1_introduction.tex, why: "worked example of eq. timing-error"}
+  - {match: 'moves a point \\SI\{100\}\{mm\} away by \\SI\{1\.7\}\{mm\}', file: content/4_calibration_processing.tex, why: "worked example of eq. lever (100 mm x tan 1 deg)"}
+  - {match: '^\\SI\{1\}\{\\degree\} moves a point', file: content/4_calibration_processing.tex, why: "worked example of eq. lever"}
+
+  # -- hardware properties (datasheets, design of the board and the arrays) --------------------
+  - {match: '\\SI\{1\}\{\\micro\\second\} counter', why: "resolution of the hardware master counter (firmware; the unit of t_master_us)"}
+  - {match: 'with \\SI\{6\}\{mm\} lenses', file: content/3_system_design.tex, why: "lens focal length (hardware)"}
+  - {match: 'ArUco tags of \\SI\{30\}\{mm\}', file: content/3_system_design.tex, why: "printed tag edge length (hardware; the marker configuration file, not a code constant)"}
+  - {match: 'with \\num\{24\}-bit resolution', file: content/3_system_design.tex, why: "ADS1299 resolution (datasheet)"}
+  - {match: 'code is \\SI\{89\}\{nV\} and the input range is \$\\pm\\SI\{0\.75\}\{V\}\$', file: content/3_system_design.tex, why: "ADS1299 LSB and input range at gain 6, Vref 4.5 V (datasheet arithmetic)"}
+  - {match: 'by \\SI\{0\.5\}\{dB\} and its', file: content/3_system_design.tex, why: "sinc3 decimation filter attenuation at the band edge (ADS1299 datasheet)"}
+  - {match: 'first alias by \\SI\{54\}\{dB\}', file: content/3_system_design.tex, why: "sinc3 decimation filter attenuation of the first alias (ADS1299 datasheet)"}
+
+  # -- acquisition settings of the recordings (per session in the recorder metadata, not code or
+  #    study-config constants; a macro needs a recompute recipe for derived:recorder, see
+  #    the integrity procedure, Sensors follow-up) --
+  - {match: 'triggered at \\SI\{40\}\{Hz\}', file: content/3_system_design.tex, why: "camera trigger rate of the takes (recorder metadata trigger_rate_hz = 40)"}
+  - {match: '\\SI\{40\}\{Hz\}', file: content/5_methods.tex, why: "pose rate of the dataset and the takes (acquisition setting)"}
+  - {match: '\\SI\{40\}\{Hz\}', file: content/6_results.tex, why: "pose rate of the dataset chain (acquisition setting)"}
+  - {match: '\\SI\{40\}\{Hz\}', file: content/7_discussion.tex, why: "pose rate (acquisition setting)"}
+  - {match: '\(fiducials\) \\SI\{40\}\{Hz\}, sEMG \\SI\{4\}\{kSPS\}', file: content/2_related_work.tex, why: "Table I row of JTS-MM: acquisition settings"}
+  - {match: '^\\SI\{4\}\{kSPS\} with ', file: content/3_system_design.tex, why: "sEMG sampling rate of the recordings (acquisition setting)"}
+  - {match: 'system \(\\SI\{200\}\{Hz\}, three flat', file: content/5_methods.tex, why: "Qualisys capture rate of the reference recordings (acquisition setting)"}
+
+  # -- protocol and audit parameters without a code constant ------------------------------------
+  - {match: '\\SI\{99\.9\}\{\\percent\} of them', file: content/6_results.tex, why: "the percentile that defines the reported stamp spread (P99.9 macro next to it)"}
+  - {match: 'speeds near 100\\,mm/s, an unknown delay|of 5\\,ms displaces the jaw by|^0\.5\\,mm, more than', file: content/0_abstract.tex, why: "worked example of eq. (1) in the abstract (v times delta t), not a result"}
+  - {match: 'the 95th percentiles over the participants of the', file: content/3_system_design.tex, why: "the statistic of the requirements study's design values (P95), a definition"}
+  - {match: 'digastric, \\SIrange\{20\}\{30\}\{mm\}', file: content/3_system_design.tex, why: "electrode spacing of the protocol (center to center, supplement S8 and the dataset paper), not a code constant"}
+  - {match: 'still for about \\SI\{10\}\{s\} in each slot', file: content/5_methods.tex, why: "bench protocol duration per slot (approximate; 374 to 419 frames at 40 Hz per slot, ref_trueness:slots; corrected from 30 s on 2026-11-27)"}
+  - {match: 'static take of \\SI\{30\}\{s\} per distance', file: content/5_methods.tex, why: "bench protocol duration of the static takes (approximate)"}
+  - {match: 'the 99\.9th percentile', why: "percentile of the VD37 audit (literal in scripts/audit_recompute/imu_stamps.py, its column ori_diff_p999_deg); editing the audited script would change its recorded hash, so no const: macro"}
+
+  # -- added with the review revision of 2026-11-23 --------------------------------------------
+  - {match: 'processing of the \\SI\{40\}\{Hz\} optics', file: content/1_introduction.tex, why: "acquisition setting of the cameras (recorder metadata), a name of the chain here"}
+  - {match: '\$<\\SI\{1\}\{mm\}\$', file: content/3_system_design.tex, why: "requirement target"}
+  - {match: 'constant of about \\SI\{0\.4\}\{ms\}, which', file: content/3_system_design.tex, why: "group delay of the linear-phase sinc3 filter, 3(N-1)/2 modulator periods = 0.37 ms at N = 256, fMOD = 1.024 MHz (ADS1299 datasheet SBAS499C, Eq. 6 p. 25, DR bits p. 46, fMOD = fCLK/2 p. 24), not a code constant"}
+  - {match: 'filter at \\SI\{4\}\{kSPS\} delays', file: content/3_system_design.tex, why: "sEMG sampling rate of the recordings (acquisition setting), in the group-delay sentence"}
+  - {match: '\\SI\{3\.7\}\{ms\} at \\SI\{200\}\{Hz\}', file: content/7_discussion.tex, why: "datasheet value: typical latency of the game rotation vector at 200 Hz (BNO08X datasheet 1000-3927 v1.17, Fig. 6-15 p. 50)"}
+  - {match: '\\SI\{100\}\{mm\} and more', file: content/4_calibration_processing.tex, why: "worked example of the lever arm (order of magnitude)"}
+  - {match: '\\SI\{200\}\{Hz\} grid once from the sorted', file: content/5_methods.tex, why: "grid of the audited script imu_stamps.py (a literal there; editing it would change its recorded hash)"}
+  - {match: 'lag-1 autocorrelation', file: content/5_methods.tex, why: "name of the statistic"}
+  - {match: 'resampled to the \\SI\{4\}\{kHz\} of', file: content/5_methods.tex, why: "acquisition rate of the sEMG (recorder metadata)"}
+  - {match: '^\\SI\{20\}\{Hz\}\.', file: content/5_methods.tex, why: "low-pass of the 200-Hz velocity reference (code constant validation.sampling.PIPELINES ref200, a tuple entry)"}
+  - {match: 'the \\SI\{200\}\{Hz\}', why: "acquisition rate of Qualisys (file header)"}
+  - {match: 'speeds near \\SI\{100\}\{mm/s\}', why: "worked example (incisal speed order of magnitude, introduction)"}
+  - {match: '^\\SI\{0\.05\}\{mm\}\. After the fit', file: content/6_results.tex, why: "worked example: offset SE times 100 mm/s"}
+  - {match: '^\\SI\{0\.2\}\{mm\} at that speed', file: content/6_results.tex, why: "worked example: residual lag of the jaw array (clockLagResidTasks*) times 100 mm/s"}
+  - {match: '\\SI\{100\}\{mm/s\} over about \\SI\{1\}\{mm\}', file: content/7_discussion.tex, why: "worked example of the exposure blur (exposure times 100 mm/s)"}

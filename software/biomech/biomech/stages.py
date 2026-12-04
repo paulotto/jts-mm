@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import pandas as pd
 
+from biomech.config import ConfigError
 from biomech.emg.analysis import analyse as analyse_emg
 from biomech.imu.analysis import analyse as analyse_imu
 from biomech.timing.lead import analyse as analyse_timing
@@ -119,7 +120,7 @@ def emg_relevance_stage(ctx: ParticipantContext) -> StageResult:
         k_sd=float(p.get("k_sd", 3.0)), min_pct=float(p.get("min_pct", 5.0)))})
 
 
-@stage("acquisition", version="1",
+@stage("acquisition", version="1", seeds=("stereo_thin",),
        description="Acquisition quality of the motion take (X11, an20): camera frame drops "
                    "and the association counters, camera time base, IMU-to-camera lag, "
                    "stereo calibration in use, recording day")
@@ -135,7 +136,11 @@ def acquisition_stage(ctx: ParticipantContext) -> StageResult:
     row = {"pid": ctx.pid, "stored": cal is not None and pairs is not None}
     if row["stored"]:
         p = {**sc.DEFAULTS, **(ctx.params.get("stereo") or {})}
-        row.update(sc.in_use(cal, sc.thin(pairs, int(p["max_pairs"]), int(p["seed"]))))
+        if "seed" in p:
+            raise ConfigError("stages.acquisition.stereo.seed: the thinning seed is "
+                              "seeds.stereo_thin (J33 B7)")
+        seed = ctx.config.seed_of("stereo_thin")           # J33 B7 C1 (the study seed)
+        row.update(sc.in_use(cal, sc.thin(pairs, int(p["max_pairs"]), seed)))
     tables["calibration"] = pd.DataFrame([row])
     return StageResult(tables=tables)
 
@@ -159,6 +164,7 @@ def acquisition_cohort_stage(ctx: CohortContext) -> StageResult:
 
 
 @stage("imu", depends=("qc", "kinematics", "acquisition"), version="3",
+       seeds=("imu_calibration_fit",),
        description="IMU calibration, opening-angle estimators, onset signals (C3a)")
 def imu_stage(ctx: ParticipantContext) -> StageResult:
     p = dict(ctx.params)
@@ -172,7 +178,8 @@ def imu_stage(ctx: ParticipantContext) -> StageResult:
                                  ctx.upstream_arrays("kinematics"),
                                  ctx.upstream("kinematics", "cycles"),
                                  ctx.upstream("kinematics", "opening_model"), p,
-                                 ctx.upstream("kinematics", "opening_model_loco"))
+                                 ctx.upstream("kinematics", "opening_model_loco"),
+                                 seed=ctx.config.seed_of("imu_calibration_fit"))   # B7 F8
     if p.get("latency_shift_us"):
         tables["latency_shift"] = pd.DataFrame([{"pid": ctx.pid,
                                                  "shift_ms": p["latency_shift_us"] * 1e-3}])
@@ -278,6 +285,7 @@ def labels_stage(ctx: ParticipantContext) -> StageResult:
 
 
 @stage("labels_check", scope="cohort", depends=("labels", "kinematics"), version="1",
+       seeds=("label_kappa_windows",),
        description="Validity check of the intent labels: Cohen's kappa against a second, "
                    "independent rule on random windows (fixed and rest-floor thresholds)")
 def labels_check_stage(ctx: CohortContext) -> StageResult:
@@ -290,7 +298,12 @@ def labels_check_stage(ctx: CohortContext) -> StageResult:
                            ctx.upstream_arrays("kinematics", p.pid))
         except (KeyError, FileNotFoundError, LookupError):
             continue
-    return StageResult(tables=run_labels_check(data, {**DEFAULTS, **ctx.params}))
+    if "seed" in ctx.params:
+        raise ConfigError("stages.labels_check.seed: the window seed is "
+                          "seeds.label_kappa_windows (J33 B7)")
+    return StageResult(tables=run_labels_check(
+        data, {**DEFAULTS, **ctx.params,
+               "seed": ctx.config.seed_of("label_kappa_windows")}))      # J33 B7 F9
 
 
 # -- cohort statistics ---------------------------------------------------------------------

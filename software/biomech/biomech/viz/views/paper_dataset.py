@@ -39,7 +39,7 @@ def _range(x: pd.Series, fmt: str = ".0f") -> str:
 
 @register("table_methods", "paper", "Recorded modalities, sampling, and processing", **G)
 def table_methods(req: ViewRequest) -> TableSpec:
-    """T1: modality, signal, achieved rate, timing quality and processing per stream."""
+    """T1: modality, signal, sampling rate, timing quality and processing per stream."""
     ctx = req.ctx
     lanes = ctx.table("qc", "timeline_lanes")
     iv = ctx.table("qc", "imu_intervals")
@@ -49,6 +49,11 @@ def table_methods(req: ViewRequest) -> TableSpec:
     kin = (getattr(cfg, "signals", {}) or {}).get("kinematics", {})
     imu = (getattr(cfg, "stages", {}) or {}).get("imu", {})
     band = emg.get("bandpass_hz", [np.nan, np.nan])
+    from biomech.viz import derived
+    try:
+        st = derived.table(ctx, "imu_stamps")      # D39 audit: IMU reports per recording span
+    except Exception:  # noqa: BLE001 -- the audit file is optional for the gallery
+        st = pd.DataFrame()
 
     def lane(name: str) -> pd.Series:
         return lanes.loc[lanes.lane == name, "rate_hz"] if not lanes.empty else pd.Series([])
@@ -67,13 +72,20 @@ def table_methods(req: ViewRequest) -> TableSpec:
                  f"resampled to {float(imu.get('grid_hz', 200)):g} Hz (slerp); opening angle "
                  "from the relative orientation"),
                 ("accel", "accelerometer (gravity included)",
-                 "tilt-based opening estimate; gravity removed for the position fusion")):
+                 "tilt-based opening estimate (comparison), jaw acceleration relative to the "
+                 "head for the mechanical onset, window features for the decoder")):
             name = f"{slot} {kind}"
             r = iv[iv.stream == name] if not iv.empty and "stream" in iv else pd.DataFrame()
             timing = (f"interval P99 {_range(r['interval_p99_ms'], '.1f')} ms; long intervals "
                       f"{_range(r['long_interval_pct'], '.1f')} %") if not r.empty else "–"
-            rows.append({"modality": label, "signal": sig,
-                         "rate": _range(lane(f"IMU {name}")), "timing": timing,
+            rate = _range(lane(f"IMU {name}"))
+            if not st.empty and "delivered_rate_hz" in st:
+                # D39: reports per recording span (1 / median interval overstates the BNO085)
+                sr = st[(st["imu"] == ("jaw" if slot == "MTA" else "head"))
+                        & (st["stream"] == kind)]["delivered_rate_hz"]
+                if len(sr):
+                    rate = _range(sr)
+            rows.append({"modality": label, "signal": sig, "rate": rate, "timing": timing,
                          "processing": proc})
     for label, body in (("Optical, head piece", "cra"), ("Optical, mouth piece", "mta")):
         o = opt[(opt.body == body) & (opt.kind == "experiment")] if not opt.empty else opt
@@ -94,8 +106,8 @@ def table_methods(req: ViewRequest) -> TableSpec:
                   sources=["qc:timeline_lanes", "qc:imu_intervals", "qc:optical",
                            "config:signals"])
     return attach(t, CaptionSpec(
-        "the recorded modalities: achieved sampling rate, timing quality, and processing",
-        [("rate", "median over the participants (range)"),
+        "the recorded modalities: sampling rate, timing quality, and processing",
+        [("rate", "median over the participants (range); IMU: reports per recording span"),
          ("timing", "sample-interval 99th percentile and share of intervals longer than "
                     "1.5 times the median (IMU); share of camera frames with a valid pose "
                     "(optical), median (range)")],

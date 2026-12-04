@@ -12,7 +12,7 @@ rule (``agreement.find_cycles``) on the same held-out movement intervals, once w
 once without the gate, and both sets go through the pipeline's hinge fit
 (``hinge.run_ref_hinge``). The gated rows reproduce the stored ``ref_hinge`` table.
 
-    python hinge_ungated.py [--snapshot v10] [--tasks open_close chewing]
+    python hinge_ungated.py [--snapshot v19] [--tasks open_close chewing]
 """
 
 from __future__ import annotations

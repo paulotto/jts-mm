@@ -1,0 +1,69 @@
+# This file is part of JTS-MM (https://github.com/paulotto/jts-mm).
+# SPDX-FileCopyrightText: 2026 Paul-Otto Müller
+# SPDX-License-Identifier: MIT
+
+# J32 A3: macros whose value needs no statistical recompute, with the reason.
+# Allowed reasons (J32): a config value (the transport checks it against the snapshot's
+# frozen config); a hardware or bench table value (CSV read directly, its sha256 in the
+# transport note); a count the transport recounts; a mean of other macros (mean_of); a value
+# stored per unit or per condition and only read (no aggregation); a number cited from the
+# other study (transport against that study's snapshot).
+no_recompute:
+  # method parameters (config:)
+  poseLowpass: "config value signals.kinematics.lowpass_hz; transport against the frozen config of r16a"
+  timingEmgPre: "config value stages.timing.emg_pre_s; transport against the frozen config of r16a"
+  timingEmgPost: "config value stages.timing.emg_post_s; transport against the frozen config of r16a"
+  hingeMotionScale: "config value stages.uncertainty.motion_noise_scale; transport against the frozen config of r16a"
+  # Sensors method parameters from the frozen validation config (J33 B5, 2026-11-23)
+  emgBandLow: "config value signals.emg.bandpass_hz[0]; transport against the frozen config of the pinned snapshot"
+  emgBandHigh: "config value signals.emg.bandpass_hz[1]; transport against the frozen config of the pinned snapshot"
+  emgEnvelope: "config value signals.emg.envelope_s; transport against the frozen config of the pinned snapshot"
+  budgetAdequacy: "config value stages.ref_budget.adequacy_ratio; transport against the frozen config of the pinned snapshot"
+  # hardware and bench tables (hw:, bench:)
+  hwMassMouthMarker: "hardware table hardware/mechanical/tables/parts.csv (weighed print mass); transport reads the CSV, sha in the detail"
+  hwMassTeethAttachment: "hardware table hardware/mechanical/tables/parts.csv (weighed print mass); transport reads the CSV, sha in the detail"
+  leverMountChangeHead: "value stored per unit (ref_imu_lever:repeatability, body HP), only read; transport checks it"
+  bomTotalMin: "bill of materials hardware/bom/bom.yaml (sum of qty x unit, non-optional items); transport re-sums the YAML independently, sha in the detail"
+  bomTotalMax: "bill of materials hardware/bom/bom.yaml (sum of qty x unit, with the optional items); transport re-sums the YAML independently, sha in the detail"
+  bomMissing: "bill of materials hardware/bom/bom.yaml (count of items without a price); transport recounts the YAML independently"
+  benchImpK: "bench table hardware/bench/tables/emg_impedance_channels.csv (B1 bench measurement, scripts/bench); transport reads the CSV"
+  benchImpMaxErr: "bench table hardware/bench/tables/emg_impedance_channels.csv (B1 bench measurement); transport reads the CSV"
+  benchNoiseMedian: "bench table hardware/bench/tables/emg_noise_channels.csv (bench measurement); transport reads the CSV"
+  benchNoiseVivoMedian: "bench table hardware/bench/tables/emg_noise_channels.csv (in-vivo median written by the bench script); transport reads the CSV"
+  benchNoiseRatio: "bench table hardware/bench/tables/emg_noise_channels.csv (ratio of the two medians above); transport reads the CSV"
+  # cited from the systems study (v14): per-condition stage values, only min / max taken
+  ladderJtsmmStepMin: "cited from v14 ref_trueness:summary; per-condition mean step error stored by the stage, the macro is the min over 4 conditions (transport recomputes the min against v14)"
+  ladderJtsmmStepMax: "cited from v14 ref_trueness:summary; per-condition mean step error stored by the stage, the macro is the max over 4 conditions (transport recomputes the max against v14)"
+  # VD28 bench scale (systems study, supplement S2): per-condition stage values of ref_trueness:scale,
+  # only min / max taken (the transport recomputes the min / max against the pinned snapshot)
+  imuCamLagTaskRangePOne: "value stored per unit (ref_assoc:lag, comparison take), only read; transport checks it"
+  imuCamLagTaskRangePTwo: "value stored per unit (ref_assoc:lag, comparison take), only read; transport checks it"
+  benchTruenessTriMin: "ref_trueness:scale per condition stored by the stage (line residual of the stereo ladder); the macro is the min over the conditions (transport recomputes it)"
+  benchTruenessTriMax: "ref_trueness:scale per condition stored by the stage (line residual of the stereo ladder); the macro is the max over the conditions (transport recomputes it)"
+  budgetMarkShareTeethPOne: "value stored per unit (ref_budget:budget, marking of the teeth points), only read; transport checks it"
+  budgetMarkShareTeethPTwo: "value stored per unit (ref_budget:budget, marking of the teeth points), only read; transport checks it"
+  benchScaleErrMin: "ref_trueness:scale per condition stored by the stage (stereo scale error, free-scale fit); the macro is the min over the conditions (transport recomputes it)"
+  benchScaleErrMax: "ref_trueness:scale per condition stored by the stage (stereo scale error, free-scale fit); the macro is the max over the conditions (transport recomputes it)"
+  benchScaleTriMin: "ref_trueness:scale per condition stored by the stage (stereo scale error vs Qualisys, most negative condition); the macro is the min / max over the conditions (transport recomputes it against the pinned snapshot)"
+  benchScaleTriMax: "ref_trueness:scale per condition stored by the stage (stereo scale error vs Qualisys, least negative condition); the macro is the min / max over the conditions (transport recomputes it against the pinned snapshot)"
+  benchTruenessPnpMin: "ref_trueness:scale per condition stored by the stage (single-camera ladder line residual, smallest condition); the macro is the min / max over the conditions (transport recomputes it against the pinned snapshot)"
+  benchTruenessPnpMax: "ref_trueness:scale per condition stored by the stage (single-camera ladder line residual, largest condition); the macro is the min / max over the conditions (transport recomputes it against the pinned snapshot)"
+  rangeLowpassHz: "code constant biomech.viz.derived_systems:RANGE_LP_HZ (J42 diagnostic cut-off); the transport reads it"
+  # sensitivity runs: the variant's stored result in the frozen comparison file
+  ksdFiveLeadDrive: "sensitivity run onset_ksd_5: the variant's requirements value read from the comparison file frozen with r16a (sha in the transport note); the requirements rows of the primary run are recomputed by recompute.py"
+  ksdFiveLeadFirst: "sensitivity run onset_ksd_5: the variant's requirements value read from the comparison file frozen with r16a (sha in the transport note); the requirements rows of the primary run are recomputed by recompute.py"
+
+# J32.2: bootstrap intervals of a median whose ends jump with the resampling seed (8 to
+# 13 participants; the ends fall on neighbouring order statistics). PASS-SEED42 when every
+# failing part is an interval end and the recipe reproduces the stored interval exactly with
+# the study seed 42 (an independent BCa implementation); the seed spread is in the detail CSV.
+# Change log D40 (J33 B10): from r19 / v17 on the pipeline's median interval is the exact-
+# bootstrap BCa and the recipes compare it exactly (recipes/_common.Recorder.median_interval),
+# so these entries only act on the stores before (r18a, v16): on a D40 store a failing end is
+# a FAIL (no study-seed Monte Carlo reproduces it), and the list can be emptied after r19.
+seed_sensitive:
+  cfDetPrecision: "BCa upper end of the median detector precision (n = 13, many tied values; r18a, D37) depends on the seed (0.267 at seed 42, 0.217 with the own seed; 68 % of 200 own seeds inside the band); ICORR prints the median only"
+  leadOpenFirst: "BCa lower end of the median lead (n = 9) depends on the seed (74.4 at seed 42, 13.6 with the own seed); prose prints the median and n only"
+  leadChewDrive: "BCa upper end of the median lead (n = 8) depends on the seed (137.4 at seed 42, 207.7 with the own seed); prose prints the median and n only"
+  latLosoEmgImu: "BCa lower end of the median latency (n = 13; stored width 0.02 ms) depends on the seed (49.987 vs 50.000); prose prints the median only"
+  tmjInvivoPlausibleRatio: "BCa upper end of the median noise ratio of the hinge at the joint in the participants with plausible condyle points (n = 10) depends on the seed (12.38 at seed 42, 10.81 with the own seed); prose prints the median and n only (added 16 Nov 2026, final check)"

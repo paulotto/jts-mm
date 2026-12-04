@@ -4,8 +4,21 @@ SPDX-FileCopyrightText: 2026 Paul-Otto Müller
 SPDX-License-Identifier: MIT
 -->
 
-# domain/ — catalogs, profile resolution, per-subsystem config apply
+-->
 
-`config_defaults.c` (boot defaults), `emg_config.c` (+ `include/jtsmm/domain/emg_config_check.h`), `imu_config.c` (+ `imu_timing.c`: IMU sample timestamps), `bno085_reports.c`, `trigger_config.c`.
+# domain/
 
-Apply order (via `runtime/config_apply.c`): platform → emg → imu_mta → imu_cra → trigger.
+Catalogs, profile resolution and the configuration apply of each subsystem.
+
+| File | Role |
+|---|---|
+| `config_defaults.c` | boot defaults |
+| `emg_config.c` | sEMG configuration (checks in `include/jtsmm/domain/emg_config_check.h`) |
+| `imu_config.c`, `imu_timing.c` | IMU configuration and IMU sample timestamps |
+| `bno085_reports.c` | BNO085 report catalog |
+| `trigger_config.c` | camera-trigger configuration |
+
+`runtime/config_apply.c` applies the blocks in the order platform, emg, imu_mta, imu_cra,
+trigger.
+
+Up: [`firmware/jtsmm/`](../../README.md).

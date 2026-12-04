@@ -1,0 +1,17 @@
+# val_table_fitness; source v19, run 20261201T143930Z_0a7486, exported 2026-12-03T09:26:27Z
+Quantity,T1,T2,Mean
+"Hinge models of the dataset (open-close, incisor residual)",,,
+"best-fit fixed axis, JTS-MM (mm)",3.02,2.68,2.85
+"best-fit fixed axis, Qualisys (mm)",1.82,1.19,1.50
+"axis through the condyles, JTS-MM (mm)",8.58,5.67,7.13
+"axis through the condyles, Qualisys (mm)",8.57,4.61,6.59
+"Camera-free (four tasks pooled, RMS difference to Qualisys)",,,
+"opening, JTS-MM optics (°)",1.06,1.29,1.17
+"opening, anchored IMU rotation (°)",1.02,1.08,1.05
+"opening, calibrated IMU rotation (°)",0.68,1.50,1.09
+"incisor, JTS-MM optics (mm)",1.5,3.6,2.6
+"incisor, per-user translation model (mm)",7.1,5.5,6.3
+Sampling chain of the dataset,,,
+"peak opening velocity, 40 Hz chain / 200 Hz",0.88,0.76,0.82
+"incisor RMS after the pose chain, aligned (mm)",1.52,3.34,2.43
+"rotation RMS after the pose chain, aligned (°)",0.83,1.50,1.16

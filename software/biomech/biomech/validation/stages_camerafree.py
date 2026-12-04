@@ -146,12 +146,17 @@ def run_ref_camerafree(t_s: np.ndarray, M_opt: np.ndarray, M_Q: np.ndarray, fr: 
                        held: Sequence[SEL.Interval], gate: np.ndarray, cra: Any, mta: Any,
                        mounting: dict[str, np.ndarray], levers: dict[str, np.ndarray],
                        p: dict[str, Any], pid: str, seed: int = 0,
-                       chain: dict[str, Any] | None = None
+                       chain: dict[str, Any] | None = None, *, e1_seed: int, align_seed: int
                        ) -> tuple[dict[str, pd.DataFrame], dict[str, np.ndarray]]:
     """The VD20 work on plain arrays: ``t_s`` the JTS-MM frame times (master s), ``M_opt``
     and ``M_Q`` the JTS-MM and Qualisys jaw-in-head poses there (each in its own anatomical
     frames), ``fr`` the JTS-MM frames, ``held`` the evaluation intervals (rest and movement
-    tasks), ``mounting``/``levers`` per IMU slot (``cra``, ``mta``)."""
+    tasks), ``mounting``/``levers`` per IMU slot (``cra``, ``mta``).
+
+    Seeds: ``seed`` the block-bootstrap CIs (the study seed); from the configuration's
+    ``seeds:`` block (J33 B7) ``e1_seed`` the multi-start E1 calibration
+    (``camerafree_e1_fit``, C5) and ``align_seed`` the RANSAC start of the fold alignment
+    (``camerafree_align_init_xy``, F7)."""
     from biomech.imu.calibration import fit as fit_e1
     from biomech.validation import kinematics as VK
     from biomech.validation.evaluate import dataset_chain
@@ -200,7 +205,7 @@ def run_ref_camerafree(t_s: np.ndarray, M_opt: np.ndarray, M_Q: np.ndarray, fr: 
     cal_g = VK.mask_of(tg_s, [h for h in mov if h.name == p["calibration_task"]])
     R_opt_plate = _rot(rv_opt) @ R_closed_plate
     try:
-        cal = fit_e1(qc[cal_g], qm[cal_g], R_opt_plate[cal_g])
+        cal = fit_e1(qc[cal_g], qm[cal_g], R_opt_plate[cal_g], seed=int(e1_seed))   # B7 C5
         est["E1"] = cal.predict(qc, qm) @ R_closed_plate.T
     except ValueError as exc:
         notes.append(f"E1: {exc}")
@@ -266,7 +271,7 @@ def run_ref_camerafree(t_s: np.ndarray, M_opt: np.ndarray, M_Q: np.ndarray, fr: 
         if ktr.sum() < 50:
             return None
         try:
-            A0, B0 = REG.init_xy(M_Q[ktr], M_opt[ktr])
+            A0, B0 = REG.init_xy(M_Q[ktr], M_opt[ktr], seed=int(align_seed))     # B7 F7
             rg = REG.register_paired({"jaw": (M_Q[ktr], M_opt[ktr])}, A0, {"jaw": B0})
         except (ValueError, np.linalg.LinAlgError):
             return None
@@ -372,7 +377,7 @@ def run_ref_camerafree(t_s: np.ndarray, M_opt: np.ndarray, M_Q: np.ndarray, fr: 
 
 
 @stage("ref_camerafree", depends=["ref_sync", "ref_tip", "ref_quality"], version="1",
-       group="validation",
+       group="validation", seeds=("camerafree_e1_fit", "camerafree_align_init_xy"),
        description="VD20 (exploratory): camera-free ladder (dataset X5) against Qualisys with "
                    "the hand-eye mountings (VD14) and the JTS-MM landmark frame; "
                    "non-inferiority to the optics, VD10 drift test, anchor diagnostic")
@@ -416,5 +421,7 @@ def ref_camerafree_stage(ctx: ParticipantContext) -> StageResult:
     cp = {k: v for k, v in ctx.params.items() if k in DEFAULTS}
     tables, arrays = run_ref_camerafree(
         sy.tS, M_opt, M_Q, fs_, sy.held, gate, cra, mta, mounting, levers, cp, ctx.pid,
-        int(ctx.config.seed or 0), chain=dict(ctx.config.signals.get("kinematics") or {}))
+        int(ctx.config.seed or 0), chain=dict(ctx.config.signals.get("kinematics") or {}),
+        e1_seed=ctx.config.seed_of("camerafree_e1_fit"),
+        align_seed=ctx.config.seed_of("camerafree_align_init_xy"))
     return StageResult(tables=tables, arrays=arrays)

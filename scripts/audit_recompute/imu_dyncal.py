@@ -357,7 +357,7 @@ def main() -> None:
                     default=ROOT / f"data/analysis/jtsmm_validation/snapshots/{_pins.systems()}")
     ap.add_argument("--data-dir", type=Path, default=ROOT / "data/pilot_study/jtsmm_data")
     ap.add_argument("--vdata-dir", type=Path, default=ROOT / "data/jtsmm_qualisys_delsys_eval")
-    ap.add_argument("--cohort", type=Path, default=ROOT / "experiments/icorr2027/cohort.yaml")
+    ap.add_argument("--cohort", type=Path, default=ROOT / "experiments/dataset_study/cohort.yaml")
     ap.add_argument("--out", type=Path,
                     default=ROOT / "data/analysis/icorr2027/audit/imu_dyncal.csv")
     args = ap.parse_args()

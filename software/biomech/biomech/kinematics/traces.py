@@ -2,7 +2,8 @@
 # SPDX-FileCopyrightText: 2026 Paul-Otto Müller
 # SPDX-License-Identifier: MIT
 
-"""Mandible position traces for the evaluation scripts (experiments/5_4_2 and 5_4_3).
+"""Mandible position traces for the evaluation scripts
+(experiments/system_checks/motion_trajectories and inter_subject_variability).
 
 Two sources, in order of preference:
 

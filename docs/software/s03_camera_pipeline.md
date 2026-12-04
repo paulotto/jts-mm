@@ -33,15 +33,15 @@ The boundary in §1 with the rest of the system is:
 
 ## 2. Marker detection
 
-Markers (dictionary, IDs, sizes) are configured in [`software/optical/etc/optical.yaml`](../../software/optical/etc/optical.yaml) — currently classic ArUco **`DICT_4X4_50`** ([`../optical/01_marker_setup.md`](../optical/01_marker_setup.md)). AprilTag 36h11 is the design target (larger Hamming distance, better occlusion tolerance) and needs only a dictionary change there plus reprinted tags. `host.cameras.marker_detector` in `jtsmm.yaml` is a label only and must stay `apriltag` (other values are rejected). Retroreflective blob mode is optional ([`../04_component_catalog.md`](../04_component_catalog.md#9-fiducials--scene-lighting)).
+Markers (dictionary, IDs, sizes) are configured in [`software/optical/etc/optical.yaml`](../../software/optical/etc/optical.yaml) — classic ArUco **`DICT_4X4_50`** with 30 mm tags, as in the recordings ([`../optical/01_marker_setup.md`](../optical/01_marker_setup.md)). AprilTag 36h11 is an alternative (larger Hamming distance, better occlusion tolerance) and needs only a dictionary change there plus reprinted tags. `host.cameras.marker_detector` in `jtsmm.yaml` is a label only and must stay `apriltag` (other values are rejected). Retroreflective blob mode is optional ([`../04_component_catalog.md`](../04_component_catalog.md#9-fiducials--scene-lighting)).
 
 ### 2.1 AprilTag / ArUco
 
-Tags of **15–25 mm** are printed on matte PETG pads on the MTA (3 tags) and CRA (3 tags). The relative pose of each tag w.r.t. the array's anatomical origin is captured during a one-time CAD calibration and stored in the calibration HDF5.
+Tags of **30 mm** are printed and stuck on the MTA (2 tags) and CRA (2 tags). The relative pose of each tag w.r.t. the array's anatomical origin is captured during a one-time CAD calibration and stored in the calibration HDF5.
 
 Per-frame processing:
 
-1. Detect all tags via `cv2.aruco.detectMarkers` (AprilTag dictionary).
+1. Detect all tags via `cv2.aruco.detectMarkers` (dictionary from `optical.yaml`).
 2. For each detected tag, solve PnP via `cv2.solvePnP` using the tag's known 3D corners → 6-DoF pose.
 3. Group tags by array (MTA or CRA via ID ranges assigned in CAD).
 4. Robustly merge poses from multiple tags using **quaternion average** + **translation median**, weighted by reprojection residual.
@@ -122,7 +122,7 @@ Use `optical eval-quality` to confirm marker size × resolution tradeoffs before
 
 The single largest source of optical drop-out. Mitigations:
 
-1. Each array (MTA, CRA) carries **3 AprilTag 36h11** pads; fused pose is robust with **≥2** tags visible (3 preferred).
+1. Each array (MTA, CRA) carries **two ArUco `DICT_4X4_50`** tags of 30 mm (`software/optical/etc/optical.yaml`). Keep both tags in view of both cameras.
 2. If too few tags are visible, the pose for that frame is marked `nan` in the output, and the **IMU bridging mode** kicks in — the previous optical pose is propagated forward using the IMU's gyro integration until the optical pose is re-acquired.
 3. The HDF5 schema explicitly stores which frames are optical vs. IMU-bridged via an attribute on the pose dataset.
 
@@ -132,7 +132,7 @@ A wall-mounted ChArUco board visible in one camera's FOV during a session lets u
 
 ### 6.3 Ambient lighting changes
 
-AprilTag tracking is sensitive to **motion blur**, **glare**, and **occlusion**. Mitigations: shorten exposure, add diffuse light, enlarge tags, add a third camera view.
+Tag tracking is sensitive to **motion blur**, **glare**, and **occlusion**. Mitigations: shorten exposure, add diffuse light, enlarge tags, add a third camera view.
 
 ## 7. CLI tools
 
@@ -155,7 +155,7 @@ Legacy `jtsmm cam …` names in older drafts map to the `optical` / `jtsmm recor
 
 **Implemented today:**
 
-1. **Standalone optical package** ([`software/optical/`](../../software/optical/README.md)) — `optical calibrate`, `optical track`, replay, and eval tools. Writes `data/optical/tracking/*.h5` for [`software/jaw_tracking/`](../../software/jaw_tracking/README.md).
+1. **Standalone optical package** ([`software/optical/`](../../software/optical/README.md)) — `optical calibrate`, `optical track`, replay, and eval tools. Writes `data/optical/tracking/*.h5` for [JTS](https://github.com/paulotto/jaw_tracking_system) (package `jts`).
 2. **Unified multimodal capture** — `jtsmm record --optical-track --optical-config <optical.yaml>` runs ArUco during the same take as EMG/IMU/triggers and writes `/optical/{t_master_us,pose_mta,pose_cra,pose_ct,quality}` into `session.h5`, aligned to the MCU master clock.
 
 Recording path details:
@@ -164,7 +164,7 @@ Recording path details:
 - [`OpticalTrackBridge`](../../software/jtsmm/jtsmm/capture/optical_bridge.py) owns the worker thread and HDF5 append.
 - `/cameras/<id>/` still holds per-frame timing metadata; missing or rejected markers produce NaN poses so `/optical` stays gap-free (`/optical/quality/` records why).
 
-The existing JTS code consumes pose trajectories (`pose_mta` / `pose_cra` / digitization via CT). [`software/jaw_tracking/jts/aruco_camera.py`](../../software/jaw_tracking/jts/aruco_camera.py) loads the standalone optical HDF5; multimodal `session.h5` `/optical/` uses the same body naming (MTA↔MP, CRA↔HP). This is the **backwards-compatibility contract** the project commits to.
+The existing JTS code consumes pose trajectories (`pose_mta` / `pose_cra` / digitization via CT). [`jts/aruco_camera.py`](https://github.com/paulotto/jaw_tracking_system/blob/v1.2.0/jts/aruco_camera.py) of JTS (since 1.2.0) loads the standalone optical HDF5; multimodal `session.h5` `/optical/` uses the same body naming (MTA↔MP, CRA↔HP). This is the **backwards-compatibility contract** the project commits to.
 
 ## 9. Future work
 

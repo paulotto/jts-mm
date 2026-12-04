@@ -53,13 +53,16 @@ def test_noise_per_channel_and_in_vivo_comparison(bench, tmp_path: Path, monkeyp
     tab = bench.channel_table(cap, vivo).set_index("channel")
     assert tab.loc["1", "noise_median_uv"] == pytest.approx(2.2)
     assert tab.loc["1", "noise_min_uv"] == pytest.approx(2.0)
-    # bench 12.2 µV on CH6 is below its 15 µV limit; 2.2 µV on CH1 below half of 10 µV
-    assert not tab.loc["6", "above_limit"] and tab.loc["1", "below_half_limit"]
+    # the limit follows the muscle (jtsmm.emg.check): bench 12.2 µV on CH6 (temporalis_l)
+    # exceeds its 10 µV, 8.2 µV on CH4 (digastric_l) is below its 15 µV, and 2.2 µV on CH1
+    # lies below half of 10 µV
+    assert tab.loc["6", "above_limit"] and not tab.loc["4", "above_limit"]
+    assert tab.loc["1", "below_half_limit"]
     assert tab.loc["1", "ratio_bench_vivo"] == pytest.approx(np.median([2.2 / 10, 2.2 / 20]))
     assert tab.loc["1", "vivo_excess_median_uv"] == pytest.approx(
         np.median([np.sqrt(100 - 2.2 ** 2), np.sqrt(400 - 2.2 ** 2)]))
     assert tab.loc["all", "n_channels"] == 6 and tab.loc["all", "vivo_above_limit_n"] == 6
-    # 20 µV exceeds every limit, 10 µV none (CH1-4: not above 10; CH5-6: below 15)
+    # 20 µV exceeds every limit, 10 µV none (not above 10, below 15 on the digastric CH3-4)
 
 
 def test_incomplete_table_is_refused(bench, tmp_path: Path):

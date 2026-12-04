@@ -1,0 +1,14 @@
+# val_hinge: Hinge models on both systems; source v19, run 20261201T143930Z_0a7486, exported 2026-12-03T09:26:27Z
+panel,panel_title,series,kind,label,role,point,x_label,x,y_label,y,y2,ylo,c,z
+0,(a) Open–close,0,scatter,JTS-MM,system:jtsmm,0,Incisor residual (mm),3.0154947458917,,-0.1,,,,
+0,(a) Open–close,0,scatter,JTS-MM,system:jtsmm,1,Incisor residual (mm),8.576077252117184,,0.9,,,,
+0,(a) Open–close,1,scatter,,system:jtsmm,0,Incisor residual (mm),2.676266266487149,,1.9,,,,
+0,(a) Open–close,1,scatter,,system:jtsmm,1,Incisor residual (mm),5.674204295454722,,2.9,,,,
+0,(a) Open–close,2,scatter,Qualisys,system:qualisys,0,Incisor residual (mm),1.8165122361266761,,0.1,,,,
+0,(a) Open–close,2,scatter,Qualisys,system:qualisys,1,Incisor residual (mm),8.570946080093748,,1.1,,,,
+0,(a) Open–close,3,scatter,,system:qualisys,0,Incisor residual (mm),1.1874401796587444,,2.1,,,,
+0,(a) Open–close,3,scatter,,system:qualisys,1,Incisor residual (mm),4.608722894983692,,3.1,,,,
+1,(b) Chewing,0,scatter,JTS-MM,system:jtsmm,0,Incisor residual (mm),7.278073834316709,,-0.1,,,,
+1,(b) Chewing,0,scatter,JTS-MM,system:jtsmm,1,Incisor residual (mm),9.425472017805399,,0.9,,,,
+1,(b) Chewing,1,scatter,Qualisys,system:qualisys,0,Incisor residual (mm),6.663547031637419,,0.1,,,,
+1,(b) Chewing,1,scatter,Qualisys,system:qualisys,1,Incisor residual (mm),8.331218226968003,,1.1,,,,

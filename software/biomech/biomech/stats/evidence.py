@@ -4,7 +4,7 @@
 
 """Evidence level of every requirement row (J5): one map, read by
 :mod:`biomech.stats.requirements` when it stores the table and checked against the evidence
-register of the analysis plan (``experiments/icorr2027/analysis_plan.md``, "Evidence register").
+register of the analysis plan (``experiments/dataset_study/analysis_plan.md``, "Evidence register").
 
 Levels (reader wording in ``etc/vocab.yaml`` domain ``evidence``):
 

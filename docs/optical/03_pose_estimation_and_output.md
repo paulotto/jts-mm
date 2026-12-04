@@ -102,7 +102,7 @@ Implemented (`triangulation.py`): a corner view whose reprojection error exceeds
 
 ## 3. Output contract (what replaces Qualisys)
 
-For JTS (`software/jaw_tracking/jts/`), the most direct replacement for Qualisys is:
+For [JTS](https://github.com/paulotto/jaw_tracking_system) (package `jts`), the most direct replacement for Qualisys is:
 
 - write per-frame 6-DoF poses for the three rigid bodies JTS expects:
   - `HP` (headpiece / CRA)
@@ -318,6 +318,6 @@ Configs:
 - `camera_test.py` is a preview-only utility (not wired into the pipeline).
 - Standalone `optical track` remains the experiment-phase tool that **gates** frame writes between SPACE presses (contiguous optical HDF5).
 - Marker size / lores tradeoff: `optical eval` (live) and `optical eval-quality` (offline degrade ladder).
-- JTS `aruco_camera` data source (doc 04) is implemented in `software/jaw_tracking/jts/aruco_camera.py` — generated configs point at our HDF5 and JTS loads them through `core._create_motion_data_handler`.
+- JTS `aruco_camera` data source (doc 04) is implemented in [`jts/aruco_camera.py`](https://github.com/paulotto/jaw_tracking_system/blob/v1.2.0/jts/aruco_camera.py) of JTS (since 1.2.0) — generated configs point at our HDF5 and JTS loads them through `core._create_motion_data_handler`.
 - Calibration-phase co-visibility (MP+CT / HP+CT) is **not** gated in the live SPACE loop; `jtsmm integrity check` / `eval_optical_session --strict` flag phases that miss the lock floors in §3.4 / s02 §8.5.
 

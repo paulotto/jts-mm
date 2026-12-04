@@ -17,7 +17,7 @@ its ``min_len`` = 15 frames are left out), on u1, (u2, u3) and 3-D (principal ax
 centred template of that body, ``quality.template``).
 
 Predicted: the §5.4 Monte Carlo rotation of the same body alone (the ΔH resp. ΔJ draws of
-``quality.sigma_ref`` for that segment: same σ̂_m, 200 draws, seed 0; white per frame) on the
+``quality.sigma_ref`` for that segment: same σ̂_m, 200 draws, the stage's seed ``seeds.sigma_ref_mc``; white per frame) on the
 same axis groups, × sqrt((f_N − 6)/f_N), f_N = 100 Hz. ρ = observed / predicted per task; per
 body and axis group the median over the tasks.
 
@@ -34,7 +34,7 @@ Reproduction first: with ρ = 1 the script reproduces the stored ``ref_quality:s
 both takes (every segment, rtol 1e-12) and the stored ``ref_budget:budget`` (whole table) or it
 stops; the template singular values reproduce ``ref_quality:marker_geometry``.
 
-    software/jtsmm/.venv/bin/python scripts/audit_recompute/vd34_qualisys_noise.py [--snapshot v14]
+    software/jtsmm/.venv/bin/python scripts/audit_recompute/vd34_qualisys_noise.py [--snapshot v19]
 
 Output: ``<validation store>/audit/vd34_qualisys_noise_<snap>.parquet`` (tidy; ``part``:
 ``rho`` -- body, task, axis_group, observed_deg, predicted_deg, rho, n frames; ``sigma_m`` --
@@ -52,6 +52,7 @@ import hashlib
 import json
 import subprocess
 import time
+from pathlib import Path
 from typing import Any
 
 import numpy as np
@@ -63,7 +64,8 @@ import _pins  # noqa: E402 -- the pinned snapshots (script directory on sys.path
 STUDY = _pins.EXP / "jtsmm_validation" / "study.yaml"
 PIDS = ("s10", "s14")                    # P1, P2
 BODIES = ("HP", "MP")
-DRAWS, SEED, MAX_FRAMES = 200, 0, 100    # §5.4 Monte Carlo (quality.sigma_ref defaults)
+DRAWS, MAX_FRAMES = 200, 100    # §5.4 Monte Carlo (quality.sigma_ref defaults)
+SEED: int | None = None   # the stage's seed seeds.sigma_ref_mc (J33 B7), set in main()
 FC_HZ, ORDER, MIN_LEN = 6.0, 4, 15       # low-pass; se3.lowpass min_len
 F_NYQ = 100.0                            # plan: f_N = 100 Hz
 WHITE = np.sqrt((F_NYQ - FC_HZ) / F_NYQ)
@@ -253,6 +255,8 @@ def take(cfg: Any, dc: Any, pid: str) -> dict[str, Any]:
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--snapshot", default=_pins.systems())
+    ap.add_argument("--out", type=Path, default=None,
+                    help="output folder (default: <store>/audit, read by the export and recompute)")
     a = ap.parse_args()
     from biomech.io.context import DataContext
     from biomech.validation import quality as QY
@@ -261,6 +265,8 @@ def main() -> None:
 
     t0 = time.perf_counter()
     cfg = _config(a.snapshot)
+    global SEED
+    SEED = int(cfg.seed_of("sigma_ref_mc"))   # as ref_quality (J33 B7; seed 0 before r20)
     dc = DataContext(cfg)
     try:
         res = [take(cfg, dc, pid) for pid in PIDS]
@@ -322,7 +328,7 @@ def main() -> None:
             "unit"]
     out = out.reindex(columns=cols)
 
-    out_dir = cfg.out_dir / "audit"
+    out_dir = a.out or cfg.out_dir / "audit"
     out_dir.mkdir(parents=True, exist_ok=True)
     sha = subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, text=True,
                          cwd=_pins.ROOT).stdout.strip()

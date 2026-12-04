@@ -43,7 +43,7 @@ Non-muscle channels:
 | CH7     | BIAS debug (optional) | —   | No patient pin — IN7P/IN7N are not connected on the HAT; the ADS1299 MUX could route **BIASIN** here for readback vs **BIASREF** (SBAS499 Fig. 34); not implemented in firmware (§5.3) |
 | CH8     | DRL electrode (IN8N) | —    | **Patient DRL** lands on **IN8N** via `J_EMG_DRL1`; firmware **MUX8 = 111** routes bias drive to IN8N (Fig. 33). **IN8P** is NC |
 
-The bias / DRL electrode is **separate** from the six EMG pairs and routes through **`IN8N`** (`J_EMG_DRL1`); firmware **`CH8SET.MUX = 111`** drives the body from the internal bias loop (SBAS499 Fig. 33). Place the DRL on the **mastoid process** or behind the ear — bony tissue, away from the masticatory muscles, gives a stable driven-body reference.
+The bias / DRL electrode is **separate** from the six EMG pairs and routes through **`IN8N`** (`J_EMG_DRL1`); firmware **`CH8SET.MUX = 111`** drives the body from the internal bias loop (SBAS499 Fig. 33). The recordings placed the DRL on the **forehead**. The **mastoid process** behind the ear is an alternative. Bony tissue away from the masticatory muscles gives a stable driven-body reference.
 
 For the rationale and exact placement diagrams, see `[../operations/op02_subject_preparation.md](../operations/op02_subject_preparation.md)` §3.
 
@@ -68,6 +68,8 @@ Do **not** confuse this with “one connector per muscle” (that would be six a
 | **B — Regional (anatomical)** | **H-CON-01R**, **E-02R** | **4×** (3 dual-ch + DRL) | Three regional Y-cables + DRL | **Default production procurement** — muscle geography |
 | **C — Per-channel** | **H-CON-01C**, **E-02C** | **7×** (6 bipolar + DRL) | Six shielded LEMO→snap + DRL | Stock 2-lead snap cables (Witacon) |
 | **F — DIN (shielded)** | **H-CON-01F**, **E-02F** | **13×** DIN 42802 | 13× shielded fan-out | Touch-proof device-side jacks; not first-iteration default |
+
+**As built:** Option 0 headers on the HAT with self-made shielded regional cables ([`h03_emg_cable_assembly.md`](h03_emg_cable_assembly.md)).
 
 **First iteration (PCB bring-up):** use **Option 0** — thirteen **0.1″ pin headers** on the HAT and **unshielded** OpenBCI-class snap cables. On-HAT analog front-end (100 Ω, TPD4E1B06, DLW21, differential `CFilt`) stays **identical** to production; only the **patient-side connector and cable** are simplified.
 
@@ -179,7 +181,7 @@ OpenBCI and this HAT share the **ADS1299** and **TPD4E1B06**, but **not** the sa
 | Mechanism | What it rejects | Where |
 |-----------|-----------------|-------|
 | **ADS1299 differential INxP−INxN** | Common-mode voltage that appears equally on both legs | On-chip PGA |
-| **DRL (BIASOUT) closed-loop bias** | Residual body/common-mode pickup vs the reference electrode | ADS1299 bias amp + mastoid (or similar) DRL electrode |
+| **DRL (BIASOUT) closed-loop bias** | Residual body/common-mode pickup vs the reference electrode | ADS1299 bias amp + DRL electrode (forehead as recorded, or mastoid) |
 | **Matched 100 Ω legs + differential `CFilt`** | CMRR degradation from component mismatch; high-frequency RFI | On-HAT analog filter (§4) |
 | **DLW21 CM choke** | **RF** common-mode (100 MHz-rated Z<sub>CM</sub>; FM/Wi-Fi/cable RFI) | On-HAT, **not** 50 Hz |
 | **Shielded harness + shell→AGND** | Capacitive pickup from mains fields | Patient cable (production options) |
@@ -187,7 +189,7 @@ OpenBCI and this HAT share the **ADS1299** and **TPD4E1B06**, but **not** the sa
 
 At 50/60 Hz the DLW21 presents **milliohm-class DCR** only — it is invisible to line frequency. Do **not** expect the choke to substitute for DRL placement, shielding, or software notch filtering. On a noisy bench, omitting the DLW21 can **reduce** capacitive 50 Hz pickup slightly (documented in the catalog); keep it populated for RF/ESD cable immunity in normal use.
 
-**If line noise dominates after bring-up:** verify DRL contact and mastoid placement; use shielded cables (Options A–C); enable the adaptive 50 Hz notch in post-processing; during scientific captures disable lead-off tone (31.2 Hz injection, §6); re-bench CMRR per §13 if cable length exceeds nominal.
+**If line noise dominates after bring-up:** verify DRL contact and placement (forehead or mastoid); use shielded cables (Options A–C); enable the adaptive 50 Hz notch in post-processing; during scientific captures disable lead-off tone (31.2 Hz injection, §6); re-bench CMRR per §13 if cable length exceeds nominal.
 
 ## 5. Bias-drive (DRL) circuit
 
@@ -209,7 +211,7 @@ The driven-right-leg (DRL) electrode is a **single-ended** patient lead. Hardwar
 
 The **DRL electrode** connects to **`IN8N`**, not to **BIASOUT**. Firmware sets **`CH8SET.MUX = 111`** so the chip routes the internal **BIASIN** signal to the **N-side** of channel 8 (Fig. 33).
 
-1. **`J_EMG_DRL1`** (Option 0 pin header) — patient mastoid electrode; no shell/shield in bring-up.
+1. **`J_EMG_DRL1`** (Option 0 pin header) — patient DRL electrode (forehead as recorded); no shell/shield in bring-up.
 2. **100 Ω 1 %** (`R5`) — ESD current limit (same as an EMG leg).
 3. **TPD4E1B06** — one spare quad channel; **GND → AGND**.
 4. **DLW21SN900SQ2L** (`FL7`) — pins **1 → 2** in series; **3–4 NC**.
@@ -254,7 +256,7 @@ Pass `--no-leadoff` to `jtsmm record` or `jtsmm view` to disable the DC comparat
 
 Recorded sessions persist the per-sample DC comparator bits in `emg/leadoff_status` (columns `[statp_mask, statn_mask]`, muscle CH1-6 only, bit *i* = CH(*i*+1); see [`s02`](../software/s02_data_pipeline.md) §8). DRL (CH8/IN8N) is deliberately **not** included in that dataset — see the next paragraph for why its comparator only means something when read in isolation.
 
-Each muscle channel drives its own independent current source (P) / sink (N) pair (SBAS499C Fig. 35b), so all six can be measured in parallel without cross-talk; the DRL/mastoid reference (CH8/IN8N) cannot be measured this way because ADC channel 8 is multiplexed to the internal `BIASIN` node (`MUX8=111`, SBAS499C Table 17 "BIAS_DRN") during normal operation and `IN8P` is not wired to an electrode (§5) — DRL connectivity is only available as the binary DC comparator result.
+Each muscle channel drives its own independent current source (P) / sink (N) pair (SBAS499C Fig. 35b), so all six can be measured in parallel without cross-talk; the DRL reference (CH8/IN8N) cannot be measured this way because ADC channel 8 is multiplexed to the internal `BIASIN` node (`MUX8=111`, SBAS499C Table 17 "BIAS_DRN") during normal operation and `IN8P` is not wired to an electrode (§5) — DRL connectivity is only available as the binary DC comparator result.
 
 **DRL's comparator must run in isolation from the six muscle channels.** DRL has only a current *sink* on `IN8N` (`IN8P` is unwired, so there is no source leg on that channel). Each muscle channel, by contrast, drives *both* a source (P) and a sink (N) through the same patient skin/tissue network at the same time. If both run together, the six muscle currents share DRL's own body-return path and keep the shared node from ever reaching the comparator's rail-side threshold — the DRL comparator then never trips, even with the electrode genuinely disconnected (this is why the DRL row of `jtsmm emg check` used to always read `PASS`). `jtsmm emg check` fixes this with a short (`DRL_ISOLATION_DURATION_S = 2 s`) sub-session that powers down `CH1-6` (`emg.pd_channels = 0x3F`) so the ADS1299 excludes them from `LOFF_SENSP`/`LOFF_SENSN`, leaving only DRL's sink active on the shared comparator. The live viewer does **not** run this isolation (it would mean periodically dropping the six muscle channels while viewing), so its DRL LED is always shown as **n/a** — use `jtsmm emg check` before recording for an authoritative DRL contact result.
 
@@ -286,7 +288,7 @@ The ADS1299 is on **SPI0**. The authoritative RP2350A pin map for the whole HAT 
 | /PWDN  | GPIO8                  | active low; tied high in firmware (kept on)         |
 | START  | GPIO9                  | active high; toggled to start continuous conversion |
 
-DRDY is the **only timing-critical signal**: every falling edge corresponds to a new sample. The MCU's sensor core polls DRDY, timestamps the falling edge and reads the RDATA command plus 27 bytes of conversion data (status + 8 × 24-bit channels) via SPI DMA. The 28-byte transfer at 4 MHz SPI takes ~56 µs (28 × 8 bit / 4 MHz), comfortably below the 250 µs inter-sample interval at the default 4 kSPS.
+DRDY is the **only timing-critical signal**: every falling edge corresponds to a new sample. The MCU's sensor core polls DRDY (so the stamp lags the edge when the loop is busy: interval SD ≈ 9.5 µs, max ≈ 130 µs in the comparison takes, h06), timestamps the falling edge and reads the RDATA command plus 27 bytes of conversion data (status + 8 × 24-bit channels) via SPI DMA. The 28-byte transfer at 4 MHz SPI takes ~56 µs (28 × 8 bit / 4 MHz), comfortably below the 250 µs inter-sample interval at the default 4 kSPS.
 
 ## 9. Power and reference
 
@@ -456,6 +458,16 @@ Cable **type** choices are in [§10.2.7](#1027-cable-types-and-sourcing).
 
 ### 10.2 Patient harness and HAT connector architectures
 
+> **As built (both studies).** The HAT carries the pin headers of Option 0 (`J_EMG_P1`,
+> `J_EMG_N1`, `J_EMG_DRL1`). The recordings did not use the unshielded bring-up leads but three
+> self-made **shielded** 2-channel cables grouped by region as in Option B (Belden 8723, snaps
+> and Dupont sockets soldered by hand) plus a DRL lead. The cable shields reach `AGND` through
+> pin 7 of the free IMU connector `J_IMU_DP1`. On board revision 0.0.1 the resistor arrays
+> cross the inputs of channels 2, 4 and 6 (`J_EMG_P1` pin k reaches `INkN`), which inverts the
+> sign of their raw signal ([`IMPROVEMENTS.md`](../../IMPROVEMENTS.md)). How to build them:
+> [`h03_emg_cable_assembly.md`](h03_emg_cable_assembly.md). The options below are the design
+> study; A, B with circular connectors, C and F were not built.
+
 Every architecture carries the same **13 conductors** and the same on-HAT filter network (§4). They differ in **HAT connector type**, **cable shielding**, and **how cables are grouped on the subject**.
 
 #### Overview
@@ -487,7 +499,7 @@ The grouping is by muscle; the channel numbers follow the montage of
 | **`J_DIG`** | Digastric L + R | Both submandibular; ~6–10 cm apart |
 | **`J_L`** | Masseter L + temporalis L | Same side of face; ~10–15 cm fork |
 | **`J_R`** | Masseter R + temporalis R | Mirror of `J_L` |
-| **`J_DRL`** | Mastoid bias | Single conductor |
+| **`J_DRL`** | DRL bias (forehead or mastoid) | Single conductor |
 
 **Do not group:** masseter L + masseter R (cheeks too far apart); temporalis L + temporalis R; digastric + cheek muscles on one cable. *(Applies to **B** only — Option **0** uses thirteen separate wires.)*
 
@@ -522,7 +534,7 @@ electrode (E-01) ── snap ── unshielded single wire ── Dupont female 
 | **IN5N** | IN5N | CH5 − | … |
 | **IN6P** | IN6P | CH6 + | … |
 | **IN6N** | IN6N | CH6 − | … |
-| **DRL** | DRL (bias path) | — | one lead → **DRL** pin only (mastoid) |
+| **DRL** | DRL (bias path) | — | one lead → **DRL** pin only (forehead as recorded, or mastoid) |
 
 - **Pros:** **fastest path** to validate a custom PCB (SPI, DRDY, lead-off, DRL, internal test signal); **no custom cable order**; smallest connector BOM; Cyton-proven topology.
 - **Cons:** **not** for production noise targets (§11); bare pins on HAT — **do not** use with mains-powered bench clutter without care; no touch-proof at HAT; migrate to **B** before subject studies that need quantitative EMG.
@@ -562,7 +574,7 @@ electrode (E-01) ──[5–10 cm pigtail]── snap / touch-proof DIN 42802 (p
                                ├── J_DIG (4-pin) ──1.0 m──► collar ──► HAT J_DIG
                     [Dig R]────┘
 
-                    [Mastoid] ── J_DRL (2-pin) ──1.2 m──► HAT J_DRL
+                    [DRL]     ── J_DRL (2-pin) ──1.2 m──► HAT J_DRL
 ```
 
 - **HAT:** **3× 4-pin** + **1× 2-pin** circular receptacles (e.g. LEMO `ECG.1B.304.CLN` ×3, `ECG.1B.302.CLN` ×1). Each **shell → AGND** ([`h07`](h07_power_grounding_safety.md) §2.3).
@@ -589,12 +601,12 @@ electrode (E-01) ──[5–10 cm pigtail]── snap / touch-proof DIN 42802 (p
 [Dig L bipolar]  ── J_CH4 (2-pin) ──├── collar bundle (~1.2 m each) ──► 7× HAT receptacles
 [Mass L bipolar] ── J_CH5 (2-pin) ──┤
 [Temp L bipolar] ── J_CH6 (2-pin) ──┤
-[DRL mastoid]    ── J_DRL (2-pin) ──┘
+[DRL]            ── J_DRL (2-pin) ──┘
 ```
 
 - **HAT:** **7× 2-pin** circular receptacles (LEMO `ECG.1B.302.CLN` or compatible), one per bipolar channel + DRL. Each **shell → AGND**.
 - **Harness:** **6×** single-bipolar shielded cables (2 conductors + shell) + **1×** DRL cable. **Witacon** [LEMO 1B → 2-snap](https://www.witacon.com/Circular-Connector-Cable/LEMO-1B-Connector-To-Electrode-Snap-Cable/) is the closest off-the-shelf product (order six matching channel colors + one DRL).
-- **Connector labels:** `J_CH1` … `J_CH6` = CH1 … CH6 (muscles per an03 §1, [§2](#2-channel-assignments)); `J_DRL` = mastoid bias.
+- **Connector labels:** `J_CH1` … `J_CH6` = CH1 … CH6 (muscles per an03 §1, [§2](#2-channel-assignments)); `J_DRL` = DRL bias.
 - **Pros:** simplest procurement (no 4-pin custom fork); each channel is independently replaceable.
 - **Cons:** **7 mate points**; more collar clutter unless bundled; **7× M12** on HAT needs panel extension or two rows ([`h02`](h02_custom_hat_shield.md) §2.1). No signal-quality advantage over B or A if pairs are individually shielded.
 

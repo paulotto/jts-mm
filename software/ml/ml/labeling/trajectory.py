@@ -169,9 +169,9 @@ def load_labeling_grid(
             import warnings
 
             warnings.warn(
-                f"JTS data found at {jts_source.display_path} but jaw_tracking is not installed; "
+                f"JTS data found at {jts_source.display_path} but JTS is not installed; "
                 "using /optical CRA-relative fallback. "
-                "Install with: pip install -e software/jaw_tracking",
+                'Install with: pip install "jaw-tracking-system>=1.2.0"',
                 stacklevel=2,
             )
 

@@ -22,7 +22,7 @@ from biomech.viz.views import vocab as V
 
 pytestmark = pytest.mark.slow
 
-PAPER = Path(__file__).resolve().parents[3] / "experiments" / "icorr2027" / "paper_dataset.yaml"
+PAPER = Path(__file__).resolve().parents[3] / "experiments" / "dataset_study" / "paper_dataset.yaml"
 
 
 @pytest.fixture(scope="module")

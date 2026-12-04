@@ -257,8 +257,11 @@ def colorbar(column: str, label_: str | None = None, **kw) -> Colorbar:
 
 
 def fmt(column: str, value: float) -> str:
-    """The catalog's rounding of one value (``--`` for NaN)."""
-    return catalog.get(column).fmt(value)
+    """The catalog's decimals of one value (``--`` for NaN), rounded as the in-text numbers
+    (:func:`biomech.viz.numfmt.fmt_value`, J33 B6)."""
+    from biomech.viz.numfmt import fmt_value
+
+    return fmt_value(value, catalog.get(column).decimals)
 
 
 def known(column: str) -> bool:

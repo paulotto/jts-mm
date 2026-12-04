@@ -115,7 +115,7 @@ depend on the order of the calls). Exceptions:
   frozen as its own snapshot (`biomech snapshot --variant reporting_population <name>`; current: `r17a`, pinned in
   `paper_dataset.yaml`; the analysis of record is `r17`, n = 14).
 - **Sensitivity variants (D36):** every variant a paper quotes has `base: reporting_population`
-  (`experiments/icorr2027/study.yaml`): its cohort filter and overrides are the base's plus its
+  (`experiments/dataset_study/study.yaml`): its cohort filter and overrides are the base's plus its
   own, its cache is seeded from the `reporting_population` store and it is compared with that 13-adult
   store (`sensitivity.py:variant_config`, `_changes`, `base_config`). The robustness table's
   primary column is the 13 adults; no n = 14 value appears in the papers.
@@ -1228,7 +1228,7 @@ Stat Methods Med Res 22:630–642.
 Every rule that drops, masks or flags data. **F** = flags and keeps the data (outcomes also
 exist with all data), **R** = removes the data from that analysis. "As coded" gives the
 comparison exactly as the code applies it. Status: pre-specified (§ of
-`experiments/icorr2027/analysis_plan.md` before the amendments), amendment, deviation code,
+`experiments/dataset_study/analysis_plan.md` before the amendments), amendment, deviation code,
 or not in the plan. **n affected: history** — counted read-only at the time of the D29
 inventory (2026-10-29) on the store frozen then (`r9`; 14 participants, 13 with jaw-IMU data),
 before E32–E34 and D23a. These counts are a record of that date, not the current result; the

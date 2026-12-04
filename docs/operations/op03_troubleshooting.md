@@ -267,9 +267,9 @@ Only after the above: notch the fundamental **and its harmonics**, or use the sp
 
 ### High 50 Hz noise on EMG
 
-- **DRL electrode not connected** or has poor skin contact: re-prep the mastoid site; verify continuity from the **DRL lead** (DRL pin header **`J_EMG_DRL1`** on the HAT) to the electrode with a multimeter.
+- **DRL electrode not connected** or has poor skin contact: re-prep the DRL site (forehead as recorded, or mastoid). Then verify continuity from the **DRL lead** (DRL pin header **`J_EMG_DRL1`** on the HAT) to the electrode with a multimeter.
 - **Pi on its mains power supply**: its leakage drives 50 Hz into the circuit ground and saturates the DRL — run it from a power bank (entry *Clean with the debug probe…* above).
-- **Mains-powered laptop connected to the Pi 5**: disconnect or interpose an isolated USB hub.
+- **Mains-powered laptop connected to the Pi 5**: disconnect it; with a participant, run the Pi from the battery ([`h07`](../hardware/h07_power_grounding_safety.md) §3).
 - **Subject's chair has a metal frame touching mains-tied equipment**: move the chair.
 - **EMG cable shield damaged**: replace patient cable.
 
@@ -329,7 +329,7 @@ Only after the above: notch the fundamental **and its harmonics**, or use the sp
 - **No trigger pulse on scope:** confirm firmware is running (`jtsmm info`), then arm trigger only with `jtsmm trigger` (rate from the applied config: 40 Hz / 12 ms with the template, the 30 Hz boot preset if none was applied; or CDC `trig_start 40 12000`) and check `jtsmm trigger --status` shows `running=1`. This does **not** start EMG/IMU. Stop with `jtsmm trigger --stop`.
 - **Wrong edge / exposure:** IMX296 fast trigger uses **low pulse width** for shutter time; confirm on scope and match PIO polarity ([`h06_synchronization.md`](../hardware/h06_synchronization.md) §3.1).
 
-### AprilTag / marker detection fails
+### Marker detection fails
 
 - **Tags too small in image**: move cameras closer or use larger tags (≥30 px per side in the preview); see [`../04_component_catalog.md`](../04_component_catalog.md#9-fiducials--scene-lighting).
 - **Glare or blown highlights on tags**: add diffuse light from the sides; lock exposure; avoid direct ceiling spots on the cheek.
@@ -446,7 +446,7 @@ Check with: `vcgencmd get_throttled` — `0x0` is healthy.
 
 ### `journalctl` shows segfaults in libcamera
 
-- **libcamera version mismatch**: pin to the version listed in `pyproject.toml`; check `apt list --installed | grep libcamera`.
+- **libcamera version mismatch**: libcamera and its Python bindings come from the Raspberry Pi OS apt packages (`python3-libcamera`, `python3-picamera2`, see the note in `software/jtsmm/pyproject.toml`); check `apt list --installed | grep libcamera`.
 - **Recently updated Pi OS**: roll back `libcamera-dev` to the known-good version, or update `picamera2` to match.
 
 ## 8. When all else fails

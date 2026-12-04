@@ -4,12 +4,14 @@ SPDX-FileCopyrightText: 2026 Paul-Otto Müller
 SPDX-License-Identifier: MIT
 -->
 
-# schema/ — shared configuration contract
+# schema/
+
+The shared configuration contract of recorder and firmware.
 
 Single source of truth for JTS-MM runtime configuration. Consumed by:
 
-- **Host:** `software/jtsmm/jtsmm/config/` — load YAML, resolve profiles, validate
-- **Firmware:** `firmware/jtsmm/include/jtsmm/config.h` — C struct mirror (hand-synced)
+- **Host:** `software/jtsmm/jtsmm/config/` loads the YAML, resolves profiles and validates
+- **Firmware:** `firmware/jtsmm/include/jtsmm/config.h` mirrors it as a C struct (synced by hand)
 - **Docs:** `docs/software/s08_runtime_configuration.md`
 - **Tests:** cross-validation between host and firmware apply paths
 
@@ -33,3 +35,6 @@ schema/v1/
 Operator-facing template: [`software/jtsmm/etc/jtsmm.yaml`](../software/jtsmm/etc/jtsmm.yaml) → installed as `~/jtsmm.yaml` (`jtsmm config init`, `scripts/install_pi.sh`).
 
 A regular (non-editable) install cannot see this directory, so `software/jtsmm/setup.py` copies `schema/v1/` and the template into `jtsmm/_data/` at build time; the loader prefers the checkout copy. Nothing under `_data/` is committed.
+
+Up: [repository overview](../README.md). Recorder: [`software/jtsmm/`](../software/jtsmm/README.md).
+Firmware: [`firmware/jtsmm/`](../firmware/jtsmm/README.md).

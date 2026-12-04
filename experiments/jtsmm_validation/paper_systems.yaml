@@ -17,15 +17,28 @@
 # segments (own + aligned), features (own + aligned), EMG agreement. Everything else
 # supporting or supplement; nothing is removed (the forms are picked in the gallery).
 venue: ieee            # IEEE Sensors / TBME-type layout; switch to springer if needed
-snapshot: v15          # J36 (2026-11-16): the released code; every value equal to v14
+snapshot: v19          # re-run r21 (J40.1 folder moves, release v1.1.0, 2026-12-02): every value equals v18 (logs/r21/cmp_v18_v19.csv: no difference)
+# Snapshot of the values the submitted JNER manuscript quotes from this study, kept (J1.4).
+# Only the lines are read, by biomech.results.snapshot.pinned; the export ignores this block.
+submitted:
+  jner_2026_11:
+    snapshot: v15
+  revision_round_v16:   # pin of 20-23 Nov 2026, kept
+    snapshot: v16
+  revision_round_v17:   # pin of 24-26 Nov 2026 (before the r20 sync), kept
+    snapshot: v17
+  revision_round_v18:   # pin of 26 Nov - 2 Dec 2026 (before the r21 sync), kept
+    snapshot: v18
 numbers: numbers_systems.yaml   # in-text numbers -> numbers.tex
+captions: {default: captions_sensors.yaml}   # written captions of the Sensors revision (2026-11-19): replace the generated ones in captions.tex
 out_dir: ../../data/analysis/jtsmm_validation/paper_systems
 supplementary_videos:   # J2.7: JTS-MM against the references, per participant
   - {layout: validation, pid: s10, phase: open_close, speed: 0.5, theme: light, label: videoValidationPOne}
   - {layout: validation, pid: s14, phase: open_close, speed: 0.5, theme: light, label: videoValidationPTwo}
 items:
   - {section: "Bench"}                                 # D6: the 20-mm ladder, both systems (trueness and precision)
-  - {id: val_bench, form: merged, part: core}           # F: trueness (near and far in one panel per orientation) and precision (2026-11-05)
+  - {id: val_bench, form: steps, part: core}            # Sensors page budget 2026-11-30: the two step-error panels in the main text
+  - {id: val_bench, form: merged, part: supporting}     # F: trueness (near and far in one panel per orientation) and precision (2026-11-05); main text until 2026-11-30
   - {id: val_bench, part: supplement}                   # the four-panel version with the residual lines along the ladder
   - {id: val_table_ladder, part: core}                  # T: trueness, precision, accuracy side by side
   - {id: val_trueness, part: supplement}                # step error against the nominal distance (in val_bench)
@@ -33,29 +46,32 @@ items:
   - {section: "Synchronisation"}                       # two systems on one clock (D2/D3, VD19)
   - {id: val_setup, pid: s10, part: core}               # F: hardware renders + clock link (forms signals | schematic); clock link also in valSyncCombined
   - {id: val_table_methods, part: core}                 # T: sensors, achieved rates, frame timing, clock model, held-out residuals per body
-  - {id: val_table_integrity, part: core}               # T: recording integrity per take (dropped frames, assignment drift, valid poses; sEMG / IMU loss not stored)
+  - {id: val_table_integrity, part: supporting}   # Sensors revision 2026-11-19: in valTableTimebase;               # T: recording integrity per take (dropped frames, assignment drift, valid poses; sEMG / IMU loss not stored)
   - {id: val_sync_overview, part: core}                 # F: sync: CT visibility, phases, edges (pid s10); also in valSyncCombined
-  - {id: val_sync_combined, pid: s10, part: core}       # F (condensed): clock link lane, CT visibility + edges, start-window |ω|, residual lag (replaces valSetup's clock link + valSyncOverview in a short main text)
+  - {id: val_sync_combined, pid: s10, part: supporting}  # Sensors revision 2026-11-19: its (c) is in valTimebase; F (condensed): clock link lane, CT visibility + edges, start-window |ω|, residual lag (replaces valSetup's clock link + valSyncOverview in a short main text)
   - {id: val_sync_lag, pid: s10, part: supporting}      # clock model holds over the take; clock variants
   - {id: val_frame_intervals, part: supplement}         # J2.5: frame timing is hardware-exact; gaps are whole frames
   - {id: val_assoc_faults, label: assocFaults, part: supporting}   # VD26 (J14): the frame-trigger association under injected faults
+  - {id: val_timebase, pid: s10, label: valTimebase, part: core}   # Sensors revision 2026-11-19 (RQ1): frame-interval deviation, fault replay (bursts; time-stamp and trigger jitter), residual lag to Qualisys of both takes
+  - {id: val_table_timebase, label: valTableTimebase, part: core}   # Sensors revision 2026-11-19 (Table III): frame timing, IMU lag, clock to Qualisys per take
   - {section: "(I) Point marking"}                     # VD4: JTS-MM digitization against Qualisys (EV1/EV2 applied)
   - {id: val_marking_accuracy, part: core}              # F: error per landmark along the anatomical axes; |e| panel also in valMarkingCombined
   - {id: val_marking_frames, part: core}                # F: frame errors from the marks vs from motion (VD3); also in valMarkingCombined
-  - {id: val_marking_combined, part: core}              # F (condensed): landmark |e|, point-marking budget, frame angle + origin from the marks vs from motion
+  - {id: val_marking_combined, part: supplement}        # Sensors revision 2026-11-19: (c) is in valDifferenceSources; F (condensed): landmark |e|, point-marking budget, frame angle + origin from the marks vs from motion
   - {id: val_table_marking, part: core}                 # T: marking accuracy, precision, rest offset
   - {id: val_digitization, part: supplement}            # digitization symmetry of both systems
   - {section: "(II) Motion (incl. fusion, IMU and the error budget)"}   # own frames (end-to-end) and frame-aligned (marking removed), equal value (VD5)
   - {id: val_kin_planes, form: paper_grid, part: core}       # F (2026-11-05): main agreement picture, both takes, sagittal + frontal per movement task
   - {id: val_kin_aligned_timeseries, pid: s10, part: supplement}   # frame-aligned jaw-in-head over the take (VD3), the example take; main text until 2026-11-05
   - {id: val_kin_aligned_timeseries, pid: s14, part: supplement}   # 2026-11-05: the other take, as the caption points to it
-  - {id: val_kin_error_ecdf, part: supporting}          # gallery: per-frame error own vs aligned, both participants (forms ecdf | dumbbell); also in valMotionAgreement
+  - {id: val_kin_error_ecdf, part: core}                # Sensors page budget 2026-11-30: main-text figure of RQ3 (own vs aligned); the frame angles and the budget are in valMarkingCombined and valBudget
   - {id: val_kin_timeseries, pid: s10, part: supplement}     # both systems over the take, segments labelled
   - {id: val_kin_timeseries, pid: s14, part: supplement}
   - {id: val_kin_planes, pid: s10, part: supplement}    # incisor paths per segment, both systems
   - {id: val_kin_waveforms, pid: s10, phase: open_close, part: core}         # F: cycles, SPM bars, equivalence
   - {id: val_kin_waveforms, pid: s14, phase: open_close, part: supporting}
-  - {id: val_kin_waveforms_both, phase: open_close, form: overlay_all, part: core}   # 2026-11-05: P1 and P2 with equal weight on one axis per channel (vermillion / sky = take, solid / dashed = system), differences below; 2 rows
+  - {id: val_kin_waveforms_both, phase: open_close, form: overlay_all, drop: incisor_y, label: valKinWaveformsSensors, part: supplement}   # Sensors revision 2026-11-19: without the incisor y (three wider columns) Supplement since 2026-11-30 (page budget).
+  - {id: val_kin_waveforms_both, phase: open_close, form: overlay_all, part: supporting}   # 2026-11-05: P1 and P2 with equal weight on one axis per channel (vermillion / sky = take, solid / dashed = system), differences below; 2 rows
   - {id: val_kin_waveforms_both, phase: open_close, part: supporting}   # the same, each take's cycles in its own column, differences overlaid (4 rows)
   - {id: val_kin_waveforms, pid: s10, phase: open_close, frames: own, part: supplement}   # same, own frames (VD5)
   - {id: val_kin_waveforms, pid: s14, phase: open_close, frames: own, part: supplement}
@@ -64,13 +80,17 @@ items:
   - {id: val_table_segments_both, part: core}           # T: per-task agreement, own and aligned side by side
   - {id: val_table_features_both, part: core}           # T: cycle features, own and aligned side by side
   - {id: val_budget, part: core}                        # F (VD22): error budget per participant -- marking and motion split into reference and JTS-MM part, per participant; point and incisor panels also in valMarkingCombined / valMotionAgreement
-  - {id: val_motion_agreement, part: core}              # F (condensed): per-frame error own vs aligned (incisor, rotation), incisor budget, cycle-feature bias vs bounds
+  - {id: val_motion_agreement, part: supporting}        # Sensors revision 2026-11-19: (a-c) in valDifferenceSources, (d-f) in the agreement table; F (condensed): per-frame error own vs aligned (incisor, rotation), incisor budget, cycle-feature bias vs bounds
+  - {id: val_difference_sources, label: valDifferenceSources, part: supporting}   # Sensors revision 2026-11-19 (RQ3): own vs aligned ECDF, frame angle marks vs motion, motion budget Main text until 2026-11-30.
+  - {id: val_table_agreement, label: valTableAgreement, part: core}   # Sensors revision 2026-11-19 (Table IV): own vs aligned RMS, budget share, equivalence margins, IMU opening RMSE per participant
   - {id: val_table_budget, part: supporting}            # VD22: the budget per participant + descriptive mean
   - {id: val_table_marking_gap, part: supporting}       # VD22: P1-vs-P2 marking frame-error gap and its causes
   - {id: val_error_budget, part: supporting}            # σ_obs vs σ_ref per segment, corrected σ_JTS, adequacy (V9)
   - {id: val_fusion_dropout, part: core}                # F: fusion bridging optical dropouts incl. position (V4/VD6, secondary; VD8)
   - {id: val_fusion_segments, part: supplement}         # fusion: per-task paired effect (secondary; VD8)
-  - {id: val_fusion_smoothing, pid: s10, phase: open_close, part: supporting}   # VD16/VD18: raw 40-Hz optics vs a 6-Hz low-pass (dataset cut-off) vs IMU fusion vs Qualisys
+  - {id: val_fusion_smoothing, pid: s10, phase: open_close, part: supporting}   # (c) total difference on common frames added 2026-11-24; VD16/VD18: raw 40-Hz optics vs a 6-Hz low-pass (dataset cut-off) vs IMU fusion vs Qualisys
+  - {id: val_fusion_smoothing, pid: s10, phase: open_close, form: column, part: supporting}   # 2026-11-24 (options 1 and 2): one-column main-text form, (a) trajectory and (b) total difference Main text until 2026-11-30.
+  - {id: val_fusion_smoothing, pid: s10, phase: open_close, form: total, part: core}   # Sensors page budget 2026-11-30: the total-difference panel alone (the trajectory is in the supplement form)
   - {id: val_imu_accel, pid: s10, phase: open_close, part: supplement}   # VD17: accelerometer vs Qualisys at the IMU site
   - {id: val_robustness, part: supporting}              # clock and tip variants
   - {id: val_decomposition, part: supplement}           # end-to-end vs tracking-only
@@ -86,7 +106,8 @@ items:
   - {id: val_label_swaps, part: supplement}             # J2.5: CT label swaps (EV1)
   - {id: val_marking_causes, part: supplement}          # J2.5: what differs for P2
   - {section: "Fitness for purpose"}                   # what the dataset's analyses can rely on (cited by the dataset paper)
-  - {id: val_errors_vs_effects, part: core}             # J2.5: each systems error next to the dataset effect it must resolve
+  - {id: val_errors_vs_effects, form: ratio, label: valEffectRatio, part: supporting}   # Sensors revision 2026-11-19 (RQ4): the ratio panel alone, column width; sizes in the fitness table Supplement since 2026-11-30 (page budget).
+  - {id: val_errors_vs_effects, part: supporting}       # J2.5: each systems error next to the dataset effect it must resolve
   - {id: val_table_fitness, part: core}                 # T: fitness for purpose in one table (hinge models, camera-free opening, sampling chain), P1 / P2 / mean
   - {id: val_hinge, part: supporting}                   # VD21: the dataset's C1 hinge models on JTS-MM and Qualisys, same openings
   - {id: val_table_hinge, part: supplement}             # VD21: hinge residuals per participant and task, JTS-MM minus Qualisys
@@ -100,7 +121,7 @@ items:
   # each system normalized to max(MVC, task) (D11)
   - {id: val_emg_profiles, pid: s10, phase: open_close, part: supporting}   # cycle profiles, SPM bars, r / CMC
   - {id: val_emg_profiles, pid: s14, phase: open_close, part: supporting}
-  - {id: val_emg_profiles_both, phase: open_close, form: overlay_all, part: core}   # 2026-11-05: P1 and P2 on one axis per muscle (vermillion / sky = take, solid / dotted = system)
+  - {id: val_emg_profiles_both, phase: open_close, form: overlay_all, part: supplement}   # 2026-11-05: P1 and P2 on one axis per muscle (vermillion / sky = take, solid / dotted = system) Supplement since 2026-11-30 (page budget).
   - {id: val_emg_profiles_both, phase: open_close, part: supporting}   # the same side by side: a row per muscle group, P1 R, P1 L, P2 R, P2 L on shared y
   - {id: val_emg_timing, part: supporting}              # EMG-to-motion leads, both systems, difference of medians
   - {id: val_table_emg_agreement, part: core}           # T: profile agreement, open-close and chewing
@@ -108,8 +129,9 @@ items:
   - {id: val_emg_side, part: supporting}                # VD23: side check of the montage against Delsys (side index per task and muscle pair)
   - {id: val_table_emg_side, part: supplement}          # VD23: the four shape correlations and the side index
   - {section: "Supplement"}
-  - {id: val_table_related_work, part: supporting}      # J7: jaw-motion trackers in the literature (introduction / related work)
-  - {id: val_table_related_work_other, part: supporting}   # the non-optical trackers (one table ran off the page)
+  # val_table_related_work / val_table_related_work_other: removed 2026-11-20; the Sensors paper uses its
+  # hand-made Table I, checked cell by cell against the PDFs (Sensors repo citation_check.md). The views stay
+  # in the gallery (related_work.yaml).
   # marking precision and what explains the hold errors; alignment sensitivity (VD7);
   # EMG levels and quality (val_emg_quality_mvc = val_emg_quality + val_emg_mvc)
   - {id: val_marking_precision, part: supplement}
@@ -125,3 +147,5 @@ items:
   - {id: val_hw_parts, form: used, label: suppParts, part: supplement}
   - {id: val_hw_table, form: parts, label: suppPartsTable, part: supplement}
   - {id: val_hw_table, form: crosscheck, label: suppPartsCheck, part: supplement}
+  # bill of materials of one system (hardware/bom/bom.yaml), Sensors supplement S9
+  - {id: val_table_bom, label: suppBom, part: supplement}

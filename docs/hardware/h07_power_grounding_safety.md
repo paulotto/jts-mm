@@ -13,7 +13,7 @@ This document specifies the power architecture of the HAT, the grounding discipl
 <a id="1-power-tree"></a>
 
 ## 1. Power tree
-**Default build (AprilTag / ArUco fiducials, 2× GS cameras on XTRIG):** the HAT powers EMG, MCU, and camera triggers. The **visible sync LED** and **USB opto** paths are **optional** ([`h02_custom_hat_shield.md`](h02_custom_hat_shield.md) §7). It does **not** power per-camera **IR rings** for retroreflective spheres. IR ring drivers are **DNP** on the PCB; optional rings use **external 5 V supplies** ([`../04_component_catalog.md`](../04_component_catalog.md#9-fiducials--scene-lighting) optional retro kit).
+**Default build (printed ArUco fiducials, 2× GS cameras on XTRIG):** the HAT powers EMG, MCU, and camera triggers. The **visible sync LED** and **USB opto** paths are **optional** ([`h02_custom_hat_shield.md`](h02_custom_hat_shield.md) §7). It does **not** power per-camera **IR rings** for retroreflective spheres. IR ring drivers are **DNP** on the PCB; optional rings use **external 5 V supplies** ([`../04_component_catalog.md`](../04_component_catalog.md#9-fiducials--scene-lighting) optional retro kit).
 
 ```
 Mains 230 V AC
@@ -48,9 +48,9 @@ Pi 5 GPIO header (5 V, pin 2/4) ──> HAT  [DEFAULT BUILD]
 >
 > **Reference vs supply:** **+5VA** feeds **AVDD** only. **VREF = 4.5 V** comes from the **ADS1299 internal reference buffer** (enabled in firmware), not from a separate LDO or REF5025. That gives **full datasheet dynamic range** (±VREF/gain) and matches TI's characterized corner — see [`h03`](h03_emg_frontend.md) §3 and §9.
 
-**Not on this tree:** scene lighting for AprilTags (diffuse LED panels or room lights, mains-powered), camera modules (5 V from Pi USB or separate supply), and the optional retroreflective kit (IR rings + filters powered locally).
+**Not on this tree:** scene lighting for the printed tags (diffuse LED panels or room lights, mains-powered), camera modules (5 V from Pi USB or separate supply), and the optional retroreflective kit (IR rings + filters powered locally).
 
-### 1.1 Current budget — default build (AprilTag)
+### 1.1 Current budget — default build (printed tags)
 
 | Load | Source | Typical | Max | Notes |
 |------|--------|---------|-----|-------|
@@ -85,7 +85,7 @@ The v1 schematic may include **unpopulated** footprints `RING_PWR`, `RING_PWM`, 
 
 - Footprints are **DNP** (do not populate FET, inductor, or high-current connector).
 - **No 5 V current** flows to IR rings through the HAT.
-- Optical tracking uses **AprilTag 36h11** under visible light; marker dictionary set in `software/optical/etc/optical.yaml` (currently ArUco `DICT_4X4_50`) ([`../software/s03_camera_pipeline.md`](../software/s03_camera_pipeline.md)).
+- Optical tracking uses printed **ArUco `DICT_4X4_50`** tags (30 mm, two per array) under visible light, set in `software/optical/etc/optical.yaml` ([`../software/s03_camera_pipeline.md`](../software/s03_camera_pipeline.md)).
 
 If populated on a lab spin, the electrical path would be: `Pi 5 V → PFET/MOSFET (RING_EN) → constant-current or resistor-limited 5 V bus → JST to ring(s)`. That path is intentionally omitted from §1.1 because it is not part of the validated build.
 
@@ -113,7 +113,7 @@ We split the L2 ground plane into **AGND** and **DGND** with a single connection
 
 | Domain | What lives on it |
 |--------|-------------------|
-| AGND | ADS1299 AVSS/AGND pins; VREFN; input filter caps; **analog LDO (ADP7142AUJZ-5.0) GND/output side**; **every EMG patient connector shell** (`J_EMG` / `J_L`… / `J_DRL` — one tie each); IMU cable shields (pin 7) |
+| AGND | ADS1299 AVSS/AGND pins; VREFN; input filter caps; **analog LDO (ADP7142AUJZ-5.0) GND/output side**; IMU cable shields (pin 7 of the 7-pin IMU connectors); the shields of the sEMG cables, which reach `AGND` through pin 7 of the free IMU connector `J_IMU_DP1` because the sEMG pin headers have no `AGND` pin ([`h03_emg_cable_assembly.md`](h03_emg_cable_assembly.md)). The circular connectors of the planned harness options would tie their shells here ([`h03`](h03_emg_frontend.md) §10.2) |
 | DGND | RP2350A GND/EP + **VREG_PGND (core-buck switching return)**; USB-C shell + signal GND; level translator GND; digital LDO GND; **analog-rail boost converter GND (switcher stays on the digital side)**; trigger-out connector GND; IMU JST-SH GND |
 
 <a id="22-the-star-tie"></a>
@@ -127,6 +127,8 @@ The reason: high-frequency switching currents from the RP2350A (incl. its 1.1 V 
 
 ### 2.3 Shield grounding
 Shielded cables (EMG patient cable, IMU cables, trigger fan-out) have their shields tied to **AGND at the HAT side only**. The far end of the shield is floating to avoid ground loops. This is a deliberate, well-known compromise: a shield grounded at both ends would catch more high-frequency RF but creates a ground loop that can pump 50 Hz line currents through the cable, swamping the ~µV EMG signal.
+
+**sEMG cables (as built):** the drain wires of the three Belden cables are joined to one wire that ends in a 7-pin JST housing, position 7 only, plugged into `J_IMU_DP1`. At the electrode end the shields are cut back and insulated ([`h03_emg_cable_assembly.md`](h03_emg_cable_assembly.md)).
 
 **IMU harness (v1):** shield is **not** on JST pin 2 (`DGND`). Use **7-pin** JST-SH/GH with **pin 7 = `IMU_SHLD` → `AGND`** on the HAT PCB ([`h04_imu_cable_assembly.md`](h04_imu_cable_assembly.md)). Do not rely on connector shell/`MP` pads alone.
 
@@ -151,7 +153,7 @@ Figure 79's recommended placement (supply generation and microcontroller on one 
 
 The system contacts the subject through:
 
-- 6 EMG signal electrodes (single-fault isolation distance: shared with the bias electrode).
+- 12 EMG signal electrodes, two per channel (100 Ω per input in series, no further current limit).
 - 1 bias/DRL electrode (the current-limiting path).
 - MTA mouthpiece (no electrical contact; it touches teeth only).
 - CRA forehead band (no electrical contact).
@@ -160,14 +162,15 @@ The system contacts the subject through:
 The single failure mode that can deliver current to the subject is an EMG electrode shorted to a voltage source (mains via the HAT's power supply, in the limit). We mitigate as follows:
 
 1. **Patient current limit via the 220 kΩ DRL series resistor**: the DRL/bias output swings within the analog supply, so the worst case is the full **5 V** AVDD rail through 220 kΩ ≈ **23 µA** — still well below the 100 µA AAMI ES60601-1 patient-leakage limit for type-BF applied parts. (At 3.3 V it would have been ~15 µA; the move to the required 5 V analog supply only changes this slightly and remains comfortably in spec.)
-2. **Touch-proof at the electrode end:** **DIN 42802 1.5 mm** (or snap) on production leads. **Option 0 (bring-up):** snap only; **bare 2.54 mm pins** on the HAT — bench use with short cables ([`h03`](h03_emg_frontend.md) §10.2.0).
-3. **Isolated USB hub** between the Pi 5 and any mains-tied peripheral (printer, monitor, second computer). Off-the-shelf USB 3.0 isolators are ~30 EUR and provide 1.5 kV isolation; cheap insurance.
-4. **No mains-powered equipment within reach of the subject**. The Pi 5 PSU sits on the bench; the subject is on the other side of the desk; cabling is the only electrical bridge.
+2. **Snaps at the electrode end, Dupont sockets on bare 2.54 mm pins at the HAT** (as built, [`h03_emg_cable_assembly.md`](h03_emg_cable_assembly.md)). The pins are not touch-proof: plug and unplug the cables only with the system off, and never connect a cable end to anything but the HAT.
+3. **Battery supply during recordings (as built).** The Pi 5 runs from a USB-C power bank through a 5 V / 5 A power module, and no mains-powered device is connected while electrodes are on the participant. A mains supply is used on the bench only. If a mains-tied peripheral must be connected during a session, put a USB isolator rated for the purpose between it and the Pi.
+4. **No mains-powered equipment within reach of the subject**; cabling to the battery-powered recorder is the only electrical bridge.
 
 ### 3.1 What this does **not** give us
 
 - We are not certified for clinical use. No IEC 60601-1 compliance testing has been done.
-- The HAT itself is not isolated: a fault in the Pi 5's PSU (5 V rail shorted to mains, vanishingly rare in a CE-marked PSU but theoretically possible) would propagate to the HAT and through the patient cable to the subject. The 220 kΩ DRL resistor limits the worst-case current to a few mA, which is uncomfortable but not lethal; nevertheless this is below medical-grade defense-in-depth.
+- The HAT itself is not isolated: with a mains supply, a fault in the Pi 5's PSU (5 V rail shorted to mains, rare in a CE-marked PSU but possible) would propagate to the HAT and through the electrode cables to the subject. The 220 kΩ resistor limits only the DRL path; the signal inputs have 100 Ω per input. This is why the recordings ran from a battery.
+- For comparison, IEC 60601-1 limits the patient leakage current of type-BF applied parts to 10 µA DC and 100 µA AC in normal condition (50 µA DC and 500 µA AC under a single fault). JTS-MM has not been tested against these limits.
 - The system **must not** be used during electrosurgery, defibrillation, or any high-voltage transient procedure.
 
 ### 3.2 Recommended operator practices

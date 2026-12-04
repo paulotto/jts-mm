@@ -27,6 +27,9 @@ from biomech.emg.prepare import EmgPrep, PhaseEmg
 from biomech.io.session import CLOSERS, OPENERS
 from biomech.kinematics.cycles import time_normalize
 
+# sEMG spectra (J33 B5 code literal turned constant, 2026-11-25; value unchanged)
+SPECTRA_SEG_S = 0.5              # Welch segment of the median-frequency spectra
+
 PROFILE_TASKS = ("open_close", "chewing")
 GRID_HZ = 100.0
 # A cycle needs this much EMG to be time-normalized (formerly 20 samples, i.e. 10 ms at 2 kHz
@@ -171,7 +174,7 @@ def _spectra(prep: EmgPrep, pid: str, phases: list[str], shape_ok
         todo += [(ph.name, "mvc") for ph in prep.mvc.phases if ph.kind == "mvc"]
     for ph, take in todo:
         pe = prep.phase(ph, take=take)
-        f, psd, per = welch_masked(pe.cleaned, pe.fs, pe.mask, seg_s=0.5)
+        f, psd, per = welch_masked(pe.cleaned, pe.fs, pe.mask, seg_s=SPECTRA_SEG_S)
         keep = (f >= 10) & (f <= 500)
         arrays["spectral__freq"] = f[keep].astype(np.float32)
         arrays[f"spectral__{ph}__psd"] = psd[:, keep].astype(np.float32)

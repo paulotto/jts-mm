@@ -14,7 +14,7 @@ import pytest
 
 from biomech.stats import evidence as EV
 
-STUDY = Path(__file__).resolve().parents[3] / "experiments" / "icorr2027"
+STUDY = Path(__file__).resolve().parents[3] / "experiments" / "dataset_study"
 PLAN = STUDY / "analysis_plan.md"
 LOG = STUDY / "change_log.md"
 # the working plan holds the register under E43; the public release has the plan as frozen and

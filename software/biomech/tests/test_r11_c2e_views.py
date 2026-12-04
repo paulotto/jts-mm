@@ -34,7 +34,7 @@ from biomech.viz.spec import FigureSpec
 from biomech.viz.views import registry as R
 from biomech.viz.views import vocab as V
 
-ROOT = Path(__file__).resolve().parents[3] / "experiments" / "icorr2027"
+ROOT = Path(__file__).resolve().parents[3] / "experiments" / "dataset_study"
 PIDS = [f"s{k:02d}" for k in range(1, 7)]
 P = {"tasks": ["open_close", "chewing"], "vel_frac": 0.05, "acc_k": 3.0, "pre_s": 0.3,
      "emg_pre_s": 0.6, "emg_post_s": 0.2, "k_sd": 3.0, "burst_min_db": 6.0, "ensemble": {},

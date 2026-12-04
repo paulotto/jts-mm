@@ -234,3 +234,281 @@ def caption_rubric_issues(spec: Any) -> list[str]:
         if not cap.get("statistic") and not cap.get("evidence") == "descriptive":
             out.append("no statistic")
     return out
+
+
+# -- hand-typed numbers in the manuscript prose (J33 B2) -----------------------------------
+# Every number of a manuscript's prose comes from a macro (\numX of numbers.tex) or stands on the
+# manuscript's allow list (a yaml next to the paper set, e.g. typed_allow.yaml) with its reason:
+# physical or literature constants, standards, protocol counts, ... A digit counts as typed when it
+# stands as a number in the prose. Not prose: TeX comments, display math (equation, align, ...,
+# \[ \]), the digits of inline math except the numbers of siunitx commands in it (\SI{0.5}{mm} in
+# $\pm\SI{0.5}{mm}$ is typed), citations, labels and references, optional arguments, figure and
+# table inclusion, column specifications, lengths, unit arguments, and notes (todo blocks).
+# Digits inside words are identifiers (IMX296, T1, RQ2, HDF5); ordinals (99.9th) are numbers.
+from dataclasses import dataclass as _dataclass  # noqa: E402
+
+TYPED_SKIP_ENVS = ("equation", "equation*", "align", "align*", "gather", "gather*", "multline",
+                   "multline*", "eqnarray", "eqnarray*", "displaymath", "math", "flalign",
+                   "flalign*", "alignat", "alignat*", "todolist", "comment", "verbatim",
+                   "lstlisting", "tikzpicture", "filecontents", "filecontents*")
+# commands whose every brace argument is not prose
+TYPED_SKIP_CMDS = ("label", "ref", "autoref", "Autoref", "eqref", "cref", "Cref", "pageref",
+                   "nameref", "vref", "cite", "citep", "citet", "citealp", "citeauthor",
+                   "citeyear", "nocite", "input", "include", "includegraphics", "includepdf",
+                   "resultfig", "resulttable", "resultcaption", "figcaption", "figsources",
+                   "url", "bibliography", "bibliographystyle", "usepackage", "documentclass",
+                   "setlength", "addtolength", "setcounter", "vspace", "hspace", "vskip", "hskip",
+                   "todo", "dummyfig", "color", "rule", "newcommand", "renewcommand",
+                   "providecommand", "def", "hypersetup", "graphicspath", "cmidrule",
+                   "cline", "arraystretch", "fontsize", "linespread", "IEEEpubid",
+                   "IEEEoverridecommandlockouts", "markboth", "thanks", "texttt")
+# commands with a fixed number of leading non-prose arguments
+TYPED_SKIP_LEADING = {"href": 1, "textcolor": 1, "colorbox": 1, "multicolumn": 2, "multirow": 2,
+                      "makebox": 0, "parbox": 1, "resizebox": 2, "scalebox": 1, "raisebox": 1}
+# environments whose first brace arguments after \begin{env} are specifications
+TYPED_SPEC_ENVS = {"tabular": 1, "tabular*": 2, "tabularx": 2, "tabulary": 2, "array": 1,
+                   "longtable": 1, "minipage": 1, "wrapfigure": 2, "multicols": 1, "tblr": 1}
+# siunitx: (number arguments, unit arguments) in order; True = a number, False = a unit
+TYPED_SIUNITX = {"SI": (True, False), "qty": (True, False), "num": (True,),
+                 "SIrange": (True, True, False), "qtyrange": (True, True, False),
+                 "numrange": (True, True), "SIlist": (True, False), "qtylist": (True, False),
+                 "numlist": (True,), "ang": (True,), "si": (False,), "unit": (False,),
+                 "SIproduct": (True, True, False), "qtyproduct": (True, False)}
+
+_NUM_RE = re.compile(r"(?<![A-Za-z0-9.\\@_])(\d+(?:[.,]\d+)*)(?:st|nd|rd|th)?"
+                     r"(?![A-Za-z0-9]|[.,]\d)")
+_CMD_RE = re.compile(r"\\([A-Za-z@]+)\*?")
+
+
+@_dataclass(frozen=True)
+class TypedNumber:
+    """A typed number of the prose (``kind="typed"``) or an allow-list entry that matched
+    nothing (``kind="allow-unused"``: a stale entry; ``number`` holds its pattern)."""
+    file: str
+    line: int
+    number: str
+    context: str
+    kind: str = "typed"
+
+    def __str__(self) -> str:
+        if self.kind == "allow-unused":
+            return f"{self.file}: allow-list entry matches nothing: {self.number!r}"
+        return f"{self.file}:{self.line}: typed number {self.number!r}: {self.context}"
+
+
+def _group_end(t: str, i: int, open_: str = "{", close: str = "}") -> int:
+    """Index after the group opening at ``t[i]`` (``open_``), nested and escape-aware; the
+    end of the text when unbalanced."""
+    depth = 0
+    j = i
+    while j < len(t):
+        c = t[j]
+        if c == "\\":
+            j += 2
+            continue
+        if c == open_:
+            depth += 1
+        elif c == close:
+            depth -= 1
+            if depth == 0:
+                return j + 1
+        j += 1
+    return len(t)
+
+
+def _skip_ws(t: str, i: int) -> int:
+    while i < len(t) and t[i] in " \t\n":
+        i += 1
+    return i
+
+
+def _blank(buf: list[str], a: int, b: int) -> None:
+    for k in range(a, min(b, len(buf))):
+        if buf[k] != "\n":
+            buf[k] = " "
+
+
+def _strip_comments(t: str) -> str:
+    out = []
+    for ln in t.split("\n"):
+        m = re.search(r"(?<!\\)%", ln)
+        out.append(ln if m is None else ln[: m.start()] + " " * (len(ln) - m.start()))
+    return "\n".join(out)
+
+
+def _mask_args(t: str, buf: list[str], i: int, n: int | None, *, opts: bool = True) -> int:
+    """Blank the optional ``[...]`` and the next ``n`` (all when None) brace arguments from
+    ``i``; return the index after them."""
+    k = 0
+    while True:
+        j = _skip_ws(t, i)
+        if j < len(t) and t[j] == "[" and opts:
+            e = _group_end(t, j, "[", "]")
+            _blank(buf, j, e)
+            i = e
+            continue
+        if j < len(t) and t[j] == "{" and (n is None or k < n):
+            e = _group_end(t, j)
+            _blank(buf, j, e)
+            i, k = e, k + 1
+            continue
+        return i
+
+
+def prose_mask(text: str, skip_envs: tuple[str, ...] = ()) -> str:
+    """``text`` with every non-prose character blanked (line structure kept): what
+    :func:`typed_numbers` scans."""
+    t = _strip_comments(text)
+    buf = list(t)
+    # a root file: the preamble and what follows \end{document} are not prose
+    b = re.search(r"\\begin\{document\}", t)
+    if b:
+        _blank(buf, 0, b.end())
+    e = re.search(r"\\end\{document\}", t)
+    if e:
+        _blank(buf, e.start(), len(t))
+    envs = set(TYPED_SKIP_ENVS) | set(skip_envs)
+    # display math and skipped environments
+    for m in re.finditer(r"\\begin\{([^}]+)\}", t):
+        if m.group(1) in envs:
+            end = re.compile(r"\\end\{" + re.escape(m.group(1)) + r"\}").search(t, m.end())
+            _blank(buf, m.start(), end.end() if end else len(t))
+    for pat in (r"\\\[(.*?)\\\]", r"\$\$(.*?)\$\$"):
+        for m in re.finditer(pat, t, re.S):
+            _blank(buf, m.start(), m.end())
+    t2 = "".join(buf)
+    # inline math: keep only the number arguments of siunitx commands inside it
+    for m in re.finditer(r"(?<![\\$])\$(?!\$)(.+?)(?<![\\])\$|\\\((.+?)\\\)", t2, re.S):
+        keep: list[tuple[int, int]] = []
+        for c in _CMD_RE.finditer(t2, m.start(), m.end()):
+            spec = TYPED_SIUNITX.get(c.group(1))
+            if not spec:
+                continue
+            j = c.end()
+            for is_num in spec:
+                j = _skip_ws(t2, j)
+                while j < m.end() and t2[j] == "[":
+                    j = _skip_ws(t2, _group_end(t2, j, "[", "]"))
+                if j >= m.end() or t2[j] != "{":
+                    break
+                e = _group_end(t2, j)
+                if is_num:
+                    keep.append((j + 1, e - 1))
+                j = e
+        for k in range(m.start(), m.end()):
+            if buf[k] != "\n" and not any(a <= k < b for a, b in keep):
+                buf[k] = " "
+    t3 = "".join(buf)
+    # commands
+    for c in _CMD_RE.finditer(t3):
+        name = c.group(1)
+        if name in TYPED_SKIP_CMDS:
+            _mask_args(t3, buf, c.end(), None)
+        elif name in TYPED_SKIP_LEADING:
+            _mask_args(t3, buf, c.end(), TYPED_SKIP_LEADING[name])
+        elif name in TYPED_SIUNITX:
+            j = c.end()
+            for is_num in TYPED_SIUNITX[name]:
+                j = _skip_ws(t3, j)
+                while j < len(t3) and t3[j] == "[":
+                    e = _group_end(t3, j, "[", "]")
+                    _blank(buf, j, e)
+                    j = _skip_ws(t3, e)
+                if j >= len(t3) or t3[j] != "{":
+                    break
+                e = _group_end(t3, j)
+                if not is_num:
+                    _blank(buf, j, e)
+                j = e
+        elif name in ("begin", "end"):
+            j = _skip_ws(t3, c.end())
+            if j < len(t3) and t3[j] == "{":
+                e = _group_end(t3, j)
+                env = t3[j + 1:e - 1]
+                _blank(buf, j, e)
+                if name == "begin":
+                    _mask_args(t3, buf, e, TYPED_SPEC_ENVS.get(env, 0))
+        else:
+            # optional arguments of any command (\item[...], \resultfig[...], \\[2pt])
+            j = c.end()
+            if j < len(t3) and t3[j] == "[":
+                _blank(buf, j, _group_end(t3, j, "[", "]"))
+        _blank(buf, c.start(), c.end())          # the command name itself
+    return "".join(buf)
+
+
+def load_typed_allow(allow: Any) -> dict[str, Any]:
+    """The allow list: a path to the yaml, its loaded dict, or a list of entries. Keys:
+    ``files`` (globs of the prose files relative to the manuscript root; default
+    ``content/*.tex``), ``skip_environments`` (more environments that are not prose) and
+    ``allow`` (entries ``{match: <regex searched in the source line>, why: <reason>,
+    file: <optional path suffix>}``; a number is allowed when it lies inside a match)."""
+    import yaml
+    from pathlib import Path
+
+    if allow is None:
+        doc: Any = {}
+    elif isinstance(allow, (str, Path)):
+        doc = yaml.safe_load(Path(allow).read_text(encoding="utf-8")) or {}
+    else:
+        doc = allow
+    if isinstance(doc, list):
+        doc = {"allow": doc}
+    entries = []
+    for i, e in enumerate(doc.get("allow") or []):
+        e = {"match": e} if isinstance(e, str) else dict(e)
+        if not e.get("match"):
+            raise ValueError(f"typed allow list: entry {i} has no 'match'")
+        try:
+            e["_re"] = re.compile(str(e["match"]))
+        except re.error as exc:
+            raise ValueError(f"typed allow list: entry {i} ({e['match']!r}): {exc}") from exc
+        entries.append(e)
+    return {"files": list(doc.get("files") or ["content/*.tex"]),
+            "skip_environments": tuple(doc.get("skip_environments") or ()),
+            "allow": entries}
+
+
+def typed_numbers(tex_paths: Any, allow: Any = None) -> list[TypedNumber]:
+    """Hand-typed numbers in the prose of ``tex_paths`` (rules above the
+    :class:`TypedNumber` class) that no allow-list entry covers, with file:line, and the
+    allow-list entries that matched nothing (``kind="allow-unused"``). ``allow``: see
+    :func:`load_typed_allow`."""
+    from pathlib import Path
+
+    al = load_typed_allow(allow)
+    used = [0] * len(al["allow"])
+    out: list[TypedNumber] = []
+    for p in [Path(x) for x in tex_paths]:
+        src = p.read_text(encoding="utf-8", errors="replace")
+        masked = prose_mask(src, al["skip_environments"]).split("\n")
+        lines = src.split("\n")
+        for ln_no, (ln, mk) in enumerate(zip(lines, masked), start=1):
+            if not any(ch.isdigit() for ch in mk):
+                continue
+            spans = []
+            for k, e in enumerate(al["allow"]):
+                if e.get("file") and not str(p).replace("\\", "/").endswith(str(e["file"])):
+                    continue
+                spans += [(m.start(), m.end(), k) for m in e["_re"].finditer(ln)]
+            for m in _NUM_RE.finditer(mk):
+                cover = [k for a, b, k in spans if a <= m.start() and m.end() <= b]
+                if cover:
+                    for k in cover:
+                        used[k] += 1
+                    continue
+                a, b = max(0, m.start() - 30), min(len(ln), m.end() + 30)
+                ctx = ("…" if a else "") + ln[a:b].strip() + ("…" if b < len(ln) else "")
+                out.append(TypedNumber(str(p), ln_no, m.group(0), ctx))
+    out += [TypedNumber("allow list", 0, str(e["match"]), str(e.get("why", "")),
+                        "allow-unused") for e, u in zip(al["allow"], used) if not u]
+    return out
+
+
+def manuscript_prose_files(tex_dir: Any, allow: Any = None) -> list[Any]:
+    """The prose files of a manuscript: the allow list's ``files`` globs under ``tex_dir``."""
+    from pathlib import Path
+
+    al = load_typed_allow(allow)
+    root = Path(tex_dir)
+    return sorted({f for g in al["files"] for f in root.glob(g) if f.is_file()})

@@ -125,7 +125,9 @@ ROLES: dict[str, tuple[str, str, str]] = {
     # Vermillion / sky: OKLab dE 31 normal, >= 25 under protan / deutan / tritan simulation,
     # different lightness (orange / purple was 8.5 for tritan); never blue (= JTS-MM).
     "participant:0": ("vermillion", "solid", "o"),
-    "participant:1": ("sky", "dashed", "s"),
+    # Sensors revision (2026-11-19): both solid -- a dashed line means the commercial reference
+    # (Qualisys dashed, Delsys dotted) in every figure; the take is told by colour and marker.
+    "participant:1": ("sky", "solid", "s"),
     "protocol:loso": ("orange", "solid", "o"),
     "protocol:blocked": ("sky", "solid", "s"),
     # Measurement systems (validation study): the system under test solid blue, the

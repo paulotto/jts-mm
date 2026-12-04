@@ -47,6 +47,13 @@ The architecture is therefore: BNO085 *primary*, ICM-42688-P *alternative* docum
 
 ## 3. Electrical and mechanical mounting
 
+> **As built.** The breakouts sit on the IMU mounts of the printed jaw and head arrays
+> ([`hardware/mechanical/`](../../hardware/mechanical/README.md)). Each is connected by a
+> LAPP LiYCY (TP) 3 × 2 × 0.14 mm² cable, soldered to the breakout pads and crimped into a
+> 7-pin JST-SH plug at the HAT; there is no connector at the breakout and no collar clip. How to
+> build the cables: [`h04_imu_cable_assembly.md`](h04_imu_cable_assembly.md). §3.1 to §3.3 below
+> are the design notes written before the build.
+
 ### 3.1 MTA-mounted IMU
 
 The MTA in the IEEE SENSORS 2025 paper is a printable mouthpiece attached to the lower teeth with dental adhesive. We add a **dorsal mounting platform** to the existing CAD: a flat 12 × 10 mm pad on the outside (cheek-side) of the MTA, just behind the marker carrier, to hold an IMU breakout board.
@@ -54,7 +61,7 @@ The MTA in the IEEE SENSORS 2025 paper is a printable mouthpiece attached to the
 Design constraints:
 
 - Total added mass: ≤2 g (light enough to not interfere with mandible dynamics; the original MTA + markers is ~3 g).
-- Cable strain relief: the JST-SH connector is glued to the MTA so that cable tension is transferred to the MTA shell, not to the breakout's SMD pads.
+- Cable strain relief: the cable is fixed to the MTA close to the breakout, so that cable tension is transferred to the MTA shell, not to the solder joints on the breakout's pads.
 - Cable run: ~30 cm from MTA to the cheek, then taped along the cheek and routed behind the ear to a strain-relief clip on the patient's collar; from there a 1 m shielded cable goes to the HAT.
 
 A future iteration could integrate a bare BNO085 LGA chip into a flex PCB embedded in the MTA itself, but for v1 we keep the breakout-board approach for replaceability and serviceability.
@@ -65,9 +72,9 @@ The CRA is a forehead band; mounting the IMU is mechanically simpler. We add an 
 
 ### 3.3 Cabling
 
-Each IMU link uses a **7-conductor shielded cable** (24-AWG): **six signals** plus a **dedicated shield/drain** on **pin 7**. Signals: VCC (3.3 V), GND, **SDA**, **SCL**, **INT**, **nRST**. SDA/SCL and INT/nRST are twisted pairs inside the bundle; the foil/braid is **not** pin 2 — pin 2 is **DGND** (sensor return), while pin 7 is **`IMU_SHLD`** → **AGND** at the HAT only ([`h07_power_grounding_safety.md`](h07_power_grounding_safety.md) §2.3).
+Each IMU link uses a **shielded cable** with **six signal wires** plus the **shield** on **pin 7** (as built: LAPP LiYCY (TP) 3 × 2 × 0.14 mm², three pairs and a braid). Signals: VCC (3.3 V), GND, **SDA**, **SCL**, **INT**, **nRST**. SDA/SCL and INT/nRST are twisted pairs inside the bundle; the foil/braid is **not** pin 2 — pin 2 is **DGND** (sensor return), while pin 7 is **`IMU_SHLD`** → **AGND** at the HAT only ([`h07_power_grounding_safety.md`](h07_power_grounding_safety.md) §2.3).
 
-**Connectors:** **JST-SH 7-pin** (`SM07B-SRSS-TB`) at the HAT; **JST-GH 7-pin** (`GHR-07V-S`) on the breakout pigtail. The older **6-pin** SH/GH pair cannot crimp the shield into the netlist — see [`h04_imu_cable_assembly.md`](h04_imu_cable_assembly.md).
+**Connectors:** **JST-SH 7-pin** (`SM07B-SRSS-TB`) at the HAT; at the breakout the wires are soldered to the pads (a JST-GH 7-pin plug on an adapter board is an option). A 6-pin connector would have no position for the shield — see [`h04_imu_cable_assembly.md`](h04_imu_cable_assembly.md).
 
 > **Why not a circular shielded connector here (like EMG)?** EMG uses pin headers for bring-up (**Option 0**) or shielded circular connectors for production ([`h03_emg_frontend.md`](h03_emg_frontend.md) §10.2). The IMU link stays on **JST** — digital I2C, lightweight body end (MTA **≤2 g**).
 
@@ -158,15 +165,15 @@ L_wire = L' × L_total       (L' ~ 0.3–0.6 µH/m)
 
 Still small compared with `R_pu`; ignore unless you run **> 1 MHz** on long harnesses.
 
-**Recommended cable (v1):**
+**Cable (v1; as built: LAPP LiYCY (TP) 3 × 2 × 0.14 mm², about 26 AWG, soldered at the breakout):**
 
 | Item | Specification |
 | ---- | ------------- |
 | Conductors | **7** — VCC, GND, SDA, SCL, INT, nRST, **SHLD** (pin 7) |
-| Gauge | **24 AWG** minimum |
+| Gauge | 0.14 mm² (about 26 AWG) as built; heavier wire lowers the supply drop on long runs |
 | Layout | **Twisted pairs**: (SDA,SCL), (INT,nRST), (VCC,GND); braid/drain → **pin 7** |
 | Shield | **Pin 7 → AGND** at HAT only; far end floating ([`h07`](h07_power_grounding_safety.md) §2.3) |
-| Connectors | **JST-SH 7-pin** `SM07B` (HAT), **JST-GH 7-pin** `GHR-07` (breakout) |
+| Connectors | **JST-SH 7-pin** `SM07B` (HAT); soldered at the breakout |
 | HAT jumper length | **1.5 m** nominal (**I-02** in catalog) |
 | Planning `L_total` | **≤ 2.5 m** per bus without stronger pull-ups; **≤ 3.5 m** only after ACK/scope check |
 
@@ -177,7 +184,7 @@ Still small compared with `R_pu`; ignore unless you run **> 1 MHz** on long harn
 **Role (aligned with the original JTS).** During setup, the clinician touches six dental landmarks with the DP tip while OMoCap (or JTS-MM cameras) records marker positions. The IMU does **not** measure tip position — only the **orientation** of the pointer body, which is rigidly related to the marker frame by CAD. Uses include:
 
 - Logging pointer attitude at **200 Hz** on **`t_master_us`** during digitization (same clock as MTA/CRA).
-- Comparing fused orientation to the optical rigid-body fit of DP markers / AprilTags.
+- Comparing fused orientation to the optical rigid-body fit of the DP markers (ArUco tags).
 - Detecting operator motion or magnetic disturbance before accepting landmark sets.
 
 **Default build:** omit — two IMUs on MTA and CRA are sufficient for jaw kinematics and intent fusion.
@@ -285,6 +292,11 @@ PIO bit-bang I2C is **out of scope** for v1 — hardware I2C0/I2C1 + DMA only ([
 2. **Per report** — `t_int − base_delta + rebase + delay` (×100 µs) from the SH-2 Base Timestamp Reference (0xFB), Timestamp Rebase (0xFA) and the report's 14-bit delay (status[7:2]:byte 3), as in CEVA's `sh2.c`. Never later than t_int (clamped); a result > 100 ms before t_int keeps t_int (counted). Channel-5 gyro RV and reports before any 0xFB keep t_int.
 
 `emg_drdy_divisor` keeps the DRDY-paced read time (no edge IRQ, no SH-2 correction). Revert without code edits: `-DJTSMM_IMU_TS_USE_INT_EDGE=0` and/or `-DJTSMM_IMU_TS_USE_SH2_DELAY=0`. The HAT has **no pull-up on INT**; the firmware enables the RP2350 internal one. Diagnostics: `imu_status` (`ts:` lines: t_int source, edge vs. poll-fallback counts, edge→kick latency, base delta) and `imu_int_watch [ms]` (IRQ path without an IMU: tap INT to GND).
+
+**Known limitation:** about 0.5 % of the orientation intervals of every recording step backwards,
+mostly because of the BNO085's own report timing. A rare edge mismatch in the INT latch
+(0.026 % of the reads) is fixed in firmware 1.2.0. See
+[h05 §12.1](h05_microcontroller_firmware.md#121-backward-imu-stamps-known-limitation-edge-latch-fixed-in-firmware-120).
 
 ### 6.3 Resolved rates (`kinematics_accel`, default)
 

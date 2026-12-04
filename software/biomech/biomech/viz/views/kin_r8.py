@@ -51,6 +51,7 @@ tag shown in the panel note.) A flat file without the ``geometry:`` key is read 
 
 from __future__ import annotations
 
+from biomech.viz.labels import label_prefix
 import warnings
 from typing import Any, Sequence
 
@@ -116,7 +117,7 @@ def _fin(v: Any) -> np.ndarray:
 
 
 def _who(ctx: Any, pid: str) -> str:
-    return f"P{ctx.pseudonym(pid)}"
+    return f"{label_prefix(ctx)}{ctx.pseudonym(pid)}"
 
 
 def _num(v: float, d: int = 0) -> str:

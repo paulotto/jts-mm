@@ -16,7 +16,7 @@ from biomech import sensitivity as S
 from biomech.config import ConfigError, dotted_overrides, load_config
 from biomech.results import COHORT_UNIT, ResultStore
 
-STUDY = Path(__file__).resolve().parents[3] / "experiments" / "icorr2027" / "study.yaml"
+STUDY = Path(__file__).resolve().parents[3] / "experiments" / "dataset_study" / "study.yaml"
 # the study's cohort file (age, sex, session names) is released only with the data
 needs_cohort = pytest.mark.skipif(not (STUDY.parent / "cohort.yaml").exists(),
                                   reason="the study's cohort.yaml is not in this checkout")

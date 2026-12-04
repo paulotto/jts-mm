@@ -18,6 +18,22 @@
  *
  * Everything here is free of hardware access so the host tests can drive it;
  * the IRQ plumbing lives in imu_bus.c and the call sites in imu_config.c.
+ *
+ * KNOWN ISSUE (open, 2026-11-19, narrowed 2026-11-20): the edge-to-packet association at
+ * the call sites can give a packet the edge of the previous packet, but rarely (0.026 % of
+ * reads). The ~0.3-0.5 % backward orientation stamps of the recordings come from the
+ * BNO085's report timing (step 2 below) at orientation rates above 200 Hz, not from the
+ * edge latch. See the KNOWN ISSUE note above imu_dma_body_start() in imu_config.c and h05
+ * "Known issues" 12.1.
+ *
+ * KNOWN ISSUE (open, 2026-11-19): residual IMU latency. Even with the SH-2 back-dating
+ * above (on in every recording since 2026-09-24), the jaw IMU's orientation lags the camera
+ * exposure centre by about 3-5 ms (median 3.9 ms over the dataset takes, 3.4 / 4.9 ms in the
+ * two comparison takes), constant within a take, and by about 9 ms more in three takes of
+ * 2026-10-09 (s02, s04, s05) with identical firmware and configuration. Likely the BNO085's
+ * own fusion latency, which the report delay does not include. The session file does not
+ * store the base delta, the report delays or the per-read timestamp source, so the outliers
+ * cannot be explained from the files. See h05 "Known issues" 12.2 and J39.2.
  */
 #pragma once
 
@@ -61,6 +77,10 @@ typedef struct {
     volatile bool pending;       /**< edge_us is valid and not consumed yet. */
     volatile uint32_t edges;     /**< every falling edge seen by the IRQ. */
     volatile uint32_t coalesced; /**< edges ignored because one was pending. */
+    /* 1.2.0 (J39.1): the latest edge that arrived while one was pending. INT can
+     * only fall again after it rose, so a later edge is a newer data-ready. */
+    volatile uint64_t last_us;   /**< time_us_64() of the latest coalesced edge. */
+    volatile bool later;         /**< last_us is valid (an edge came after edge_us). */
 } imu_edge_latch_t;
 
 /** Why a read got the timestamp it got. */
@@ -76,10 +96,13 @@ IMU_TS_INLINE void imu_edge_latch_on_edge(imu_edge_latch_t *l, uint64_t t_us) {
     l->edges++;
     if (l->pending) {
         l->coalesced++;
+        l->last_us = t_us;
+        l->later = true;
         return;
     }
     l->edge_us = t_us;
     l->pending = true;
+    l->later = false;
 }
 
 /** @brief Forget a pending edge (stream start/stop/recovery, arm/disarm). */
@@ -96,6 +119,25 @@ void imu_edge_latch_clear(imu_edge_latch_t *l);
  * @return true if an edge was dropped.
  */
 bool imu_edge_latch_discard_if_released(imu_edge_latch_t *l, bool int_asserted);
+
+/** Outcome of @ref imu_edge_latch_settle_after_read. */
+typedef enum {
+    IMU_TS_SETTLE_NONE = 0, /**< nothing pending, or the pending edge stays. */
+    IMU_TS_SETTLE_DROPPED,  /**< pending edge dropped: INT is released again. */
+    IMU_TS_SETTLE_RESCUED,  /**< pending edge replaced by the later one (J39.1 fix). */
+} imu_ts_settle_t;
+
+/**
+ * @brief Right at a read's completion: settle the latch for the next packet (1.2.0, J39.1).
+ *
+ * @details A pending edge with INT released is dropped (as
+ *          @ref imu_edge_latch_discard_if_released). With INT asserted and a later
+ *          edge seen, the pending edge was the finished packet's continuation edge
+ *          (latched after the clear before the body read) and the later one is the
+ *          next packet's data-ready: keep the later one. Before 1.2.0 the next packet
+ *          got the earlier edge (about 0.7 ms early, 0.026 % of reads).
+ */
+imu_ts_settle_t imu_edge_latch_settle_after_read(imu_edge_latch_t *l, bool int_asserted);
 
 /**
  * @brief Loop side, right before kicking a read: take the edge (clears pending).
@@ -117,6 +159,7 @@ uint32_t imu_ts_edge_max_age_us(uint32_t period_us);
 typedef struct {
     uint32_t src[4];    /**< reads per @ref imu_ts_src_t. */
     uint32_t spurious;  /**< edges dropped by @ref imu_edge_latch_discard_if_released. */
+    uint32_t rescued;   /**< pending edges replaced by a later one at read completion (1.2.0). */
     uint32_t hdr_drops; /**< edges dropped between the header read and the full re-read. */
     /* edge -> read-kick latency (µs), edge-stamped reads only */
     uint32_t lat_n, lat_sum, lat_max;    /**< current window */
@@ -134,6 +177,9 @@ typedef struct {
     uint32_t clamp_late;    /**< report computed later than t_int -> t_int. */
     uint32_t clamp_early;   /**< report > IMU_TS_MAX_BACKDATE_US before t_int -> t_int. */
 } imu_ts_stats_t;
+
+/** Number of per-slot timestamp counters appended to REC_STATS (1.2.0, J39.2). */
+#define IMU_TS_STATS_U32 12u
 
 /** @brief Zero @p s (stream start). */
 void imu_ts_stats_reset(imu_ts_stats_t *s);

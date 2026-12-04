@@ -66,8 +66,9 @@ Authoritative list: [`software/jtsmm/pyproject.toml`](../../software/jtsmm/pypro
 ### 3.2.1 Offline analysis stack (`--analysis`)
 
 `scripts/install_pi.sh` passes `--analysis` to `build_install.sh` (skip with
-`--no-analysis`). It installs `jtsmm[analysis]`, `software/jaw_tracking` (`jts`) and
-`software/biomech[plot,stats]` (scipy, pandas, matplotlib, spm1d, statsmodels,
+`--no-analysis`). It installs `jtsmm[analysis]`, JTS (`jts`, the package
+`jaw-tracking-system>=1.2.0` from PyPI through `jtsmm[jts]`, or a vendored copy at
+`software/jaw_tracking` if the checkout has one) and `software/biomech[plot,stats]` (scipy, pandas, matplotlib, spm1d, statsmodels,
 pingouin) so the evaluation scripts under `experiments/` run on the rig. Every pip
 install then uses `~/jtsmm/pip-constraints.txt` (`numpy==<apt version>`): the venv
 shares apt's numpy (1.24 on Bookworm, 2.2 on Trixie) with `python3-picamera2`/`simplejpeg`,
@@ -77,7 +78,7 @@ same file for manual installs
 (`pip install -c ~/jtsmm/pip-constraints.txt …`).
 
 The scripts run from any directory with the venv's Python, e.g.
-`python <repo checkout>/experiments/5_4_1_emg_properties/eval_emg_properties.py`.
+`python <repo checkout>/experiments/system_checks/emg_properties/eval_emg_properties.py`.
 Sessions come from `--data-dir`, else `$JTSMM_DATA_DIR`, else `~/jtsmm_data`
 (`biomech.paths.resolve_data_dir`); results go to `--out-dir`, else
 `$BIOMECH_RESULTS_DIR/<study>/results`, else `~/experiments/<study>/results`.
@@ -182,7 +183,7 @@ We considered PREEMPT-RT and concluded:
 ~/jtsmm/venv/                     # python3 -m venv --system-site-packages
 ~/jtsmm/pip-constraints.txt       # numpy==<apt version> (shared with picamera2)
 <repo checkout>/software/jtsmm    # installed editable (+ software/optical)
-<repo checkout>/software/{jaw_tracking,biomech}   # editable, --analysis (default)
+<repo checkout>/software/biomech  # editable, --analysis (default), with JTS from PyPI
 ~/experiments/<study>/results/    # experiments/ script outputs ($BIOMECH_RESULTS_DIR)
 ~/jtsmm.yaml                      # operator config (jtsmm config init)
 ~/jtsmm_data/                     # session HDF5 (host.paths.data_dir)
@@ -253,7 +254,7 @@ Documented in detail in `scripts/install_pi.sh`; the high-level steps:
 2. Boot, log in via SSH, clone the repo and run `scripts/install_pi.sh`, which:
    - Updates apt, installs the native dependencies in §3.3 and `python3-picamera2` / `python3-libcamera` (no pip wheels exist for libcamera).
    - Creates `~/jtsmm/venv` with `--system-site-packages` (so the apt picamera2 is visible) and installs `software/jtsmm` and `software/optical` **editable** — the rig runs from its checkout.
-   - Installs the offline analysis stack (`jtsmm[analysis]`, `software/jaw_tracking`, `software/biomech[plot,stats]`, §3.2.1) under a `numpy==<apt version>` constraint; `--no-analysis` skips it.
+   - Installs the offline analysis stack (`jtsmm[analysis]`, JTS, `software/biomech[plot,stats]`, §3.2.1) under a `numpy==<apt version>` constraint; `--no-analysis` skips it.
    - Builds the native capture extension, copies the udev rules, adds the user to `dialout`/`plugdev`/`video`.
    - Writes `~/jtsmm.yaml` from the template with `host.paths.data_dir` = `~/jtsmm_data` (`--data-dir` to change).
 3. Reboot. Plug in the HAT. `/dev/jtsmm_hat` should appear.

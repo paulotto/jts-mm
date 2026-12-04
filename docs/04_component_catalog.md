@@ -32,7 +32,7 @@ This document is the **only line-item parts list** for JTS-MM: stable IDs (`H-IC
 | [§6](#6-emg-accessories-off-hat) | EMG electrodes & leads | 55–175 | [`h03`](hardware/h03_emg_frontend.md), [`op02`](operations/op02_subject_preparation.md) |
 | [§7](#7-imu-subsystem-off-hat) | IMU (2× daughterboards) | 60 | [`hardware/h04_imu_subsystem.md`](hardware/h04_imu_subsystem.md) |
 | [§8](#8-cameras) | Cameras + lenses + tripods | 148–287 | [`hardware/h01_camera_subsystem.md`](hardware/h01_camera_subsystem.md) |
-| [§9](#9-fiducials--scene-lighting) | AprilTag + lighting | 31–56 | MTA/CRA CAD notes in §9 below |
+| [§9](#9-fiducials--scene-lighting) | Printed tags + lighting | 31–56 | MTA/CRA CAD notes in §9 below |
 | [§10](#10-cables-lab--enclosure) | Cables, hub, enclosure | 90 | — |
 | [§11](#11-lab-consumables) | Skin prep, adhesive, tape | 40 | [`op02`](operations/op02_subject_preparation.md) |
 | [§12](#12-development--bring-up-only) | Dev boards | ~77 | — |
@@ -59,9 +59,9 @@ This document is the **only line-item parts list** for JTS-MM: stable IDs (`H-IC
 | ID | Component | Spec | Qty | Unit | Sub | Key specifications | Role | Alternatives |
 |----|-----------|------|-----|------|-----|-------------------|------|--------------|
 | H-PCB-01 | Fabricated PCB | 100 × 56.5 mm (HAT+ core 65 × 56.5 mm plus a 35 mm extension for the EMG front end); 4-layer FR4 1.6 mm; ENIG | 5 panel | 8 | 40 | Top: EMG front end, connectors, LEDs, buttons; bottom: RP2350A, flash, crystal, regulators; min trace 0.15 mm, min via drill 0.3 mm | One board per system (+ spares) | **JLCPCB** (used for the recorded systems, §6.1); alternative **AISLER Beautiful Boards** (EU). |
-| H-PCB-02 | Stencil | 0.1 mm laser steel | 1 | 14 | 14 | For hand-paste of ADS1299 | Rework / hand assembly | Order with fab or separate. |
-| H-PCB-03 | Factory SMT assembly | Jelly-bean placement only | 5 | 11 | 55 | RP2350A, passives, USB-C, LDOs, etc. | Factory SMT | **JLCPCB** or **AISLER Amazing Assembly** (Push plugin). |
-| H-PCB-04 | Hand assembly (local) | ADS1299, header, patient connectors | 1 | — | — | TQFP-64 + THT connectors | Analog-critical / mechanical | **AISLER Simple Supply** or Mouser. |
+| H-PCB-02 | Stencil | 0.1 mm laser steel | 1 | 14 | 14 | Optional, for rework (the ADS1299 is placed by JLCPCB) | Rework | Order with fab or separate. |
+| H-PCB-03 | Factory SMT assembly | SMT placement incl. the ADS1299 | 5 | 11 | 55 | ADS1299, RP2350A, passives, USB-C, LDOs, etc. | Factory SMT | **JLCPCB** or **AISLER Amazing Assembly** (Push plugin). |
+| H-PCB-04 | Hand assembly (local) | Pi stacking header, patient connectors | 1 | — | — | THT connectors | Mechanical | **AISLER Simple Supply** or Mouser. |
 
 **Note:** **BNO085 is not on the HAT** — only three **7-pin JST-SH** connectors (`SM07B`, pin 7 = shield → AGND) ([§7](#7-imu-subsystem-off-hat)).
 
@@ -85,7 +85,7 @@ KiCad footprints: [`h09_footprint_master_table.md`](hardware/h09_footprint_maste
 | H-IC-09 | ESD / TVS (inputs) | **TPD4E1B06DRLR** | 4 | 1 | 4 | 4-ch **bidirectional** TVS; **0.7 pF** typ (0.95 pF max); **0.5 nA** max leakage; ±12 kV contact / ±15 kV air; GND-referenced (no VCC pin); fitted package SOT-563 (DRL); **`D5`–`D8`** | Electrode jack protection — precision-analog ESD (**same part as OpenBCI**); 3 arrays (`D5`–`D7`) cover the 12 EMG lines (6 pairs); the fourth (`D8`) protects the DRL line with one channel | **TPD4E05U06DQA** (~0.5 pF/ch, USB3-oriented, GND-ref); **TPD4E004** (~1.6 pF/ch, ±8 kV, VCC-ref — needs VCC→+5VA + 0.1 µF); **SP724AHT**. All must stay <5 pF/ch ([`h03`](hardware/h03_emg_frontend.md) §4). |
 | H-IC-10 | CM choke (EMG) | **Murata DLW21SN900SQ2L** | 7 | 0.5 | 3.5 | 90 Ω @ 100 MHz CM (RF) | RF common-mode suppression on patient lines | Alt **DLW21SN121SQ2L** (120 Ω). Omit on poor benches: may worsen 50 Hz pickup slightly. Legacy **801SQ2** invalid. |
 | H-IC-11 | Sync LED driver *(not on revision 0.0.1)* | **AO3400** / **2N7002** | 0 | 0.2 | 0 | Low-side switch ~20 mA | Bench **`SYNC_LED`** JST for **Track A** — no footprint on the board; `SYNC_LED_PIO` (GPIO14) ends at the port of the `mcu` sheet | GPIO direct: OK for single 3 mm LED. |
-| H-IC-12 | IR ring driver *(not on the HAT)* | — | 0 | 0 | 0 | No footprint; **no HAT 5 V** for rings | Not part of the board (AprilTag default) | Optional kit: rings on **external 5 V** (~250 mA each); see [`h07`](hardware/h07_power_grounding_safety.md) §1.2. |
+| H-IC-12 | IR ring driver *(not on the HAT)* | — | 0 | 0 | 0 | No footprint; **no HAT 5 V** for rings | Not part of the board (printed tags by default) | Optional kit: rings on **external 5 V** (~250 mA each); see [`h07`](hardware/h07_power_grounding_safety.md) §1.2. |
 | H-IC-13 | I2C mux | **PCA9546APW,118** (TSSOP-16; KiCad symbol and value `TCA9546APW`) | 1 | 0.8 | 0.8 | **`U_MUX1`**, fitted; 4-ch switch on **I2C1**: **ch.0 = CRA**, **ch.1 = DP**, ch.2/3 not connected; addr **0x70** (A0–A2→DGND); RESET on GPIO23 with 10 kΩ pull-up (**R47**); LCSC **C149507** | CRA and DP IMU connectors behind one I2C1 ([`h04`](hardware/h04_imu_subsystem.md) §3.4, [`h04_imu_schematic_build_guide.md`](hardware/h04_imu_schematic_build_guide.md) Step 8) | **TCA9546APW** (TI, pin-compatible). The board has no bypass around the mux. |
 | H-IC-14 | HAT ID EEPROM | **AT24CS64-SSHM-B** (SOIC-8) | 1 | 1.2 | 1.2 | 64 kbit I²C EEPROM with a factory-programmed serial number; HAT+ ID EEPROM (`U1`) | Raspberry Pi HAT+ identification (settings in `hardware/jtsmm_hat/eeprom/`) | DFN-8 variant AT24CS64-MAHM (footprint `U2` not placed) |
 | H-IC-15 | USB ESD | **USBLC6-2SC6** (SOT-23-6) | 1 | 0.05 | 0.05 | 2-line USB ESD array (`U_USB_ESD1`) on D+/D− and VBUS | USB-C protection | — |
@@ -154,13 +154,20 @@ The planning rows above list options; the dataset and validation recordings used
 | Item | Product (manufacturer, MPN) | Notes |
 |---|---|---|
 | Electrodes | **Ambu BlueSensor P-00-S** (Ambu; bag of 50) | Ag/AgCl, pre-gelled, snap; single use |
-| EMG leads (3 cables) | **Belden 8723** (2 × 2 × 22 AWG, Cu, PVC, grey) | shielded, shield to **AGND** at the HAT; one cable per electrode pair group |
-| DRL / bias lead (1 cable) | **HELU SiF 0.25 mm²** (MPN 23205; single core, silicone, white) | unshielded single conductor |
-| IMU cables (2) | **LAPP UNITRONIC LiYCY (TP) 3 × 2 × 0.14 mm²** (MPN 0035141, PVC, grey) | shielded, twisted pairs, shield to **AGND** (HAT pin 7) |
+| EMG leads (3 cables) | **Belden 8723** (2 × 2 × 22 AWG, Cu, PVC, grey) | two individually shielded pairs, one cable per region (right face, chin, left face); hand-soldered snaps at the electrode end, Dupont sockets on the HAT pin headers; the drain wires of all three joined to one shield wire on **AGND** (pin 7 of the free IMU connector `J_IMU_DP1`); assembly in [`h03_emg_cable_assembly.md`](hardware/h03_emg_cable_assembly.md) |
+| DRL / bias lead (1 cable) | **HELU SiF 0.25 mm²** (MPN 23205; single core, silicone, white) | unshielded single conductor, snap and Dupont socket |
+| IMU cables (2) | **LAPP UNITRONIC LiYCY (TP) 3 × 2 × 0.14 mm²** (MPN 0035141, PVC, grey) | shielded, twisted pairs, shield to **AGND** (HAT pin 7); soldered to the breakout pads, 7-pin JST-SH at the HAT ([`h04_imu_cable_assembly.md`](hardware/h04_imu_cable_assembly.md)) |
+| Cameras (2) | **InnoMaker IMX296** global-shutter modules (88 EUR the pair; any IMX296 module with an external trigger input works) | external trigger on the **Trig+ / Trig−** header pins; not the Raspberry Pi Global Shutter Camera of CAM-B-01 |
+| Lenses, cables, holders (2 each) | **CLENS-6WW** 6 mm CS-mount, **RPI-CC-SM-50** camera cable 500 mm, **BerryBase BBG-CAM-H** holder | holders on a self-made wooden base; no tripods |
+| Power during recordings | **Hama High Power 150 W, 24000 mAh** USB-C power bank and a **Geekworm** 5 V / 5 A power module | no mains with a participant connected; no USB hub |
+| Electrode snaps | 3.5 mm snaps of **axion TENS/EMS lead cables** (4 packs of 2 cables, 2 snaps each) | cut off with a short lead and soldered to the sEMG and DRL wires |
+| Cable lengths | sEMG 3 × 1.5 m, DRL 1.5 m, IMU 1 m (jaw) and 1.5 m (head) | |
+| Camera trigger cables (2) | two **28 AWG** stranded wires, twisted | 2-pin JST-SH (crimped) at `J_TRIG_CSI1/2`, Dupont sockets on Trig+ / Trig− ([`h06_trigger_cable_assembly.md`](hardware/h06_trigger_cable_assembly.md)) |
 | HAT PCB (H-PCB-01) | **JLCPCB** | the recorded systems' boards were fabricated by JLCPCB; the AISLER route below is an alternative, not used |
 
-Cables bought from TME (Germany). The bring-up snap leads (E-02CY, unshielded) were not used
-in the reported recordings.
+Cables bought from TME (Germany). The HAT carried the pin headers of the bring-up option
+(H-CON-01CY); the bought bring-up snap leads (E-02CY, unshielded) were not used in the reported
+recordings, the self-made shielded cables above were.
 
 ## 7. IMU subsystem (off-HAT)
 
@@ -183,7 +190,7 @@ in the reported recordings.
 | CAM-B-01 | Pi GS camera | **IMX296** (Pi Global Shutter Camera) | 2 | 55 | 110 | GS; 1456×1088 @ 60 fps; **XTR+ / XTR−** fast trigger | Stereo pose | [§8.3](#83-camera-alternatives-matrix); Waveshare/InnoMaker alts |
 | CAM-B-01b | GS camera (alt) | **Waveshare** IMX296 Global Camera (A) | 0–2 | ~55 | — | Same sensor; **XTR±** + XVS/XHS/MAS on header (use XTR± only) | Alt. to CAM-B-01 | Berrybase / Waveshare |
 | CAM-B-01c | GS camera (alt) | **InnoMaker** IMX296 MIPI | 0–2 | ~45 | — | **Trig+ / Trig−**; verify Pi OS + ribbon | Budget alt. | Amazon / InnoMaker |
-| CAM-B-02 | Lens | M12 visible **4–6 mm** C/CS | 2 | 22 | 44 | ~46° HFOV @ 80 cm; no IR-pass coating | Sharp AprilTag edges | 8 mm: narrower FOV, more distance. |
+| CAM-B-02 | Lens | M12 visible **4–6 mm** C/CS | 2 | 22 | 44 | ~46° HFOV @ 80 cm; no IR-pass coating | Sharp tag edges | 8 mm: narrower FOV, more distance. |
 | CAM-B-03 | CSI ribbon | 22-pin FFC, 30 cm | 2 | 4 | 8 | ≤30 cm for signal integrity | Pi ↔ camera | Longer ribbon: CSI errors. |
 | CAM-B-04 | Tripod | Manfrotto Pixi / equiv. | 2 | 15 | 30 | Stable aim | Extrinsics stability | Gorilla pod: OK for bench. |
 | CAM-B-05 | 3rd camera (optional) | **Arducam UC-599** (OV9281 USB3) | 1 | 95 | 95 | GS; USB3; HW trigger via HAT | Occlusion robustness | Fixed stereo only: save 95 EUR. |
@@ -201,12 +208,12 @@ in the reported recordings.
 
 | Product | Shutter | HW trigger | ~EUR | Markers | When to choose |
 |---------|---------|------------|------|---------|----------------|
-| Logitech C920 | Rolling | SW + sync LED | 55 | AprilTag | Minimum budget |
-| Arducam B0298 USB | Global | SW + sync LED | 80 | AprilTag | Track A but need GS |
-| **Pi GS (IMX296)** | **Global** | **XTR+ / XTR−** | **55** | **AprilTag** | **Default** — best Pi docs |
-| Waveshare IMX296 Global (A) | Global | **XTR+ / XTR−** | ~55 | AprilTag | Pre-populated headers |
-| InnoMaker IMX296 | Global | **Trig+ / Trig−** | ~45 | AprilTag | Verify cable + support |
-| Arducam UC-599 USB3 | Global | HAT TRIG (opto) | 95 | AprilTag | Third view / redundancy |
+| Logitech C920 | Rolling | SW + sync LED | 55 | ArUco / AprilTag | Minimum budget |
+| Arducam B0298 USB | Global | SW + sync LED | 80 | ArUco / AprilTag | Track A but need GS |
+| **Pi GS (IMX296)** | **Global** | **XTR+ / XTR−** | **55** | **ArUco / AprilTag** | **Default** — best Pi docs |
+| Waveshare IMX296 Global (A) | Global | **XTR+ / XTR−** | ~55 | ArUco / AprilTag | Pre-populated headers |
+| InnoMaker IMX296 | Global | **Trig+ / Trig−** | ~45 | ArUco / AprilTag | Verify cable + support |
+| Arducam UC-599 USB3 | Global | HAT TRIG (opto) | 95 | ArUco / AprilTag | Third view / redundancy |
 
 Full discussion: [`hardware/h01_camera_subsystem.md`](hardware/h01_camera_subsystem.md).
 
@@ -217,12 +224,12 @@ Full discussion: [`hardware/h01_camera_subsystem.md`](hardware/h01_camera_subsys
 | ID | Component | Spec | Qty | Unit | Sub | Key specifications | Role | Alternatives |
 |----|-----------|------|-----|------|-----|-------------------|------|--------------|
 | F-01 | PETG filament | Matte black | 1 spool | 20 | 20 | MTA/CRA pads + enclosure | 3D prints | PLA: gloss hurts tags. |
-| F-02 | AprilTag sheet | **36h11** printable adhesive | 2 | 3 | 6 | 15–25 mm tags; ≥30 px in image | Default tracking | Classic ArUco: worse occlusion tolerance. |
+| F-02 | Printed ArUco tags | **`DICT_4X4_50`** printable adhesive | 2 | 3 | 6 | 30 mm tags as recorded; ≥30 px in image | Default tracking | AprilTag 36h11: better occlusion tolerance, needs only a dictionary change. |
 | F-03 | Cleaning kit | IPA + microfiber | 1 | 5 | 5 | Lens + tag maintenance | — | — |
 | F-04 | LED panel (optional) | ~5000 K dimmable softbox | 1 | 25 | 25 | Diffuse visible light | Glare reduction | Ceiling fluorescents only: often uneven. |
 | F-05 | Matte tape (optional) | Black gaffer | 1 | 4 | 4 | Cheek glare control | — | — |
 
-**MTA/CRA CAD:** 3× flat tag pads per array; sphere posts **unpopulated** in default build. Dictionary: OpenCV `DICT_APRILTAG_36h11`.
+**MTA/CRA CAD:** 2× flat tag pads per array (30 mm tags); sphere posts **unpopulated** in default build. Dictionary: OpenCV `DICT_4X4_50`, set in `software/optical/etc/optical.yaml`.
 
 ### Optional — retroreflective kit (Qualisys comparison)
 

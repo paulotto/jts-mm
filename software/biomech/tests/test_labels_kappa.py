@@ -49,7 +49,7 @@ def test_run_labels_check_levels():
     kin = {"open_close__t_us": t_us, "open_close__incisor": inc,
            "open_close__theta_raw_deg": theta}
     out = K.run_labels_check({"s01": ({"open_close__t_us": t_us, "open_close__label": lab},
-                                      kin)})["kappa"]
+                                      kin)}, {"seed": 20261029})["kappa"]
     assert set(out.variant) == {"fixed", "rest_floor"}
     pp = out[(out.variant == "fixed") & (out.level == "participant_phase")]
     assert np.isclose(pp.kappa.iloc[0], 1.0) and np.isclose(pp.kappa_all_frames.iloc[0], 1.0)

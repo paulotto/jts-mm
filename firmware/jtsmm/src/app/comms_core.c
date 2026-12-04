@@ -16,6 +16,7 @@
 #include "jtsmm/drivers/trigger_pio.h"
 #include "jtsmm/domain/emg_config.h"
 #include "jtsmm/domain/imu_config.h"
+#include "jtsmm/domain/imu_timing.h"
 #include "jtsmm/app/sensor_core.h"
 #include "jtsmm/platform/i2c_dma.h"
 #include "jtsmm/platform/spi_dma.h"
@@ -76,6 +77,16 @@ __attribute__((weak)) uint32_t imu_config_reset_count(uint8_t slot) {
     return 0;
 }
 
+/* 1.2.0 (J39.2): per-slot IMU timestamp counters; weak zero fallback as above. */
+void imu_config_ts_stats_u32(uint8_t slot, uint32_t out[IMU_TS_STATS_U32]);
+
+__attribute__((weak)) void imu_config_ts_stats_u32(uint8_t slot, uint32_t out[IMU_TS_STATS_U32]) {
+    (void)slot;
+    for (unsigned i = 0; i < IMU_TS_STATS_U32; i++) {
+        out[i] = 0;
+    }
+}
+
 static uint32_t stats_seq;
 
 /*
@@ -86,7 +97,7 @@ static uint32_t stats_seq;
  * matching names to BOTH host tables in the same change.
  */
 void comms_core_send_stats(void) {
-    uint8_t payload[144];
+    uint8_t payload[144 + 2u * 4u * IMU_TS_STATS_U32];   /* 240 = JTSMM_MAX_PAYLOAD */
     put_u32(payload + 0, ads1299_drdy_edge_count());
     put_u32(payload + 4, ads1299_missed_drdy_count());
     put_u32(payload + 8, ringbuf_pushes(RING_EMG));
@@ -129,6 +140,14 @@ void comms_core_send_stats(void) {
     put_u32(payload + 132, imu_config_reset_count((uint8_t)IMU_SLOT_MTA));
     put_u32(payload + 136, imu_config_reset_count((uint8_t)IMU_SLOT_CRA));
     put_u32(payload + 140, ++stats_seq);
+    /* [36..59] 1.2.0 (J39.2): IMU timestamp counters, MTA then CRA (imu_config_ts_stats_u32). */
+    for (uint8_t s = 0; s < 2u; s++) {
+        uint32_t v[IMU_TS_STATS_U32];
+        imu_config_ts_stats_u32(s, v);
+        for (unsigned i = 0; i < IMU_TS_STATS_U32; i++) {
+            put_u32(payload + 144 + 4u * (s * IMU_TS_STATS_U32 + i), v[i]);
+        }
+    }
     host_link_send_record(REC_STATS, t_master_us(), payload, sizeof(payload));
 }
 

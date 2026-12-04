@@ -31,7 +31,7 @@ each array the binned jitter does not decrease with incidence over the 15 deg bi
 [min Q1, max Q3] of the per-frame mean incidence of the two arrays (amendment); with one bin
 per array (iii) is not evaluable and read as not met (addendum 2).
 
-    software/jtsmm/.venv/bin/python scripts/audit_recompute/vd30_tag_viewing.py [--snapshot v14]
+    software/jtsmm/.venv/bin/python scripts/audit_recompute/vd30_tag_viewing.py [--snapshot v19]
 
 Needs ``vd29_array_noise_frames_<snap>.parquet`` (run vd29_array_noise.py first). Output
 (``<validation store>/audit/``): ``vd30_tag_viewing_<snap>.parquet`` (summaries),
@@ -175,18 +175,22 @@ def main() -> None:
     ap.add_argument("--snapshot", default=_pins.systems())
     ap.add_argument("--frames-tag", default=None,
                     help="suffix of the VD29 per-frame file (default: the snapshot)")
+    ap.add_argument("--out", type=Path, default=None,
+                    help="output folder (default: <store>/audit, read by the export and recompute)")
     a = ap.parse_args()
     from biomech.config import load_config
     from biomech.io.context import DataContext
 
     t_start = time.perf_counter()
     cfg = load_config(str(V.STUDY)).with_snapshot(a.snapshot)
-    out_dir = Path(cfg.out_dir) / "audit"
+    from biomech.results import audit as AU   # the verified audit-file reader (J33 B3)
+
+    out_dir = a.out or Path(cfg.out_dir) / "audit"
     ftag = a.frames_tag or a.snapshot
-    fpath = out_dir / f"vd29_array_noise_frames_{ftag}.parquet"
+    fpath = AU.audit_dir_of(cfg) / f"vd29_array_noise_frames_{ftag}.parquet"
     if not fpath.is_file():
         raise SystemExit(f"{fpath} missing: run vd29_array_noise.py first")
-    mcf = pd.read_parquet(fpath)
+    mcf = AU.read_parquet(cfg, fpath.name)
     ctx = DataContext(cfg)
     summ, bins, rule, checks, takes = [], [], {}, {}, {}
     for pid in ctx.pids():

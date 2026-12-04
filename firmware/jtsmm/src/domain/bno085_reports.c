@@ -14,7 +14,7 @@
 #include <string.h>
 
 /*
- * The seven BNO085 datasheet motion/rotation outputs (Adafruit_4754_BNO085.pdf
+ * The seven BNO085 datasheet motion/rotation outputs (BNO085 breakout datasheet
  * §"Motion Vectors" / "Rotation Vectors"). payload_len is the tagged USB record
  * length: RAW = 1 (sensor_id) + 3*int16 = 7 B; QUAT = 1 (report_id) + 4*f32 =
  * 17 B; LIN_ACCEL = 3*f32 = 12 B (records.h). max_rate_hz reflects the sensor

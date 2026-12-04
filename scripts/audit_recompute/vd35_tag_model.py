@@ -410,6 +410,8 @@ def main() -> None:
     ap.add_argument("-j", "--jobs", type=int, default=6)
     ap.add_argument("--pids", nargs="*", default=list(TAKES))
     ap.add_argument("--arms", nargs="*", default=["stored", "nominal", "estimated"])
+    ap.add_argument("--out", type=Path, default=None,
+                    help="output folder (default: <store>/audit, read by the export and recompute)")
     a = ap.parse_args()
     t_start = time.perf_counter()
     cfg = _config(a.snapshot)
@@ -419,7 +421,9 @@ def main() -> None:
     R = {(r["pid"], r["arm"]): r for r in res}
 
     # reproduction against the stored v14 values (VD31 parquet for (b) / (d))
-    v31 = pd.read_parquet(Path(cfg.out_dir) / "audit" / f"vd31_head_cluster_{a.snapshot}.parquet")
+    from biomech.results import audit as AU   # the verified audit-file reader (J33 B3)
+
+    v31 = AU.read_parquet(cfg, f"vd31_head_cluster_{a.snapshot}.parquet")
     checks: dict[str, Any] = {}
     for pid in a.pids:
         q = v31[v31.pid == pid].set_index(["part", "component", "task"])["value"]
@@ -485,7 +489,7 @@ def main() -> None:
             "component": f"{c.body}:tag{c.tag}_c{c.corner}", "value": c.offset_mm,
             "unit": "mm"}])], ignore_index=True)
 
-    out_dir = Path(cfg.out_dir) / "audit"
+    out_dir = a.out or Path(cfg.out_dir) / "audit"
     out_dir.mkdir(parents=True, exist_ok=True)
     sha = subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, text=True,
                          cwd=_pins.ROOT).stdout.strip()

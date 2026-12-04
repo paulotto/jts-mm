@@ -45,6 +45,7 @@ import pandas as pd
 from biomech.labels.auto_labels import CLASSES
 from biomech.results import COHORT_UNIT
 from biomech.viz.caption import CaptionSpec, attach
+from biomech.viz.numfmt import fmt_value
 from biomech.viz.spec import Axis, Column, FigureSpec, Panel, Series, TableSpec
 from biomech.viz.style import MINUS
 from biomech.viz.views import blocks as B
@@ -1086,7 +1087,7 @@ def jnl_x3(req: ViewRequest) -> FigureSpec:
     cw = cw[(cw.task == "chewing") & cw.primary.astype(bool)] if not cw.empty else cw
 
     def pct(df: pd.DataFrame, c: str) -> str:
-        return f"{100 * _f(df[c].iloc[0]):.0f} %" if not df.empty and c in df else "--"
+        return f"{fmt_value(100 * _f(df[c].iloc[0]), '.0f')} %" if not df.empty and c in df else "--"
 
     stat, chew = "", []
     if not rp.empty:
@@ -2372,8 +2373,8 @@ def jnl_table_robustness(req: ViewRequest) -> TableSpec:
                 if kind == "count":
                     return f"{_n(d['v'])}/{_n(d['n'])}"
                 if table == "release_cohort":
-                    return (f"{100 * d['detected_frac_median']:.0f} % vs "
-                            f"{100 * d['chance_detected_frac_median']:.0f} % chance")
+                    return (f"{fmt_value(100 * d['detected_frac_median'], '.0f')} % vs "
+                            f"{fmt_value(100 * d['chance_detected_frac_median'], '.0f')} % chance")
                 if table == "summary":
                     return f"{d['median']:.3f}"
                 if table == "activation_cohort":
@@ -2391,8 +2392,8 @@ def jnl_table_robustness(req: ViewRequest) -> TableSpec:
                 if kind == "count":
                     return f"{_n(d['v'])}/{_n(d['n'])}"
                 if table == "release_cohort":
-                    return (f"{100 * d['detected_frac_median']:.0f} vs "
-                            f"{100 * d['chance_detected_frac_median']:.0f}")
+                    return (f"{fmt_value(100 * d['detected_frac_median'], '.0f')} vs "
+                            f"{fmt_value(100 * d['chance_detected_frac_median'], '.0f')}")
                 if table == "summary":
                     return f"{d['median']:.2f}"
                 if table == "activation_cohort":

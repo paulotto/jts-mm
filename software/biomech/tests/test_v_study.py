@@ -119,14 +119,35 @@ def test_run_ref_sync_on_synthetic_files(tmp_path: Path):
     session = SimpleNamespace(optical=lambda: optical, phases=tk.phases)
     tables, arrays = run_ref_sync(session, ref, {"CT": "ct", "MP": "mta", "HP": "cra"}, {},
                                   {"sigma_pos_mm": 0.2, "sigma_rot_deg": 0.1,
-                                   "sliding_variant": "both"}, "s10")
+                                   "sliding_variant": "both"}, "s10", seed=0)
     sync = tables["sync"].iloc[0]
     true = tk.model.recentred(sync["t_ref_s"])
     assert abs(sync["offset_s"] - true.offset_s) < 0.5e-3
     assert abs(sync["alpha_ppm"] - 30.0) < 2.0
     assert sync["heldout_mp_pos_rms_mm"] < 0.3 and sync["missing_bodies"] == ""
     assert set(tables) == {"sync", "sync_methods", "registration", "heldout", "sliding_lag",
-                           "windows", "clock_variants", "clock_criteria"}
+                           "windows", "clock_variants", "clock_criteria", "clock_windows",
+                           "fit_scale"}
+    # J33 B4 audit intermediates: the stored window offsets reproduce the reported VD19 SEs
+    # exactly, for the chosen clock and every variant
+    from biomech.validation import sync as SC
+
+    cw = tables["clock_windows"]
+    ch = cw[cw["role"] == "chosen"]
+    assert len(ch) == 2 and (ch["variant"] == sync["clock_primary"]).all()
+    dw = SC.drift_from_windows(ch, float(ch["t_ref_s"].iloc[0]))
+    assert dw["se_alpha_ppm_hac"] == sync["se_alpha_ppm_hac"]
+    assert dw["se_offset_ms_hac"] == sync["se_offset_ms_hac"]
+    cvar = tables["clock_variants"].set_index("variant")
+    for name, g in cw[cw["role"] == "variant"].groupby("variant"):
+        d_ = SC.drift_from_windows(g, float(g["t_ref_s"].iloc[0]))
+        assert np.array_equal([d_["se_alpha_ppm_hac"], d_["se_offset_ms_hac"]],
+                              cvar.loc[name, ["se_alpha_ppm_hac", "se_offset_ms_hac"]]
+                              .to_numpy(float), equal_nan=True)
+    assert {"scale_pos_mm", "scale_rot_deg", "se_ms_hac", "lag_ms", "t_centre_s"} <= set(cw)
+    fsc = tables["fit_scale"]
+    ct = fsc[(fsc["role"] == "chosen") & (fsc["body"] == "CT")].iloc[0]
+    assert ct["scale_pos_mm"] == ch["scale_pos_mm"].iloc[0] > 0
     assert {"ct", "joint", "two_stage", "hybrid", "tukey"} <= set(tables["clock_variants"].variant)
     assert sync["clock_primary"] in ("ct", "two_stage")
     # VD19: HAC clock SEs next to the pre-VD19 AR(1) ones; the sliding-slope time models are

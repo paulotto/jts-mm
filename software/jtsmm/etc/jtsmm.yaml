@@ -81,6 +81,12 @@ mcu:
   imu_mta:
     enabled: true
     profile: kinematics_accel
+    # Orientation rate (J39.1, h05 12.1, sweep of 2026-11-20; BNO085-specific, another
+    # IMU model needs its own sweep): 390 Hz is what the dataset
+    # and the validation takes requested; above 200 Hz the BNO085 delivers ~355 Hz with mixed
+    # 2.5 / 5 ms intervals and ~0.3-0.5 % backward stamps. Keep 390 for additions to that dataset.
+    # New studies: set fusion.rate_hz and reports.game_rotation_vector.rate_hz to 200 (~200 Hz
+    # delivered, uniform 5 ms, strictly increasing stamps).
     fusion:
       primary: game_rotation_vector
       rate_hz: 390
@@ -136,6 +142,12 @@ mcu:
   imu_cra:
     enabled: true
     profile: kinematics_accel
+    # Orientation rate (J39.1, h05 12.1, sweep of 2026-11-20; BNO085-specific, another
+    # IMU model needs its own sweep): 390 Hz is what the dataset
+    # and the validation takes requested; above 200 Hz the BNO085 delivers ~355 Hz with mixed
+    # 2.5 / 5 ms intervals and ~0.3-0.5 % backward stamps. Keep 390 for additions to that dataset.
+    # New studies: set fusion.rate_hz and reports.game_rotation_vector.rate_hz to 200 (~200 Hz
+    # delivered, uniform 5 ms, strictly increasing stamps).
     fusion:
       primary: game_rotation_vector
       rate_hz: 390

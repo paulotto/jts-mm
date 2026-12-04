@@ -16,15 +16,17 @@ manuscript needs a small, self-contained part of it under one folder of its own 
       figures/<label>.pdf  caption-free figure (the journal upload file)
       tables/<label>.tex   table body (booktabs / tabularx)
       source_data/<label>.csv   only with ``source_data=True``
-      manifest.json        provenance of the export + sha256 of every file (check-paper reads it)
+      manifest.json        provenance of the export + sha256 of every file + the verify-export
+                           result the sync ran first (check-paper reads it)
       README.md            what is here, how to include it, how to refresh it
 
 Every copied file is checked against the sha256 the export recorded (a partial or edited
-export is refused). The folder is updated in place, never deleted and recreated: a file is
-written only when its content changed (via a ``.tmp`` name, then an atomic replace), and only
-files listed in the previous manifest are removed (MEGA sync mistakes recreated folders for
-moves; memory note 2026-11-05). A folder that exists, is not empty and has no manifest of this
-command is not touched.
+export is refused; the folder-level files against the manifest's ``artifacts`` since J33
+B1). The folder is updated in place, never deleted and recreated: a file is written only
+when its content changed (via a ``.tmp`` name, then an atomic replace), and only files
+listed in the previous manifest are removed (MEGA sync mistakes recreated folders for
+moves; memory note 2026-11-05). A folder that exists, is not empty and has no manifest of
+this command is not touched.
 """
 
 from __future__ import annotations
@@ -60,10 +62,53 @@ def _write_if_changed(dest: Path, data: bytes) -> bool:
     return True
 
 
+def mapping(man: dict[str, Any], source_data: bool = False, additional: bool = False,
+            export_dir: str | Path | None = None) -> list[tuple[str, str, str | None]]:
+    """What a sync copies from an export with manifest ``man``: (source path, relative to the
+    export or absolute; destination relative to the results folder; the sha256 the export
+    recorded, None when it recorded none). The item files by label, the folder-level files
+    (``numbers.tex``, ``numbers.json``, ``captions.tex``, ``jtsmm-pgfstyle.tex``: recorded
+    under ``artifacts`` since J33 B1), the data files and, with ``additional``, the
+    interactive files and videos. ``export_dir`` (optional) tells which optional source
+    files (``source_data.csv``) exist."""
+    ex = Path(export_dir) if export_dir is not None else None
+    out: list[tuple[str, str, str | None]] = []
+    for it in man.get("items") or []:
+        label, iid, recorded = it.get("label") or it["id"], it["id"], it.get("files") or {}
+        if it.get("kind") == "figure":
+            rel = f"figures/{iid}/{iid}.pdf"
+            out.append((rel, f"figures/{label}.pdf", recorded.get(rel)))
+            if source_data:
+                rel = f"figures/{iid}/source_data.csv"
+                if rel in recorded or (ex is not None and (ex / rel).is_file()):
+                    out.append((rel, f"source_data/{label}.csv", recorded.get(rel)))
+        elif it.get("kind") == "table":
+            rel = f"tables/{iid}.tex"
+            out.append((rel, f"tables/{label}.tex", recorded.get(rel)))
+            if source_data:
+                rel = f"tables/{iid}.csv"
+                if rel in recorded or (ex is not None and (ex / rel).is_file()):
+                    out.append((rel, f"source_data/{label}.csv", recorded.get(rel)))
+    arts = man.get("artifacts") or {}
+    for name in ("numbers.tex", "numbers.json", "captions.tex", "jtsmm-pgfstyle.tex"):
+        out.append((name, name, arts.get(name)))
+    for e in man.get("additional") or []:   # small data files (CSV) always (2026-11-10)
+        if e.get("kind") == "data":
+            out.append((e["file"], f"additional/{e['label']}.csv", e.get("sha256")))
+    if additional:                  # interactive HTML and videos (large: opt-in, 2026-11-05)
+        for e in man.get("additional") or []:
+            if e.get("kind") == "interactive":
+                out.append((e["file"], f"additional/{e['label']}.html", e.get("sha256")))
+            elif e.get("kind") == "video":
+                out.append((e["source"], f"additional/{e['label']}{Path(e['source']).suffix}",
+                            e.get("sha256")))
+    return out
+
+
 def plan(export_dir: str | Path, source_data: bool = False,
          additional: bool = False) -> tuple[dict[str, Any], dict[str, Path]]:
     """(export manifest, {destination path relative to the results folder: source file}),
-    every source checked against the sha256 the export recorded."""
+    every source checked against the sha256 the export recorded (:func:`mapping`)."""
     ex = Path(export_dir)
     mf = ex / "manifest.json"
     if not mf.is_file():
@@ -71,48 +116,18 @@ def plan(export_dir: str | Path, source_data: bool = False,
     man = json.loads(mf.read_text())
     files: dict[str, Path] = {}
     bad: list[str] = []
-
-    def take(rel_src: str, rel_dest: str, recorded: str | None) -> None:
+    for rel_src, rel_dest, recorded in mapping(man, source_data, additional, ex):
         src = Path(rel_src) if Path(rel_src).is_absolute() else ex / rel_src
         if not src.is_file():
             bad.append(f"{rel_src}: missing")
-            return
+            continue
         if recorded and _sha(src) != recorded:
             bad.append(f"{rel_src}: differs from the export manifest (export again)")
-            return
+            continue
         if rel_dest in files:
             bad.append(f"{rel_dest}: two items map to the same file")
-            return
+            continue
         files[rel_dest] = src
-
-    for it in man.get("items") or []:
-        label, iid, recorded = it.get("label") or it["id"], it["id"], it.get("files") or {}
-        if it.get("kind") == "figure":
-            rel = f"figures/{iid}/{iid}.pdf"
-            take(rel, f"figures/{label}.pdf", recorded.get(rel))
-            if source_data:
-                rel = f"figures/{iid}/source_data.csv"
-                if (ex / rel).is_file():
-                    take(rel, f"source_data/{label}.csv", recorded.get(rel))
-        elif it.get("kind") == "table":
-            rel = f"tables/{iid}.tex"
-            take(rel, f"tables/{label}.tex", recorded.get(rel))
-            if source_data:
-                rel = f"tables/{iid}.csv"
-                if (ex / rel).is_file():
-                    take(rel, f"source_data/{label}.csv", recorded.get(rel))
-    for name in ("numbers.tex", "numbers.json", "captions.tex", "jtsmm-pgfstyle.tex"):
-        take(name, name, None)
-    for e in man.get("additional") or []:   # small data files (CSV) always (2026-11-10)
-        if e.get("kind") == "data":
-            take(e["file"], f"additional/{e['label']}.csv", e.get("sha256"))
-    if additional:                  # interactive HTML and videos (large: opt-in, 2026-11-05)
-        for e in man.get("additional") or []:
-            if e.get("kind") == "interactive":
-                take(e["file"], f"additional/{e['label']}.html", e.get("sha256"))
-            elif e.get("kind") == "video":
-                take(e["source"], f"additional/{e['label']}{Path(e['source']).suffix}",
-                     e.get("sha256"))
     if bad:
         raise ValueError("export not usable:\n  " + "\n  ".join(bad))
     return man, files
@@ -151,7 +166,18 @@ def _versions_lines(prov: dict[str, Any]) -> list[str]:
     return out
 
 
-def _readme(man: dict[str, Any], folder: str, command: str, items: list[dict[str, Any]]) -> str:
+def _verify_line(ver: dict[str, Any] | None) -> str:
+    """README line: the verify-export result recorded by the sync (J33 B1)."""
+    ver = ver or {}
+    st = str(ver.get("status", "not run"))
+    n = len(ver.get("problems") or [])
+    return (f"- verify-export before the sync: {st}"
+            + (f" ({n} problems)" if n else "")
+            + (f", {ver['store']}" if ver.get("store") else ""))
+
+
+def _readme(man: dict[str, Any], folder: str, command: str, items: list[dict[str, Any]],
+            ver: dict[str, Any] | None = None) -> str:
     prov, meta = man.get("provenance") or {}, man.get("meta") or {}
     git = prov.get("git") or {}
     rows = [f"| `{i['label']}` | {i['kind']} | {i['part']} | {i['section']} | `{i['file']}` |"
@@ -185,6 +211,7 @@ def _readme(man: dict[str, Any], folder: str, command: str, items: list[dict[str
         f"- Code: `{str(git.get('sha', ''))[:10]}`" + (" (uncommitted changes)"
                                                        if git.get("dirty") else ""),
         f"- Exported: {prov.get('exported_utc')}",
+        _verify_line(ver),
         *_versions_lines(prov),
         "",
         "## Use in the manuscript",
@@ -204,6 +231,11 @@ def _readme(man: dict[str, Any], folder: str, command: str, items: list[dict[str
         f"biomech check-paper <manuscript folder> --export <manuscript folder>/{folder}",
         "```",
         "",
+        "`--strict` also checks every `\\resultfig` / `\\resulttable` / `\\resultcaption` "
+        "label against this folder, every file here against this manifest and the export "
+        "manifest, the pinned snapshot, the git state of the export (no uncommitted changes) "
+        "and the recorded verify-export result (J33 B2).",
+        "",
         *add_md,
         "## Items",
         "",
@@ -213,10 +245,17 @@ def _readme(man: dict[str, Any], folder: str, command: str, items: list[dict[str
 
 
 def sync(export_dir: str | Path, dest: str | Path, *, source_data: bool = False,
-         command: str = "", dry_run: bool = False, additional: bool = False) -> dict[str, Any]:
+         command: str = "", dry_run: bool = False, additional: bool = False,
+         verify: dict[str, Any] | None = None) -> dict[str, Any]:
     """Bring ``dest`` (the manuscript's results folder) up to date with ``export_dir``.
     Returns {"written": [...], "unchanged": [...], "removed": [...]} (paths relative to
-    ``dest``)."""
+    ``dest``).
+
+    ``verify``: the result of ``biomech verify-export`` on the export, run by the caller
+    before the sync (J33 B1: ``{"status": "pass" | "fail" | "skipped", "problems": [...],
+    "store": ...}``). It is recorded in the results manifest under ``verify``, together with
+    the sha256 of the export manifest it was run on (``check-paper --strict`` compares that
+    with the export now), and in the README. None: recorded as not run."""
     dest = Path(dest)
     old_mf = dest / "manifest.json"
     old: dict[str, Any] = {}
@@ -240,7 +279,9 @@ def sync(export_dir: str | Path, dest: str | Path, *, source_data: bool = False,
     contents: dict[str, bytes] = {rel: src.read_bytes() for rel, src in files.items()}
     contents["results.tex"] = _results_tex(
         folder, (Path(export_dir) / "jtsmm-pgfstyle.tex").read_text()).encode()
-    contents["README.md"] = _readme(man, folder, command, items).encode()
+    ver = dict(verify) if verify else {"status": "not run", "problems": []}
+    ver["export_manifest_sha256"] = _sha(Path(export_dir) / "manifest.json")
+    contents["README.md"] = _readme(man, folder, command, items, ver).encode()
     sync_meta = {"generator": GENERATOR, "export": str(Path(export_dir).resolve()),
                  "synced_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
                  "source_data": source_data}
@@ -249,7 +290,7 @@ def sync(export_dir: str | Path, dest: str | Path, *, source_data: bool = False,
         new_files.update({rel: h for rel, h in (old.get("files") or {}).items()
                           if rel.startswith("additional/") and (dest / rel).is_file()})
     mf = {"schema": 1, "sync": sync_meta, "provenance": man.get("provenance"),
-          "meta": man.get("meta"),
+          "meta": man.get("meta"), "verify": ver,
           "items": [{**i, "sha256": new_files[i["file"]]} for i in items],
           "files": new_files}
     written, unchanged = [], []

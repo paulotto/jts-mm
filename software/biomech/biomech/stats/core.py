@@ -11,6 +11,7 @@ Unit of analysis is the participant: callers pass one value per participant
 from __future__ import annotations
 
 import functools
+import math
 import warnings
 from typing import Any, Callable
 
@@ -23,9 +24,11 @@ def describe(x: np.ndarray, *, n_boot: int = 4000, seed: int = 0, stat: str = "m
              ) -> dict[str, float]:
     """mean ± SD, median [IQR], 95 % BCa bootstrap CI of ``stat`` (mean or median).
 
-    ``ci_percentile`` is True where the BCa interval was undefined and the percentile
-    interval is reported instead (E25). (A boolean, not a text column: text columns act as
-    row keys in the sensitivity comparison.)
+    The median's interval is the exact-bootstrap BCa (:func:`median_bca_exact`, change log
+    D40: no resampling, ``n_boot`` and ``seed`` unused); the mean's is the
+    Monte Carlo BCa (``n_boot`` resamples, ``seed``). ``ci_percentile`` is True where the BCa
+    interval was undefined and the percentile interval is reported instead (E25). (A boolean,
+    not a text column: text columns act as row keys in the sensitivity comparison.)
     """
     v = np.asarray(x, dtype=np.float64)
     v = v[np.isfinite(v)]
@@ -38,8 +41,10 @@ def describe(x: np.ndarray, *, n_boot: int = 4000, seed: int = 0, stat: str = "m
                median=float(np.median(v)), q1=float(np.percentile(v, 25)),
                q3=float(np.percentile(v, 75)), min=float(v.min()), max=float(v.max()))
     if v.size >= 4 and np.ptp(v) > 0:
-        fn = np.mean if stat == "mean" else np.median
-        lo, hi, method = _boot_ci(v, fn, n_boot, seed)
+        if stat == "mean":
+            lo, hi, method = _boot_ci(v, np.mean, n_boot, seed)
+        else:
+            lo, hi, method = median_bca_exact(v)
         out.update(ci_lo=lo, ci_hi=hi, ci_percentile=method == "percentile")
     return out
 
@@ -64,6 +69,107 @@ def _boot_ci(v: np.ndarray, fn: Callable[..., Any], n_boot: int, seed: int
             if np.isfinite(lo) and np.isfinite(hi):
                 return lo, hi, method
     return np.nan, np.nan, ""
+
+
+def median_boot_distribution(x: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """Exact bootstrap distribution of the sample median (change log D40).
+
+    A resample draws n values with replacement, so the resample median lies on the order
+    statistics (odd n) or on the mean of two of them (even n), with probabilities given by
+    binomial counts; no Monte Carlo. ``u`` are the distinct sample values, F(u_i) = P(X <= u_i)
+    of the empirical distribution, F-(u_i) = P(X < u_i).
+
+    * odd n, k = (n + 1) / 2: P(median* <= u_i) = P(Binomial(n, F(u_i)) >= k);
+    * even n, m = n / 2, median* = (Y(m) + Y(m+1)) / 2 of the sorted resample Y:
+      P(Y(m) = u_i, Y(m+1) = u_j), i < j, = P(Bin(n, F(u_i)) = m) (1 - (F-(u_i) / F(u_i))^m)
+      [((1 - F-(u_j)) / (1 - F(u_i)))^(n-m) - ((1 - F(u_j)) / (1 - F(u_i)))^(n-m)]
+      (given exactly m draws <= u_i, those m and the other n - m are independent draws from
+      the two conditional distributions: the largest of the m is u_i, the smallest of the
+      n - m is u_j), and P(Y(m) = Y(m+1) = u_i) = P(Bin(n, F-(u_i)) <= m - 1)
+      - P(Bin(n, F(u_i)) <= m) + C(n, m) F-(u_i)^m (1 - F(u_i))^(n-m).
+
+    Returns the sorted support (the values ``np.median`` gives for the resamples) and its
+    probabilities (sum 1).
+    """
+    v = np.sort(np.asarray(x, dtype=np.float64))
+    n = v.size
+    if n == 0:
+        return np.empty(0), np.empty(0)
+    u, c = np.unique(v, return_counts=True)
+    F = np.cumsum(c) / n
+    F[-1] = 1.0
+    Fm = np.concatenate([[0.0], F[:-1]])
+    if n % 2:
+        cdf = stats.binom.sf((n + 1) // 2 - 1, n, F)
+        cdf[-1] = 1.0
+        return u, np.diff(np.concatenate([[0.0], cdf]))
+    m = n // 2
+    vals: list[np.ndarray] = []
+    probs: list[np.ndarray] = []
+    S, Sm = 1.0 - F, 1.0 - Fm                                  # P(X > u), P(X >= u)
+    for i in range(u.size):
+        p_ii = (stats.binom.cdf(m - 1, n, Fm[i]) - stats.binom.cdf(m, n, F[i])
+                + math.comb(n, m) * Fm[i] ** m * S[i] ** (n - m))
+        vals.append(np.array([u[i]]))
+        probs.append(np.array([max(p_ii, 0.0)]))
+        if i + 1 < u.size and S[i] > 0:
+            head = stats.binom.pmf(m, n, F[i]) * (1.0 - (Fm[i] / F[i]) ** m)
+            j = np.arange(i + 1, u.size)
+            tail = (Sm[j] / S[i]) ** (n - m) - (S[j] / S[i]) ** (n - m)
+            vals.append((u[i] + u[j]) / 2)
+            probs.append(head * np.clip(tail, 0.0, None))
+    val, prob = np.concatenate(vals), np.concatenate(probs)
+    sup, inv = np.unique(val, return_inverse=True)
+    pmf = np.bincount(inv, weights=prob, minlength=sup.size)
+    return sup, pmf / pmf.sum()
+
+
+def median_bca_exact(x: np.ndarray, conf: float = 0.95) -> tuple[float, float, str]:
+    """95 % BCa interval of the median from the exact bootstrap distribution (D40).
+
+    The Monte Carlo BCa of ``_boot_ci`` (scipy) in the limit of infinitely many resamples,
+    without its resampling noise:
+
+    * bias correction z0 = Phi^-1(P*(median* < median) + 0.5 P*(median* = median)), the
+      mid-rank tie convention of scipy's BCa (``_percentile_of_score``, kind "mean");
+    * acceleration a from the jackknife (leave-one-out medians), scipy's formula;
+    * levels alpha1,2 = Phi(z0 + (z0 + z) / (1 - a (z0 + z))), z = Phi^-1((1 -/+ conf) / 2);
+    * ends: the quantile of the exact bootstrap distribution, the smallest support value
+      whose cumulative probability reaches the level (left-continuous inverse, what the
+      Monte Carlo quantile converges to; a cumulative probability within 1e-12 of the level
+      counts as reaching it).
+
+    Falls back to the exact percentile interval (levels (1 -/+ conf) / 2) where the BCa is
+    undefined (jackknife medians all equal: a = 0 / 0), as ``_boot_ci`` does (E25).
+    Returns (lo, hi, method) with method "BCa-exact" or "percentile".
+    """
+    v = np.asarray(x, dtype=np.float64)
+    v = v[np.isfinite(v)]
+    n = v.size
+    if n < 2:
+        return np.nan, np.nan, ""
+    sup, pmf = median_boot_distribution(v)
+    cdf = np.cumsum(pmf)
+    theta = float(np.median(v))
+
+    def quantile(level: float) -> float:
+        k = int(np.searchsorted(cdf, level - 1e-12, side="left"))
+        return float(sup[min(k, sup.size - 1)])
+
+    alpha = (1.0 - conf) / 2.0
+    jack = np.array([np.median(np.delete(v, i)) for i in range(n)])
+    U = (n - 1) * (jack.mean() - jack)
+    den = np.sum(U ** 2) / n ** 2
+    if den > 0:
+        a = (np.sum(U ** 3) / n ** 3) / (6.0 * den ** 1.5)
+        mid = float(pmf[sup < theta].sum() + 0.5 * pmf[sup == theta].sum())
+        z0 = stats.norm.ppf(mid)
+        levels = []
+        for z in (stats.norm.ppf(alpha), -stats.norm.ppf(alpha)):
+            levels.append(float(stats.norm.cdf(z0 + (z0 + z) / (1.0 - a * (z0 + z)))))
+        if all(np.isfinite(levels)):
+            return quantile(levels[0]), quantile(levels[1]), "BCa-exact"
+    return quantile(alpha), quantile(1.0 - alpha), "percentile"
 
 
 def hedges_g(a: np.ndarray, b: np.ndarray, *, n_boot: int = 4000, seed: int = 0

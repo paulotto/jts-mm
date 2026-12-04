@@ -3,13 +3,44 @@
 # SPDX-License-Identifier: MIT
 
 # Default analysis parameters for `biomech`. A study file (e.g.
-# experiments/icorr2027/study.yaml) overrides any key; unknown keys are an
+# experiments/dataset_study/study.yaml) overrides any key; unknown keys are an
 # error. Every stage hashes its own `stages.<name>` block, so changing a value
 # marks that stage (and everything downstream) stale.
 # Definitions: docs/analysis/an01–an08.
 
 study: unnamed
 seed: 42
+
+# Every random seed of the analysis code (J33 B7, decision 2026-11-23). The stages read them with
+# StudyConfig.seed_of(key); a missing key is an error, never a code default. `study` = the study
+# seed above; a list = one run per seed. The integers are the literals the code used up to
+# r18 / v16: they feed paper macros and stay fixed (docs/analysis/j33_b7_seed_inventory.md §3,
+# F1-F10); C1-C5 (§2) take the study seed since the B7 batch. How far the paper macros move
+# with these seeds: the seed-robustness audit (VD39 / D41, scripts/audit_recompute/seed_robustness.py).
+seeds:
+  # "One visible seed" (change log D42, from re-run r20 on): every key draws its own
+  # stream from the study seed (`seed:` of the study.yaml, 42) through
+  # SeedSequence(seed, spawn_key=(id of the key)); a list key's runs are spawned children.
+  # An integer here would be used as is (the seed audit sets integers).
+  # Until r19 / r19a / v17: F1-F10 literals (0, 0, 7, 0, 0, 0, 0, 0, 20261029, runs 0..9) and
+  # C1-C5 = 42 (docs/analysis/j33_b7_seed_inventory.md).
+  # dataset analysis
+  stereo_thin: study               # C1 acquisition: which corner pairs enter the in-use epipolar statistics
+  imu_calibration_fit: study       # F8 imu: multi-start initial mountings of the IMU calibration (also camerafree E1)
+  label_kappa_windows: study       # F9 labels_check: which windows the second labeller sees
+  # system validation
+  sync_init_xy: study              # F1 ref_sync: RANSAC frame pairs of the closed-form X / Y_CT start
+  tip_hold_bootstrap: study        # F2 ref_tip: hold bootstrap of the tip-estimate covariances
+  sigma_ref_mc: study              # F3 ref_quality: Monte-Carlo marker-noise draws of sigma_ref
+  kinematics_align_init_xy: study  # F4 ref_kinematics: RANSAC start of the VD3 frame alignment (every fold)
+  fusion_align_init_xy: study      # F5 ref_fusion: the same for the fusion folds
+  fusion_calibrate: study          # F6 ref_fusion: frame subsample and RANSAC pairs of the IMU calibration
+  camerafree_align_init_xy: study  # F7 ref_camerafree: RANSAC start of the camera-free fold alignment
+  assoc_fault_runs: [study, study, study, study, study, study, study, study, study, study]   # F10 ref_assoc: ten replays (spawned children)
+  landmarks_bootstrap: study       # C2 ref_landmarks: block bootstrap and Monte-Carlo sigma_ref per landmark
+  mounting_audit: study            # C3 ref_diagnostics: calibrate subsample / RANSAC, multi-start mountings
+  fusion_paired_ci: study          # C4 ref_fusion: block bootstrap of the paired differences
+  camerafree_e1_fit: study         # C5 ref_camerafree: multi-start initial mountings of the E1 calibration
 
 # Stage groups this study runs: `dataset` (the jaw-motion dataset analysis) or
 # `validation` (JTS-MM vs Qualisys/Delsys, experiments/jtsmm_validation). One code base,
