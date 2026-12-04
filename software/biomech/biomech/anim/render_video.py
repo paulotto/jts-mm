@@ -24,7 +24,8 @@
   static filmstrip ``<stem>_filmstrip.png`` (:func:`filmstrip_png`), the fallback where a
   video cannot be embedded.
 * Layouts with burned-in captions also get them as a subtitle track ``<stem>.vtt``
-  (WebVTT, the same cues; :func:`write_vtt`), for players and accessibility.
+  (WebVTT, the same cues; :func:`write_vtt`), for players and accessibility; a render
+  without captions removes the track of an earlier render of the same stem.
 """
 
 from __future__ import annotations
@@ -267,6 +268,8 @@ def render_video(anim: Animation, out: str | Path, *, size: str | int | tuple = 
     cues = caption_cues(anim)
     if cues:
         res.subtitles = write_vtt(cues, out.with_suffix(".vtt"))
+    else:   # a render without captions: no subtitle track of an earlier render stays beside it
+        out.with_suffix(".vtt").unlink(missing_ok=True)
     if manifest:
         # Sampled (frame, master time) pairs: biomech check-outputs reads the hidden
         # timecode of these frames back and compares (biomech.check.outputs).

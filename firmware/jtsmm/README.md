@@ -54,7 +54,7 @@ stores it as `/meta` `firmware_version`, and the host accepts `hat.firmware_vers
 
 | Version | Date | Changes |
 |---|---|---|
-| 1.2.0 | 2026-11-20 | IMU INT-edge latch ([`h05`](../../docs/hardware/h05_microcontroller_firmware.md) §12.1). When a read completes with INT asserted, a later edge that arrived while one was pending replaces it, counted as `rescued`. The earlier edge was the finished packet's continuation edge, which the next packet got before, about 0.7 ms early, in 0.026 % of the reads. REC_STATS gains 24 per-slot IMU timestamp counters (read sources, spurious, header-dropped and rescued edges, SH-2 base delta of the last window as int32, clamped reports, largest edge latency). The host tables `STATS_FIELDS` / `kStatsFields` decode by count, so older firmware still parses. Built and host-tested 2026-11-20. Not yet verified on the HAT: a bench test with [`scripts/bench/fw120_imu_bench.py`](../../scripts/bench/fw120_imu_bench.py) follows |
+| 1.2.0 | 2026-11-20 | IMU INT-edge latch ([`h05`](../../docs/hardware/h05_microcontroller_firmware.md) §12.1). When a read completes with INT asserted, a later edge that arrived while one was pending replaces it, counted as `rescued`. The earlier edge was the finished packet's continuation edge, which the next packet got before, about 0.7 ms early, in 0.026 % of the reads. REC_STATS gains 24 per-slot IMU timestamp counters (read sources, spurious, header-dropped and rescued edges, SH-2 base delta of the last window as int32, clamped reports, largest edge latency). The host tables `STATS_FIELDS` / `kStatsFields` decode by count, so older firmware still parses. Built and host-tested 2026-11-20. Flashed and bench-tested on the HAT 2026-12-04 with both IMUs ([`scripts/bench/fw120_imu_bench.py`](../../scripts/bench/fw120_imu_bench.py), two 60-s takes, one with the jaw-IMU cable moved by hand): all stats fields decoded, no sequence gaps, IMU resets or I2C aborts, rate and 2.5/5 ms intervals unchanged, 0.2–0.3 % of the reads polled and 0.25–0.28 % rescued. A trace-level check that each rescued edge is the next packet's data-ready edge is still open |
 | 1.1.0 | 2026-11-04 | BNO085 dynamic calibration as a per-sensor switch (`mcu.imu_*.dynamic_calibration`, default on, the behaviour of 1.0.0), applied on `config apply` and after a device reset, parsed and dumped. IMU watchdog: a full ring with rising drops (the host does not read the data endpoint, for example streams started from a serial terminal) is reported once as "ring full" and no longer resets healthy IMUs |
 | 1.0.0 | 2026-07-17 | first production firmware (dual-core split, PIO trigger, `config apply` / `dump` / `save` / `load`, ADS1299 and dual BNO085 streaming). Later changes up to 2026-11-04 (IMU and trigger defaults) kept the version string |
 
@@ -87,8 +87,9 @@ or use the probe's cable to 0.1″ sockets with three jumper wires to a JST-SH l
 board revision swaps the pins ([`IMPROVEMENTS.md`](../../IMPROVEMENTS.md)).
 
 **Which version.** A build of this checkout gives the current version (table above). The
-recordings used 1.0.0. Version 1.2.0 is host-tested; its test on the HAT with both IMUs is
-pending ([`IMPROVEMENTS.md`](../../IMPROVEMENTS.md#firmware)).
+recordings used 1.0.0. Version 1.2.0 is host-tested and bench-tested on the HAT with both IMUs
+(2026-12-04, table above); the trace-level check of the rescued edges is open
+([`IMPROVEMENTS.md`](../../IMPROVEMENTS.md#firmware)).
 
 | Method | How |
 |--------|------|

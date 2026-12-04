@@ -318,9 +318,10 @@ static imu_ts_settle_t imu_edge_settle_after_read(imu_slot_t slot) {
  * physical edges are used and come from the BNO085's own report timing (SH-2 delays), at
  * orientation rates above 200 Hz. FIXED in 1.2.0 (2026-11-20): at completion, a later
  * edge seen while one was pending replaces it (imu_edge_latch_settle_after_read, counted as
- * `rescued`). Host-tested; verify with a recording on the HAT (REC_STATS imu_*_ts_rescued).
+ * `rescued`). Host-tested; bench-tested on the HAT 2026-12-04 (rescued 0.25-0.28 % of the
+ * reads); a trace-level check that every rescue is a correction is open (h05 12.1).
  */
-#pragma message("KNOWN ISSUE: IMU INT-edge mismatch fixed in 1.2.0 (verify on the HAT); backward IMU stamps above 200 Hz come from the BNO085 (see h05 Known issues 12.1)")
+#pragma message("KNOWN ISSUE: IMU INT-edge mismatch fixed in 1.2.0 (bench-tested on the HAT, trace-level check open); backward IMU stamps above 200 Hz come from the BNO085 (see h05 Known issues 12.1)")
 
 /**
  * @brief Internal helper (sensor core): the header-only read is done, the full re-read starts.

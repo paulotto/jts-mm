@@ -79,7 +79,13 @@ def test_loader_keeps_the_stored_values_and_the_evaluated_frames(anim):
 def test_validation_layout_composes_and_renders(anim):
     comp = anim.compose()
     names = {r.name for r in comp.regions}
-    assert {"header", "jaw", "plane", "rot", "einc", "erot", "tool", "caption", "key"} <= names
+    assert {"header", "jaw", "plane", "rot", "einc", "erot", "tool", "key"} <= names
+    assert "caption" not in names          # no burned-in captions by default (2026-12-04)
+    from biomech.anim import supplementary as Sup
+
+    tool = next(r for r in comp.regions if r.name == "tool")
+    key = next(r for r in comp.regions if r.name == "key")
+    assert key.box[1] - Sup.CAPTION_H < tool.box[1] + tool.box[3] < key.box[1]   # into the band
     from biomech.anim.layers import Outline
 
     outlines = [ly for ly in comp.layers if isinstance(ly, Outline)]
@@ -100,9 +106,31 @@ def test_split_draws_unused_frames_faint():
     assert np.isnan(a[1]) and a[0] == 1 and np.isnan(b[0]) and b[1] == 2
 
 
+def test_no_default_captions_and_explicit_ones_come_back(anim):
+    from dataclasses import replace
+
+    from biomech.anim.render_video import caption_cues
+
+    assert caption_cues(anim) == []
+    with_caps = replace(anim, captions=((0.0, 1.0, "a"), (1.0, 2.0, "b")))
+    assert "caption" in {r.name for r in with_caps.compose().regions}
+    assert [c[2] for c in caption_cues(with_caps)] == ["a", "b"]
+
+
+def test_body_without_caption_band_reaches_the_key():
+    from biomech.anim import supplementary as Sup
+
+    y0, h_cap = Sup._body(0.1)
+    y1, h_none = Sup._body(0.1, caption=False)
+    assert y0 == y1 and abs((h_none - h_cap) - (Sup.CAPTION_H + 0.004)) < 1e-12
+
+
 def test_captions_become_a_subtitle_track(anim, tmp_path):
+    from dataclasses import replace
+
     from biomech.anim.render_video import caption_cues, write_vtt
 
+    anim = replace(anim, captions=((0.0, 1.0, "first cue"), (1.0, 2.0, "second cue")))
     cues = caption_cues(anim)
     assert cues and all(b > a for a, b, _ in cues)
     p = write_vtt(cues, tmp_path / "v.vtt")

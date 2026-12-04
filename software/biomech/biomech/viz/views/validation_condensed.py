@@ -860,7 +860,9 @@ def table_fitness(req: ViewRequest) -> TableSpec:
              "estimators that need no camera, against Qualisys; the optics (JTS-MM) as the "
              "comparator. Sampling chain: the dataset's 40 Hz pose chain run on Qualisys, its "
              "peak opening velocity over Qualisys at 200 Hz (median per-cycle ratio), and the "
-             "agreement of both systems after the chain.")
+             "agreement of both systems after the chain, pooled over the five movement tasks "
+             "including the free motion, which the camera-free rows leave out because the "
+             "per-user model is calibrated on it.")
     t = TableSpec("val_table_fitness", "", cols, rows, notes=notes, width="column",
                   sources=srcs)
     return attach(t, CaptionSpec(

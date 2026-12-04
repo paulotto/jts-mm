@@ -65,6 +65,12 @@ fingerprints) already holds; nothing here changes a result:
   the equivalence margin of the matching cycle feature (``ref_agreement:features_aligned``)
   as the median over the tasks with cycles and for the matching task alone, with both ratios
   and the cycles of the matching task.
+* ``clock_rescore`` -- review round of 2026-12-04: per participant the largest absolute
+  change of the headline outcomes of ``ref_kinematics:robustness`` (incisor RMS own,
+  bias-removed and aligned in mm; rotation RMS own and aligned in degrees) when the take is
+  re-scored with either sliding-window time model (VD19 variants ``sliding_omega`` and
+  ``sliding_pose``) instead of the primary clock ``ct``. Replaces the value of the v8 record
+  (0.006 mm / 0.006 deg) that the text had quoted.
 """
 
 from __future__ import annotations
@@ -577,3 +583,28 @@ def assoc_cadence(ctx: Any) -> pd.DataFrame:
                      "wrong_pct_min": float(pct.min())})
     return pd.DataFrame(rows)
 
+
+CLOCK_RESCORE_MM = ("incisor_rms_mm", "incisor_dyn_rms_mm", "incisor_aligned_rms_mm")
+CLOCK_RESCORE_DEG = ("rot_rms_deg", "rot_aligned_rms_deg")
+
+
+@_table("clock_rescore")
+def clock_rescore(ctx: Any) -> pd.DataFrame:
+    r = ctx.table("ref_kinematics", "robustness")
+    r = r[r["factor"] == "clock"]
+    rows = []
+    for pid, g in r.groupby("pid"):
+        g = g.set_index("variant")
+        if "ct" not in g.index:
+            continue
+        alt = g.loc[[v for v in ("sliding_omega", "sliding_pose") if v in g.index]]
+        if alt.empty:
+            continue
+        dmm = (alt[list(CLOCK_RESCORE_MM)].astype(float)
+               - g.loc["ct", list(CLOCK_RESCORE_MM)].astype(float)).abs()
+        ddeg = (alt[list(CLOCK_RESCORE_DEG)].astype(float)
+                - g.loc["ct", list(CLOCK_RESCORE_DEG)].astype(float)).abs()
+        rows.append({"pid": pid, "n_variants": int(len(alt)),
+                     "max_change_mm": float(dmm.to_numpy().max()),
+                     "max_change_deg": float(ddeg.to_numpy().max())})
+    return pd.DataFrame(rows)

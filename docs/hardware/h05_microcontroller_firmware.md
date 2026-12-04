@@ -261,7 +261,7 @@ lost at the USB boundary (reset at each EMG stream start).
 
 | Command | Effect |
 |---------|--------|
-| `info` | Firmware version string `jtsmm <version>-prod (RP2350 production)` and the last reset reason (`<version>` from `include/jtsmm/version.h`, firmware README "Version"). The current source is 1.2.0 (2026-11-20), built and host-tested but not yet verified on the HAT. The recordings of both studies used 1.0.0 (§12) |
+| `info` | Firmware version string `jtsmm <version>-prod (RP2350 production)` and the last reset reason (`<version>` from `include/jtsmm/version.h`, firmware README "Version"). The current source is 1.2.0 (2026-11-20), host-tested and bench-tested on the HAT (2026-12-04, §12.1). The recordings of both studies used 1.0.0 (§12) |
 | **`config apply <json>`** | **Primary** — the whole JSON is parsed and validated first; only then are running streams (EMG, IMU, trigger — logged) stopped, the sensor core parked and the config applied (`platform` → `emg` → `imu_mta` → `imu_cra` → `trigger`). Replies `CMD_ACK` + `config apply OK`, or `config apply FAIL (<reason>)`; a config that fails validation leaves the running one untouched. While an apply runs, any `config apply/init/load` replies exactly `config apply BUSY` |
 | `config init` | Same path with factory defaults; replies `config init OK\|FAIL` |
 | `config dump` | Print resolved MCU config JSON. Every parsed key is written back, so it round-trips through `config save`/`config load` (flash) and a saved config re-applies identically after a power-cycle. |
@@ -514,9 +514,9 @@ Firmware version follows semantic versioning (`MAJOR.MINOR.PATCH` in `include/jt
 ## 12. Known issues
 
 The recordings of both studies were made with firmware 1.0.0 (session attribute
-`/meta` `firmware_version` = `1.0.0-prod`). Firmware 1.2.0 is built and passes the host tests.
-It is not yet verified on the HAT. A bench test with a recording follows
-(`scripts/bench/fw120_imu_bench.py`).
+`/meta` `firmware_version` = `1.0.0-prod`). Firmware 1.2.0 is built, passes the host tests and
+was bench-tested on the HAT with both IMUs on 2026-12-04 (`scripts/bench/fw120_imu_bench.py`,
+§12.1).
 
 ### 12.1 Backward IMU stamps (known limitation, edge latch fixed in firmware 1.2.0)
 
@@ -580,8 +580,17 @@ step per IMU stream and names this section. A share far above 0.5 % points to a 
   and end (`mcu_stats_start/end`): read sources, spurious, header-dropped and rescued edges,
   SH-2 base delta (window mean, min, max), clamped reports and the largest edge latency.
 - The fix is small in effect and does not remove the backward stamps that come from the BNO085.
-  The bench test on the HAT checks for `imu_*_ts_rescued` > 0 at high rates and
-  `imu_*_ts_no_edge` at about 0.6–1 % of the reads.
+- **Bench test on the HAT (2026-12-04).** Two 60-s takes at 390 Hz with both IMUs, the second
+  with the jaw-IMU cable bent and its plug wiggled by hand the whole time (cameras off, cable
+  shields not connected): every 1.2.0 stats field decoded; no sequence gaps, IMU resets, I2C
+  aborts or ring drops, no gap above 10 ms; 351–357 Hz delivered with about 70 % of the
+  intervals at 2.5 ms and 12 % at 5 ms, as in the rate sweep above; 0.39–0.59 % backward stamps
+  (study sessions 0.46–0.70 %). Of the reads, 0.2–0.3 % were stamped by polling (`no_edge`,
+  normal, see above) and 0.25–0.28 % took the rescued edge. That is about ten times the wrong
+  edges of the trace study (0.026 %), so not every rescue may be a correction. A rescued stamp
+  moves by less than the largest edge latency (0.85 ms). The per-take counters cannot tell which
+  reads were right; a trace-level check (per-read log plus a logic-analyzer capture of INT)
+  would.
 
 **Scope.** The report timing and the rate sweep describe the BNO085 (SH-2 sensor hub) in this
 configuration, not the time base. The firmware stamps every report at its INT edge for any

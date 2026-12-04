@@ -92,7 +92,8 @@ Probe ([`firmware/jtsmm/README.md`](../../firmware/jtsmm/README.md#build),
 **Mind the SWD pin order:** `J_SWD1` has ground on pin 1 and SWCLK on pin 2, the probe's JST
 cable the other way round, so swap these two contacts in the cable.
 
-**Check:** `jtsmm info` reports the firmware version, `jtsmm doctor --mcu-selftest` passes.
+**Check:** `jtsmm info` reports the firmware version (current 1.2.0, bench-tested on the HAT
+with both IMUs), `jtsmm doctor --mcu-selftest` passes.
 
 ## 5. First check of the sEMG front end
 

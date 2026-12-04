@@ -44,6 +44,10 @@ the frozen validation store and the comparison takes' session files.
 * ``cam*`` / ``stream*``: recomputed from ``session.h5`` (MCU trigger config, the live
   tracker's camera calibration: baseline = distance of the two camera centres, field of
   view from the focal lengths and image size, stream size from the metadata).
+* ``clockRescoreMax*`` (VD19, text since 2026-12-04): the stored ``ref_kinematics:robustness``
+  rows of the clock factor, per outcome the absolute difference of each sliding-window variant
+  from ``ct``, the largest over the variants and the mm (incisor) or degree (rotation)
+  outcomes, computed row by row here.
 * ``emgMissedDrdy*``: missed sEMG data-ready events during the take, the MCU counter
   difference end - start in the session's sync report; the note cross-checks it against the
   gaps of the sEMG sample sequence numbers.
@@ -70,6 +74,7 @@ KEYS = ["faultTakes", "faultSeeds", "faultCleanCorrect", "faultCadenceOffWrong",
         "faultTrigJitTol", "faultTrigJitFail", "faultSensJitTol", "faultDelayTol",
         "clockDriftPOne", "clockDriftPTwo", "clockDriftSePOne", "clockDriftSePTwo",
         "clockOffsetSePOne", "clockOffsetSePTwo",
+        "clockRescoreMaxMmPTwo", "clockRescoreMaxDegPTwo",
         "imuCamLagPOne", "imuCamLagPTwo",
         "imuStampBackQuatMin", "imuStampBackQuatMax", "imuStampMinInterval",
         "imuStampOriPOne", "imuStampOriPTwo", "imuStampOriMax",
@@ -110,6 +115,7 @@ def run(ctx: Any, R: Any) -> None:
     _tip_repeat(ctx, R)
     _durations(ctx, R)
     _clock(ctx, R)
+    _clock_rescore(ctx, R)
 
 
 # ---------------------------------------------------------------------------------------------
@@ -764,3 +770,27 @@ def _emg_stamps(ctx: Any, R: Any) -> None:
         R.value(k, v["sd"] if "Sd" in k else v["p999"],
                 note=f"{PART[part]}: {v['n']} intervals, {v['missed']} missed data-ready "
                      f"event(s) excluded, own count from the session file")
+
+
+# ---------------------------------------------------------------------------------------------
+# VD19 sensitivity: re-score with the sliding-window time models
+# ---------------------------------------------------------------------------------------------
+def _clock_rescore(ctx: Any, R: Any) -> None:
+    rob = ctx.table("ref_kinematics", "robustness")
+    groups = {"Mm": ("incisor_rms_mm", "incisor_dyn_rms_mm", "incisor_aligned_rms_mm"),
+              "Deg": ("rot_rms_deg", "rot_aligned_rms_deg")}
+    for suffix, cols in groups.items():
+        key = f"clockRescoreMax{suffix}PTwo"
+        pid = _pid(R, key) or PART["PTwo"]
+        rows = rob[(rob["pid"] == pid) & (rob["factor"] == "clock")]
+        base = rows[rows["variant"] == "ct"]
+        if len(base) != 1:
+            R.value(key, math.nan, note=f"{pid}: no unique ct row")
+            continue
+        worst, which = 0.0, ""
+        for _, r in rows[rows["variant"].isin(["sliding_omega", "sliding_pose"])].iterrows():
+            for c in cols:
+                d = abs(float(r[c]) - float(base.iloc[0][c]))
+                if d > worst:
+                    worst, which = d, f"{r['variant']} {c}"
+        R.value(key, worst, note=f"{pid}: largest |variant - ct| ({which})")

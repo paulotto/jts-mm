@@ -118,9 +118,10 @@ def _banner(a: Lo.Animation) -> Region:
     return Region("banner", (0.0, HEADER_H + 0.004, 1.0, BANNER_H), draw=draw)
 
 
-def _body(top: float) -> tuple[float, float]:
-    """(y0, height) of the body between ``top`` and the caption band."""
-    bottom = 1 - KEY_H - 0.006 - CAPTION_H - 0.004 - GAP
+def _body(top: float, caption: bool = True) -> tuple[float, float]:
+    """(y0, height) of the body between ``top`` and the caption band (``caption=False``: the
+    key, for a layout drawn without captions)."""
+    bottom = 1 - KEY_H - 0.006 - (CAPTION_H + 0.004 if caption else 0.0) - GAP
     return top, bottom - top
 
 

@@ -42,12 +42,16 @@ Steps (each prints PASS/WARN/FAIL; a FAIL stops the script, rerun skips what is 
 Analysis per take and IMU (quaternion stream; counters are this take's deltas, the base-delta
 and latency fields are values of the last window):
   FAIL  stats record without the 1.2.0 fields, no IMU samples, `jtsmm record` failed
-  WARN  ts_no_edge > 0 (INT line not seen, read by polling), rescued > 0.5 % of the edge reads,
-        sequence gaps / IMU resets / I2C aborts > 0, backward stamps > 1 %, delivered rate
-        outside 300-400 Hz (390 Hz requested: about 355 Hz with mixed 2.5/5 ms intervals is the
-        known BNO085 behaviour), integrity check not passed
-Expected: rescued about 0.03 % of the reads, backward stamps about 0.3-0.5 % (BNO085, not fixed
-by 1.2.0), no_edge 0, no gaps or resets.
+  WARN  ts_no_edge > 2 % of the reads (INT line not seen, read by polling), rescued > 0.5 % of
+        the reads, sequence gaps / IMU resets / I2C aborts > 0, backward stamps > 1 %, delivered
+        rate outside 300-400 Hz (390 Hz requested: about 355 Hz with mixed 2.5/5 ms intervals is
+        the known BNO085 behaviour), integrity check not passed
+Expected (h05 12.1; bench of 2026-12-04 on the HAT with 1.2.0): no_edge a few tenths to about
+1 % of the reads (polled time about 0.6 us after the physical edge, negligible; the trace study
+found 0.6-1 %, the bench 0.2-0.3 %), rescued about 0.25-0.3 % of the reads (bench; the trace
+study of 2026-11-20 found wrong edges in 0.026 %, whether every rescue is such a case needs a
+trace-level check), backward stamps about 0.4-0.7 % (BNO085, not fixed by 1.2.0), no gaps or
+resets.
 
 Offline: --analyze SESSION.h5 [...] prints the same analysis for existing sessions.
 Dry run: --dry-run walks through all steps without hardware (no build, flash or selftest, takes
@@ -87,6 +91,11 @@ TAKES_SHIELD_OFF = {
          "wiggle the plug), the whole time (shields not connected).",
 }
 RATE_OK = (300.0, 400.0)
+# Reads stamped by polling (no data-ready edge seen) are normal: 0.6-1 % in the trace study of
+# 2026-11-20, 0.2-0.3 % on the bench of 2026-12-04; the polled time is about 0.6 us after the
+# physical edge (h05 12.1). Only a share far above that points to an INT-line fault.
+NO_EDGE_WARN_PCT = 2.0
+RESCUED_WARN_PCT = 0.5
 
 
 class Stop(Exception):
@@ -222,18 +231,19 @@ def analyze(h5_path: Path) -> dict:
                     info["i2c_aborts"] = take_delta(end, start, I2C[s])
                 reads = info["ts_edge"] + info["ts_no_edge"]
                 info["rescued_pct"] = round(100 * info["ts_rescued"] / reads, 4) if reads else None
-                if info["ts_no_edge"]:
-                    check("WARN", f"{label}: {info['ts_no_edge']} reads without a data-ready edge "
-                                  f"(INT line not seen, read by polling)")
-                if info["rescued_pct"] is not None and info["rescued_pct"] > 0.5:
+                info["no_edge_pct"] = round(100 * info["ts_no_edge"] / reads, 4) if reads else None
+                if info["no_edge_pct"] is not None and info["no_edge_pct"] > NO_EDGE_WARN_PCT:
+                    check("WARN", f"{label}: {info['no_edge_pct']} % of the reads without a "
+                                  f"data-ready edge (read by polling; expected below about 1 %)")
+                if info["rescued_pct"] is not None and info["rescued_pct"] > RESCUED_WARN_PCT:
                     check("WARN", f"{label}: {info['rescued_pct']} % of the reads needed the "
-                                  f"rescued (later) edge (expected about 0.03 %)")
+                                  f"rescued (later) edge (expected about 0.25-0.3 %)")
                 for name in ("seq_gaps", "resets", "i2c_aborts", "drops"):
                     if info.get(name):
                         check("WARN", f"{label}: {info[name]} {name.replace('_', ' ')}")
             if info["backward_pct"] > 1.0:
                 check("WARN", f"{label}: {info['backward_pct']} % backward or equal stamps "
-                              f"(expected about 0.3-0.5 % at 390 Hz)")
+                              f"(expected about 0.4-0.7 % at 390 Hz)")
             if not RATE_OK[0] <= info["rate_hz"] <= RATE_OK[1]:
                 check("WARN", f"{label}: delivered rate {info['rate_hz']} Hz outside "
                               f"{RATE_OK[0]:.0f}-{RATE_OK[1]:.0f} Hz")
@@ -249,7 +259,8 @@ def imu_table(results: dict[str, dict]) -> list[str]:
             ("median interval (ms)", "interval_ms_median"), ("share 2.5 ms / 5 ms", None),
             ("backward or equal stamps (%)", "backward_pct"), ("gaps > 20 ms", "gaps_over_20ms"),
             ("largest gap (ms)", "max_gap_ms"), ("reads with edge", "ts_edge"),
-            ("reads without edge (polling)", "ts_no_edge"), ("rescued edges", "ts_rescued"),
+            ("reads without edge (polling)", "ts_no_edge"), ("without edge (% of reads)", "no_edge_pct"),
+            ("rescued edges", "ts_rescued"),
             ("rescued (% of reads)", "rescued_pct"), ("stale / spurious edges", None),
             ("header drops", "ts_hdr_drops"), ("clamped late / early", None),
             ("SH-2 base delta mean, min, max (us)", None), ("largest edge latency (us)", "ts_lat_max_us"),

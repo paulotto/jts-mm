@@ -138,9 +138,9 @@ The recorder runs on a Raspberry Pi 5 ([`scripts/install_pi.sh`](scripts/install
 
 ## Versions and provenance
 
-This is release 1.1.0 (2026-12-01), built from commit `cbff2587` of the
+This is release 1.1.0 (2026-12-01), built from commit `c2af5307` of the
 working repository. The revised manuscripts and the systems paper name the export commit
-`ca7385f0, 0d6fc0e0` and the frozen snapshots (dataset `r21a`, analysis of record `r21`, validation `v19`), which carry the hash of the
+`ca7385f0, 2555fa0b` and the frozen snapshots (dataset `r21a`, analysis of record `r21`, validation `v19`), which carry the hash of the
 analysis code `d57eab1ba049125e`. The submitted versions of the JNER and ICORR papers cite earlier
 exports. This
 repository computes `d57eab1ba049125e` with

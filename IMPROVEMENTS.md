@@ -60,4 +60,4 @@ the assignment exact by construction:
 
 | Change | Why |
 |---|---|
-| **Verify firmware 1.2.0 on the rig** | Version 1.2.0 (edge-latch fix and IMU timestamp counters) is built and host-tested. The bench test [`scripts/bench/fw120_imu_bench.py`](scripts/bench/fw120_imu_bench.py) checks it on the HAT with both IMUs. The recordings of both studies used firmware 1.0.0. |
+| **Trace-level check of the 1.2.0 edge association** | Firmware 1.2.0 (edge-latch fix and IMU timestamp counters) passed the bench test on the HAT with both IMUs ([`scripts/bench/fw120_imu_bench.py`](scripts/bench/fw120_imu_bench.py), 2026-12-04). It took the rescued edge in 0.25–0.28 % of the reads, about ten times the wrong edges found in the trace study (0.026 %). A per-read log (a trace build) with a logic-analyzer capture of INT would show whether every rescue is a correction ([`h05`](docs/hardware/h05_microcontroller_firmware.md) §12.1). The camera and sEMG paths under 1.2.0 still need a take on the full rig. The recordings of both studies used firmware 1.0.0. |

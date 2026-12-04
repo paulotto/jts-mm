@@ -16,7 +16,9 @@ base), nothing recomputed:
   I, VD10) -- drawn in full on the frames the stored numbers use (evaluated tasks, reference
   not gated; the same n as the tables), faint elsewhere -- and rows marking why a frame is
   not evaluated (reference quality gate, calibration tool in view);
-* burned-in captions per task (default cues, or ``Animation.captions``) and a key.
+* a key. No burned-in captions by default (2026-12-04: the paper's supplement explains the
+  panels, and the caption band repeated it over the whole video); ``Animation.captions``
+  (``biomech animate --captions``) adds the band again.
 
 It plays a participant of the validation study (``biomech animate --config
 experiments/jtsmm_validation/study.yaml --layout validation --pid ...``); dataset studies
@@ -47,12 +49,7 @@ KEY = [("line", "system:jtsmm", "JTS-MM (frames aligned)"),
        ("dash", "system:qualisys", "Qualisys (reference)"),
        ("line", IMU_ROLE, "IMU alone"), ("line", "faint", "Frame not evaluated"),
        ("square", "grey", "Why: reference gated or tool in view")]
-CUES = [["JTS-MM (blue) and Qualisys (dashed): lower incisor and both condyles in the "
-         "maxillary frame; JTS-MM after the constant frame alignment",
-         "Right: the opening rotation of both systems, then their disagreement "
-         "(JTS-MM optics; the IMU alone in green)",
-         "Faint and grey: frames not evaluated (reference quality gate, calibration tool "
-         "in view); every reported number uses only the others"]]
+CUES: list[list[str]] = []   # no default captions (see the module docstring)
 
 
 def _validation(ctx, pid: str, clip: Clip) -> dict[str, Any] | None:
@@ -162,7 +159,8 @@ def validation(a: Lo.Animation, tl: Timeline) -> Composition:
     head, layers = _header(a, tl)
     regions = [head]
     win, tau = a.window_s, a.trail_s
-    y0, bh = Sup._body(HEADER_H + Sup.GAP)
+    captioned = bool(a.captions)
+    y0, bh = Sup._body(HEADER_H + Sup.GAP, caption=captioned)
     lw = 0.42
     p3, l3 = _jaw_panel(v, clip, "jaw:0", (0, 1, 2), tau, "Mandible, both systems")
     regions.append(Region("jaw", (0.0, y0, lw, bh * 0.58), _spec("jaw", [p3], 1), zoom=1.2))
@@ -211,9 +209,10 @@ def validation(a: Lo.Animation, tl: Timeline) -> Composition:
             ly.panel = f"{n}:0"
         regions.append(Region(n, boxes[n], _spec(n, [p], 1), align="right"))
         layers += ls
-    cap, cap_layer = Sup._caption_band(a, tl, CUES)
-    regions.append(cap)
-    layers.append(cap_layer)
+    if captioned:
+        cap, cap_layer = Sup._caption_band(a, tl, CUES)
+        regions.append(cap)
+        layers.append(cap_layer)
     regions.append(Region("key", (0.0, 1 - KEY_H - 0.006, 1.0, KEY_H), draw=_key(KEY, None)))
     return Composition("validation", regions, layers, tl)
 
