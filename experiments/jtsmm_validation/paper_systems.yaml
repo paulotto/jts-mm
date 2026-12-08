@@ -64,7 +64,7 @@ items:
   - {id: val_kin_planes, form: paper_grid, part: core}       # F (2026-11-05): main agreement picture, both takes, sagittal + frontal per movement task
   - {id: val_kin_aligned_timeseries, pid: s10, part: supplement}   # frame-aligned jaw-in-head over the take (VD3), the example take; main text until 2026-11-05
   - {id: val_kin_aligned_timeseries, pid: s14, part: supplement}   # 2026-11-05: the other take, as the caption points to it
-  - {id: val_kin_error_ecdf, part: core}                # Sensors page budget 2026-11-30: main-text figure of RQ3 (own vs aligned); the frame angles and the budget are in valMarkingCombined and valBudget
+  - {id: val_kin_error_ecdf, form: column, label: valKinErrorEcdf, part: core}   # one-column form since 2026-12-07 (page budget, the bench figure grew). Sensors page budget 2026-11-30: main-text figure of RQ3 (own vs aligned); the frame angles and the budget are in valMarkingCombined and valBudget
   - {id: val_kin_timeseries, pid: s10, part: supplement}     # both systems over the take, segments labelled
   - {id: val_kin_timeseries, pid: s14, part: supplement}
   - {id: val_kin_planes, pid: s10, part: supplement}    # incisor paths per segment, both systems
@@ -89,8 +89,7 @@ items:
   - {id: val_fusion_dropout, part: core}                # F: fusion bridging optical dropouts incl. position (V4/VD6, secondary; VD8)
   - {id: val_fusion_segments, part: supplement}         # fusion: per-task paired effect (secondary; VD8)
   - {id: val_fusion_smoothing, pid: s10, phase: open_close, part: supporting}   # (c) total difference on common frames added 2026-11-24; VD16/VD18: raw 40-Hz optics vs a 6-Hz low-pass (dataset cut-off) vs IMU fusion vs Qualisys
-  - {id: val_fusion_smoothing, pid: s10, phase: open_close, form: column, part: supporting}   # 2026-11-24 (options 1 and 2): one-column main-text form, (a) trajectory and (b) total difference Main text until 2026-11-30.
-  - {id: val_fusion_smoothing, pid: s10, phase: open_close, form: total, part: core}   # Sensors page budget 2026-11-30: the total-difference panel alone (the trajectory is in the supplement form)
+  - {id: val_fusion_smoothing, pid: s10, phase: open_close, form: column, part: supporting}   # 2026-11-24 (options 1 and 2): one-column main-text form, (a) trajectory and (b) total difference Main text until 2026-11-30.; the total-difference form alone (form: total) left the paper set on 2026-12-07, since panel (c) of the supplement form shows it
   - {id: val_imu_accel, pid: s10, phase: open_close, part: supplement}   # VD17: accelerometer vs Qualisys at the IMU site
   - {id: val_robustness, part: supporting}              # clock and tip variants
   - {id: val_decomposition, part: supplement}           # end-to-end vs tracking-only

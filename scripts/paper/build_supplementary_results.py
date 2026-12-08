@@ -185,17 +185,14 @@ RELEASE_SYSTEMS = [
      "Camera frame timing, the lag of the jaw IMU behind the optics, and the affine clock "
      "that maps Qualisys onto the JTS-MM master clock, per take."),
     ("valBenchSteps", "Fig. 4",
-     "Length trueness of both systems on the 20-mm bench ladder, step error per step in the "
-     "frontal and the lateral orientation at near and far camera distance."),
+     "Bench tests of the optical tracking: sketch of the ladder test, step error of both "
+     "systems on the 20-mm ladder (frontal, lateral; near, far), and static precision."),
     ("valKinErrorEcdf", "Fig. 5",
      "Share of frames at or below an incisor and a rotation difference to Qualisys in the "
      "movement tasks, in own and in aligned anatomical frames."),
     ("valTableAgreement", "Table IV",
      "RMS differences to Qualisys in own and aligned frames, the incisor scatter at rest and "
      "in the tasks with the Qualisys share, and the equivalence margins."),
-    ("valFusionSmoothingOpenCloseTotal", "Fig. 6",
-     "RMS incisor difference to Qualisys on common frames for the optics, the 6-Hz low-pass, "
-     "the Kalman smoother and the smoother with position fusion."),
     ("valTableFitness", "Table V",
      "Fitness for purpose: the data set's hinge models on both systems, the camera-free "
      "opening against Qualisys, and the data set's sampling chain."),
@@ -287,7 +284,7 @@ RELEASE_SYSTEMS = [
 MAIN_AUX_SYSTEMS = {
     "valTimebase": "fig:timebase", "valTableTimebase": "tab:timebase",
     "valBenchSteps": "fig:bench", "valKinErrorEcdf": "fig:difference-sources",
-    "valTableAgreement": "tab:agreement", "valFusionSmoothingOpenCloseTotal": "fig:fusion",
+    "valTableAgreement": "tab:agreement",
     "valTableFitness": "tab:fitness",
 }
 

@@ -49,3 +49,11 @@ copied to `hardware/mechanical/legacy/`.
 ## Removed paths
 
 No path of version 1.0.2 was removed without a new place.
+
+Two files that the main branch carried between versions 1.0.2 and 1.1.0, and that no tagged
+version holds, are no longer part of the repository.
+
+| Old path | Why it was removed |
+|---|---|
+| `experiments/jtsmm_validation/supplementary_results/valFusionSmoothingOpenCloseTotal.pdf` | the figure repeated panel (c) of `valFusionSmoothingOpenClose.pdf` in the same folder |
+| `experiments/jtsmm_validation/supplementary_results/valFusionSmoothingOpenCloseTotal.csv` | its values are the rows of panel (c) in `valFusionSmoothingOpenClose.csv` in the same folder |

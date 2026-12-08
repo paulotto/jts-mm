@@ -221,11 +221,13 @@ the free IMU connector `J_IMU_DP1`.
 *sEMG cables, DRL lead and shield wire ([`h03_emg_cable_assembly.md`](h03_emg_cable_assembly.md)).*
 
 <p>
-<img src="../media/assembly/photo_emg_cable_ends.webp" alt="Both ends of one sEMG cable (photo to come)" width="49%">
-<img src="../media/assembly/photo_hat_cables.webp" alt="The HAT with all cables plugged in (photo to come)" width="49%">
+<img src="../media/assembly/photo_emg_cable_ends.webp" alt="The sEMG cable set of the recordings laid out on a table: three grey shielded cables with the electrode snaps, labelled by muscle and side, at one end, and at the other end the Dupont sockets and the blue shield wire with its white JST plug" width="33%">
+<img src="../media/assembly/photo_hat_cables.webp" alt="The HAT on the Raspberry Pi with the sEMG cables plugged in: the block of Dupont sockets on the two sEMG headers, the white DRL lead beside it and the blue shield wire in the third IMU connector" width="64%">
 </p>
 
-*An sEMG cable and the HAT with all cables plugged in (photos to come).*
+*The sEMG cables of the recordings, and the HAT with the sockets on `J_EMG_P1` / `J_EMG_N1`,
+the DRL lead (white) on `J_EMG_DRL1` and the shield wire (blue) in `J_IMU_DP1`. More views:
+[`h03_emg_cable_assembly.md`](h03_emg_cable_assembly.md).*
 
 **Check:** with electrodes on your own forearm or face, `jtsmm emg check` reports contact on
 every electrode and plausible noise on every channel.

@@ -178,7 +178,7 @@ OWN_TINT = 0.4
 
 # == (II) motion: per-frame error ===============================================================
 @register("val_kin_error_ecdf", "dashboard", "Per-frame disagreement, own vs aligned frames",
-          choices={"form": ("ecdf", "dumbbell")}, form="ecdf", **G)
+          choices={"form": ("ecdf", "column", "dumbbell")}, form="ecdf", **G)
 def kin_error_ecdf(req: ViewRequest) -> FigureSpec:
     """Distribution of the per-frame incisor and rotation disagreement in the movement tasks,
     each system's own anatomical frames vs frames aligned, both participants."""
@@ -230,9 +230,16 @@ def kin_error_ecdf(req: ViewRequest) -> FigureSpec:
         panels.append(p)
     if not any(s.kind == "line" for p in panels for s in p.series):
         return _empty(fid, title, "no ref_kinematics arrays")
-    spec = FigureSpec(fid, title, panels, rows=1, cols=2, width="text", height_in=1.8,
+    # form "column" (Sensors page budget 2026-12-07): both panels in one column, one legend
+    # under both
+    column = form == "column"
+    if column and len(panels) == 2:        # the share axis is named once
+        panels[1].y = Axis("", "", lim=panels[1].y.lim, ticks=panels[1].y.ticks)
+    spec = FigureSpec(fid, title, panels, rows=1, cols=2, width="column" if column else "text",
+                      height_in=1.45 if column else 1.8,
                       sources=["ref_kinematics:arrays", "ref_kinematics:segments",
-                               "ref_kinematics:segments_aligned"])
+                               "ref_kinematics:segments_aligned"],
+                      meta={"legend_span": "figure"} if column else {})
     return attach(spec, CaptionSpec(
         "per-frame difference of JTS-MM and Qualisys in the movement tasks (lower incisor "
         "distance and rotation angle between the jaw-in-head poses), each system in its own "
@@ -402,7 +409,7 @@ def kin_waveforms_form(req: ViewRequest, form: str) -> FigureSpec | None:
 
 
 # == (II) motion: Bland–Altman of the cycle features ============================================
-FEATURES = (("amp_mm", "Task amplitude", MM, "mm"),
+FEATURES = (("amp_mm", "Cycle amplitude", MM, "mm"),
             ("excursion_mm", "Incisor excursion", MM, "mm"),
             ("peak_speed_mm_s", "Peak incisal speed", "\\milli\\metre\\per\\second", None),
             ("rot_excursion_deg", "Rotation excursion", DEG, "deg"))
@@ -631,8 +638,10 @@ def bench(req: ViewRequest) -> FigureSpec:
     ``dumbbell`` / ``strip``: ``validation_r8`` (J2.6); ``merged``:
     :func:`bench_merged`."""
     form = str(req.options.get("form", "panels"))
-    if form in ("merged", "steps"):
-        return bench_merged(req, precision=form == "merged")
+    if form == "steps":
+        return bench_steps(req)
+    if form == "merged":
+        return bench_merged(req, precision=True)
     if form != "panels":
         from biomech.viz.views.validation_r8 import bench_form
 
@@ -760,6 +769,170 @@ def bench_merged(req: ViewRequest, precision: bool = True) -> FigureSpec:
                      "within the slot takes of a condition, and of each detrended 30-s take",
         notes=["The residuals along the ladder per distance, the mean step errors with CIs, "
                "the drift and the 30-s traces are in the supplement."]))
+
+
+def _ladder_sketch() -> Panel:
+    """Schematic of the ladder test (not data, not to scale): the array plugged into one slot
+    of the printed ladder after the other, and below it the measured slot means against the
+    nominal positions. Drawn with the plot elements of the spec on a 0..100 canvas, so that
+    every renderer shows it and the text stays text."""
+    X = np.linspace(14.0, 86.0, 7)                 # slot centres
+    k = 2                                          # the slot the array sits in
+
+    def box(x0: float, y0: float, x1: float, y1: float) -> tuple[np.ndarray, np.ndarray]:
+        return np.array([x0, x1, x1, x0, x0]), np.array([y0, y0, y1, y1, y0])
+
+    def many(boxes: list[tuple[np.ndarray, np.ndarray]]) -> tuple[np.ndarray, np.ndarray]:
+        xs, ys = [], []
+        for bx, by in boxes:                       # NaN = break between the outlines
+            xs += [*bx, np.nan]
+            ys += [*by, np.nan]
+        return np.array(xs[:-1]), np.array(ys[:-1])
+
+    def note(x: float, y: float, t: str, color: str = "ink2", anchor: str = "right") -> Series:
+        return Series("text", x=np.array([x]), y=np.array([y]), text=[t],
+                      style={"anchor": anchor, "color": color})
+
+    ser: list[Series] = []
+    # the ladder with its slots
+    bx, by = box(4.0, 56.0, 96.0, 70.0)
+    ser.append(Series("fill", x=bx[:-1], y=by[:-1], role="faint", style={"alpha": 0.45}))
+    sx, sy = many([box(x - 2.3, 60.0, x + 2.3, 66.0) for x in X])
+    ser.append(Series("line", sx, sy, role="context"))
+    ser.append(note(4.0, 50.5, "printed ladder"))
+    # the array in slot k and, pale, in the next slot
+    for x, alpha in ((X[k + 1], 0.3), (X[k], 1.0)):
+        stx, sty = box(x - 1.3, 62.0, x + 1.3, 76.0)
+        ser.append(Series("fill", x=stx[:-1], y=sty[:-1], role="system:jtsmm",
+                          style={"alpha": 0.5 * alpha, "edge": False}))
+        px, py = box(x - 7.5, 76.0, x + 7.5, 93.0)
+        ser.append(Series("line", px, py, role="system:jtsmm",
+                          style={"alpha": alpha, "width": 0.7}))
+        for x0 in (x - 6.0, x + 1.0):              # the two tags
+            gx, gy = box(x0, 81.0, x0 + 5.0, 88.0)
+            ser.append(Series("fill", x=gx[:-1], y=gy[:-1], role="accent",
+                              style={"alpha": 0.85 * alpha, "edge": False}))
+    ser.append(Series("arrow", x=np.array([X[k] + 1.0]), y=np.array([97.0]),
+                      d=np.array([[X[k + 1] - X[k] - 2.0, 0.0]]), role="system:jtsmm"))
+    ser.append(note(X[k + 1] + 9.0, 88.5, "array, held still", color="blue"))
+    ser.append(note(X[k + 1] + 9.0, 80.5, "in each slot", color="blue"))
+    # the pitch
+    for x, dx in ((X[4] + 0.5, X[5] - X[4] - 1.0), (X[5] - 0.5, -(X[5] - X[4] - 1.0))):
+        ser.append(Series("arrow", x=np.array([x]), y=np.array([50.5]), d=np.array([[dx, 0.0]]),
+                          role="muted"))
+    ser.append(note(X[5] + 1.0, 50.5, "20 mm"))
+    # nominal positions and measured slot means (drawn too short by a common factor)
+    yn, ym = 30.0, 17.0
+    M = X[0] + 0.93 * (X - X[0])
+    ser.append(note(4.0, yn + 7.0, "nominal positions"))
+    tx, ty = many([(np.array([x, x]), np.array([yn - 2.5, yn + 2.5])) for x in X]
+                  + [(np.array([8.0, 92.0]), np.array([yn, yn]))])
+    ser.append(Series("line", tx, ty, role="context"))
+    cx, cy = many([(np.array([x, m]), np.array([yn - 2.5, ym + 2.0])) for x, m in zip(X, M)])
+    ser.append(Series("line", cx, cy, role="faint"))
+    ser.append(Series("line", np.array([8.0, 92.0]), np.array([ym, ym]), role="system:jtsmm",
+                      style={"width": 0.6}))
+    ser.append(Series("scatter", M, np.full(len(M), ym), role="system:jtsmm",
+                      style={"ms": "o", "size": 0.9, "fixed_marker": True}))
+    ser.append(note(4.0, ym - 7.5, "measured slot means", color="blue"))
+    for x, dx in ((M[5] + 0.5, M[6] - M[5] - 1.0), (M[6] - 0.5, -(M[6] - M[5] - 1.0))):
+        ser.append(Series("arrow", x=np.array([x]), y=np.array([ym - 7.5]),
+                          d=np.array([[dx, 0.0]]), role="accent", style={"width": 0.6}))
+    ser.append(note(M[6] + 1.0, ym - 7.5, "step", color="ink"))
+    ser.append(note(4.0, -2.0, "step error = step − 20 mm", color="ink"))
+    ser.append(note(4.0, -10.5, "scale error: growing offset", color="ink"))
+    return Panel("Ladder test (schematic)", Axis("", lim=(0.0, 100.0), ticks=[]),
+                 Axis("", lim=(-15.0, 101.0), ticks=[]), ser, legend="none")
+
+
+def _precision_panel(ctx: Any) -> Panel | None:
+    """Static precision of the 30-s takes on a log axis: JTS-MM with two cameras and with one
+    camera (pose from the corners of one view) along the camera axis, Qualisys in 3-D (its
+    axes are not camera axes), filled at the near and open at the far camera distance, with
+    the bench bound of the plan."""
+    pr = _table(ctx, "ref_trueness", "precision")
+    pn = _table(ctx, "ref_trueness", "pnp_precision")
+    if pr.empty:
+        return None
+    rows = [("two cameras", "system:jtsmm", pr[pr["system"] == "jtsmm"], "sd_z_mm"),
+            ("one camera", "system:jtsmm", pn, "sd_z_mm"),
+            ("Qualisys", "system:qualisys", pr[pr["system"] == "qualisys"], "sd_3d_mm")]
+    rows = [r for r in rows if not r[2].empty and r[3] in r[2]]
+    if not rows:
+        return None
+    p = Panel("Static precision", Axis("SD", MM, log=True), Axis(""), [], legend="none")
+    vals = []
+    for i, (_, role, d, col) in enumerate(rows):
+        y = float(len(rows) - 1 - i)
+        v = {dist: float(d[d["distance"] == dist][col].median()) for dist in ("near", "far")
+             if (d["distance"] == dist).any()}
+        vals += list(v.values())
+        if len(v) == 2:
+            p.series.append(Series("line", np.array([v["near"], v["far"]]), np.array([y, y]),
+                                   role="context"))
+        for dist, x in v.items():
+            p.series.append(Series("scatter", np.array([x]), np.array([y]), role=role,
+                                   style={"ms": BENCH_MARK[(role, dist)], "size": 1.6,
+                                          "fixed_marker": True}))
+    bound = float(TOL["metrology"][0])
+    p.series.append(Series("vline", x=np.array([bound]), role="threshold", label="bound"))
+    p.x.lim = (min(vals) / 2.2, max(max(vals), bound) * 2.2)
+    p.x.ticks = [t for t in (0.001, 0.01, 0.1, 1.0, 10.0) if p.x.lim[0] <= t <= p.x.lim[1]]
+    p.y.ticks = [float(len(rows) - 1 - i) for i in range(len(rows))]
+    p.y.ticklabels = [r[0] for r in rows]
+    p.y.lim = (-0.6, len(rows) - 0.25)
+    return p
+
+
+def bench_steps(req: ViewRequest) -> FigureSpec:
+    """Form ``steps`` of ``val_bench`` (the bench figure of the main text, 2026-12-07): a
+    schematic of the ladder test, the step errors per orientation (near and far camera
+    distance in one panel, as in ``merged``) and the static precision with one and with two
+    cameras. Until 2026-12-07 the form held the two step-error panels alone."""
+    from biomech.viz.views.validation_emg import _ladder_n
+
+    fid, title = "val_bench", "Bench trueness and precision"
+    m = bench_merged(req, precision=False)
+    steps = [p for p in m.panels if any(s.kind in ("line", "scatter") for s in p.series)]
+    if not steps:
+        return _empty(fid, title, "no bench results")
+    for p in steps:
+        p.title = "Step error, " + p.heading()[1].lower()
+        p.tag = ""
+        for q in p.series:                         # a quarter of the text width per panel
+            if q.kind == "scatter":
+                q.style = {**q.style, "size": 1.25}
+        p.sharey = "step"
+        p.legend = "none"
+    steps[0].legend = "below"
+    prec = _precision_panel(req.ctx)
+    panels = [_ladder_sketch(), *steps] + ([prec] if prec is not None else [])
+    for i, p in enumerate(panels):
+        p.tag = chr(97 + i)
+    spec = FigureSpec(fid, title, panels, rows=1, cols=len(panels), width="text",
+                      height_in=1.25,
+                      sources=sorted(set(m.sources) | {"ref_trueness:precision",
+                                                       "ref_trueness:pnp_precision"}),
+                      meta={"legend_span": "figure"})
+    tt = _table(req.ctx, "ref_trueness", "trueness")
+    prt = _table(req.ctx, "ref_trueness", "precision")
+    n = "; ".join(x for x in (_ladder_n(tt), f"{len(prt)} static takes of 30 s" if len(prt)
+                              else "") if x)
+    return attach(spec, CaptionSpec(
+        "trueness and precision of both systems on the 20-mm ladder (bench, no participant): "
+        "(a) the test as a schematic, (b, c) the step errors per orientation, (d) the static "
+        "precision",
+        [("solid blue circles / dashed black squares", "JTS-MM / Qualisys"),
+         ("filled / open markers", "near / far camera distance"),
+         ("lines with markers (b, c)", "measured minus nominal step at the far slot of each "
+                                       "step (trueness)"),
+         ("markers (d)", "SD of a 30-s static take after removing a linear trend: JTS-MM along "
+                         "the camera axis with two cameras and with one, Qualisys in 3-D"),
+         ("dashed vertical line (d)", "the bench bound of the plan")],
+        n, statistic="trueness: one step error per step, no summary; precision: SD of each "
+                     "detrended 30-s take",
+        notes=["(a) is a schematic and not to scale. The residuals along the ladder per "
+               "distance and the mean step errors with CIs are in the supplement."]))
 
 
 # == setup and clock link =======================================================================

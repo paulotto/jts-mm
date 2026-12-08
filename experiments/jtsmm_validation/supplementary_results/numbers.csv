@@ -1,4 +1,4 @@
-# numbers of paper_systems; source v19, run 20261201T143930Z_0a7486, exported 2026-12-03T09:29:31Z
+# numbers of paper_systems; source v19, run 20261201T143930Z_0a7486, exported 2026-12-07T15:56:47Z
 key,macro,text,unit,ci_text,value,ci_low,ci_high,n,n_of,source,filter,column,mean_of,what
 accelCohJawPOne,\numAccelCohJawPOne,0.98,,,0.981375547747066,,,1,participants,ref_imu_accel:accel,pid=s10; body=MP; variant=sensor; primary=True,coherence,,"band-mean coherence (0.5-6 Hz), jaw IMU (median over the held-out tasks), POne"
 accelCohJawPTwo,\numAccelCohJawPTwo,0.97,,,0.967146577738025,,,1,participants,ref_imu_accel:accel,pid=s14; body=MP; variant=sensor; primary=True,coherence,,"band-mean coherence (0.5-6 Hz), jaw IMU (median over the held-out tasks), PTwo"
@@ -84,9 +84,9 @@ benchTruenessPnpMax,\numBenchTruenessPnpMax,2.8,mm,,2.834980176859356,,,4,rows,r
 benchTruenessPnpMin,\numBenchTruenessPnpMin,1.4,mm,,1.35343780523696,,,4,rows,ref_trueness:scale,system=jtsmm_pnp,line_resid_rms_mm,,"VD28: ladder residual to the metric line, single camera (PnP), smallest condition"
 benchTruenessTriMax,\numBenchTruenessTriMax,0.79,mm,,0.7862689626181023,,,4,rows,ref_trueness:scale,system=jtsmm,line_resid_rms_mm,,"VD28: the same, largest condition"
 benchTruenessTriMin,\numBenchTruenessTriMin,0.35,mm,,0.35442218245063445,,,4,rows,ref_trueness:scale,system=jtsmm,line_resid_rms_mm,,"VD28: ladder residual to the metric line, stereo, smallest condition"
-bomMissing,\numBomMissing,4,,,4.0,,,9,rows,bom:groups,,n_missing,,items of the bill of materials whose price is still missing (must be 0 before submission)
-bomTotalMax,\numBomTotalMax,850,EUR,,849.6,,,9,rows,bom:groups,,cost_max,,"cost of one system, upper end (with the optional items)"
-bomTotalMin,\numBomTotalMin,825,EUR,,824.6,,,9,rows,bom:groups,,cost_min,,"cost of one system, lower end (sum over the groups of the priced, non-optional items)"
+bomMissing,\numBomMissing,0,,,0.0,,,9,rows,bom:groups,,n_missing,,items of the bill of materials whose price is still missing (must be 0 before submission)
+bomTotalMax,\numBomTotalMax,936,EUR,,935.9309999999999,,,9,rows,bom:groups,,cost_max,,"cost of one system, upper end (with the optional items)"
+bomTotalMin,\numBomTotalMin,884,EUR,,883.531,,,9,rows,bom:groups,,cost_min,,"cost of one system, lower end (sum over the groups of the priced, non-optional items)"
 boundAppDeg,\numBoundAppDeg,1.2,deg,,1.2,,,,,const:biomech.validation.agreement:TOL.application.deg,,,,"application agreement bound, rotation (validation plan)"
 boundAppMm,\numBoundAppMm,2.0,mm,,2.0,,,,,const:biomech.validation.agreement:TOL.application.mm,,,,"application agreement bound, position (validation plan)"
 boundMetroDeg,\numBoundMetroDeg,0.5,deg,,0.5,,,,,const:biomech.validation.agreement:TOL.metrology.deg,,,,"metrological agreement bound, rotation (validation plan)"
@@ -274,6 +274,8 @@ clockOffsetSeArPOne,\numClockOffsetSeArPOne,0.39,ms,,0.3856444558821214,,,,,ref_
 clockOffsetSeArPTwo,\numClockOffsetSeArPTwo,0.47,ms,,0.4681963107035953,,,,,ref_sync:sync,pid=s14,se_offset_ms_ar1,,"SE of the clock offset, AR(1)-inflated fit SE (pre-VD19), PTwo"
 clockOffsetSePOne,\numClockOffsetSePOne,0.54,ms,,0.5419346545638134,,,,,ref_sync:sync,pid=s10,se_offset_ms_hac,,"SE of the clock offset (HAC from per-window offsets, VD19), POne"
 clockOffsetSePTwo,\numClockOffsetSePTwo,0.59,ms,,0.5901486985436537,,,,,ref_sync:sync,pid=s14,se_offset_ms_hac,,"SE of the clock offset (HAC from per-window offsets, VD19), PTwo"
+clockRescoreMaxDegPTwo,\numClockRescoreMaxDegPTwo,0.007,deg,,0.006752225806239132,,,,,derived:clock_rescore,pid=s14,max_change_deg,,"largest change of the headline rotation RMS (own, aligned) when T2 is re-scored with a sliding-window time model (VD19), PTwo"
+clockRescoreMaxMmPTwo,\numClockRescoreMaxMmPTwo,0.002,mm,,0.0018679523585749536,,,,,derived:clock_rescore,pid=s14,max_change_mm,,"largest change of the headline incisor RMS (own, bias-removed, aligned) when T2 is re-scored with a sliding-window time model (VD19), PTwo"
 clockRttMax,\numClockRttMax,30,ms,,30.0,,,,,const:jtsmm.capture.supervisor:_PPS_MAX_RTT_NS,,,,recorder: handshake round trips longer than this are rejected (host-MCU clock fit)
 clockSlopeMinSpan,\numClockSlopeMinSpan,30,s,,30.0,,,,,const:jtsmm.sync.clock_align:ClockAligner.pps_slope_min_span_s,,,,recorder: the host-MCU clock fit keeps a = 1 (offset only) while the handshakes span less than this
 craShareCondyleBenchPOne,\numCraShareCondyleBenchPOne,0.58,,,0.5794281451989944,,,,,derived:array_noise,pid=s10; quantity=cra_share; point=condyle; source=equation_exact; variant=bench_calibrated,value,,"share of the head-array (CRA) term in sigma_p^2 at the condyle (bench_calibrated), POne"

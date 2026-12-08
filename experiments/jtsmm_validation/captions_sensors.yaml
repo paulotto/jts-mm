@@ -26,12 +26,13 @@ valBenchMerged:
     and open markers: near and far camera distance. Eight conditions with 10 or 11 slots each.
 
 valBenchSteps:
-  panels: 2
+  panels: 4
   text: >-
-    Length trueness of both systems on the printed 20-mm ladder, without a participant. Step
-    error against the nominal distance in (a)~the frontal and (b)~the lateral orientation.
-    Filled and open markers: near and far camera distance. Eight conditions with 10 or 11
-    slots each.
+    Bench tests of the optical tracking, without a participant. (a)~An array is held still in
+    each slot of a printed ladder. (b, c)~Step error in the frontal and the lateral
+    orientation. (d)~Static precision, for JTS-MM along the camera axis and for
+    \textit{Qualisys} in 3-D, with the pre-set bound. Filled and open markers: near and far
+    camera distance.
 
 valKinErrorEcdf:
   panels: 2
@@ -41,22 +42,14 @@ valKinErrorEcdf:
     anatomical frames (pale) and with the frames aligned (full). Dashed lines mark the
     application bounds as a guide, since they apply to cycle features, not to single frames.
 
-valFusionSmoothingOpenCloseTotal:
-  panels: 1
-  text: >-
-    Fusion with the IMUs against smoothing. RMS incisor difference to \textit{Qualisys} on
-    common frames, frames aligned, for the optics, the optics low-passed at \SI{6}{Hz}, the
-    Kalman smoother, and the smoother with position fusion. Pale lines: tasks. Medians of T1
-    (circle) and T2 (square) and their mean (grey). Tasks with low-pass coverage below 90\,\% are left out.
-
 valTimebase:
   panels: 4
   text: >-
     Time base of JTS-MM for T1 and T2. (a)~Deviation of the regular frame intervals from
     their median. (b, c)~Frames assigned to a wrong trigger in a replay of four takes with drop
-    bursts and with time-stamp or trigger jitter (mean, band to the largest run).
-    (d)~Residual lag to Qualisys in 15-s windows after the clock fit, movement tasks shaded
-    per take.
+    bursts and with timestamp or trigger jitter (mean, band to the largest run).
+    (d)~Residual lag to Qualisys per take in 15-s windows after the clock fit, movement tasks
+    shaded.
 
 valDifferenceSources:
   panels: 4
@@ -71,7 +64,7 @@ valKinWaveformsSensors:
   text: >-
     Open-close cycles of T1 (5 cycles) and T2 (7 cycles), frames aligned. Top: mean and SD of
     the incisor displacement and the opening rotation, JTS-MM solid, Qualisys dashed. Bottom:
-    mean difference with its 95\,\% band, application bounds dashed, metrology bounds grey.
+    mean difference with its 95\,\% band, application bounds dashed, the plan's bounds for the bench precision grey.
     Bars mark the clusters of the SPM test.
 
 valEmgProfilesBothOpenCloseOverlayAll:
@@ -128,8 +121,8 @@ valTableLadder:
 
 valTableMethods:
   text: >-
-    Sampling rates, JTS-MM camera frame timing and the affine clock that maps \textit{Qualisys}
-    and \textit{Delsys} time onto the JTS-MM master clock for T1 and T2. The held-out residuals
+    Sampling rates, JTS-MM camera frame timing and the affine clock that maps the
+    JTS-MM master clock onto the \textit{Qualisys} time for T1 and T2. The held-out residuals
     contain the registrations and are a registration diagnostic, not a clock measure.
 
 valSyncCombined:
@@ -155,7 +148,7 @@ assocFaults:
     Camera and trigger streams of four takes of T1 and T2 replayed through the frame-trigger
     association with injected faults, one panel per fault. Black line and band show frames
     assigned to a wrong trigger (mean and largest share), grey line unassigned frames. Dashed
-    line at 30 trigger periods, the largest gap the cadence step bridges. Ten seeds per level.
+    line at 30 trigger periods, the largest gap the period counting bridges. Ten seeds per level.
 
 valMarkingCombined:
   panels: 4
@@ -183,7 +176,7 @@ valTableSegmentsBoth:
   text: >-
     Jaw-in-head difference of JTS-MM and \textit{Qualisys} per movement task for T1 and T2, in
     own and aligned anatomical frames. Values are RMS of the lower-incisor distance and of the
-    rotation angle over the frames passing the \textit{Qualisys} quality gate.
+    rotation angle over the frames not left out.
 
 valTableFeaturesBoth:
   text: >-
@@ -258,8 +251,8 @@ valHinge:
     The dataset's two fixed-hinge models fitted to the same openings on the JTS-MM (blue) and
     \textit{Qualisys} (black) trajectories of T1 (circle) and T2 (square), each in its own head
     frame. Incisor RMS residual of the best-fit fixed axis and of the axis through the condyle
-    points for (a)~open-close and (b)~chewing. T2 chewing has no opening clear of the quality
-    gate.
+    points for (a)~open-close and (b)~chewing. T2 chewing has no opening free of left-out
+    frames.
 
 valCamerafree:
   panels: 2
@@ -274,7 +267,7 @@ valImuAlone:
   panels: 2
   text: >-
     RMS difference of the opening angle per movement task, in recording order, for (a)~T1 and
-    (b)~T2, all frames of each task. The calibrated head and jaw IMUs alone without optical
+    (b)~T2, all frames of each task that were not left out. The calibrated head and jaw IMUs alone without optical
     correction against \textit{Qualisys}, the JTS-MM optics against \textit{Qualisys}, and the
     IMU against the optics.
 
@@ -284,7 +277,7 @@ valSampling:
     Peak velocities after 40-Hz optics and the dataset processing, and the opening-rate
     bandwidth of \textit{Qualisys}, for T1 (circle) and T2 (square). (a)~Median peak ratio to
     \textit{Qualisys} at 200\,Hz with its 95\,\% CI over cycles, \textit{Qualisys} at 40\,Hz
-    black, JTS-MM blue. (b)~Unfiltered f95 of the \textit{Qualisys} opening rate per task, the
+    black, JTS-MM blue. (b)~f95 of the unfiltered \textit{Qualisys} opening rate per task, noise floor subtracted, the
     dashed line at the 20-Hz Nyquist frequency.
 
 valTableEmgAgreement:

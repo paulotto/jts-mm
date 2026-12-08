@@ -301,32 +301,80 @@ def sync_combined(req: ViewRequest) -> FigureSpec:
 MOVEMENT_TASKS = ("open_close", "protrusion_retrusion", "left_right", "chewing", "free_motion")
 
 
-def _movement_spans(req: ViewRequest) -> list:
-    """Shaded spans of the movement tasks (``ref_sync:heldout``) of every take on the time
-    axis of the residual-lag panel: seconds from the take's first sliding window
-    (``ref_sync:sliding_lag``), in the take's participant colour, the example take first as in
-    ``sync_combined``."""
-    from biomech.viz.spec import Series
+def _lag_lanes(req: ViewRequest) -> Panel | None:
+    """The residual lag of both comparison takes in one panel, one lane per take (2026-12-07;
+    both takes on one axis overprinted at a quarter of the text width): the lag of sliding
+    windows (``ref_sync:sliding_lag``) from the angular speed in the take's colour and from
+    the registered poses in grey, with its standard error, the movement tasks of the take
+    (``ref_sync:heldout``) shaded, the example take on top. The lanes share the time axis
+    (seconds from the take's first window) and the scale. The second lane is drawn below the
+    first by a constant offset, and both carry the same tick labels."""
+    from biomech.viz.spec import Axis, Series
+    from biomech.viz.views.validation import MSEC, SEC, pmark
 
     ctx = req.ctx
     pid = _pid(req)
     if pid is None:
-        return []
-    order = [pid] + [q for q in sorted(ctx.pids()) if q != pid]
-    out = []
-    for j, q in enumerate(order):
+        return None
+    pids = sorted(ctx.pids())
+    takes = []
+    for q in [pid] + [x for x in pids if x != pid]:
         sl = _table(ctx, "ref_sync", "sliding_lag", [q])
+        if sl.empty:
+            continue
+        sl = sl[sl["ok"]] if "ok" in sl else sl
         hd = _table(ctx, "ref_sync", "heldout", [q])
-        if sl.empty or hd.empty:
-            continue
+        iv = (hd[hd["interval"].isin(MOVEMENT_TASKS)].drop_duplicates("interval")
+              if not hd.empty else hd)
+        takes.append((q, sl, iv))
+    if not takes:
+        return None
+
+    def se(d: pd.DataFrame) -> np.ndarray:
+        return d.get("se_ms", pd.Series(0.0, index=d.index)).to_numpy(float)
+
+    lo = min(float((d["resid_ms"].to_numpy(float) - se(d)).min()) for _, d, _ in takes)
+    hi = max(float((d["resid_ms"].to_numpy(float) + se(d)).max()) for _, d, _ in takes)
+    lo, hi = 5.0 * np.floor((lo - 1.0) / 5.0), 5.0 * np.ceil((hi + 1.0) / 5.0)
+    pitch = (hi - lo) + 4.0                          # distance of the lanes' zero lines (ms)
+    p = Panel("Residual lag to Qualisys", Axis("Time in take", SEC), Axis("Residual lag", MSEC),
+              [], legend="below")
+    marks: list[Series] = []
+    ticks: list[float] = []
+    labels: list[str] = []
+    for j, (q, sl, iv) in enumerate(takes):
+        off = -pitch * j
         t0 = float(sl["t_centre_s"].min())
-        iv = hd[hd["interval"].isin(MOVEMENT_TASKS)].drop_duplicates("interval")
-        if iv.empty:
-            continue
-        out.append(Series("hspan", x=iv["t0_s"].to_numpy(float) - t0,
-                          y2=iv["t1_s"].to_numpy(float) - t0, role=f"participant:{j}",
-                          style={"alpha": 0.15}))
-    return out
+        for k, (a, b) in enumerate(zip(iv["t0_s"].to_numpy(float) - t0,
+                                       iv["t1_s"].to_numpy(float) - t0) if len(iv) else ()):
+            p.series.append(Series(
+                "fill", x=np.array([a, b, b, a]), y=off + np.array([lo, lo, hi, hi]),
+                role="faint", style={"alpha": 0.55, "edge": False},
+                label="movement tasks" if j == 0 and k == 0 else None))
+        mk = pmark(pids.index(q))
+        for body, role, lab in (("pose", "context", "poses" if j == 0 else None),
+                                ("joint", f"participant:{j}",
+                                 f"angular speed, {_who(ctx, q)}")):
+            d = sl[sl["body"] == body]
+            if d.empty:
+                continue
+            y = off + d["resid_ms"].to_numpy(float)
+            marks.append(Series("errorbar", d["t_centre_s"].to_numpy(float) - t0, y,
+                                y2=y + se(d), ylo=y - se(d), role=role, label=lab,
+                                style={"ms": mk, "marker": mk, "size": 0.8}))
+        t = np.arange(10.0 * np.ceil(lo / 10.0), hi - 1.0, 10.0)
+        ticks += list(off + t)
+        labels += [f"{v:g}" for v in t]
+        marks.append(Series("text", x=np.array([0.0]), y=np.array([off + hi - 0.12 * (hi - lo)]),
+                            text=[_who(ctx, q)], style={"anchor": "right", "color": "ink"}))
+    zeros = np.array([-pitch * j for j in range(len(takes))])
+    p.series.append(Series("hline", y=zeros, role="reference"))
+    p.series += marks
+    order = np.argsort(ticks)
+    p.y.ticks = [float(ticks[i]) for i in order]
+    p.y.ticklabels = [labels[i] for i in order]
+    p.y.lim = (float(zeros[-1] + lo), float(hi))
+    return p
 
 
 @register("val_timebase", "dashboard", "The time base in one figure", params=("pid",), **G)
@@ -335,7 +383,8 @@ def timebase(req: ViewRequest) -> FigureSpec:
     from their median (``val_frame_intervals`` (b)), (b, c) the frame-trigger association
     under drop bursts and under time-stamp and trigger jitter (``val_assoc_faults``; the
     faults that never caused a wrong assignment are reported in the text), (d) the residual
-    lag of both takes to Qualisys over the take (``val_sync_combined`` (c))."""
+    lag of both takes to Qualisys over the take, one lane per take (:func:`_lag_lanes`; the
+    single-axis form stays in ``val_sync_combined`` (c))."""
     from biomech.viz.spec import Series
     from biomech.viz.views.acquisition_j14 import val_assoc_faults
     from biomech.viz.views.validation_r8 import val_frame_intervals
@@ -344,9 +393,9 @@ def timebase(req: ViewRequest) -> FigureSpec:
     fi, af, sc = val_frame_intervals(req), val_assoc_faults(req), sync_combined(req)
     a = _panel(fi, "Trigger jitter")
     b = _panel(af, "Drop bursts")
-    c = _panel(af, "Sensor time-stamp jitter")
+    c = _panel(af, "Frame timestamp jitter")
     tj = _panel(af, "Trigger time jitter")
-    d = _panel(sc, "Residual lag")
+    d = _lag_lanes(req)
     if b is not None:
         for s in b.series:
             if s.kind == "line" and s.role == "accent":
@@ -358,30 +407,24 @@ def timebase(req: ViewRequest) -> FigureSpec:
         # jitter triangles; the legend of (b) explains band and grey line once
         for s in c.series:                 # keys on the markers, so the legend shows them
             if s.role == "accent" and s.kind in ("line", "scatter"):
-                s.label = "time stamps" if s.kind == "scatter" else None
+                s.label = "frame timestamps" if s.kind == "scatter" else None
             elif s.kind == "line":
                 s.label = None
         for s in tj.series:
             if s.kind in ("line", "scatter") and s.role == "accent":
                 c.series.append(dataclasses.replace(
                     s, style={**(s.style or {}), "ms": "^"},
-                    label="triggers" if s.kind == "scatter" else None))
-        c.title = "Time-stamp and trigger jitter"
+                    label="trigger times" if s.kind == "scatter" else None))
+        c.title = "Timestamp and trigger jitter"
         c.y.lim = None
-    if d is not None:
-        for s in d.series:
-            if s.label:
-                s.label = (s.label.replace("angular speed, head and jaw", "angular speed")
-                           .replace("registered poses", "poses"))
-        # shaded: the movement tasks of each take in its colour (2026-11-30),
-        # on the panel's time axis (seconds from the take's first sliding window)
-        d.series[:0] = _movement_spans(req)
+    for p in (b, c):                       # markers readable at a quarter of the text width
+        for s in (p.series if p is not None else ()):
+            if s.kind == "scatter":
+                s.style = {**(s.style or {}), "size": 1.9 if s.style.get("ms") == "^" else 1.6}
     if a is not None:
         a.title = "Frame-interval deviation"
     if b is not None:
         b.title = "Drop bursts"
-    if d is not None:
-        d.title = "Residual lag to Qualisys"
     panels = [p for p in (a, b, c, d) if p is not None]
     if not panels:
         return _empty(fid, title, "no timing results")

@@ -132,10 +132,10 @@ def _setup_story(ctx, pid: str | None) -> FigureSpec:
         merged: list[tuple[str, float, float]] = []
         for name, a, b in spans:
             hold = _vocab.phase_role(name) == "faint"
-            if hold and merged and merged[-1][0] == "landmark holds":
-                merged[-1] = ("landmark holds", merged[-1][1], b)
+            if hold and merged and merged[-1][0] == "landmark_holds":
+                merged[-1] = ("landmark_holds", merged[-1][1], b)
             else:
-                merged.append(("landmark holds" if hold else name, a, b))
+                merged.append(("landmark_holds" if hold else name, a, b))
         lane = B.phase_lane(merged, "(a) Protocol")
         lane.sharex = None
         lane.x = Axis("Session time", "\\minute")

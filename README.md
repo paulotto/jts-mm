@@ -72,6 +72,13 @@ packages in [`software/`](software/README.md).
 <img src="docs/media/hat_top.png" alt="Top side of the HAT (KiCad 3-D render, seen from above)" width="49%">
 <img src="docs/media/hat_bottom.png" alt="Bottom side of the HAT (KiCad 3-D render, seen from below) with the RP2350 microcontroller, its flash and the power regulators" width="49%">
 </p>
+<p>
+<img src="docs/media/assembly/photo_emg_system.webp" alt="The sEMG cables of the recordings plugged into the HAT on the Raspberry Pi: three grey shielded cables with labelled electrode snaps, the white DRL lead and the blue shield wire" width="45%">
+<img src="docs/media/assembly/photo_emg_sockets.webp" alt="Close-up of the analog end of the HAT with the Dupont sockets of the sEMG cables on the two sEMG headers next to the ADS1299 and the DRL socket above them" width="52%">
+</p>
+
+*The HAT as built, with the hand-made sEMG cables of the recordings
+([build guide](docs/hardware/h00_build_guide.md#9-semg-cables)).*
 
 ## The analysis
 
@@ -138,9 +145,9 @@ The recorder runs on a Raspberry Pi 5 ([`scripts/install_pi.sh`](scripts/install
 
 ## Versions and provenance
 
-This is release 1.1.0 (2026-12-01), built from commit `c2af5307` of the
+This is release 1.1.0 (2026-12-01), built from commit `6bf5fa42` of the
 working repository. The revised manuscripts and the systems paper name the export commit
-`ca7385f0, 2555fa0b` and the frozen snapshots (dataset `r21a`, analysis of record `r21`, validation `v19`), which carry the hash of the
+`ca7385f0, 9d6ae916` and the frozen snapshots (dataset `r21a`, analysis of record `r21`, validation `v19`), which carry the hash of the
 analysis code `d57eab1ba049125e`. The submitted versions of the JNER and ICORR papers cite earlier
 exports. This
 repository computes `d57eab1ba049125e` with

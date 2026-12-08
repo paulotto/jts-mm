@@ -2,12 +2,13 @@
 # SPDX-FileCopyrightText: 2026 Paul-Otto Müller
 # SPDX-License-Identifier: MIT
 
-# Photos of the build guide (docs/hardware/h00_build_guide.md) and the cable guides, read by
-# scripts/media/build_photos.py. Every shot becomes docs/media/assembly/<id>.webp. Most build steps
-# are shown by the scripted figures (hat_connectors.py, wiring.py, assembly_scene.py); photos
-# are used only where a real view helps. Four come from the photos of the systems paper, two
-# are still to be taken: until then `build_photos.py placeholders` writes a grey card with the
-# title under the same name, so the docs do not change when the real photo arrives.
+# Photos of the build guide (docs/hardware/h00_build_guide.md), the cable guides and the top
+# README, read by scripts/media/build_photos.py. Every shot becomes docs/media/assembly/<id>.webp.
+# Most build steps are shown by the scripted figures (hat_connectors.py, wiring.py,
+# assembly_scene.py); photos are used only where a real view helps. Four come from the photos of
+# the systems paper, seven show the sEMG cables as built (taken 2026-12-08). A shot whose photo
+# is still to be taken gets a grey card with its title from `build_photos.py placeholders`,
+# under the same name, so the docs do not change when the real photo arrives.
 #
 # Per shot:
 #   title    what the picture shows (also the text of the placeholder)
@@ -42,11 +43,35 @@ shots:
     source: jtsmm_dp_qualisys_marker.png
     crop: [500, 300, 2550, 4000]
     width: 600
-  - id: photo_hat_cables
-    title: "HAT with all cables plugged in: sEMG sockets on J_EMG_P1 / J_EMG_N1, DRL, IMU and trigger plugs, shield wire on J_IMU_DP1"
-    source: null
-    shoot: "top view of the HAT on the Pi with every cable plugged in; labels of the Dupont sockets readable; the shield-wire housing in J_IMU_DP1 visible"
+  # The sEMG cables as built (photos of 2026-12-08, systems paper resources/images; one set of
+  # three cables, the DRL lead and the shield wire, h03_emg_cable_assembly.md). Pairs shown side
+  # by side in the docs have the same aspect ratio.
   - id: photo_emg_cable_ends
-    title: "Both ends of one sEMG cable: snaps soldered under heat-shrink with the shield cut back, and the labelled Dupont sockets with the drain wires"
-    source: null
-    shoot: "one cable laid out on a plain background, both ends in one picture (or two pictures side by side), close enough to see the heat-shrink and the labels"
+    title: "The sEMG cable set: three Belden cables with the electrode snaps, labelled by muscle and side, at one end, and the Dupont sockets and the blue shield wire with its JST plug at the other"
+    source: jtsmm_emg_cable_1.jpeg
+    crop: [1224, 41, 4529, 3142]
+  - id: photo_hat_cables
+    title: "HAT with the sEMG cables plugged in: Dupont sockets on J_EMG_P1 / J_EMG_N1, the DRL lead (white) on J_EMG_DRL1 and the shield wire (blue) in J_IMU_DP1"
+    source: jtsmm_emg_cable_4.jpeg
+    crop: [170, 86, 4032, 2190]
+    width: 1200
+  - id: photo_emg_snap_end
+    title: "Electrode end of the sEMG cables: jacket and shield cut back, each wire soldered to the lead of a snap under heat-shrink, labels with muscle and side"
+    source: jtsmm_emg_cable_3.jpeg
+    crop: [173, 86, 3600, 2268]
+  - id: photo_emg_hat_end
+    title: "HAT end of the sEMG cables: the three cables end under one heat-shrink tube, the signal wires in Dupont sockets, the joined drain wires in the blue shield wire with its 7-pin JST housing"
+    source: jtsmm_emg_cable_2.jpeg
+    crop: [560, 300, 3256, 2016]
+  - id: photo_emg_sockets
+    title: "The twelve signal sockets on the two 1 x 6 sEMG headers J_EMG_P1 and J_EMG_N1 next to the ADS1299, and the DRL socket (white lead) above them on J_EMG_DRL1"
+    source: jtsmm_emg_cable_5.jpeg
+    width: 1200
+  - id: photo_emg_hat_side
+    title: "The HAT on the Raspberry Pi with the sEMG sockets, the DRL lead and the shield wire in J_IMU_DP1, seen from the analog end"
+    source: jtsmm_emg_cable_6.jpeg
+  - id: photo_emg_system
+    title: "The sEMG cables as used in the recordings, plugged into the HAT on the Raspberry Pi: three shielded 2-channel cables, the DRL lead (white) and the shield wire (blue)"
+    source: jtsmm_emg_cable_7.jpeg
+    crop: [571, 41, 5467, 3182]
+    width: 1200

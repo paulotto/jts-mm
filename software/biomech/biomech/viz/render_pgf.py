@@ -385,8 +385,10 @@ def _series_tex(s: Series, pl: L.PanelLayout, pi: int, si: int, out: Path, rel: 
     elif k == "fill":
         _write_dat(out / name, {"x": np.asarray(s.x, float), "y": np.asarray(s.y, float)})
         a = float(s.style.get("alpha", style.BAND_ALPHA))
+        # style["edge"] False: no outline (shaded regions, as in matplotlib)
+        edge = f"line width={style.THIN_PT}pt" if s.style.get("edge", True) else "draw=none"
         lines.append(f"\\addplot[{_opts(s)}, no markers, fill, fill opacity={a:.2f},"
-                     f" line width={style.THIN_PT}pt] table[x=x, y=y] {{{rel}/{name}}} -- cycle;")
+                     f" {edge}] table[x=x, y=y] {{{rel}/{name}}} -- cycle;")
     elif k == "errorbar":
         x, y = np.asarray(s.x, float), np.asarray(s.y, float)
         _write_dat(out / name, {"x": x, "y": y, "ep": np.asarray(s.y2, float) - y,
@@ -868,6 +870,20 @@ def _source_note(item_id: str, sources: str = "", prov: dict | None = None) -> s
             + " \\textperiodcentered{} ".join(parts) + "\\par}")
 
 
+# A table with more rows than fit on one page cannot sit in a float of the preview (TeX:
+# "Dimension too large"). Such tables are data tables (e.g. envelope coordinates, read as
+# CSV), so the preview names them with their row count instead of typesetting them.
+PREVIEW_TABLE_ROWS = 120
+
+
+def _table_rows(path: Path) -> int:
+    """Number of body rows of an exported table file (0: no such file)."""
+    if not path.is_file():
+        return 0
+    body = path.read_text(encoding="utf-8").partition("\\midrule")[2]
+    return sum(1 for ln in body.splitlines() if ln.rstrip().endswith("\\\\"))
+
+
 def standalone_preview(out_dir: str | Path, items: list[tuple[str, str]], name: str = "preview",
                        venue: str | style.Venue | None = None,
                        captions: dict[str, tuple[str, str]] | None = None,
@@ -888,9 +904,13 @@ def standalone_preview(out_dir: str | Path, items: list[tuple[str, str]], name: 
             body.append(f"\\begin{{figure*}}[p]\\centering\\input{{figures/{i}/fig.tex}}"
                         f"\\caption[{_esc(i)}]{{{cap}}}{note}\\end{{figure*}}")
         else:
+            n_rows = _table_rows(out_dir / "tables" / f"{i}.tex")
+            content = (f"\\input{{tables/{i}.tex}}" if n_rows <= PREVIEW_TABLE_ROWS else
+                       f"\\par\\textit{{{n_rows} rows, not typeset in this preview (data "
+                       f"table: tables/{_esc(i)}.csv).}}")
             body.append(f"\\begin{{table*}}[p]\\centering\\footnotesize"
                         f"\\caption[{_esc(i)}]{{{cap}}}"
-                        f"\\input{{tables/{i}.tex}}{note}\\end{{table*}}")
+                        f"{content}{note}\\end{{table*}}")
         body.append("\\clearpage")
     if V.name in ("ieee", "ieee8"):
         # The RAS ieeeconf.cls (PaperPlaza template) is not in TeX Live; article in two

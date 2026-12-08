@@ -65,6 +65,7 @@ class Series:
     # width (line width factor), size (marker size factor), alpha, ms (marker),
     # halo (scatter: width in pt of the surface-coloured outline; default 0.3-0.4),
     # anchor ("left"/"right"/"above"/"below" for text and reference labels)
+    # edge (fill: False = no outline, for shaded bands; default True)
 
 
 @dataclass

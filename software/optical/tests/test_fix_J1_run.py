@@ -236,6 +236,10 @@ def test_preview_built_only_at_publish_rate(harness, monkeypatch):
     calls = []
     run_mod, kw, tracker, log, rig, out = harness(keys={0: SPACE, 30: SPACE}, preview_period=3600.0)
     monkeypatch.setattr(run_mod, "overlay_frames_bgr", lambda raw, det, as_bgr: calls.append(1) or raw)
+    # The timer starts at 0, so the first preview is due only once the monotonic clock passes
+    # the period. Shift the clock so the test does not depend on the uptime of the machine.
+    real_monotonic = run_mod.time.monotonic
+    monkeypatch.setattr(run_mod.time, "monotonic", lambda: real_monotonic() + 7200.0)
     run_mod._run_live_triggered(**kw)
     assert len(calls) == 1
 

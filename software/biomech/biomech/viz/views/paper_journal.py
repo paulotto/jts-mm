@@ -676,9 +676,13 @@ def jnl_requirements(req: ViewRequest) -> FigureSpec:
     # headroom above 100 %: the P95 note (top left) sits above the 95 % line, not on it
     # JNER revision 3.0 / 3.2: participants grey, the P95 in the summary colour, the note
     # names the lower bound as well
+    # Form ``ecdf``: panel (a) draws the tasks in their hues (opening blue, the colour key of
+    # the papers), so blue means opening in that figure; the opening velocity then takes the
+    # same treatment as the curves of (a), curve and P95 in the hue of the opening.
     pb = B.ecdf(vel, "(b) Peak opening velocity", Axis("Peak angular velocity", V.DPS),
                 yaxis=Axis("Participants at or below", V.PCT, lim=(0.0, 118.0)),
-                roles=["context"], mark_role="summary",
+                roles=["cat:0" if form == "ecdf" else "context"],
+                mark_role="cat:0" if form == "ecdf" else "summary",
                 mark={"p": 95, "value": val, "lo": lo, "hi": hi,
                       "note": (f"P95 {_n(val)}°/s, lower bound {_n(lo)}°/s" if one_sided
                                and np.isfinite(lo) else

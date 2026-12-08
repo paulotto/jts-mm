@@ -98,6 +98,16 @@ for all channels, for example the upper electrode on `J_EMG_P1`, and write it on
 
 Measure and cut first, solder last, and slide every piece of heat-shrink on before you solder.
 
+<p>
+<img src="../media/assembly/photo_emg_snap_end.webp" alt="Electrode end of the three sEMG cables: the grey jacket ends, the twisted pairs run on as black pigtails to the snaps, the joints are under heat-shrink, and white labels name the muscle and side; one snap holds an electrode" width="49%">
+<img src="../media/assembly/photo_emg_hat_end.webp" alt="HAT end of the sEMG cables: the three cables end together under a black heat-shrink tube, the red, green and white signal wires go into black Dupont sockets, and the blue shield wire leaves the joint with a white 7-pin JST housing at its end" width="49%">
+</p>
+
+*The cables of the recordings. Left, the electrode end (steps 2, 3 and 5): pigtails with the
+snaps under heat-shrink, labelled by muscle and side. Right, the HAT end (steps 4 and 6): the
+three cables end under one heat-shrink tube, the signal wires in their Dupont sockets, the
+drain wires joined in the blue shield wire with its 7-pin JST housing.*
+
 1. **Cut** the three Belden cables and the DRL lead to length. They run from the face over the
    shoulder to the HAT, so measure on the set-up you will record with and add some slack for
    head movement. Shorter cables pick up less interference
@@ -139,6 +149,15 @@ With the Raspberry Pi switched off:
    `J_IMU_DP1`, which is the free one. The keyed housing fits only one way round.
 3. Optional check: with the board unpowered, the shield wire has continuity to the test pad
    `TP_AGND1` below the ADS1299.
+
+<p>
+<img src="../media/assembly/photo_emg_sockets.webp" alt="Close-up of the analog end of the HAT: two rows of six Dupont sockets on the sEMG headers next to the ADS1299, the white DRL lead with its socket on the pin above them, and the shielded cables entering under black heat-shrink" width="49%">
+<img src="../media/assembly/photo_emg_hat_side.webp" alt="The HAT on the Raspberry Pi seen from its analog end, with the sEMG sockets, the white DRL lead and the blue shield wire running to the third of the three white IMU connectors" width="49%">
+</p>
+
+*Plugged in: the twelve signal sockets on `J_EMG_P1` and `J_EMG_N1`, the DRL socket on
+`J_EMG_DRL1` (left), and the shield wire in `J_IMU_DP1`, the last of the three IMU connectors
+(right).*
 
 Then switch on, place the electrodes ([`op02`](../operations/op02_subject_preparation.md) §2
 to §3), snap the cables on and run `jtsmm emg check`

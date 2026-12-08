@@ -545,7 +545,7 @@ def compute(spec: FigureSpec, width_in: float | None = None,
         titles.append(lines)
         mode = p.legend_mode()
         if mode != "below":
-            legs.append((mode, 0, 0.0))
+            legs.append((mode, 0, 0.0, 0.0))
             continue
         widths = [0.22 + tw(s.label or "", "legend") + 0.12 for s in p.legend_entries()]
         x0 = col_x[c] - 0.8 * col_left[c]
@@ -558,7 +558,8 @@ def compute(spec: FigureSpec, width_in: float | None = None,
         while n > 1 and sum(max(widths[j::n]) for j in range(n)) > span:
             n -= 1
         # A legend row holds its sample image too: a little taller than a text line.
-        legs.append((mode, n, math.ceil(len(widths) / n) * (lh["legend"] + 0.035) + PAD))
+        legs.append((mode, n, math.ceil(len(widths) / n) * (lh["legend"] + 0.035) + PAD,
+                     sum(max(widths[j::n]) for j in range(n))))
 
     # 4. Row heights.
     row_axis_h, row_top, row_bottom = [0.0] * rows, [0.0] * rows, [0.0] * rows
@@ -596,10 +597,14 @@ def compute(spec: FigureSpec, width_in: float | None = None,
             yt = Box(a.x0 - TICK_LEN - ytw - 0.01, a.y0, ytw, h)
             yl = Box(yt.x0 - PAD - lh["label"], a.y0, lh["label"], h) if ay.label else None
             yb = (xl.y1 if xl else xt.y1) + PAD
-        mode, ncol, lh_leg = legs[k]
+        mode, ncol, lh_leg, need = legs[k]
         legend = None
         if lh_leg:
             x0 = a.x0 - 0.8 * col_left[c]
+            # An entry wider than what is left of the figure (a narrow last column): the
+            # legend moves left until it ends at the figure edge instead of leaving it.
+            if x0 + need > W:
+                x0 = max(0.0, W - need)
             legend = Box(x0, yb, min(w + 0.8 * col_left[c] + col_right[c], W - x0),
                          lh_leg - PAD)
         cb = Box(a.x1 + CBAR_SHIFT_IN, a.y0, 0.09, h) if p.colorbar is not None else None

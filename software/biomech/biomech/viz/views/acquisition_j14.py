@@ -83,7 +83,7 @@ FAULT_TITLES = {"frame_drop": ("Extra camera drops", "Dropped frames (%)"),
                 "burst": ("Drop bursts (10 per camera)", "Burst length (frames)"),
                 "trigger_loss": ("Lost trigger events", "Lost events (%)"),
                 "trigger_jitter": ("Trigger time jitter", "SD (ms)"),
-                "sensor_jitter": ("Sensor time-stamp jitter", "SD (ms)"),
+                "sensor_jitter": ("Frame timestamp jitter", "SD (ms)"),
                 "delivery_delay": ("Late trigger events", "Delay (ms)")}
 
 

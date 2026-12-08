@@ -15,6 +15,7 @@
 domains:
   task:
     marking: {label: "point marking (holds)", short: "marking"}
+    landmark_holds: {label: "landmark holds"}   # the holds of one session as one block of a protocol lane (setup figure of the dataset paper)
     rest: {label: "rest", title: "Rest"}
     open_close: {label: "open-close", short: "open", title: "Open–close"}
     protrusion_retrusion: {label: "protrusion", short: "protr.", title: "Protrusion–retrusion"}

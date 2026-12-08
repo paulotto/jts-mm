@@ -358,7 +358,8 @@ def _add(fig: go.Figure, s: Series, k: int, pl: L.PanelLayout, theme: str, legen
         for i, (xx, yy) in enumerate(polys):
             fig.add_trace(go.Scatter(x=xx, y=yy, mode="lines", fill="toself",
                                      fillcolor=style.rgba(colname, style.BAND_ALPHA * 1.3, theme),
-                                     line={"width": 0.6 if s.kind == "fill" else 0,
+                                     line={"width": 0.6 if s.kind == "fill" and s.style.get("edge", True)
+                                           else 0,
                                            "color": color},
                                      name=name, showlegend=show and i == 0, legendgroup=group,
                                      hoverinfo="skip", **ref))

@@ -937,7 +937,7 @@ def kin_agreement(req: ViewRequest) -> FigureSpec:
     if f.empty:
         return _empty(fid, title, "no feature agreement")
     panels = []
-    for feat, lab, unit in (("amp_mm", "Task amplitude", MM),
+    for feat, lab, unit in (("amp_mm", "Cycle amplitude", MM),
                             ("excursion_mm", "Incisor excursion", MM),
                             ("rot_excursion_deg", "Rotation excursion", DEG)):
         d = f[f["feature"] == feat]

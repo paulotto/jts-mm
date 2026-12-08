@@ -93,3 +93,21 @@ def test_viewer_builds_pages(study, tmp_path: Path):
     page = paper.layout(ctx)    # every paper item fails gracefully without results
     assert page is not None
     assert ctx.runs.progress() == (0, 0)
+
+
+def test_preview_names_a_long_data_table_instead_of_typesetting_it(tmp_path: Path):
+    """A table longer than a page cannot sit in a float ("Dimension too large"): the preview
+    gives its row count and points to the CSV; a short table is still typeset."""
+    from biomech.viz import render_pgf
+
+    (tmp_path / "tables").mkdir()
+    head = "\\begin{tabular}{ll}\n\\toprule\nA & B \\\\\n\\midrule\n"
+    for name, n in (("t_long", render_pgf.PREVIEW_TABLE_ROWS + 1), ("t_short", 3)):
+        rows = "".join(f"{k} & {k} \\\\\n" for k in range(n))
+        (tmp_path / "tables" / f"{name}.tex").write_text(
+            head + rows + "\\bottomrule\n\\end{tabular}\n", encoding="utf-8")
+    tex = render_pgf.standalone_preview(tmp_path, [("table", "t_long"), ("table", "t_short")])
+    t = tex.read_text(encoding="utf-8")
+    assert "\\input{tables/t_long.tex}" not in t
+    assert f"{render_pgf.PREVIEW_TABLE_ROWS + 1} rows, not typeset" in t
+    assert "\\input{tables/t_short.tex}" in t
