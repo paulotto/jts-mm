@@ -63,7 +63,7 @@ def _features(shift: float) -> pd.DataFrame:
             b = shift + (100 if unit == "mm/s" else 1.0)
             rows.append({"unit": pid, "pid": pid, "task": "open_close", "feature": feat,
                          "bias": b, "bias_ci_lo": b - 0.5, "bias_ci_hi": b + 0.5,
-                         "loa_lo": b - 2, "loa_hi": b + 2, "ccc": 0.9, "icc_a1": 0.9,
+                         "loa_lo": b - 2, "loa_hi": b + 2, "ccc": 0.9, "icc_a1": 0.9, "n": 5,
                          "equiv_margin": np.nan if unit == "mm/s" else abs(b) + 0.5,
                          "equivalent_application": True})
     d = pd.DataFrame(rows)
@@ -128,6 +128,7 @@ def test_merged_feature_table_has_row_units_and_both_frame_forms(ctx):
     assert isinstance(t, TableSpec)
     keys = [c.key for c in t.columns]
     assert keys[:4] == ["pid", "task", "feature", "feature_unit"]
+    assert keys[4] == "n" and {row["n"] for row in t.rows if row["pid"] != "mean of 2"} == {"5"}
     assert {c.group for c in t.columns if c.group} == {"own frames", "frames aligned"}
     r = {(row["pid"], row["feature_unit"]): row for row in t.rows}
     assert r[("P1", "mm")]["bias"].startswith("1.50 [1.00, 2.00]")      # own = shift 0.5

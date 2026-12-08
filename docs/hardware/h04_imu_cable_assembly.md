@@ -93,8 +93,10 @@ free; it starts in I²C mode by default.
 With the Raspberry Pi switched off, plug the jaw-array cable into `J_IMU_MTA1` and the
 head-array cable into `J_IMU_CRA1`. The housings are keyed. Then switch on and run
 `jtsmm doctor --mcu-selftest` and `jtsmm doctor imu-rates`: the second streams both IMUs for
-10 s and checks that their reports arrive at the configured rates. A missing or miswired IMU
-fails there. The firmware's bench command `imu_status` gives the details of each IMU
+10 s and compares the rates of their reports with the configured ones. With the 390 Hz
+orientation rate of the template, the BNO085 delivers about 355 Hz, which the tool reports as
+about 9 % low ([`h05`](h05_microcontroller_firmware.md) §12.1). A missing or miswired IMU
+delivers no data. The firmware's bench command `imu_status` gives the details of each IMU
 ([`firmware/jtsmm/README.md`](../../firmware/jtsmm/README.md),
 [`op03_troubleshooting.md`](../operations/op03_troubleshooting.md)).
 

@@ -48,6 +48,8 @@ no_recompute:
   benchScaleTriMax: "ref_trueness:scale per condition stored by the stage (stereo scale error vs Qualisys, least negative condition); the macro is the min / max over the conditions (transport recomputes it against the pinned snapshot)"
   benchTruenessPnpMin: "ref_trueness:scale per condition stored by the stage (single-camera ladder line residual, smallest condition); the macro is the min / max over the conditions (transport recomputes it against the pinned snapshot)"
   benchTruenessPnpMax: "ref_trueness:scale per condition stored by the stage (single-camera ladder line residual, largest condition); the macro is the min / max over the conditions (transport recomputes it against the pinned snapshot)"
+  refWandSdPOne: "value stored per unit (ref_quality:calibration, the wand-length SD printed in the Qualisys calibration report of the take's day; the same value in every camera row), only read; transport checks it"
+  refWandSdPTwo: "value stored per unit (ref_quality:calibration, the wand-length SD printed in the Qualisys calibration report of the take's day; the same value in every camera row), only read; transport checks it"
   rangeLowpassHz: "code constant biomech.viz.derived_systems:RANGE_LP_HZ (J42 diagnostic cut-off); the transport reads it"
   # sensitivity runs: the variant's stored result in the frozen comparison file
   ksdFiveLeadDrive: "sensitivity run onset_ksd_5: the variant's requirements value read from the comparison file frozen with r16a (sha in the transport note); the requirements rows of the primary run are recomputed by recompute.py"

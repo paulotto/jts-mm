@@ -293,7 +293,7 @@ PIO bit-bang I2C is **out of scope** for v1 — hardware I2C0/I2C1 + DMA only ([
 
 `emg_drdy_divisor` keeps the DRDY-paced read time (no edge IRQ, no SH-2 correction). Revert without code edits: `-DJTSMM_IMU_TS_USE_INT_EDGE=0` and/or `-DJTSMM_IMU_TS_USE_SH2_DELAY=0`. The HAT has **no pull-up on INT**; the firmware enables the RP2350 internal one. Diagnostics: `imu_status` (`ts:` lines: t_int source, edge vs. poll-fallback counts, edge→kick latency, base delta) and `imu_int_watch [ms]` (IRQ path without an IMU: tap INT to GND).
 
-**Known limitation:** about 0.5 % of the orientation intervals of every recording step backwards,
+**Known limitation:** up to about 0.6 % of the orientation intervals of a recording step backwards,
 mostly because of the BNO085's own report timing. A rare edge mismatch in the INT latch
 (0.026 % of the reads) is fixed in firmware 1.2.0. See
 [h05 §12.1](h05_microcontroller_firmware.md#121-backward-imu-stamps-known-limitation-edge-latch-fixed-in-firmware-120).

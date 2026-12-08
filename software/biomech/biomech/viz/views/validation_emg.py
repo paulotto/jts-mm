@@ -583,10 +583,20 @@ PRIVATE_COLUMNS = B.PRIVATE_COLUMNS
 @register("val_table_emg_agreement", "dashboard", "Table: EMG profile agreement (paper)", **G)
 def table_emg_agreement(req: ViewRequest) -> TableSpec:
     """Paper table of the D5 profile comparison: open-close and chewing, per participant and
-    muscle -- r and CMC of the two systems' ensemble means, RMS and mean difference, SPM."""
+    muscle -- r and CMC of the two systems' ensemble means, RMS and mean difference, SPM, and
+    whether the activity rule of the dataset study marks the muscle active in both systems
+    (VD11; ``ref_emg:relevance``), with the medians over all and over these muscles."""
     d = _table(req.ctx, "ref_emg", "profiles")
+    rel = _table(req.ctx, "ref_emg", "relevance")
     if not d.empty:
         d = d[d["profile"].isin(["open_close", "chewing"])].copy()
+        if not rel.empty:
+            both = rel.groupby(["pid", "task", "muscle"])["active"].agg(
+                lambda v: bool(len(v) > 1 and np.all(v))).rename("active_both").reset_index()
+            d = d.merge(both, on=["pid", "task", "muscle"], how="left")
+            d["active_both"] = d["active_both"].fillna(False).astype(bool)
+        else:
+            d["active_both"] = False
         order = {m: i for i, m in enumerate(V.MUSCLES)}
         torder = {"open_close": 0, "chewing": 1}           # as named in the caption
         d = d.sort_values(["pid", "task", "muscle"], key=lambda c: c.map(order)
@@ -594,13 +604,28 @@ def table_emg_agreement(req: ViewRequest) -> TableSpec:
                           else c, kind="stable")
     t = B.frame_table(redact(d), "val_table_emg_agreement", "",
                       columns=["pid", "task", "muscle", "r", "cmc", "rms_diff_pct",
-                               "mean_diff_pct", "spm_h0reject"], ctx=req.ctx)
-    t.sources = ["ref_emg:profiles"]
+                               "mean_diff_pct", "spm_h0reject", "active_both"], ctx=req.ctx)
+    t.sources = ["ref_emg:profiles", "ref_emg:relevance"]
     if "pid" in d and len(d):           # the numbers the claim quotes: median over muscles
         from biomech.viz.views.validation import add_summary_rows
 
+        per_muscle = list(t.rows)
         add_summary_rows(t, "muscle", "median over muscles", group=("pid", "task"),
                          how="median")
+        # VD11: the same medians over the muscles active in both systems
+        for key in dict.fromkeys((r.get("pid"), r.get("task")) for r in per_muscle):
+            sel = [r for r in per_muscle if (r.get("pid"), r.get("task")) == key
+                   and (r.get("active_both") is True or r.get("active_both") == "yes")]
+            if not sel:
+                continue
+            arow: dict[str, Any] = {"pid": key[0], "task": key[1],
+                                    "muscle": f"median over the {len(sel)} active"}
+            for k in ("r", "cmc", "rms_diff_pct", "mean_diff_pct"):
+                ok = [float(r[k]) for r in sel
+                      if isinstance(r.get(k), (int, float, np.floating))
+                      and np.isfinite(float(r[k]))]
+                arow[k] = float(np.median(ok)) if ok else np.nan
+            t.rows.append(arow)
         # and the descriptive mean of the participants' medians per task (n = 2 rule)
         med = [r for r in t.rows if r.get("muscle") == "median over muscles"]
         for task in dict.fromkeys(r.get("task") for r in med):
@@ -620,7 +645,9 @@ def table_emg_agreement(req: ViewRequest) -> TableSpec:
         "of the ensemble-mean profiles, RMS and mean difference (% of each system's own "
         "maximum) and whether SPM finds a difference",
         [("–", "CMC undefined, because the two curves differ more in level than they vary in "
-               "shape")],
+               "shape"),
+         ("active in both", "the muscle passes the activity rule of the dataset study in the "
+                            "task in both systems")],
         n_text(req.ctx, d["pid"]) if "pid" in d and len(d) else "",
         statistic="per participant, task and muscle over the 101 time-normalized points of "
                   "the two ensemble means (mean over the cycles of each system); difference = "

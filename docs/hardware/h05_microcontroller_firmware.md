@@ -537,9 +537,11 @@ trace gaps found this edge mismatch in 6 of 22,857 reads (0.026 %). The chosen e
   reversals of a single-IMU capture remain when the stamps are recomputed from the physical
   edges.
 
-**Backward stamps in the recordings.** In the orientation streams of all 30 dataset and 16
-validation sessions, 0.49–0.53 % of the intervals step backwards, by up to 2.2 ms. In the
-accelerometer streams it is 0.17–0.21 %, with a few repeated stamps. The typical pattern around a
+**Backward stamps in the recordings.** In the orientation streams of the dataset sessions, up
+to 0.63 % of the intervals step backwards, by up to 2.2 ms, and in the two comparison takes of
+the systems paper 0.54–0.62 %, by up to 0.76 ms. In the accelerometer streams it is up to
+0.26 % and 0.20–0.23 %, with a few repeated stamps (values of the pinned analyses, rows
+`acqImuStamp*` and `imuStamp*` of the exported numbers). The typical pattern around a
 backward step is about 5.0 ms, −0.05 ms, 2.6 ms: one sample is stamped about one period late,
 next to its successor. Stamps that are wrong without crossing their neighbour cannot be counted
 from the files. Given the rare edge mismatch, most backward stamps come from the BNO085's own
@@ -561,8 +563,9 @@ request 200 Hz.
 **Effect on the analysis.** `jtsmm.imu.batch.sanitize_stream` sorts every IMU stream and drops
 repeated stamps ([`an04`](../analysis/an04_imu_processing.md) §2), so no consumer sees backward
 time. Sorting does not correct a wrong stamp. Against a version with every affected sample
-removed, the jaw orientation on the 200 Hz analysis grid differs by at most 0.004–0.06° (P99.9
-per session, at most 0.63° in one take of the fastest mover). The error scales with angular
+removed, the jaw orientation on the 200 Hz analysis grid differs by at most 0.02° at the 99.9th
+percentile of a session, and at a single sample by at most 0.3° in the dataset and 0.2° in the
+comparison takes. The error scales with angular
 speed × about 2.5 ms, so it is smallest at movement onsets. It does not explain the IMU lag of
 §12.2. Excluding the backward samples per stream instead of sorting them changes the jaw
 orientation by at most 0.02° (P99.9) in the two comparison takes of the systems paper. The data

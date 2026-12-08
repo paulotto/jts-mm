@@ -376,7 +376,7 @@ Vertical split at **x ≈ 15** (full board height). Boost stays on **DGND**; fil
 
 > Re-run **B** after any footprint move — stale pours hide DRC errors.
 
-[KiCad copper zones](https://docs.kicad.org/10.0/en/pcbnew/pcbnew_copper_zones.html)
+[KiCad copper zones](https://docs.kicad.org/10.0/en/pcbnew/pcbnew.html#working-with-zones)
 
 ### 3.4 Pour `F.Cu` / `B.Cu` (after routing)
 
@@ -529,7 +529,7 @@ Raspberry Pi’s rules (Figure 24): **no plane copper directly under the inducto
 | `[h09` footprints](h09_footprint_master_table.md)                                             | Footprint assignments       |
 | ADS1299 datasheet (TI SBAS499)                                                                | §12.1 layout                |
 | [KiCad 10 PCB Editor](https://docs.kicad.org/10.0/en/pcbnew/pcbnew.html)                      | Zones, stack-up, DRC        |
-| [Pi HAT+ spec](https://pip.raspberrypi.com/documents/raspberry-pi-hat-plus-specification.pdf) | Mechanical                  |
+| [Pi HAT+ spec](https://datasheets.raspberrypi.com/hat/hat-plus-specification.pdf) | Mechanical                  |
 
 ---
 

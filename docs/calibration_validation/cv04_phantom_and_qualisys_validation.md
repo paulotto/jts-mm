@@ -107,7 +107,7 @@ This is the gold-standard validation. We do not build it in this project for two
 
 - A small Cartesian XYZ stage (CNC-style; ~30 cm working volume) with a tilt-rotate stage on top.
 - Repeatability: <50 µm and <0.05° per axis.
-- Open-source: <https://github.com/sienci/sienci-lab-mill> or a generic Marlin CNC chassis.
+- Open-source: <https://github.com/Sienci-Labs/sienci-mill-one> or a generic Marlin CNC chassis.
 - Total cost: ~1500 EUR.
 
 The rig's controller (e.g. GRBL or smoothieware) runs a script that emits a TTL pulse every time it reaches a programmed waypoint. JTS-MM captures that pulse as a special "rig event" record and timestamps it on the master clock; the dataset thus contains paired (rig position, JTS-MM measured pose) entries.

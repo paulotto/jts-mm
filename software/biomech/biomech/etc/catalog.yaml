@@ -190,6 +190,7 @@ mean_delsys_pct: {label: "Mean level Delsys", symbol: "", unit: "\\percent", dec
 cmc_within_jtsmm: {label: "CMC within JTS-MM", symbol: "", unit: "", decimals: 2, desc: "Cycle-to-cycle CMC within JTS-MM"}
 cmc_within_delsys: {label: "CMC within Delsys", symbol: "", unit: "", decimals: 2, desc: "Cycle-to-cycle CMC within Delsys"}
 spm_h0reject: {label: "SPM difference", symbol: "", unit: "", decimals: 0, desc: "Two-sample SPM finds a difference anywhere along the cycle"}
+active_both: {label: "Active in both", symbol: "", unit: "", decimals: 0, desc: "The muscle passes the activity rule of the dataset study in this task in both systems (VD11)"}
 spm_zstar: {label: "SPM critical threshold", symbol: "", unit: "", decimals: 2, desc: "Critical SPM{t} threshold"}
 spm_n_clusters: {label: "SPM clusters", symbol: "", unit: "", decimals: 0, desc: "Number of supra-threshold SPM clusters"}
 n_jtsmm: {label: "Cycles JTS-MM", symbol: "", unit: "", decimals: 0, desc: "Cycles of the JTS-MM take"}

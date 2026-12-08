@@ -134,7 +134,7 @@ The series resistor and ESD tap are **per leg** (INxP and INxN each get their ow
 | 4.7 nF C0G `CFilt` (differential) | 1 (per pair) | 6          | —                     | `H-PAS-02`        |
 | 470 pF C0G CM (optional, DNP) | 2 (per leg) | 12 (DNP)         | —                     | `H-PAS-02`        |
 | DLW21 CM choke    | 1 (per pair) | 6                       | +1 on DRL             | `H-IC-10` (qty 7) |
-| TPD4E1B06 quad ESD | shared      | 3 arrays cover 12 lines | (DRL on a spare line) | `H-IC-09` (qty 3) |
+| TPD4E1B06 quad ESD | shared      | 3 arrays cover 12 lines | (DRL on a fourth array, `D8`) | `H-IC-09` (qty 4) |
 
 Functions:
 
@@ -487,7 +487,7 @@ Every architecture carries the same **13 conductors** and the same on-HAT filter
 | **First PCB bring-up** | **Option 0** | Same ADS1299 + **connector/cable** idea as Cyton/OpenBCI (pin headers + unshielded snap leads); on-HAT filter stays **§4** (100 Ω differential); buy cables today; prove register/SPI/DRL/lead-off before investing in LEMO |
 | **Production sessions** | **Option B** (default) or **A/C** | Shielded pairs; meets noise / routing targets in §11 |
 
-Reference: OpenBCI Cyton uses the same **ADS1299** + **TPD4E1B06** + **DRL** idea with **2.54 mm header pins** and **passive unshielded snap leads**, but a **different input R/C filter** (**2.2 kΩ + 1 nF per leg to AGND** — see [§4.2](#42-openbci-cyton-input-filter-vs-this-design)). [Cyton specs / schematic](https://docs.openbci.com/Cyton/CytonSpecs/#openbci-cyton-board-circuit-schematic); [EMG/ECG snap cables](https://shop.openbci.com/collections/frontpage/products/emg-ecg-snap-electrode-cables).
+Reference: OpenBCI Cyton uses the same **ADS1299** + **TPD4E1B06** + **DRL** idea with **2.54 mm header pins** and **passive unshielded snap leads**, but a **different input R/C filter** (**2.2 kΩ + 1 nF per leg to AGND** — see [§4.2](#42-openbci-cyton-input-filter-vs-this-design)). [Cyton specs / schematic](https://docs.openbci.com/Cyton/CytonSpecs/#openbci-cyton-board-circuit-schematic); [EMG/ECG snap cables](https://shop.openbci.com/products/emg-ecg-snap-electrode-cables).
 
 **Anatomical grouping rule:** group muscles that are **close on the body** into one cable; **never** pair bilateral homologues (e.g. masseter L + masseter R) or cross the face (digastric + masseter).
 
@@ -514,7 +514,7 @@ electrode (E-01) ── snap ── unshielded single wire ── Dupont female 
 ```
 
 - **HAT:** **2× 1×6** + **1× 1×1** **2.54 mm (0.1″) pin headers** (`J_EMG_N1`, `J_EMG_P1`, `J_EMG_DRL1`) — **13 pins** total, one pin per conductor (same electrical idea as OpenBCI Cyton **`N1P`…`N8N`** breakout pins). THT vertical is fine for bench. Alt: **1×13** strip or **13× 1×1**.
-- **Harness:** **13×** passive **unshielded** leads — electrode **snap** at the body, **Dupont female** (0.1″ socket) at the HAT. Source: [OpenBCI EMG/ECG snap electrode cables](https://shop.openbci.com/collections/frontpage/products/emg-ecg-snap-electrode-cables) (10-pack) **+ 3 spare** single leads, or any equivalent unshielded snap→Dupont cable.
+- **Harness:** **13×** passive **unshielded** leads — electrode **snap** at the body, **Dupont female** (0.1″ socket) at the HAT. Source: [OpenBCI EMG/ECG snap electrode cables](https://shop.openbci.com/products/emg-ecg-snap-electrode-cables) (10-pack) **+ 3 spare** single leads, or any equivalent unshielded snap→Dupont cable.
 - **Electrodes:** **Ambu BlueSensor P-00-S** (E-01, as used) — snaps mate directly.
 - **No cable shield:** there is **no shell → AGND** at the patient connector (unlike A/B/C/F). CMRR relies on **on-HAT** chokes + **DRL** + short bench runs. Keep cables **≤ 0.5–1 m** for first tests; expect more **50/60 Hz** than shielded harnesses.
 - **Pin map** (`J_EMG_P1` pins 1–6 = IN1P…IN6P, `J_EMG_N1` pins 1–6 = IN1N…IN6N, `J_EMG_DRL1` = DRL; match OpenBCI color habit if using their 10-pack). The

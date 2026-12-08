@@ -220,7 +220,7 @@ jtsmm integrity check --strict SESSION.h5
 python -m jtsmm.tools.eval_optical_session SESSION.h5 --no-show --strict
 ```
 
-`--strict` on eval applies `check_optical(..., tracked=True)` and exits **2** on errors **or** warnings (plots still print). `jtsmm integrity --strict` is the full multimodal pass (EMG/IMU/cameras **and** optical) and treats warnings as failures (exit **1**). Phase co-visibility (MP+CT on `mand_*`, HP+CT on `max_*`, HP+MP on motion) is enforced here, not in the live SPACE loop.
+`--strict` on eval applies `check_optical(..., tracked=True)` and exits **2** on errors **or** warnings (plots still print). `jtsmm integrity check --strict` is the full multimodal pass (EMG/IMU/cameras **and** optical) and treats warnings as failures (exit **1**). Phase co-visibility (MP+CT on `mand_*`, HP+CT on `max_*`, HP+MP on motion) is enforced here, not in the live SPACE loop.
 
 ## 4. Coordinate systems and transforms
 

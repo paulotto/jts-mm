@@ -1250,7 +1250,7 @@ def table_features_both(req: ViewRequest) -> TableSpec:
     cols = ["bias", "bias_ci_lo", "bias_ci_hi", "ccc", "equiv_margin"]
     if own.empty or al.empty:
         return B.frame_table(pd.DataFrame(), "val_table_features_both", "no feature tables")
-    m = own[keys + ["unit"] + cols].merge(al[keys + cols], on=keys, how="outer",
+    m = own[keys + ["unit", "n"] + cols].merge(al[keys + cols], on=keys, how="outer",
                                           suffixes=("", "__al"))
     order = {t: i for i, t in enumerate(V.TASKS)}
     m = m.sort_values(["pid", "task"], key=lambda c: c.map(lambda v: order.get(v, 99))
@@ -1265,7 +1265,8 @@ def table_features_both(req: ViewRequest) -> TableSpec:
         d = 1 if r["unit"] == "mm/s" else 2
         row = {"pid": f"{label_prefix(ctx)}{ctx.pseudonym(r['pid'])}", "task": V.phase_label(r["task"]),
                "feature": B.reader_cell("feature", r["feature"]),
-               "feature_unit": FEATURE_UNIT.get(str(r["unit"]), str(r["unit"]))}
+               "feature_unit": FEATURE_UNIT.get(str(r["unit"]), str(r["unit"])),
+               "n": "–" if not np.isfinite(float(r["n"])) else f"{int(r['n'])}"}
         for sfx in ("", "__al"):
             row["bias" + sfx] = (f"{num(r['bias' + sfx], d)} [{num(r['bias_ci_lo' + sfx], d)}, "
                                  f"{num(r['bias_ci_hi' + sfx], d)}]")
@@ -1283,14 +1284,15 @@ def table_features_both(req: ViewRequest) -> TableSpec:
             row = {"pid": f"mean of {n_p}", "task": V.phase_label(task),
                    "feature": B.reader_cell("feature", feat),
                    "feature_unit": FEATURE_UNIT.get(str(g["unit"].iloc[0]),
-                                                    str(g["unit"].iloc[0]))}
+                                                    str(g["unit"].iloc[0])), "n": ""}
             for sfx in ("", "__al"):
                 row["bias" + sfx] = num(g["bias" + sfx].mean(), d)
                 row["ccc" + sfx] = num(g["ccc" + sfx].mean(), 2)
                 row["margin" + sfx] = ""
             rows.append(row)
     columns = [Column("pid", "Participant", align="l"), Column("task", "Task", align="l"),
-               Column("feature", "Feature", align="l"), Column("feature_unit", "Unit", align="l")]
+               Column("feature", "Feature", align="l"), Column("feature_unit", "Unit", align="l"),
+               Column("n", "n", align="r")]
     for grp, sfx in (("own frames", ""), ("frames aligned", "__al")):
         columns += [Column("bias" + sfx, "Bias (CI)", align="r", group=grp),
                     Column("ccc" + sfx, "CCC", align="r", group=grp),
@@ -1300,7 +1302,9 @@ def table_features_both(req: ViewRequest) -> TableSpec:
     return attach(t, CaptionSpec(
         "cycle-feature agreement of JTS-MM and Qualisys, each system in its own anatomical "
         "frames and after the constant frame alignment",
-        [("bias", "Bland–Altman mean difference JTS-MM − Qualisys with its 95 % CI (t-interval "
+        [("n", "cycles of the task (in laterotrusion those to the left and to the right "
+               "together)"),
+         ("bias", "Bland–Altman mean difference JTS-MM − Qualisys with its 95 % CI (t-interval "
                   "with the effective number of cycles), in the unit of the row"),
          ("CCC", "Lin's concordance correlation"),
          ("margin", "smallest symmetric bound the CI lies inside (mm or °; none for the peak "

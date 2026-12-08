@@ -123,8 +123,10 @@ def val_imu_alone(req: ViewRequest) -> FigureSpec:
 def val_sampling(req: ViewRequest) -> FigureSpec:
     """VD9: (a) per participant, task and quantity the median ratio of the per-cycle peak to
     the 200 Hz reference with its cycle-bootstrap CI, for the dataset chain on Qualisys and
-    on JTS-MM; (b) f95 of the reference's opening-rate power per task and participant with
-    the 20 Hz Nyquist frequency of 40 Hz optics. Forms ``quantities`` / ``bandwidth``:
+    on JTS-MM; (b) the share of the unfiltered reference's opening-rate power above the 20 Hz
+    Nyquist frequency of 40 Hz optics per task and participant, rest-phase noise floor
+    subtracted (EV7: ``ref_sampling:spectrum_unfiltered``; the ``spectrum`` table is the
+    low-passed chain, whose f95 the filter produces). Forms ``quantities`` / ``bandwidth``:
     ``validation_r8`` (J2.6; the acceleration ratios when stored)."""
     form = str(req.options.get("form", "panels"))
     if form != "panels":
@@ -133,7 +135,7 @@ def val_sampling(req: ViewRequest) -> FigureSpec:
         return sampling_form(req, form)
     fid, title = "val_sampling", "Sampling: peak velocities and bandwidth"
     b = _table(req.ctx, "ref_sampling", "bias")
-    sp = _table(req.ctx, "ref_sampling", "spectrum")
+    sp = _table(req.ctx, "ref_sampling", "spectrum_unfiltered")
     if b.empty and sp.empty:
         return _empty(fid, title, "no ref_sampling tables")
     # the velocity quantities of VD9; the acceleration ratio (VD24, noisy reference) is the
@@ -167,13 +169,15 @@ def val_sampling(req: ViewRequest) -> FigureSpec:
     pa.y.reverse = True
     shape_by_rows(pa, [p_ for p_, _, _ in rows], sorted({p_ for p_, _, _ in rows}))
     tasks = _tasks(sp.task) if not sp.empty else []
-    # The unfiltered f95 includes reference noise (EV7 addendum): an upper bound of the
-    # opening-rate spectrum, never quoted as the movement bandwidth.
-    pb = Panel("(b) Qualisys spectrum, f95 (unfiltered)", Axis("f95", HZ), Axis(""), [],
-               legend="below")
+    # The unfiltered spectrum includes reference noise beyond the subtracted rest-phase floor
+    # (EV7 addendum): the share above 20 Hz is an upper bound, and the unfiltered f95 is
+    # never quoted as the movement bandwidth.
+    pb = Panel("(b) Qualisys power above 20 Hz (unfiltered)", Axis("Share", "\\percent"),
+               Axis(""), [], legend="below")
     for k, pid in enumerate(sorted(sp["pid"].unique()) if not sp.empty else []):
         g = sp[sp.pid == pid].set_index("task")
-        x = [float(g.loc[t, "f95_hz"]) if t in g.index else np.nan for t in tasks]
+        x = [100.0 * float(g.loc[t, "share_above_20hz_unfilt"]) if t in g.index else np.nan
+             for t in tasks]
         pb.series.append(Series("scatter", np.asarray(x, float),
                                 np.arange(len(tasks), dtype=float) + (k - 0.5) * 0.2,
                                 # participants by shape, in ink: blue / orange mean the
@@ -181,39 +185,34 @@ def val_sampling(req: ViewRequest) -> FigureSpec:
                                 role="accent", style={"ms": "o" if k == 0 else "s",
                                                       "size": 1.3},
                                 label=_who(req.ctx, pid)))
-    pb.series.append(Series("vline", x=np.array([20.0]), role="threshold",
-                            label="Nyquist 20 Hz"))
     pb.y.ticks = [float(i) for i in range(len(tasks))]
     pb.y.ticklabels = [V.phase_label(t) for t in tasks]
     pb.y.reverse = True
-    # room right of the 20 Hz line for its label
-    pb.x.lim = (0.0, 1.45 * _upper(list(sp.f95_hz) + [20.0]) if not sp.empty else 35.0)
+    pb.x.lim = (0.0, 100.0)
     spec = FigureSpec(fid, title, [pa, pb], rows=1, cols=2, width="text",
                       height_in=max(2.4, 0.16 * len(rows) + 0.9),
-                      sources=["ref_sampling:bias", "ref_sampling:spectrum"])
+                      sources=["ref_sampling:bias", "ref_sampling:spectrum_unfiltered"])
     return attach(spec, CaptionSpec(
         "what 40-Hz optics and the dataset processing do to peak velocities, and how much "
-        "opening-rate bandwidth Qualisys shows: "
+        "opening-rate power Qualisys shows above their Nyquist frequency: "
         "(a) per cycle the peak opening and closing angular velocity and the peak incisal "
         "speed through the dataset processing (40 Hz frames, 6 Hz zero-phase low-pass, "
         "0.15 s Savitzky–Golay derivative) relative to Qualisys at 200 Hz (20 Hz low-pass, "
         "35 ms window), for the chain applied to Qualisys resampled at 40 Hz and to JTS-MM; "
-        "(b) the frequency "
-        "below which 95 % of the opening-rate power of Qualisys at 200 Hz lies, per task, "
-        "with the Nyquist frequency of 40 Hz optics (20 Hz); unfiltered, so it includes "
-        "Qualisys noise and is an upper bound of the opening-rate spectrum, not the "
-        "movement bandwidth. "
+        "(b) the share of the opening-rate power of Qualisys at 200 Hz above the Nyquist "
+        "frequency of 40 Hz optics (20 Hz), per task; unfiltered with the rest-phase noise "
+        "floor subtracted, so it still includes Qualisys noise during movement and is an "
+        "upper bound, not the movement bandwidth. "
         "In protrusion and laterotrusion the opening angle hardly moves, so their spectrum "
         "reflects Qualisys noise",
         [("markers (a)", "median ratio, black = Qualisys at 40 Hz, blue = JTS-MM"),
          pshape_text(req.ctx, [p_ for p_, _, _ in rows]),
          ("lines (a)", "95 % bootstrap CI over cycles"),
          ("vertical line (a)", "ratio 1, equal to Qualisys at 200 Hz"),
-         ("black markers (b)", "f95 per participant"),
-         ("dashed line (b)", "Nyquist frequency of 40 Hz optics")],
+         ("black markers (b)", "share per participant")],
         n_text(req.ctx, sorted(set(b.get("pid", [])) | set(sp.get("pid", [])))),
         statistic="(a) per participant, task and quantity the median ratio over the cycles "
-                  "with its 95 % cycle-bootstrap CI; (b) one f95 per participant and task",
+                  "with its 95 % cycle-bootstrap CI; (b) one share per participant and task",
         evidence="post hoc (descriptive)",
         notes=["The ratios are a caveat for the peak velocities of 40 Hz optics, not a "
                "correction."]))

@@ -644,7 +644,7 @@ def table_timebase(req: ViewRequest) -> TableSpec:
     notes = ("Interval SD: SD of the regular frame intervals (at most 1.5 times the median). "
              "Dropped: frames missing from the triggered sequence, share of the expected "
              "frames. Assignment drift: slope of the frame-to-trigger residual. IMU behind "
-             "optics: lag of the jaw IMU behind the optical exposure centre. Clock: affine "
+             "optics: lag of the jaw IMU behind the optical exposure center. Clock: affine "
              "fit with HAC standard errors.")
     t = TableSpec("val_table_timebase", "", cols, rows, notes=notes, width="text",
                   sources=["ref_diagnostics:frame_timing", "ref_diagnostics:frame_gaps",

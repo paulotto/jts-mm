@@ -200,10 +200,10 @@ One EMG_BLOCK carries one ADS1299 sample of all eight channels, so a 10 s captur
 per second). On a populated HAT (MTA and CRA, no electrodes) expect `record_summary` to show
 EMG_BLOCK ≈ 40 000, IMU_MTA_QUAT ≥ 10, IMU_CRA_QUAT ≥ 10 and TRIGGER_EVENT ≈ 400 (40 Hz
 template, 10 s). The script itself only fails below 100 blocks. Older bench numbers with a
-2 kHz override: a 10 s capture with both IMUs at about 390 Hz passed `integrity --strict` with
+2 kHz override: a 10 s capture with both IMUs requested at 390 Hz passed `integrity --strict` with
 the native host backend, with about 19k sEMG blocks (`missed_drdy` about 0.2 %) and about 3.8k
-quaternions per IMU slot. At a 1 kHz override expect about 9.5k blocks with `missed_drdy=0`. The BNO085 game rotation vector tops out at its native rate of about 398 Hz,
-so the template declares 390 Hz to keep the 0.5 % IMU drop budget robust.
+quaternions per IMU slot. At a 1 kHz override expect about 9.5k blocks with `missed_drdy=0`. The template requests 390 Hz for the game rotation vector, the setting of the dataset. Above
+200 Hz the BNO085 delivers about 355 Hz (`docs/hardware/h05_microcontroller_firmware.md` §12.1).
 
 ## See also
 

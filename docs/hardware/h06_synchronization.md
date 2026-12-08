@@ -51,7 +51,7 @@ There are two camera synchronization paths depending on capability:
 | Modality | Source clock | Sync mechanism | Budget |
 |----------|--------------|----------------|--------|
 | EMG | ADS1299 internal oscillator, DRDY edge timestamped by MCU when the sensor-core loop polls it (no interrupt) | Direct (MCU is the master) | measured in the comparison takes of the systems paper: interval SD ≈ 9.5 µs, P99.9 ≈ 55 µs, max ≈ 130 µs; a late stamp happens when the loop is busy (IMU I2C service). An interrupt latch is planned for a later firmware version |
-| IMU MTA | BNO085 internal clock, INT edge timestamped by MCU | Direct | <50 µs (INT-to-read jitter from RP2350A IRQ scheduling); a mis-associated edge (h05 §12.1, ~0.5 % of samples) errs by about one period |
+| IMU MTA | BNO085 internal clock, INT edge timestamped by MCU | Direct | <50 µs (INT-to-read jitter from RP2350A IRQ scheduling); a mis-associated edge (h05 §12.1, 0.026 % of the reads in a traced bench recording) errs by about one period, and up to about 0.6 % of the orientation intervals step backwards, mostly because of the sensor's own report timing |
 | IMU CRA | same | same | <50 µs |
 | Cameras Track B | IMX296 sensor exposure clock, **XTRIG** (XTR+) fast trigger | Hardware trigger | <100 µs (libcamera queue jitter) |
 | Cameras Track A | Webcam internal clock + UVC PTS | LED-flash protocol + affine fit | <2 ms |
@@ -202,7 +202,7 @@ This is the headline measurement of the project. Procedure:
   - Ch2: Pi GS Camera 1 exposure-active pin (a fly-wire to the camera board's CTL pin during validation only; remove for normal operation).
   - Ch3: Pi GS Camera 2 exposure-active pin.
   - Ch4: sync visible LED drive line.
-- Start `jtsmm record --mode validation --duration 60` on the Pi.
+- Start `jtsmm record --duration 60` on the Pi.
 
 ### 6.2 Measurements
 

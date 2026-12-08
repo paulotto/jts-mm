@@ -137,7 +137,7 @@ Revision 0.0.1 carries the pin headers **H-CON-01CY** as its EMG connector; the 
 | ID | Component | MPN / product | Qty | Unit | Sub | Key specifications | Role | Alternatives |
 |----|-----------|---------------|-----|------|-----|-------------------|------|--------------|
 | E-01 | Disposable electrode | **Ambu BlueSensor P-00-S** (used; planned: BlueSensor N) | 100 | 0.4 | 40 | Ag/AgCl; pre-gelled | Per-session contact | **Skintact F-301**: longer sessions. |
-| E-02CY | Lead set — **bring-up (Option 0)** | [OpenBCI EMG/ECG snap cables](https://shop.openbci.com/collections/frontpage/products/emg-ecg-snap-electrode-cables) — unshielded, snap + **Dupont female** | **13** | 6 | **78** | **10-pack + 3 singles** (or 2×10 − 7 spares); mates **H-CON-01CY** ([`h03`](hardware/h03_emg_frontend.md) §10.2.0) | **First PCB test** | DIY: snap + wire + Dupont crimp |
+| E-02CY | Lead set — **bring-up (Option 0)** | [OpenBCI EMG/ECG snap cables](https://shop.openbci.com/products/emg-ecg-snap-electrode-cables) — unshielded, snap + **Dupont female** | **13** | 6 | **78** | **10-pack + 3 singles** (or 2×10 − 7 spares); mates **H-CON-01CY** ([`h03`](hardware/h03_emg_frontend.md) §10.2.0) | **First PCB test** | DIY: snap + wire + Dupont crimp |
 | E-02T | Lead set — **trunk (Option A)** | **6+1 shielded trunk** (6 individually-shielded pairs + DRL), 1.5 m; HAT plug mates **H-CON-01T**; collar spider; electrode **snap / DIN 42802** | 1 set | 28 | 28 | Custom bionen / OT-Bioelettronica class ([`h03`](hardware/h03_emg_frontend.md) §10.2.1) | Subject to HAT | DIY: Belden 9841 + LEMO 314 plug |
 | E-02TP | Trunk cable plug | **LEMO `FGG.1B.314.CLAD`** / ODU MEDI-SNAP / **Binder `99-5455-15-16`** | 1 | 14 | 14 | Mate to **H-CON-01T**; shield → shell | — | — |
 | E-02R | Lead set — **regional (Option B)** | **3×** dual-bipolar cables (2 indiv. shielded pairs each, Y-fork) + **1×** DRL; **~1.2 m** collar→HAT; **4×** LEMO 1B.304 / 1B.302 plugs; **4×** snap per dual cable | 1 set | 105 | **105** | Anatomical grouping: dig L+R, face L, face R ([`h03`](hardware/h03_emg_frontend.md) §10.2.2) | **Default procurement** | Witacon/Heymed custom quote; DIY: Belden 8723 |
@@ -315,7 +315,7 @@ Assume available at TU Darmstadt; add cost if replicating from scratch:
 | 3D printer (PETG + biocompatible resin) | MTA/CRA/DP |
 | Soldering station + hot air | ADS1299 assembly |
 | Qualisys Oqus (optional) | Validation ([`cv04`](calibration_validation/cv04_phantom_and_qualisys_validation.md)) |
-| Workstation with KiCad 8+ | PCB design |
+| Workstation with KiCad 10 | PCB design |
 
 ---
 

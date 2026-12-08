@@ -164,7 +164,7 @@ flowchart TB
 | EMG (ADS1299) | **4 kHz** default (`acquisition` profile) | Science capture; sinc³ passband flat to 500 Hz (−0.7 dB vs −2.7 dB at 2 kHz); `high_rate` and `noise_characterization` (lead-off off) are also 4 kHz; the firmware rejects 8/16 kSPS |
 | IMU (BNO085 fusion) | **390 Hz** default (`kinematics_accel`, delivers ~398 alone) | Game rotation vector + accelerometer (250 Hz); configurable per [`s08`](software/s08_runtime_configuration.md) |
 | IMU (BNO085 raw gyro) | up to ~400 Hz | Not in default; enable via `raw_only` / `datasheet_motion` / `custom` |
-| Cameras Track B | 40 Hz default (up to 100 Hz, `imx296_high_fps`) | HW-triggered IMX296 in binned mode; matches typical motion-capture frame rates |
+| Cameras Track B | 40 Hz default (up to 100 Hz, `imx296_high_fps`) | HW-triggered IMX296, tracked on a half-resolution stream; matches typical motion-capture frame rates |
 | Cameras Track A | 30–60 Hz | UVC webcam limitation |
 | MCU → Pi USB (vendor bulk) | ~5 Mbit/s | Binary records on a dedicated vendor bulk endpoint; CDC carries only text. Well below the RP2350 Full-Speed ~1 MB/s ceiling |
 

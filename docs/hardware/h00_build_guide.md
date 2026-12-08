@@ -66,7 +66,7 @@ are also summarized in [`04_component_catalog.md`](../04_component_catalog.md) �
      ([`h02`](h02_custom_hat_shield.md) §11.5.1); it is not the best choice. If the IMUs or the
      sEMG front end are not found, check this contact first. Without it, the sessions go to the microSD
      card or a USB drive; make one test recording of the full session length and check it with
-     `jtsmm integrity` before the first participant.
+     `jtsmm integrity check --strict <session_dir>` before the first participant.
 2. **USB.** Connect the HAT's USB-C socket `J_USB1` to a USB port of the Pi with a short cable.
    The HAT streams all its data over this link; its power comes from the Pi header. The
    recordings used a 6-inch USB-A to USB-C cable.
@@ -145,7 +145,8 @@ trigger pulse on both cameras.
 
 1. **Print** the part versions of your study from
    [`hardware/mechanical/`](../../hardware/mechanical/README.md) (its list "Which version to
-   print"): teeth attachment, jaw array (mouth marker), head array (head marker), pointer.
+   print"): teeth attachment, jaw array (mouth marker), head array (head marker), pointer, and the
+   pivot cup for the tip calibration of the pointer (CT calibrater).
    Use a filament that is biocompatible for skin contact, and for the teeth attachment one that
    is approved for contact with the mouth. The recordings used PETG for the teeth attachment and
    PLA for the arrays and the pointer; other filament types work if they are biocompatible and
@@ -205,7 +206,11 @@ the solder joints. Plug the jaw-array IMU into `J_IMU_MTA1` and the head-array I
 
 *IMU cable ([`h04_imu_cable_assembly.md`](h04_imu_cable_assembly.md)).*
 
-**Check:** `jtsmm doctor imu-rates` finds both IMUs at their configured report rates.
+**Check:** `jtsmm doctor imu-rates` receives the reports of both IMUs. With the 390 Hz
+orientation rate of the template, the BNO085 delivers about 355 Hz, and the tool then reports
+the rate as about 9 % low. This is how the sensor behaves above 200 Hz
+([`h05`](h05_microcontroller_firmware.md) §12.1), not a wiring fault. A missing or miswired IMU
+delivers no data.
 
 ## 9. sEMG cables
 

@@ -64,7 +64,7 @@ def acq_table_sessions(req: ViewRequest) -> TableSpec:
                 f"rate {x.drop_rate_pooled_pct:.2f} % of the triggers; every drop was "
                 f"resolved by the cadence step. Time base: residual of the live clock fit "
                 f"(trailing 30 frames), pooled RMS {x.resid_rms_pooled_us:.1f} µs, one frame "
-                f"period = 25000 µs. IMU lag: jaw IMU behind the optics (exposure centre).")
+                f"period = 25000 µs. IMU lag: jaw IMU behind the optics (exposure center).")
     t = TableSpec(tid, "", cols, rows, notes=note, width="text",
                   sources=["acquisition_cohort:per_session", "acquisition_cohort:summary"])
     return attach(t, CaptionSpec(

@@ -230,7 +230,7 @@ sudo apt install i2c-tools cmake build-essential
 References:
 
 - [raspberrypi/utils/eeptools](https://github.com/raspberrypi/utils/tree/master/eeptools)
-- [HAT+ specification](https://pip.raspberrypi.com/documents/raspberry-pi-hat-plus-specification.pdf)
+- [HAT+ specification](https://datasheets.raspberrypi.com/hat/hat-plus-specification.pdf)
 
 ### 3.1 What the tools do (overview)
 

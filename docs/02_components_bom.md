@@ -10,7 +10,7 @@ This file is the **procurement and budgeting** view: subsystem totals, cost scen
 
 **Line-item detail** (MPN, specifications, alternatives, stable IDs like `H-IC-01`) lives in one place only: [`04_component_catalog.md`](04_component_catalog.md). Do not duplicate those tables here.
 
-Prices are EUR including 19 % German VAT (late 2025 / early 2026, DE distributors). Treat as **±20 %** until the as-built BOM is frozen.
+Prices are EUR including 19 % German VAT (late 2025 / early 2026, DE distributors). The planning estimates below are good to about **±20 %**. The as-built costs are in [`hardware/bom/bom.yaml`](../hardware/bom/bom.yaml).
 
 ---
 
@@ -18,7 +18,7 @@ Prices are EUR including 19 % German VAT (late 2025 / early 2026, DE distributor
 
 > **Planning estimates.** The tables of §1 and §2 were made before the build. The system as
 > recorded, with the parts actually bought, is [`hardware/bom/bom.yaml`](../hardware/bom/bom.yaml):
-> about 885 EUR, about 935 EUR with the optional SSD and ID EEPROM (no hub, case or LED panel;
+> about 885 EUR, about 935 EUR with the optional items (SSD with its M.2 HAT+, ID EEPROM), which the recordings used (no hub, case or LED panel;
 > camera holders instead of tripods).
 
 | Subsystem | Track A (webcams) | Track B (2× Pi GS, default) |
@@ -48,7 +48,7 @@ The totals price every item; with **lab reuse** (no Pi case, shared filament, et
 
 ## 2. Cost scenarios
 
-The system as recorded costs about **885 EUR** (sum of the priced items in [`hardware/bom/bom.yaml`](../hardware/bom/bom.yaml), the source of the values in the papers). The scenarios below are planning estimates, summed from [`04_component_catalog.md`](04_component_catalog.md) (one system, printed ArUco tags, no retroreflective kit).
+The system costs about **885 EUR** without and about **935 EUR** with the optional items, which the recordings used (sums of the priced items in [`hardware/bom/bom.yaml`](../hardware/bom/bom.yaml), the source of the values in the papers). The scenarios below are planning estimates, summed from [`04_component_catalog.md`](04_component_catalog.md) (one system, printed ArUco tags, no retroreflective kit).
 
 | What you buy | Approx. EUR |
 |--------------|-------------|
@@ -61,7 +61,7 @@ The system as recorded costs about **885 EUR** (sum of the priced items in [`har
 | Dev bring-up only (Pico + ADS1299 EVM + debug probe) | +77 |
 | Optional Qualisys retroreflective kit | +65 |
 
-**HAT stack detail (one board):** JLC panel share 22 + catalog [§4–§5](04_component_catalog.md#4-custom-hat--active-ics) parts ~92 (§4: 56.6 + §5 with the pin headers H-CON-01CY: 35.1) ≈ **114 EUR** (ADS1299 hand-soldered locally; not in JLC SMT quote).
+**HAT stack detail (one board):** JLC panel share 22 + catalog [§4–§5](04_component_catalog.md#4-custom-hat--active-ics) parts ~92 (§4: 56.6 + §5 with the pin headers H-CON-01CY: 35.1) ≈ **114 EUR** (the ADS1299 is counted with the catalog parts, not in the JLC SMT quote).
 
 ---
 
@@ -128,7 +128,7 @@ Assume available at TU Darmstadt; add cost if replicating from scratch:
 - 3D printer (MTA/CRA/DP, enclosure)  
 - Soldering station + hot air (ADS1299)  
 - Qualisys Oqus (validation only)  
-- KiCad 8+ workstation  
+- KiCad 10 workstation  
 
 ---
 

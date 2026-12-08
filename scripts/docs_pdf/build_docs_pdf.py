@@ -447,7 +447,7 @@ def book_tex(title: str, number: int | None, parts: list[tuple[Part, list[tuple[
     else:
         about = ("The parts follow the system from the idea to the papers: overview and "
                  "architecture, hardware, firmware, software, optical tracking, calibration "
-                 "and operations, the analysis behind the two papers, machine learning and the "
+                 "and operations, the analysis behind the three papers, machine learning and the "
                  "outlook. Each part opens with a short introduction. Records of their time "
                  "(earlier plans, dated reports, generated audits) are collected in the "
                  "appendix.")

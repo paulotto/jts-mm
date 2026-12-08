@@ -145,16 +145,17 @@ The recorder runs on a Raspberry Pi 5 ([`scripts/install_pi.sh`](scripts/install
 
 ## Versions and provenance
 
-This is release 1.1.0 (2026-12-08), built from commit `2089f2f0` of the
+This is release 1.1.0 (2026-12-08), built from commit `e497d9b5` of the
 working repository. The revised manuscripts and the systems paper name the export commit
-`ca7385f0, 9d6ae916` and the frozen snapshots (dataset `r21a`, analysis of record `r21`, validation `v19`), which carry the hash of the
+`ca7385f0, 3df9f3f0` and the frozen snapshots (dataset `r21a`, analysis of record `r21`, validation `v19`), which carry the hash of the
 analysis code `d57eab1ba049125e`. The submitted versions of the JNER and ICORR papers cite earlier
 exports. This
 repository computes `d57eab1ba049125e` with
 `python -c "from biomech import pipeline; print(pipeline.code_hash())"`.
-[`PROVENANCE.json`](PROVENANCE.json) records the commits and how each hashed file differs from
-its source (licence headers and declared path rewrites), which is why the two hashes can differ. The
-repository has one commit per release and no development history. Left out are the files that
+[`PROVENANCE.json`](PROVENANCE.json) records the commits. Every hashed file of the analysis code is
+the source file byte for byte, so the two hashes are equal, and the build of a release fails
+otherwise. The repository holds the released states without the development history, and every
+release has a tag. Left out are the files that
 describe individual participants (cohort files, session names, recording dates), internal work
 plans, third-party datasheets and manufacturer 3D models.
 

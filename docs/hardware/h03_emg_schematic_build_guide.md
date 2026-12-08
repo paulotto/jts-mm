@@ -236,7 +236,7 @@ Option 0 is the connector variant of the **first populated PCB** (revision 0.0.1
 | 9 | BOM field | **`H-CON-01CY`** — 2.54 mm pin header strip | `H-CON-01F` / DIN jack MPN | All `H-IC-*`, `H-PAS-*` analog parts |
 | 10 | 3D / panel | Two parallel 1×6 pin headers and one single pin on the patient edge ([`h02`](h02_custom_hat_shield.md) §2.1) | Large DIN jack keep-out | Pi 40-pin keep-out |
 
-**Bench wiring:** plug [OpenBCI-class snap cables](https://shop.openbci.com/collections/frontpage/products/emg-ecg-snap-electrode-cables) (Dupont female) onto the headers; map colors to channels in a bring-up note. Keep leads **short** (≤ 1 m) and connect **DRL** to an electrode (forehead as recorded, or mastoid) before judging 50 Hz noise.
+**Bench wiring:** plug [OpenBCI-class snap cables](https://shop.openbci.com/products/emg-ecg-snap-electrode-cables) (Dupont female) onto the headers; map colors to channels in a bring-up note. Keep leads **short** (≤ 1 m) and connect **DRL** to an electrode (forehead as recorded, or mastoid) before judging 50 Hz noise.
 
 **Option B** has **4× LEMO 1B.304 + 1× 1B.302** in place of the 13 header pins — filter nets and ADS1299 pinout stay the same; only connector symbols and pin grouping change.
 

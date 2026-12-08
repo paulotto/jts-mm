@@ -64,7 +64,7 @@ valKinWaveformsSensors:
   text: >-
     Open-close cycles of T1 (5 cycles) and T2 (7 cycles), frames aligned. Top: mean and SD of
     the incisor displacement and the opening rotation, JTS-MM solid, Qualisys dashed. Bottom:
-    mean difference with its 95\,\% band, application bounds dashed, the plan's bounds for the bench precision grey.
+    mean difference with its 95\,\% band, application bounds dashed, the plan's metrological bounds grey.
     Bars mark the clusters of the SPM test.
 
 valEmgProfilesBothOpenCloseOverlayAll:
@@ -115,7 +115,7 @@ valBench:
 
 valTableLadder:
   text: >-
-    Trueness, scale error, accuracy (RMS) and static precision (3-D standard deviation) on the
+    Trueness, scale error, accuracy (RMS) and static precision (3-D standard deviation within the slots) on the
     20-mm bench ladder per system, orientation and camera distance. Trueness is the mean step
     error with its 95\,\% confidence interval over the steps.
 
@@ -155,8 +155,8 @@ valMarkingCombined:
   text: >-
     Point marking of JTS-MM against \textit{Qualisys} for T1 (circle) and T2 (square), eight
     points each, condyles in both bodies. (a)~Distance between the two systems' landmarks with its 95\,\%
-    CI, grey the \textit{Qualisys} uncertainty \jtsmmsym{σ}{\sigma}\textsubscript{Q}. (b)~Error budget of teeth and condyles. (c)~Rotation and (d)~origin distance of the
-    frames from the marked points (black) and the constant offset from motion (grey).
+    CI, grey the \textit{Qualisys} uncertainty \jtsmmsym{σ}{\sigma}\textsubscript{Q}. (b)~Error budget of teeth and condyles. (c)~Frame rotation
+    from the marked points (black) and from motion (grey). (d)~Origin distance of the frames.
 
 valTableMarking:
   text: >-
@@ -180,10 +180,10 @@ valTableSegmentsBoth:
 
 valTableFeaturesBoth:
   text: >-
-    Cycle-feature agreement of JTS-MM and \textit{Qualisys} for T1 and T2, in own and aligned
-    anatomical frames: Bland--Altman bias with its 95\,\% CI, Lin's concordance (CCC), and the
-    margin, the smallest symmetric bound containing the CI. Peak speed: unfiltered frame
-    differences.
+    Cycle-feature agreement of JTS-MM and \textit{Qualisys} for T1 and T2 over n cycles, in own and aligned
+    frames: Bland--Altman bias with 95\,\% CI, Lin's concordance (CCC), and
+    margin, the smallest symmetric bound containing the CI. Peak speed:
+    unfiltered frame differences.
 
 valBudget:
   panels: 3
@@ -275,16 +275,17 @@ valSampling:
   panels: 2
   text: >-
     Peak velocities after 40-Hz optics and the dataset processing, and the opening-rate
-    bandwidth of \textit{Qualisys}, for T1 (circle) and T2 (square). (a)~Median peak ratio to
+    power of \textit{Qualisys} above their Nyquist frequency, for T1 (circle) and T2 (square). (a)~Median peak ratio to
     \textit{Qualisys} at 200\,Hz with its 95\,\% CI over cycles, \textit{Qualisys} at 40\,Hz
-    black, JTS-MM blue. (b)~f95 of the unfiltered \textit{Qualisys} opening rate per task, noise floor subtracted, the
-    dashed line at the 20-Hz Nyquist frequency.
+    black, JTS-MM blue. (b)~Share of the unfiltered \textit{Qualisys} opening-rate power above
+    20\,Hz, noise floor subtracted, an upper bound.
 
 valTableEmgAgreement:
   text: >-
     sEMG profile agreement of JTS-MM (dataset take) and \textit{Delsys} (comparison take) in
-    open-close and chewing for T1 and T2, medians over the muscles. A dash marks an undefined
-    CMC, where the curves differ more in level than in shape.
+    open-close and chewing for T1 and T2, with medians. Differences:
+    \textit{Delsys} minus JTS-MM. A dash marks an undefined
+    CMC (curves differ more in level than in shape).
 
 suppBom:
   text: >-
