@@ -145,7 +145,7 @@ The recorder runs on a Raspberry Pi 5 ([`scripts/install_pi.sh`](scripts/install
 
 ## Versions and provenance
 
-This is release 1.1.0 (2026-12-08), built from commit `b8faf581` of the
+This is release 1.1.0 (2026-12-08), built from commit `2089f2f0` of the
 working repository. The revised manuscripts and the systems paper name the export commit
 `ca7385f0, 9d6ae916` and the frozen snapshots (dataset `r21a`, analysis of record `r21`, validation `v19`), which carry the hash of the
 analysis code `d57eab1ba049125e`. The submitted versions of the JNER and ICORR papers cite earlier
@@ -182,7 +182,8 @@ version, and each version has its own DOI (1.0.2:
 | MIT | OrbitControls of three.js for the 3D viewer of the parts (third party). © 2010-2023 Three.js Authors |
 
 Every file states its licence in an SPDX header or in [`REUSE.toml`](REUSE.toml). The licence
-texts are in [`LICENSES/`](LICENSES/).
+texts are in [`LICENSES/`](LICENSES/). The licence of every path, and what this repository
+leaves out, is listed in [`docs/LICENSING.md`](docs/LICENSING.md).
 
 ## Acknowledgement
 

@@ -59,6 +59,7 @@ read them in the order of the table.
 | [`media/`](media/) | Figures, GIFs and videos of the READMEs, made by [`scripts/media/`](../scripts/media/README.md) | Everyone |
 | [`README_TEMPLATE.md`](README_TEMPLATE.md) | The common form of every README in the repository | Contributors |
 | [`MOVED.md`](MOVED.md) | Old paths named in the papers and where they are now (folders renamed in release 1.1.0) | Paper readers |
+| `LICENSING.md` | Licence of every path and what the public release leaves out. Written by the build of the public release, so it exists only there | Users of the release |
 | `tests/` | Link and anchor test of the documentation (`pytest -q docs/tests`) | Contributors |
 
 ### Optical tracking (`optical/`)

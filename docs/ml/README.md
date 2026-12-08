@@ -116,6 +116,8 @@ Rates are always read from the file. Every length is specified in seconds or Hz.
 
 ```bash
 # Labels: from the biomech labels stage (dataset study) ...
+# (the cohort file lists the participants and their takes; it comes with the data and is
+#  not part of the public repository)
 ml labels from-biomech --store data/analysis/icorr2027 \
     --cohort experiments/dataset_study/cohort.yaml      # -> data/analysis/icorr2027/ml_labels/
 # ... or by hand in the browser

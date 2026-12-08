@@ -100,3 +100,16 @@ def test_reference_relative_to_the_document(tmp_path):
     rep = D.check_doc(doc, MACROS, set(), strict=False)
     assert [r for r in rep.bad_refs if "supplementary_results" in r] == []
     assert any("nothing_here/README.md not found" in r for r in rep.bad_refs)
+
+
+def test_file_of_another_repository_and_withheld_file_are_not_missing(tmp_path):
+    """A path that is the text of a link to another site names a file there. A file the public
+    release leaves out by design (the cohort file) is not missing in a copy of the release.
+    The same path without the link is still checked."""
+    doc = tmp_path / "x.md"
+    doc.write_text(
+        "The loader is [`pkg_elsewhere/loader_x.py`](https://example.org/blob/v1/pkg_elsewhere/"
+        "loader_x.py), see also `pkg_elsewhere/loader_y.py`.\n"
+        "Run with `--cohort experiments/nowhere_study/cohort.yaml`.\n", encoding="utf-8")
+    rep = D.check_doc(doc, MACROS, set(), strict=False)
+    assert rep.bad_refs == ["x.md:1: pkg_elsewhere/loader_y.py not found"]

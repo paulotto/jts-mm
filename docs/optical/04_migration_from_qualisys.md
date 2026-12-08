@@ -56,7 +56,7 @@ The generated config uses `data_source.type = "aruco_camera"` and an offline-fri
 
 ### Strategy A (quick, hacky): export a Qualisys-like `.mat`
 
-You can make JTS work without code changes by writing a `.mat` file that matches the key fields JTS reads in `jts/qualisys.py`.
+You can make JTS work without code changes by writing a `.mat` file that matches the key fields JTS reads in [`jts/qualisys.py`](https://github.com/paulotto/jaw_tracking_system/blob/v1.2.0/jts/qualisys.py).
 
 Pros: minimal edits in JTS. Cons: brittle schema.
 
@@ -66,7 +66,7 @@ Pros: minimal edits in JTS. Cons: brittle schema.
 `ArucoCameraMotionCaptureData(MotionCaptureData)`, which reads our tracking session HDF5
 (see doc 03 §3 and `tracking/io.py` layout) via the `ArucoCameraData` loader.
 
-`_create_motion_data_handler()` (in `jts/core.py`) now accepts
+`_create_motion_data_handler()` (in [`jts/core.py`](https://github.com/paulotto/jaw_tracking_system/blob/v1.2.0/jts/core.py)) now accepts
 `data_source.type == "aruco_camera"` and routes to this handler.
 
 Pros: stable contract, matches the configs `optical track` already generates.
@@ -80,7 +80,7 @@ Implementation notes:
 - Untracked frames are kept as `NaN` poses (Qualisys-compatible).
 - Bodies are read from `bodies/<name>/position_mm` + `rotation_matrix`, falling
   back to decomposing `bodies/<name>/pose_4x4` if those datasets are absent.
-- Tests: `tests/test_aruco_camera.py`.
+- Tests: [`tests/test_aruco_camera.py`](https://github.com/paulotto/jaw_tracking_system/blob/v1.2.0/tests/test_aruco_camera.py) of JTS.
 
 ## 4. What the camera tracker must output (offline file contract)
 
@@ -106,5 +106,5 @@ JTS uses the recorded frame intervals to compute `T_marker_landmark` offline.
 | Recorder pose pipeline + HDF5 output | **Done** |
 | Guided live phases + JTS config generation | **Done** |
 | HAT-backed MCU `t_master_us` in standalone optical HDF5 (`optical track`) | **Done** |
-| JTS `aruco_camera` loader | **Done** (`jts/aruco_camera.py`) |
+| JTS `aruco_camera` loader | **Done** ([`jts/aruco_camera.py`](https://github.com/paulotto/jaw_tracking_system/blob/v1.2.0/jts/aruco_camera.py) of JTS) |
 | End-to-end JTS analysis on optical tracking data | **Unblocked** (loader wired into `core._create_motion_data_handler`) |

@@ -77,6 +77,12 @@ PLAN_DOC_RE = re.compile(r"^(plan_R\d+\w*|research_plan|\d+_implementation_roadm
 # Relative shell invocations (./flash.sh, .../eval.py) and placeholder folders (EEPTOOLS/x.sh)
 # name a file in the reader's working directory, not in the repository.
 LOCAL_REF_RE = re.compile(r"^(\.{1,3}/|[A-Z][A-Z0-9_]+/)")
+# A path that is the text of a link to another site names a file there (e.g. the JTS loader on
+# GitHub), not one of this repository.
+EXTERNAL_LINK_RE = re.compile(r"\[[^\]]*\]\(https?://[^)\s]*\)")
+# Files the public release leaves out by design (docs/LICENSING.md of the release names them):
+# a doc may name them, and in a copy of the release they are not missing.
+WITHHELD_NAMES = ("cohort.yaml",)
 POP_RE = re.compile(r"\bn\s*=\s*14\b|\ball 14\b|\boutside the protocol\b", re.I)
 
 
@@ -166,10 +172,13 @@ def check_doc(path: Path, macros: dict[str, str], pins: set[str],
             if len(exp) == len(want) and not (_run_in(exp, got) or _run_in(got, exp)):
                 rep.mismatched.append(f"{where}: {', '.join(names)} = {exp} but the text "
                                       f"says {got}")
+        external = [x.span() for x in EXTERNAL_LINK_RE.finditer(line)]
         for m in REF_RE.finditer(line):
             ref, ln = m.group(1), m.group(2)
             if "/" not in ref and not ln:
                 continue                               # a bare file name: too ambiguous
+            if any(a <= m.start() < b for a, b in external):
+                continue                               # a file of another repository
             if ref.startswith(("data/", "../", "figures/", "tables/")) \
                     or LOCAL_REF_RE.match(ref) or PLAN_DOC_RE.match(path.name):
                 continue                     # generated outputs; plans name files to come
@@ -178,6 +187,8 @@ def check_doc(path: Path, macros: dict[str, str], pins: set[str],
             hit = (path.parent / ref if (path.parent / ref).is_file() else None) \
                 or next((r / ref for r in CODE_ROOTS if (r / ref).is_file()), None) \
                 or _by_suffix(ref)
+            if hit is None and Path(ref).name in WITHHELD_NAMES:
+                continue
             if hit is None and "/" in ref:
                 rep.bad_refs.append(f"{where}: {ref} not found")
             elif hit is not None and ln and int(ln) > sum(1 for _ in hit.open(errors="ignore")):

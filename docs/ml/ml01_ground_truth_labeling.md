@@ -29,6 +29,8 @@ ml labels from-biomech --store data/analysis/icorr2027 \
     --cohort experiments/dataset_study/cohort.yaml [--out DIR] [--data-dir DIR] [--pid s01 ...]
 ```
 
+- The cohort manifest lists the participants and their takes. It holds per-participant
+  information, so it comes with the data and is not part of the public repository.
 - One sidecar per **included** participant, for the **primary** motion take of the cohort
   manifest (secondary takes are never pooled). Output default: `<store>/ml_labels/`
   (`<session folder>_labels.h5`), which is git-ignored because it is subject-derived data.
