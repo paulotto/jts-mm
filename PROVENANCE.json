@@ -2,8 +2,8 @@
   "project": "JTS-MM",
   "url": "https://github.com/paulotto/jts-mm",
   "version": "1.1.0",
-  "release_date": "2026-12-01",
-  "source_commit": "6bf5fa42b07badd696164a2a79b147f704d3955d",
+  "release_date": "2026-12-08",
+  "source_commit": "b8faf58150fe47251e3414b46c3cf21e2a3ea5ea",
   "paper_export_commits": [
     "ca7385f089457de6de9ba8e8af0fc4cd15760ab5",
     "9d6ae916178523bf08724c91353daec23bc56474"
