@@ -3,37 +3,33 @@
 # SPDX-License-Identifier: CERN-OHL-P-2.0
 
 # Bill of materials of ONE JTS-MM system as used for the recordings (the comparison study of
-# the systems paper and the requirements study). Single source of the cost values in the papers:
-# the export reads this file directly (source "bom:groups" of the number macros, table view
-# val_table_bom -> supplement table "suppBom"). Never type a price into a paper; change it here,
-# then `make -C experiments/jtsmm_validation paper sync-paper`.
+# the systems paper and the requirements study). It is the source of the cost values in the
+# papers (table "suppBom" in the supplement of the systems paper).
 #
-# Edit freely:
+# Fields:
 #   groups      one row of the paper table each, in this order; `label` is the row text (LaTeX)
 #   items       the line items of a group
-#     id        catalog ID of docs/04_component_catalog.md (or a new one)
-#     item      what it is; product: manufacturer / MPN as bought
-#     qty       number of pieces (a positive number)
-#     unit      price per piece in EUR incl. VAT: a number, a range [low, high], or null when
-#               the price is still MISSING. A missing price is shown as "+ ?" in the table, the
-#               totals then leave it out, and tools/make_submission.py of the Sensors paper fails
-#               until every price is filled in.
+#     id        catalog ID of docs/04_component_catalog.md
+#     item      what it is; product: manufacturer / part number as bought
+#     qty       number of pieces
+#     unit      price per piece in EUR incl. VAT: a number or a range [low, high]
 #     optional  true: counted only in the upper end of the range (default false)
-#     note      free text, not printed
+#     note      free text, not printed (the shop, where known)
 # The papers print per group the sum of qty x unit (rounded to whole euros) and the total over
-# the groups (sum of the unrounded values). Values were transferred from docs/04_component_catalog.md
-# (2026-11-30); where the recordings used another product than the catalog's plan (catalog
-# section 6.1), the item names the product used and its price is null until filled in.
-# Left out on purpose (not part of the recorded system): third camera CAM-B-05, third IMU
+# the groups (the sum of the unrounded values: 884 EUR, and 936 EUR with the optional items).
+# Where the recordings used another product than the plan of docs/04_component_catalog.md
+# (its section 6.1), the item names the product used.
+# Not part of the recorded system and left out: third camera CAM-B-05, third IMU
 # (I-01..I-03 optional), shield can H-MECH-01, connector options H-CON-01T/R/C/F, matte tape F-05,
 # retroreflective kit, development and bring-up items (catalog section 12; the Debug Probe D-03
-# is listed because the first flash needs it), lab assets (section 15). Removed 2026-12-03 as not
-# used in the recordings: powered USB hub L-01 (the Pi ran from a power bank), scope leads L-02,
-# printed IMU clips I-04 (cable ties instead), paper ArUco tags F-02 (printed into the parts),
-# tripods (camera holders CAM-B-04 instead), M12 lenses (CS-mount lenses instead), Pi case C-07 and
-# printed enclosure L-04 (none used), LED panel F-04 (not used). Optional (upper end of the range
-# only): M.2 HAT+ and SSD (C-04, C-05), HAT ID EEPROM (H-IC-14). Net prices of TME were given
-# without VAT and are entered with 19 % VAT; Mouser and Amazon prices include VAT.
+# is listed because the first flash needs it), lab assets (section 15). Also left out, because
+# the recordings did not use them: powered USB hub L-01 (the Pi ran from a power bank), scope
+# leads L-02, printed IMU clips I-04 (cable ties instead), paper ArUco tags F-02 (printed into
+# the parts), tripods (camera holders CAM-B-04 instead), M12 lenses (CS-mount lenses instead),
+# Pi case C-07 and printed enclosure L-04, LED panel F-04. Optional (upper end of the range
+# only): M.2 HAT+ and SSD (C-04, C-05), HAT ID EEPROM (H-IC-14). The recordings used the
+# optional items. Net prices of TME were given without VAT and are entered with 19 % VAT;
+# Mouser and Amazon prices include VAT.
 
 meta:
   currency: EUR
@@ -77,7 +73,7 @@ groups:
       - {id: H-IC-07, item: "Trigger buffer", product: "SN74LVC2G241DCUR", qty: 2, unit: 0.5}
       - {id: H-IC-09, item: "ESD protection of the inputs", product: "TPD4E1B06DRLR", qty: 4, unit: 1}
       - {id: H-IC-10, item: "Common-mode choke", product: "Murata DLW21SN900SQ2L", qty: 7, unit: 0.5}
-      - {id: H-IC-13, item: "I2C multiplexer", product: "PCA9546APW", qty: 1, unit: 0.8}
+      - {id: H-IC-13, item: "I2C multiplexer", product: "PCA9546APW", qty: 1, unit: 0.8, note: "NXP PCA9546APW,118 (LCSC C149507); the schematic symbol and the value in production/bom.csv read TCA9546APW, the pin-compatible part of TI"}
       - {id: H-IC-14, item: "HAT ID EEPROM", product: "AT24CS64-SSHM-B", qty: 1, unit: 1.2, optional: true, note: "optional: identifies the board to Raspberry Pi OS; the recorder does not need it"}
       - {id: H-IC-15, item: "USB ESD protection", product: "USBLC6-2SC6", qty: 1, unit: 0.05}
       - {id: H-CON-01CY, item: "sEMG pin headers, 1 x 6, gold, 11.4 mm", product: "Amphenol 77311-118-06LF", qty: 2, unit: 0.37, note: "as bought (Mouser 649-77311-118-06LF)"}

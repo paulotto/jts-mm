@@ -43,11 +43,11 @@ from jtsmm.tools.timegrid import break_gaps
 # optional extra). JTS itself only sees the names + intervals.
 LANDMARK_TEETH = {
     "mand_point_1": "lower central incisor (incisal edge, midline)",
-    "mand_point_2": "lower left first molar",
-    "mand_point_3": "lower right first molar",
+    "mand_point_2": "lower left second molar",
+    "mand_point_3": "lower right second molar",
     "max_point_1": "upper central incisor (incisal edge, midline)",
-    "max_point_2": "upper left first molar",
-    "max_point_3": "upper right first molar",
+    "max_point_2": "upper left second molar",
+    "max_point_3": "upper right second molar",
 }
 
 # Copied from optical.tracking.experiment._default_jts_config — a template

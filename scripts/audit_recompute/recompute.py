@@ -833,7 +833,7 @@ def fusion_rows(ctx: Any, a: Audit, pmap: dict[str, str]) -> None:
         t = arr["t_master_s"]
         for _, w in win[(win.pid == pid) & (win.role == "heldout")].iterrows():
             k = (t >= w.t0_s) & (t <= w.t1_s)
-            for est in ("F0", "F2", "F2P", "F2_precal"):
+            for est in ("F0", "F2", "F2P", "F2_intake"):
                 key = f"err_incisor_aligned_{est}_mm"
                 r = seg[(seg.pid == pid) & (seg.segment == w.window) & (seg.estimator == est)
                         & (seg["query"] == "frames")]
@@ -859,7 +859,7 @@ def fusion_rows(ctx: Any, a: Audit, pmap: dict[str, str]) -> None:
             a.macro_check(f"{mac}OpenClose{P}", r.incisor_aligned_rms_mm.iloc[0])
         mov = f[f.segment.isin(["open_close", "protrusion_retrusion", "left_right", "chewing",
                                 "free_motion"])]
-        for est, mac in (("F2", "fusionKalmanRotation"), ("F2_precal", "fusionPrecalRotation"),
+        for est, mac in (("F2", "fusionKalmanRotation"), ("F2_intake", "fusionIntakeRotation"),
                          ("F0", "fusionOpticalRotation")):
             a.macro_check(f"{mac}{P}", median(mov[mov.estimator == est].rot_aligned_rms_deg),
                           note="median over the tasks")
@@ -879,7 +879,7 @@ def fusion_rows(ctx: Any, a: Audit, pmap: dict[str, str]) -> None:
     for pid in sorted(cal.pid.unique()):
         P = "POne" if pmap[pid] == "P1" else "PTwo"
         for body, nm in (("MP", "Jaw"), ("HP", "Head")):
-            g = cal[(cal.pid == pid) & (cal.body == body) & (cal.variant == "precal")]
+            g = cal[(cal.pid == pid) & (cal.body == body) & (cal.variant == "intake")]
             a.macro_check(f"mountIntake{nm}{P}", median(g.mounting_vs_intake_deg),
                           note=f"median over {len(g)} folds; range "
                                f"{g.mounting_vs_intake_deg.min():.1f}-"

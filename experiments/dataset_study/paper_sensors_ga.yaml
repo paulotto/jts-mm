@@ -9,7 +9,7 @@
 #   --paper experiments/dataset_study/paper_sensors_ga.yaml --variant reporting_population
 venue: ieee
 variant: reporting_population
-snapshot: r21a   # r20a until 2026-12-02 (values equal, J40.1 re-run r21); r19a until 2026-11-26 (r19a is stale under the r20 code; the GA data equal r19a within 5e-5)
+snapshot: r23a   # r21a until 2026-12-09 (values equal, r23); r20a until 2026-12-02 (values equal, J40.1 re-run r21); r19a until 2026-11-26 (r19a is stale under the r20 code; the GA data equal r19a within 5e-5)
 out_dir: ../../data/analysis/icorr2027/paper_sensors_ga
 items:
   - {id: sensors_ga_strip, pid: s14, part: core}

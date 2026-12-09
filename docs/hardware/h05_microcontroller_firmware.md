@@ -422,8 +422,10 @@ Clone **pico-sdk** once (submodules required):
 
 ```bash
 git clone https://github.com/raspberrypi/pico-sdk.git ~/pico/pico-sdk
-cd ~/pico/pico-sdk && git submodule update --init
+cd ~/pico/pico-sdk && git checkout 2.2.0 && git submodule update --init
 ```
+
+Firmware 1.2.0 was built with pico-sdk 2.2.0 and `arm-none-eabi-gcc` 13.2.1. Other versions of the SDK 2 series were not tested.
 
 Optional: **Raspberry Pi Debug Probe** ([`D-03`](../04_component_catalog.md)) for SWD flash during bring-up.
 

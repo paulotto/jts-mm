@@ -79,7 +79,7 @@ root, then `http://127.0.0.1:8000/docs/media/parts_3d.html`).
 [`bom/bom.yaml`](bom/bom.yaml) is the only source of the cost values in the papers. Its groups
 are the Raspberry Pi 5 with power and storage, the HAT fabrication (an order of five boards) and parts,
 sEMG electrodes and leads, the IMUs, the cameras, filament and cleaning, cables and ties, and
-consumables. The total is about 885 EUR, and about 935 EUR with the optional SSD, its M.2 HAT+
+consumables. The total is about 884 EUR, and about 936 EUR with the optional SSD, its M.2 HAT+
 and stacking extension and the HAT's ID EEPROM, with prices of late 2025 and early 2026 (as
 bought where known, otherwise catalog estimates) and an uncertainty of 20 %.
 The groups and the total come from the file:

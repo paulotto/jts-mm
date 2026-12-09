@@ -36,7 +36,8 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[4]
 DOCS = REPO / "docs" / "analysis"
-# Paper-facing docs: every result number is a macro.
+# Paper-facing docs: every result number is a macro. The three paper notes are working notes of
+# the authors and not part of the public repository; the names only matter where the files exist.
 STRICT = ("an14_system_validation.md", "an15_paper_handoff.md", "an16_paper_storyboards.md",
           "an17_paper_arguments.md")
 EXPORTS = (REPO / "data/analysis/icorr2027/paper_dataset/journal",

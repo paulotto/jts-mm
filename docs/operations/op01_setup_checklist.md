@@ -17,14 +17,14 @@ Done *before* the subject arrives:
 
 - [ ] Lab temperature stable (within 2 °C of last calibration).
 - [ ] Pi 5 powered from the USB-C power bank through the 5 V / 5 A power module (recordings; no mains with a participant connected, [`h07`](../hardware/h07_power_grounding_safety.md) §3). On the bench a **27 W (5 V / 5 A)** Raspberry Pi supply is fine; `vcgencmd get_throttled` → `0x0` (see [`s01` §5](../software/s01_pi5_software_stack.md#5-pi-5-power-and-cpu-scaling)).
-- [ ] Pi 5 on, NVMe drive has >100 GB free: `df -h ~/jtsmm_data`.
+- [ ] Pi 5 on, the data drive (the NVMe drive where fitted) has >100 GB free: `df -h ~/jtsmm_data`.
 - [ ] No mains-powered device (laptop, monitor, hub) connected to the Pi 5 while electrodes are on the participant; view the recording over the network ([`op05`](op05_remote_viewer.md)).
 - [ ] Cameras in their holders at the calibrated positions; do not move them during the session.
 - [ ] **Printed ArUco tags** (`DICT_4X4_50`, 30 mm, two per array, configured in `software/optical/etc/optical.yaml`): diffuse scene lighting on (room lights; an extra diffuse light helps if the faces are dark); exposure/gain locked in `jtsmm.yaml`; **no IR rings** on the Pi cameras (those belong to the optional Qualisys retroreflective kit).
 - [ ] *(Only with USB webcams instead of the triggered cameras, or if the optional sync LED is populated)* Visible **sync LED** (`SYNC_LED` JST) in all camera fields of view.
 - [ ] HAT installed on Pi 5, USB connected, `/dev/jtsmm_hat` present: `ls -l /dev/jtsmm_hat`.
 - [ ] `jtsmm config audit --strict` — parameter coverage OK on `~/jtsmm.yaml` ([`op06`](op06_config_hardware_validation.md)).
-- [ ] Camera trigger rate: `mcu.trigger.rate_hz: 40` and `host.cameras.list[].trigger.expect_rate_hz: 40` on both cameras (study default, same as the Oct 2026 pilot). Do not change it between participants ([`h01`](../hardware/h01_camera_subsystem.md) §3.3).
+- [ ] Camera trigger rate: `mcu.trigger.rate_hz: 40` and `host.cameras.list[].trigger.expect_rate_hz: 40` on both cameras (the rate of the dataset). Do not change it between participants ([`h01`](../hardware/h01_camera_subsystem.md) §3.3).
 - [ ] Run `jtsmm doctor` — all subsystems should report green.
 - [ ] Latest firmware loaded on the HAT: `jtsmm info | grep firmware`.
 - [ ] IMU breakouts mounted on MTA and CRA; cables routed to the HAT.
@@ -61,7 +61,7 @@ Follow [`op02_subject_preparation.md`](op02_subject_preparation.md) in detail; t
 
 ## 5. T-2 — Sync check and final sanity
 
-- [ ] `jtsmm doctor` is green; `jtsmm doctor imu-rates` if IMU rates are in doubt. Sync residuals and stream rates are checked after the take by `jtsmm integrity check <session_dir>`.
+- [ ] `jtsmm doctor` is green (it also reports a missing external-trigger mode of the cameras, which is lost at reboot); `jtsmm doctor imu-rates` if IMU rates are in doubt. Sync residuals and stream rates are checked after the take by `jtsmm integrity check <session_dir>`.
 - [ ] Storage doctor: confirm >50 GB free on NVMe (for ~30 min of recording with the two triggered cameras).
 - [ ] Operator's laptop has the live viewer open at `http://jtsmm.local:8770/`.
 
@@ -94,11 +94,14 @@ If MVC intervals are already in today's session `/phases`, skip this block and c
 
   The incisor comes first because JTS puts the landmark origin at the first point (`coordinate_origin_index: 0`). Keep the same molar on every participant; if one cannot be reached, use a note event to record the tooth used.
 - [ ] Operator drives the motion protocol from the laptop's web UI:
-  - 30 s opening + closing.
-  - 30 s left-right lateral excursion.
-  - 30 s protrusion + retrusion.
-  - 30 s cyclic chewing (no food; mime).
-  - 30 s rest.
+  - rest,
+  - opening and closing,
+  - protrusion and retrusion,
+  - left-right lateral excursion,
+  - cyclic chewing (no food; mime),
+  - free motion.
+
+  This is the order of `session.experiment.phases` in the template [`jtsmm.yaml`](../../software/jtsmm/etc/jtsmm.yaml) and of the dataset.
 - [ ] At any moment, use the note bar to inject events ("subject reports jaw click", "left motion harder than right", etc.).
 - [ ] If something goes wrong, stop capture (Ctrl-C or viewer Stop); `jtsmm record` flushes the partial HDF5 and exits cleanly. Restart with a new session ID.
 

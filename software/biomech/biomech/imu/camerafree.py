@@ -376,7 +376,7 @@ def _window_means(x: np.ndarray, n: int) -> np.ndarray:
 
 def _core_start(theta_run: np.ndarray, n: int) -> int:
     """Start of the ``n``-sample window with the lowest mean opening inside a run: the most
-    closed part (teeth in contact are the opening's hard stop)."""
+    closed part of a rest pose (tooth contact was not instructed in the protocol)."""
     if len(theta_run) <= n:
         return 0
     return int(np.argmin(_window_means(np.nan_to_num(theta_run, nan=1e6), n)))
@@ -427,7 +427,7 @@ def closed_threshold(theta_deg: np.ndarray, rest_mask: np.ndarray,
 def detect_closed(t_s: np.ndarray, theta_deg: np.ndarray, speed_dps: np.ndarray,
                   rest_mask: np.ndarray | None = None, *, threshold_deg: float | None = None,
                   params: dict[str, Any] | None = None) -> ClosedDetection:
-    """Closed (intercuspal) poses: opening below the rest-phase P90 + 1° and relative angular
+    """Closed poses (the jaw at rest near closure): opening below the rest-phase P90 + 1° and relative angular
     speed below 5°/s, for at least 0.3 s (plan H4.2, fixed). ``threshold_deg`` overrides the
     rest-derived threshold (then ``rest_mask`` may be None). Each run is confirmed causally
     once it has lasted ``min_s`` (``confirm``)."""
@@ -495,7 +495,7 @@ def anchored_rotation(t_s: np.ndarray, q_cra: np.ndarray, q_mta: np.ndarray, A: 
     phase from successive differences, n the samples of a window; 0 on noise-free data).
     The edges of a run may still be closing -- in protrusion and laterotrusion the small
     rotation stays under the speed limit while the jaw slides (synthetic: up to 0.8 mm in
-    the run's first 0.3 s) -- and the minimum of the opening is the hard stop of the teeth;
+    the run's first 0.3 s) -- and the minimum of the opening is the most closed pose of the run;
     the margin keeps noise from moving the anchor into the slow onset of the next movement.
     Setting an anchor from a window:
 

@@ -1,4 +1,4 @@
-# c2e_table; source r21a, run 20261202T135806Z_41460d, exported 2026-12-03T09:21:08Z
+# c2e_table; source r23a, run 20261208T154946Z_95ae56, exported 2026-12-09T09:04:32Z
 Question,n,Estimate [95 % CI],Lock. / loc.,Adj. (Holm over the three),Result
 Primary hypothesis,,,,,
 Closer activity precedes the closing onset (both tasks),12 (1 flagged),"−26 ms [−58, 113]",0.575 / 0.615,0.615 (0.615),not rejected

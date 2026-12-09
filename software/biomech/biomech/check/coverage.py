@@ -31,6 +31,7 @@ INTERNAL: dict[tuple[str, str], str] = {
     ("ref_fusion", "opening__*"): "per-frame opening angles: audit recipes (J33)",
     ("ref_fusion", "dropout__*"): "per-frame dropout errors: audit recipes (J33)",
     ("ref_fusion", "cal_heading__*"): "heading residual series per fold: audit recipes (J33)",
+    ("ref_fusion", "rest_incisor_*"): "fused incisor at rest (J49): F2 in Sensors Fig. 5c, d, F0 and the causal filter for the audits",
     ("ref_trueness", "pnp_precision_takes"): "single-camera precision takes: audit recipes (J33)",
     ("ref_trueness", "pnp_precision__*"): "per-frame single-camera positions: audit recipes (J33)",
     ("ml_windows", "X_*"): "window feature matrices: input of ml_eval",

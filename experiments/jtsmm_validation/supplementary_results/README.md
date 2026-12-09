@@ -17,7 +17,7 @@ nothing here is edited by hand.
 | `index.csv` | One row per item with `item` (the paper's label), `figure` (PDF), `data` (CSV), `kind`, `paper` (place in the paper, `S` for the supplement), `sources` and `shows`. `sources` names the store tables of the analysis pipeline. |
 | `<item>.pdf` | The figure or table with its full caption. The line under the caption names the store tables, the snapshot and the code version it was exported from. |
 | `<item>.csv` | The data behind it. The first line is a provenance comment (`#`). Figures are in long format (`panel`, `series`, `kind`, `x`, `y`, ...), tables as printed. A file above 5 MB is stored as `<item>.csv.zip` with the CSV as its only member. |
-| `numbers.csv` | Every number macro of the paper set (`\num<Key>` in the manuscript, which prints a subset), with the printed text, the unrounded value, the unit, the interval, n, and the source as store table, filter and column. |
+| `numbers.csv` | Every number macro of the paper set (`\num<Key>` in the manuscript, which prints a subset), with the printed text, the unrounded value, the unit, the interval, n, and the source as store table, filter and column. The values cited from the requirements study are rows of it too: the five effect sizes of the dataset (`datasetMedian*`) and the required range of motion (`reqOpening`, `reqOpeningAngle`). |
 
 Not in this folder are the setup photograph (Fig. 1), the architecture diagram (Fig. 2) and the
 tables that the manuscript writes as text (Tables I, II and S1). The values in Table II are
@@ -36,12 +36,12 @@ Number macros keep the older form (`...POne` for T1, `...PTwo` for T2).
 
 Every item was computed from one frozen snapshot of the processed data.
 
-- snapshot `v19` (system validation study, two participants)
-- analysis code hash `d57eab1ba049125e`
-- bundle file `bundle_v19.h5`
+- snapshot `v21` (system validation study, two participants)
+- analysis code hash `e3c5d58c8adfb7a5`
+- bundle file `bundle_v21.h5`
 - checksum of the content (sha256 over the bundle's manifest, which lists the sha256 of
-  every table, and its provenance) `817a3bb722e1ae9b76e79baf50330d495040c615fa9d1967244a5c4a0d5db7fa`
-- checksum of the bundle file (sha256) `d7cbf523757a2ea33f1aa6c7f738479d7680e4b55c6e167dbbf04d832d842b79`
+  every table, and its provenance) `f0321b12d6d7ad41d1f075dbffa84323655a913f9dc1bfa6467afb37ec8f9c8b`
+- checksum of the bundle file (sha256) `a360b6344e09ed4985b816e466ae0a47cc96c68b1fb5fa745e0b8de261c89b6f`
 
 The recordings are not part of this release. The bundle comes with the data, which are
 available from the authors on request (see the top README). A copy of the bundle can be checked

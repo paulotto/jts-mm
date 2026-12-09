@@ -34,7 +34,7 @@ from typing import Any
 
 import numpy as np
 
-KEYS = ["frameIntervalSdPOne", "frameIntervalSdPTwo", "frameIntervalSdMean",
+KEYS = ["frameIntervalSdPOne", "frameIntervalSdPTwo", "frameIntervalSdUmPOne", "frameIntervalSdUmPTwo", "frameIntervalSdMean",
         "imuQuatRateJawPOne", "imuQuatRateJawPTwo", "imuQuatRateJawMean",
         "imuQuatRateHeadPOne", "imuQuatRateHeadPTwo", "imuQuatRateHeadMean",
         "imuQuatDeliveredMin", "imuQuatDeliveredMax",
@@ -99,7 +99,7 @@ def _frame_sd(ctx: Any, R: Any) -> None:
     vals = []
     for part in ("POne", "PTwo"):
         key = f"frameIntervalSd{part}"
-        pid = _pid(R, key)
+        pid = _pid(R, key) or _pid(R, f"frameIntervalSdUm{part}")
         if pid is None:
             continue
         t = np.asarray(ctx.arrays("ref_kinematics", pid)["t_s"], float)
@@ -109,7 +109,11 @@ def _frame_sd(ctx: Any, R: Any) -> None:
         d = dt[keep]
         sd_us = float(np.sqrt(np.mean((d - d.mean()) ** 2)) * 1e6)
         vals.append(sd_us)
-        R.value(key, sd_us, note=f"{pid}: {d.size} of {dt.size} intervals kept")
+        if key in R.numbers:
+            R.value(key, sd_us, note=f"{pid}: {d.size} of {dt.size} intervals kept")
+        if f"frameIntervalSdUm{part}" in R.numbers:   # incisor travel at 100 mm/s
+            R.value(f"frameIntervalSdUm{part}", sd_us * 1e-6 * 100.0 * 1e3,
+                    note=f"{pid}: SD {sd_us:.3f} us x 100 mm/s")
     if len(vals) == 2 and "frameIntervalSdMean" in R.numbers:
         R.value("frameIntervalSdMean", sum(vals) / 2)
 

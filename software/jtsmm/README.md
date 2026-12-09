@@ -132,12 +132,12 @@ See [`docs/software/s03_camera_pipeline.md`](../../docs/software/s03_camera_pipe
 
 ## CT tip pivot calibration
 
-The calibration tool tip is removable, so its body-frame offset varies. With a
-calibration cone:
+The calibration tool tip is removable, so its body-frame offset varies. With the
+pivot cup (`hardware/mechanical/parts/ct_calibrater/`):
 
 ```yaml
 session:
-  ct_calibration: true          # run cone + SPACE×N once (writes tip JSON)
+  ct_calibration: true          # run pivot cup + SPACE×N once (writes tip JSON)
   ct_calibration_n_poses: 20
   ct_tip_calibration: software/optical/etc/ct_tip_calibration.json
   persist_ct_calibration: false

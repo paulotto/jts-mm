@@ -26,7 +26,7 @@ writer stay untouched): no session file, only the two IMU streams (as
   excursions and every window or blend a septic smoothstep, so the motion is C³: the
   coupling depends on θ̇, and anything less smooth puts velocity jumps (acceleration
   impulses) into the condyle path that no accelerometer samples correctly;
-* **closed (intercuspal) poses** between movements, each with its own small offset
+* **closed poses** (rest near closure) between movements, each with its own small offset
   (``jitter_deg`` / ``jitter_mm``, blended smoothly through the movement in between; the
   first closure is the canonical closed pose itself);
 * **IMUs:** game rotation vectors ``q = Rz(h(t)) R_W<-chip(t - lag)`` with an independent

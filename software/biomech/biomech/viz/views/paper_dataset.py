@@ -26,7 +26,7 @@ from biomech.viz.spec import Axis, Colorbar, Column, FigureSpec, Panel, Series, 
 from biomech.viz.views.registry import ViewRequest, register
 
 G = {"group": "dataset"}
-STREAMS = (("IMU, head piece", "CRA"), ("IMU, mouth piece", "MTA"))
+STREAMS = (("IMU, CRA", "CRA"), ("IMU, MTA", "MTA"))
 
 
 def _range(x: pd.Series, fmt: str = ".0f") -> str:
@@ -87,7 +87,7 @@ def table_methods(req: ViewRequest) -> TableSpec:
                     rate = _range(sr)
             rows.append({"modality": label, "signal": sig, "rate": rate, "timing": timing,
                          "processing": proc})
-    for label, body in (("Optical, head piece", "cra"), ("Optical, mouth piece", "mta")):
+    for label, body in (("Optical, CRA", "cra"), ("Optical, MTA", "mta")):
         o = opt[(opt.body == body) & (opt.kind == "experiment")] if not opt.empty else opt
         rows.append({
             "modality": label, "signal": "ArUco tag rigid body, 2 hardware-triggered cameras",

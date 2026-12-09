@@ -1,4 +1,4 @@
-# val_table_methods; source v19, run 20261201T143930Z_0a7486, exported 2026-12-03T09:26:27Z
+# val_table_methods; source v21, run 20261208T230452Z_adcbd5, exported 2026-12-09T09:30:50Z
 Participant,JTS-MM optics (Hz),interval SD (µs),long intervals (%),Qualisys (Hz),Delsys EMG (Hz),EMG grid (Hz),drift γ (ppm),offset SE (ms),jaw / head array position (mm),jaw in head (mm / °)
 T1,40.0,2.7,3.2,200,"2148, 4370",4000,13.5 ± 4.6,0.54,2.44 / 2.39,4.08 / 2.33
 T2,40.0,2.5,3.4,200,4370,4000,12.2 ± 4.4,0.59,0.58 / 0.73,16.67 / 2.17

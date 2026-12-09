@@ -173,12 +173,10 @@ def marking_frames_dumbbell(req: ViewRequest) -> FigureSpec:
         notes=["The 95 % CIs of the marked-point angles are in the depiction with intervals."]))
 
 
-# opacity of the own-frame curves (the frames-aligned curve of the same participant is full)
-OWN_TINT = 0.4
 
 # == (II) motion: per-frame error ===============================================================
 @register("val_kin_error_ecdf", "dashboard", "Per-frame disagreement, own vs aligned frames",
-          choices={"form": ("ecdf", "column", "dumbbell")}, form="ecdf", **G)
+          choices={"form": ("ecdf", "column", "column_rest", "dumbbell")}, form="ecdf", **G)
 def kin_error_ecdf(req: ViewRequest) -> FigureSpec:
     """Distribution of the per-frame incisor and rotation disagreement in the movement tasks,
     each system's own anatomical frames vs frames aligned, both participants."""
@@ -209,8 +207,8 @@ def kin_error_ecdf(req: ViewRequest) -> FigureSpec:
                 v = np.asarray(a[col], float)[m]
                 name = f"{_who(ctx, pid)}, {fr_lab}"
                 curves[name] = v[np.isfinite(v)]
-                # colour = participant (vermillion / sky, solid: dashes mean the commercial
-                # reference); own frames in a pale tint of it (Sensors revision 2026-11-19)
+                # colour = participant (vermillion / sky); frames aligned solid, own frames
+                # dotted (2026-12-08; a pale tint of 2026-11-19 was hard to tell apart)
                 roles[name] = f"participant:{i % 2}"
                 shown.add(pid)
                 if key == "incisor":
@@ -219,7 +217,7 @@ def kin_error_ecdf(req: ViewRequest) -> FigureSpec:
         own_lab = next(fl for fr_, fl, _ in FRAMES if fr_ != "aligned")
         for s in p.series:
             if s.kind == "line" and str(s.label or "").endswith(own_lab):
-                s.style["alpha"] = OWN_TINT
+                s.style["dash"] = "dotted"   # pale tints were hard to tell apart (2026-12-08)
         bound = TOL["application"][0 if u == "mm" else 1]
         p.series.append(Series("vline", x=np.array([bound]), role="reference",
                                label=f"application bound {bound:g}" + ("\u00a0mm" if u == "mm" else "°")))
@@ -232,13 +230,17 @@ def kin_error_ecdf(req: ViewRequest) -> FigureSpec:
         return _empty(fid, title, "no ref_kinematics arrays")
     # form "column" (Sensors page budget 2026-12-07): both panels in one column, one legend
     # under both
-    column = form == "column"
+    column = form in ("column", "column_rest")
     if column and len(panels) == 2:        # the share axis is named once
         panels[1].y = Axis("", "", lim=panels[1].y.lim, ticks=panels[1].y.ticks)
-    spec = FigureSpec(fid, title, panels, rows=1, cols=2, width="column" if column else "text",
+    rest = _rest_wander_panels(ctx, pids) if form == "column_rest" else []
+    panels += rest
+    spec = FigureSpec(fid, title, panels, rows=2 if rest else 1, cols=2,
+                      width="column" if column else "text",
                       height_in=1.45 if column else 1.8,
                       sources=["ref_kinematics:arrays", "ref_kinematics:segments",
-                               "ref_kinematics:segments_aligned"],
+                               "ref_kinematics:segments_aligned"]
+                      + (["ref_fusion:arrays"] if rest else []),
                       meta={"legend_span": "figure"} if column else {})
     return attach(spec, CaptionSpec(
         "per-frame difference of JTS-MM and Qualisys in the movement tasks (lower incisor "
@@ -254,6 +256,67 @@ def kin_error_ecdf(req: ViewRequest) -> FigureSpec:
                   "(no pooling over participants)",
         notes=["The frames are those of the pooled movement RMS in the agreement tables "
                "(Qualisys quality gate passed); the RMS of the drawn frames equals the table value."]))
+
+
+REST_WANDER_HZ = 6.0     # the pose low-pass of the dataset chain (as derived ``rest_motion``)
+
+
+def _rest_wander_panels(ctx: Any, pids: list[str]) -> list[Panel]:
+    """Sensors readability round (2026-12-08): the slow wander of the optical poses at rest,
+    one panel per participant. Anterior (x) coordinate of the lower incisor in the maxillary
+    frame over the whole rest phase, each system about its own rest mean, all after the 6-Hz
+    low-pass of the dataset chain: JTS-MM optics (participant colour), JTS-MM fused with the
+    IMUs (J49: Kalman smoother, hand-eye mounting; green) and Qualisys (dashed). Samples as in
+    derived ``rest_motion`` (evaluated, Qualisys gate passed, both finite); the others are
+    gaps. The anterior axis carries nearly all of the JTS-MM rest scatter in both takes."""
+    from biomech.viz.derived_systems import _range_lowpass
+
+    out: list[Panel] = []
+    for i, pid in enumerate(pids):
+        a = _arrays(ctx, "ref_kinematics", pid)
+        if "phase" not in a:
+            continue
+        ph = np.asarray(a["phase"]).astype(str)
+        js, qs = np.asarray(a["incisor_s_mm"], float), np.asarray(a["incisor_q_mm"], float)
+        r = ph == "rest"
+        ok = (r & np.asarray(a["evaluated"], bool) & ~np.asarray(a["gate"], bool)
+              & np.isfinite(js - qs).all(axis=1) & np.isfinite(np.asarray(a["err_rot_deg"], float)))
+        if ok.sum() < 20:
+            continue
+        t = np.asarray(a["t_s"], float)[r]
+        t = t - t[0]
+        keep = ok[r]
+        x = np.where(keep, js[r, 0] - np.nanmean(js[ok, 0]), np.nan)
+        q = np.where(keep, qs[r, 0] - np.nanmean(qs[ok, 0]), np.nan)
+        fs = 1.0 / float(np.median(np.diff(t)))
+        # both systems through the same low-pass of the dataset chain: what is left is the slow
+        # wander, and the smooth lines keep the dash of the reference readable (2026-12-08)
+        lp = _range_lowpass(x[:, None], fs, REST_WANDER_HZ)[:, 0]
+        q = _range_lowpass(q[:, None], fs, REST_WANDER_HZ)[:, 0]
+        # J49 (2026-12-08): the Kalman smoother with the hand-eye mounting on the same frames,
+        # through the same low-pass (green of the fusion figures)
+        fz = np.asarray(_arrays(ctx, "ref_fusion", pid).get("rest_incisor_F2_mm",
+                                                              np.full_like(js, np.nan)), float)
+        fused = []
+        if fz.shape == js.shape and np.isfinite(fz[ok]).all():
+            f = np.where(keep, fz[r, 0] - np.nanmean(fz[ok, 0]), np.nan)
+            f = _range_lowpass(f[:, None], fs, REST_WANDER_HZ)[:, 0]
+            fused = [Series("line", x=t, y=f, role="cat:2",
+                            label="JTS-MM fused with the IMUs" if not out else None)]
+        who = _who(ctx, pid)
+        p = Panel(f"({'cd'[len(out)]}) Rest, {who}", Axis("Time", SEC),
+                  Axis("Anterior incisor", MM),
+                  [Series("line", x=t, y=lp, role=f"participant:{i % 2}",
+                          label="JTS-MM optics" if not out else None),
+                   *fused,
+                   Series("line", x=t, y=q, role="system:qualisys",
+                          label="Qualisys" if not out else None)],
+                  legend="none", sharey="rest")
+        p.height = 0.7
+        if out:                            # the coordinate axis is named once
+            p.y = Axis("", "")
+        out.append(p)
+    return out
 
 
 def _kin_task_dumbbell(req: ViewRequest, fid: str, title: str) -> FigureSpec:

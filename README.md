@@ -125,7 +125,10 @@ whose code is the package JTS
 
 ## Installation and data
 
-Python 3.10 or newer. The recordings are not part of this repository. They are available from
+Python 3.10 or newer. The pinned results were computed with Python 3.12 on Ubuntu 24.04, with
+the package versions of [`software/constraints_results.txt`](software/constraints_results.txt)
+(add `-c software/constraints_results.txt` to the install command to get the same versions).
+The recorder uses the Python of Raspberry Pi OS. The recordings are not part of this repository. They are available from
 the authors on request, and a data descriptor is planned. Without them the whole pipeline runs
 on a synthetic study with a known truth.
 
@@ -145,12 +148,12 @@ The recorder runs on a Raspberry Pi 5 ([`scripts/install_pi.sh`](scripts/install
 
 ## Versions and provenance
 
-This is release 1.1.0 (2026-12-08), built from commit `e497d9b5` of the
+This is release 1.1.0 (2026-12-09), built from commit `55311a4b` of the
 working repository. The revised manuscripts and the systems paper name the export commit
-`ca7385f0, 3df9f3f0` and the frozen snapshots (dataset `r21a`, analysis of record `r21`, validation `v19`), which carry the hash of the
-analysis code `d57eab1ba049125e`. The submitted versions of the JNER and ICORR papers cite earlier
+`0e1638e9, 53abdfa4` and the frozen snapshots (dataset `r23a`, analysis of record `r23`, validation `v21`), which carry the hash of the
+analysis code `e3c5d58c8adfb7a5`. The submitted versions of the JNER and ICORR papers cite earlier
 exports. This
-repository computes `d57eab1ba049125e` with
+repository computes `e3c5d58c8adfb7a5` with
 `python -c "from biomech import pipeline; print(pipeline.code_hash())"`.
 [`PROVENANCE.json`](PROVENANCE.json) records the commits. Every hashed file of the analysis code is
 the source file byte for byte, so the two hashes are equal, and the build of a release fails

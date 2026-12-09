@@ -8,7 +8,7 @@
 IMX296 cameras stay in external-trigger mode, so every live optical command
 needs the HAT pulsing. This module runs the same commands as:
 
-    jtsmm trigger --rate <mcu.trigger.rate_hz from jtsmm.yaml, default 30>
+    jtsmm trigger --rate <mcu.trigger.rate_hz from jtsmm.yaml, 40 in the template>
     jtsmm trigger --stop
 
 The context manager is reentrant: nested live paths (CLI wrapper + PicamRig

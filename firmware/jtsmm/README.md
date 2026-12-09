@@ -63,8 +63,10 @@ The recordings of both studies were made with firmware 1.0.0 (`/meta` `firmware_
 
 ## Build
 
-Prerequisites are ARM GCC 12 or newer, CMake and the pico-sdk with its submodules
-([`h05` §7.1](../../docs/hardware/h05_microcontroller_firmware.md)).
+Prerequisites are the Arm GNU toolchain (`arm-none-eabi-gcc` 12 or newer), CMake 3.13 or newer
+and the pico-sdk with its submodules
+([`h05` §7.1](../../docs/hardware/h05_microcontroller_firmware.md)). Version 1.2.0 was built
+with pico-sdk 2.2.0 and `arm-none-eabi-gcc` 13.2.1.
 
 ```bash
 export PICO_SDK_PATH=~/pico/pico-sdk
@@ -178,8 +180,9 @@ pps 1                   # replies PPS_REPLY{1} on the bulk stream (host clock ha
 
 Before the first camera capture ([`h06` §3.5](../../docs/hardware/h06_synchronization.md)):
 
-1. Scope **`TP_TRIG`** and confirm that rate and polarity match the IMX296 fast trigger.
-2. On the Pi, `echo 1 | sudo tee /sys/module/imx296/parameters/trigger_mode`.
+1. Scope the test pad **`TP_TRIG1`** (or `TP_TRIG_PIO1`, the pin before the buffer) and confirm that rate and polarity match the IMX296 fast trigger.
+2. On the Pi, `echo 1 | sudo tee /sys/module/imx296/parameters/trigger_mode`. The setting is
+   lost at reboot, so set it again after every boot. `jtsmm doctor` reports when it is missing.
 3. Match `mcu.trigger.rate_hz` and `host.cameras.list[].trigger.expect_rate_hz` in the YAML.
 
 ## Tests

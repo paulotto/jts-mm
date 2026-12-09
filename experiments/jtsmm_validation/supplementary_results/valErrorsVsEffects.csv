@@ -1,4 +1,4 @@
-# val_errors_vs_effects: System differences next to the dataset effects; source v19, run 20261201T143930Z_0a7486, exported 2026-12-03T09:26:27Z
+# val_errors_vs_effects: System differences next to the dataset effects; source v21, run 20261208T230452Z_adcbd5, exported 2026-12-09T09:30:50Z
 panel,panel_title,series,kind,label,role,point,x_label,x,y_label,y,y2,ylo,c,z
 0,Margin and effect,0,line,,accent,0,Size (mm or °),10.334680327707206,,0.0,,,,
 0,Margin and effect,0,line,,accent,1,Size (mm or °),23.171434256212585,,0.0,,,,

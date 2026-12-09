@@ -29,7 +29,7 @@ flowchart LR
   emg["emg\nADS1299"]
   mcu["mcu\nRP2350A"]
   trig["trigger_io\n74LVC2G241"]
-  imu["imu_connectors\nTCA9546"]
+  imu["imu_connectors\nPCA9546A"]
   hat_plus --> power
   power --> emg
   power --> mcu
@@ -140,7 +140,7 @@ The optional blocks are described in [`h06_trigger_io_schematic_build_guide.md`]
 
 | Check | Result |
 |-------|--------|
-| I2C mux | TCA9546APW on I2C1: channel 0 → CRA, channel 1 → DP; MTA direct on I2C0 |
+| I2C mux | PCA9546APW (schematic symbol `TCA9546APW`, pin-compatible) on I2C1: channel 0 → CRA, channel 1 → DP; MTA direct on I2C0 |
 | Connectors | 3× 7-pin JST-SH (6 signals + shield on pin 7) |
 | Pull-ups | 2.2 kΩ on SDA/SCL to `+3V3D` |
 | Shield | Pin 7 → `IMU_SHLD` → **AGND** (ERC net-alias warning is intentional) |

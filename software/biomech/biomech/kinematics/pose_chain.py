@@ -99,7 +99,7 @@ def condyle_depth_check(cc: CondyleCheck, fc: dict[str, float], min_posterior_mm
     in x). Tolerance budget: condyles lie ~75-90 mm behind the incisal point; a skin point
     marked by palpation may sit up to ~15 mm anterior to the joint (condyle translated onto
     the eminence) with ~10 mm scatter, so 75 - 15 - 2*10 = 40 mm, which is also the depth
-    of the first molars: a point not behind the molars did not land on the joint. The 3-D
+    of the second molars: a point not behind the molars did not land on the joint. The 3-D
     distance check (``min_condyle_incisor_mm``) misses shallow points because the lateral
     offset adds to it."""
     xl, xr = float(fc.get("tmj_left_x", np.nan)), float(fc.get("tmj_right_x", np.nan))

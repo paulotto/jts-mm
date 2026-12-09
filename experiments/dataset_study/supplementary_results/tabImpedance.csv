@@ -1,4 +1,4 @@
-# table_impedance; source r21a, run 20261202T135806Z_41460d, exported 2026-12-03T09:21:08Z
+# table_impedance; source r23a, run 20261208T154946Z_95ae56, exported 2026-12-09T09:04:32Z
 Impedance check vs recorded signal,rho_s,95 % CI,Participants,Muscles,Slope,p_mathrmHolm
 Electrode impedance vs SNR,-0.4441002035938745,"[−0.66, −0.20]",-0.23647491571554388,-0.40381711049529423,-0.004307841934312995,1.0
 Electrode impedance vs rest RMS,0.2675678751628119,"[0.03, 0.48]",0.14005122003835777,0.19562236544430628,-0.15201172832793414,0.4608633170725984

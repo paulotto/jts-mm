@@ -8,7 +8,8 @@ calibration cross test and the trajectory sensitivity to the extrinsic calibrati
 (:mod:`biomech.qc.stereo_cal`).
 
 The dataset was recorded on six days, with the rig recalibrated between
-sessions (also on the same day); ``days`` and ``calibrations`` say which recording used which
+sessions (also on the same day, except two consecutive takes of day 5 that share one
+calibration); ``days`` and ``calibrations`` say which recording used which
 calibration where it was stored (s10 on).
 """
 

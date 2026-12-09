@@ -167,11 +167,11 @@ CALIBRATION_PHASES: List[Phase] = [
 # so point 2 (x = +23.6) is the left molar (tests/test_model_points_convention.py).
 LANDMARK_TEETH: Dict[str, str] = {
     "mand_point_1": "lower central incisor (incisal edge, midline)",
-    "mand_point_2": "lower left first molar",
-    "mand_point_3": "lower right first molar",
+    "mand_point_2": "lower left second molar",
+    "mand_point_3": "lower right second molar",
     "max_point_1": "upper central incisor (incisal edge, midline)",
-    "max_point_2": "upper left first molar",
-    "max_point_3": "upper right first molar",
+    "max_point_2": "upper left second molar",
+    "max_point_3": "upper right second molar",
 }
 
 # Operator prompt per calibration phase: the teeth plus the palpated condyles.

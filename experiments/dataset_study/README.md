@@ -69,7 +69,8 @@ every stage on it. With the repository alone, the published numbers can be check
 
 The sessions are expected in `data/pilot_study/jtsmm_data/` (unpack the data archive there).
 `--data-dir` or `$JTSMM_DATA_DIR` override that location. Results go to
-`data/analysis/icorr2027/`. Both directories are git-ignored, because they contain subject data.
+`data/analysis/icorr2027/`. Neither directory is part of the repository (the recordings are
+available on request, see the [main README](../../README.md)).
 
 ## Run
 

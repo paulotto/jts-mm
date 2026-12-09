@@ -31,7 +31,7 @@ share a common current-return line, all six can be measured in parallel in one
 capture; the sequential single-channel scanning some multi-electrode systems
 need (to avoid cross-talk on a shared reference) is not required here.
 
-The DRL/mastoid reference (CH8 / IN8N) cannot be measured this way: firmware
+The bias (DRL) electrode (CH8 / IN8N) cannot be measured this way: firmware
 routes ADC channel 8's multiplexer to the internal BIASIN node during normal
 operation (SBAS499C Table 17, "BIAS_DRN" -- needed to read back the bias-drive
 amplifier), and IN8P is not wired to an electrode at all, so there is no clean

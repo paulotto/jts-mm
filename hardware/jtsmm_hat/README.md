@@ -59,8 +59,11 @@ kicad hardware/jtsmm_hat/jtsmm_hat.kicad_pro
   `production/positions_correct.csv`.
 - **Parts by hand.** The parts without an LCSC number in `production/bom.csv` are bought
   separately and soldered by hand. These are the Pi header socket `J1` (Samtec
-  HLE-120-02) and the sEMG pin headers `J_EMG_P1`, `J_EMG_N1` and `J_EMG_DRL1`. The test points
-  are bare pads.
+  HLE-120-02) and the sEMG pin headers `J_EMG_P1`, `J_EMG_N1` and `J_EMG_DRL1`. For the sEMG
+  headers the LCSC column names the header series `PPH1-06-UA`, which is not an order number.
+  The headers bought are in [`../bom/bom.yaml`](../bom/bom.yaml). The test points are bare pads.
+- **I2C switch.** `U_MUX1` is an NXP PCA9546APW,118 (LCSC C149507). The schematic symbol and
+  the value column of `production/bom.csv` read `TCA9546APW`, the pin-compatible part of TI.
 
 ## Assemble and test
 

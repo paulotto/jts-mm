@@ -35,7 +35,7 @@ from biomech.viz.views.validation import pshape_text, shape_by_pid, shape_by_row
 G = {"group": "validation", "domain": "validation"}
 DEG, HZ, MM = "\\degree", "\\hertz", "\\milli\\metre"
 # IMU in orange (Sensors revision 2026-11-19): green is "frames aligned" there, sky is T2
-COMPARISONS = (("imu_vs_qualisys", "IMU alone vs Qualisys", "cat:1", "^"),
+COMPARISONS = (("imu_vs_qualisys", "IMU alone vs Qualisys", "accent", "^"),
                ("optical_vs_qualisys", "JTS-MM optics vs Qualisys", "system:jtsmm", "o"),
                ("imu_vs_optical", "IMU alone vs JTS-MM optics", "muted", "s"))
 METRICS = {"rmse_deg": ("RMSE", "RMS difference of the opening angle"),

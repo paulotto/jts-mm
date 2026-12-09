@@ -1,4 +1,4 @@
-# val_table_features_both; source v19, run 20261201T143930Z_0a7486, exported 2026-12-08T10:15:38Z
+# val_table_features_both; source v21, run 20261208T230452Z_adcbd5, exported 2026-12-09T09:30:50Z
 Participant,Task,Feature,Unit,n,Bias (CI),CCC,Margin,Bias (CI),CCC,Margin
 T1,open-close,Incisal amplitude,mm,5,"−0.70 [−1.37, −0.03]",0.77,1.37,"−0.10 [−0.75, 0.54]",0.92,0.75
 T1,open-close,Incisal excursion,mm,5,"−1.13 [−1.80, −0.46]",0.64,1.80,"−0.33 [−0.95, 0.29]",0.90,0.95

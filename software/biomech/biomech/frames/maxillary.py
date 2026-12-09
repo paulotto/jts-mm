@@ -7,7 +7,7 @@
 Built from the three digitized upper teeth, in the headpiece (HP) frame:
 
 * origin  O = upper central incisor (``max_point_1``);
-* y (left)     = unit(upper left first molar - upper right first molar)
+* y (left)     = unit(upper left second molar - upper right second molar)
                  (``max_point_2`` - ``max_point_3``);
 * x (anterior) = component of (O - molar midpoint) orthogonal to y;
 * z (superior) = x × y  (right-handed: x anterior, y left, z up).

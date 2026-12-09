@@ -58,6 +58,20 @@ On the Raspberry Pi, [`scripts/install_pi.sh`](../scripts/install_pi.sh) install
 and the optical package with the camera stack. The C++ capture backend of the recorder is built
 as described in [`jtsmm/README.md`](jtsmm/README.md#native-capture-backend).
 
+## Versions
+
+- **Packages.** From release 1.1.0 on, the four packages carry the version of the release. A
+  session file stores the recorder's version in `/meta` `software_version`. The recordings of
+  both studies were written by 0.1.0, the package version up to release 1.0.2.
+- **Analysis environment.** The packages need Python 3.10 or newer. The pinned results were
+  computed with Python 3.12 on Ubuntu 24.04 and the package versions of
+  [`constraints_results.txt`](constraints_results.txt). To install the same versions, add
+  `-c software/constraints_results.txt` to the `pip install` command above.
+- **Recorder.** The recorder uses the Python of Raspberry Pi OS (64-bit) and takes numpy, picamera2
+  and libcamera from the operating system ([`docs/software/s01_pi5_software_stack.md`](../docs/software/s01_pi5_software_stack.md)).
+- **Firmware.** Version 1.2.0, built with pico-sdk 2.2.0 and `arm-none-eabi-gcc` 13.2.1
+  ([`firmware/jtsmm/README.md`](../firmware/jtsmm/README.md#build)).
+
 ## See also
 
 Up: [repository overview](../README.md). Design notes:

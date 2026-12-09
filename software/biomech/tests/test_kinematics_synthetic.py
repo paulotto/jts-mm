@@ -17,7 +17,7 @@ from biomech.kinematics.helical import screw, stepped_screws
 from biomech.kinematics.hinge_fit import fit_hinge, fit_rot_trans, hinge_through
 
 # Mandibular points in maxillary-like coordinates at closure (mm): incisor,
-# left/right first molars, left/right condyles.
+# left/right second molars, left/right condyles.
 P = np.array([[0.0, 0.0, 0.0], [-35.0, 22.0, 2.0], [-35.0, -22.0, 2.0],
               [-85.0, 50.0, 25.0], [-85.0, -50.0, 25.0]])
 AXIS_PT = np.array([-80.0, 0.0, 20.0])

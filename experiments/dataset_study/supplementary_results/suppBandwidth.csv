@@ -1,4 +1,4 @@
-# movement_bandwidth: Movement bandwidth; source r21a, run 20261202T135806Z_41460d, exported 2026-12-03T09:21:08Z
+# movement_bandwidth: Movement bandwidth; source r23a, run 20261208T154946Z_95ae56, exported 2026-12-09T09:04:32Z
 panel,panel_title,series,kind,label,role,point,x_label,x,y_label,y,y2,ylo,c,z
 0,Raw IMU,0,scatter,f50,cat:0,0,Frequency (Hz),0.75,,-0.22,,,,
 0,Raw IMU,0,scatter,f50,cat:0,1,Frequency (Hz),0.75,,-0.22,,,,

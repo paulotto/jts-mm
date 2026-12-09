@@ -325,7 +325,7 @@ def drl_comparator_off(
 # more ambient interference (mains hum, RF) than a low-impedance skin contact
 # damps out. Measured on bench hardware with the isolated DRL probe (bias
 # off, CH8SET forced to normal input 0x60 = gain 24, 24 uA DC lead-off): open/no
-# contact ≈ 0.6-0.9 mV RMS vs a real skin contact (mastoid or otherwise)
+# contact ≈ 0.6-0.9 mV RMS vs a real skin contact (forehead or otherwise)
 # ≈ 4-19 µV RMS -- over 30x separation either way. (Those runs scaled CH8 with
 # gain 6 and read 4x higher: 2.4-3.7 mV vs 15-75 µV against a 500 µV threshold,
 # which is the same decision as 125 µV in the true scale used now.) This is the *only*
@@ -353,7 +353,7 @@ def drl_contact_off(
     status_words: list[bytes],
     drl_col_uv: np.ndarray,
 ) -> tuple[bool, list[str]]:
-    """Return (off, notes) for the mastoid DRL electrode (CH8 / IN8N).
+    """Return (off, notes) for the bias (DRL) electrode (CH8 / IN8N; on the forehead in the recordings).
 
     Must be called on data from the isolated DRL *probe* session (bias drive
     disabled, CH8SET forced out of BIAS_DRN back to a plain electrode input,

@@ -447,7 +447,7 @@ def _wait_for_key(prompt: str, *, accept: set[int]) -> int:
 def _wait_start(phase_name: str, *, hint: str) -> bool:
     """Prompt operator; return True to run phase, False to skip."""
     key = _wait_for_key(
-        f"\n[{phase_name}] {hint}\n  SPACE = starten, Q = überspringen",
+        f"\n[{phase_name}] {hint}\n  SPACE = start, Q = skip",
         accept={ord(" "), ord("q"), ord("Q")},
     )
     return key == ord(" ")
@@ -488,7 +488,7 @@ def _record_frames(
             if not warm:  # camera stalled: don't wait 2 s per warmup frame
                 break
 
-    print(f"[{phase_name}] Aufnahme {n_frames} frames …")
+    print(f"[{phase_name}] recording {n_frames} frames …")
     # Process n_frames *distinct* captured sets; each flag list entry is one set,
     # so detection rates use len(flags) as denominator.
     frame_idx = 0
@@ -900,9 +900,9 @@ def run_marker_size_eval(
         "2-Kamera Triangulation" if enable_triangulation else "1-Kamera PnP"
     )
     print("=" * 96)
-    print(f"ArUco Marker-Größen Evaluation ({mode_label})")
-    print(f"Kameras: {', '.join(cam_ids)} | PnP-Referenz: {primary_cam_id}")
-    print(f"Auflösung: {capture_resolution[0]}x{capture_resolution[1]}")
+    print(f"ArUco marker size evaluation ({mode_label})")
+    print(f"Cameras: {', '.join(cam_ids)} | PnP reference: {primary_cam_id}")
+    print(f"Resolution: {capture_resolution[0]}x{capture_resolution[1]}")
     print(f"Marker: {', '.join(m.label for m in markers)}")
     print(f"Tracker: {tracker_cfg_path}")
     print(f"Kalibrierung: {bundle_path}")
@@ -934,13 +934,13 @@ def run_marker_size_eval(
         preview,
         target_resolution=capture_resolution,
     )
-    feed.set_status("Live preview — SPACE startet Aufnahme")
+    feed.set_status("Live preview: SPACE starts the recording")
     feed.start()
 
     visibility_hint = (
-        "alle Größen in beiden Kameras sichtbar"
+        "all sizes visible in both cameras"
         if enable_triangulation
-        else f"alle Größen in {primary_cam_id} sichtbar"
+        else f"all sizes visible in {primary_cam_id}"
     )
 
     try:
@@ -997,7 +997,7 @@ def run_marker_size_eval(
             }
         else:
             static_results = []
-            print("Statische Phase übersprungen.")
+            print("Static phase skipped.")
 
         motion_results: List[MarkerEvalResult] = []
         if not skip_motion and static_results:
@@ -1054,7 +1054,7 @@ def run_marker_size_eval(
                     "markers": [r.to_dict() for r in motion_results],
                 }
             else:
-                print("Bewegungs-Phase übersprungen.")
+                print("Motion phase skipped.")
 
         rec_static = _recommend_size(
             static_results,
@@ -1082,7 +1082,7 @@ def run_marker_size_eval(
             print(f"Empfehlung (statisch, {metric_name}): kleinster Marker ≥ {rec_static:g} mm")
         else:
             print(
-                "Kein Marker erfüllt alle Kriterien — größere Marker oder bessere Belichtung testen."
+                "No marker meets all criteria. Test larger markers or a better exposure."
             )
         if motion_results and rec_motion is not None:
             print(f"Empfehlung (Bewegung, {metric_name}): kleinster Marker ≥ {rec_motion:g} mm")

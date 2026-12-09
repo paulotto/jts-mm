@@ -1,4 +1,4 @@
-# activation_map: Activation map; source r21a, run 20261202T135806Z_41460d, exported 2026-12-03T09:21:08Z
+# activation_map: Activation map; source r23a, run 20261208T154946Z_95ae56, exported 2026-12-09T09:04:32Z
 panel,panel_title,series,kind,label,role,point,x_label,x,y_label,y,y2,ylo,c,z
 0,Median activation (% of max recorded),0,heatmap,,primary,0,,masseter R,,rest,,,,3.410396902510313
 0,Median activation (% of max recorded),0,heatmap,,primary,1,,masseter L,,rest,,,,4.545175912484533

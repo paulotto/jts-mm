@@ -4,7 +4,7 @@
 
 """How far is jaw opening from a fixed hinge? (C1, an02 §6)
 
-Mandibular points (incisor, first molars, skin-palpated condyles) are observed at a
+Mandibular points (incisor, second molars, skin-palpated condyles) are observed at a
 cycle's closed reference pose (``A``, F x K x 3) and at later frames of the
 same opening (``B``). Three models predict B from A:
 

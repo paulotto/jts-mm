@@ -1,0 +1,16 @@
+{
+  "definition": "J46 VD46 (2026-12-08), post hoc against values reported earlier",
+  "inputs": {
+    "ct_calibration/ct_tip_calibration.json": "9c685996f578cc0dcfcdc52ffa4c25266c48034c7705944612fd41fa3b176d76",
+    "ct_calibration/ct_calib0002_ct_tip/qualisys_ct_tip_calibration.json": "b253354ff4211ff7a0dfc22593d4e85810f6b393903679e63a9acd000dbf9c6f",
+    "ct_calibration/ct_calib0002_ct_tip/poses.json": "e6a4eae22938d8541d8e9fa1f3ef0681c59c9f444d44f90a0a3522317e1780a6"
+  },
+  "checks": {
+    "jtsmm_rms_reproduced": true,
+    "jtsmm_n_poses": true,
+    "qualisys_refit_vs_stored_rms_mm": 6.661338147750939e-16,
+    "qualisys_refit_vs_stored_tip_mm": 6.263303784415383e-14
+  },
+  "git": "bfb1a417cc3a4ef3103a1afe8b9bd375b69be91b",
+  "csv_sha256": "04db79b6e671d4a8b7d246912177e593df60f6cfbe5ef7525b7101d735ba70fd"
+}

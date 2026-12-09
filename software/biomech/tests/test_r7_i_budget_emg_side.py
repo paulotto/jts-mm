@@ -251,7 +251,10 @@ def test_no_pooled_validation_macros_left():
               # VD37 / VD40: smallest/largest over takes and IMUs or channels; J44: the smallest
               # effect ratio over tasks and both participants (range ends, not pooled medians)
               and d.get("source") not in ("derived:imu_stamps", "derived:emg_stamps",
-                                          "derived:effect_ratio")
+                                          "derived:effect_ratio",
+                                          # C-REV7: range ends over the Qualisys cameras of
+                                          # the wand calibrations, no participants
+                                          "ref_quality:calibration")
               and str(d.get("source", "")).split(":")[0] not in ("ref_imu_lever", "ref_trueness",
                                                                   "ref_budget", "ref_emg_side",
                                                                   "hw",    # print geometry

@@ -9,8 +9,8 @@ Static geometry (rigid landmark sets, no motion needed):
 * Bonwill triangle: lower incisor and the two condyle points; ``bonwill_ratio`` = mean
   condyle–incisor side / intercondylar width (1 for Bonwill's equilateral triangle).
 * Balkwill angle: between the Bonwill plane and the lower occlusal plane (incisor and the
-  two first molars), both through the incisor.
-* Arch depth: incisor to the line through the two first molars (upper and lower).
+  two second molars), both through the incisor.
+* Arch depth: incisor to the line through the two second molars (upper and lower).
 * Condyle height: condyle midpoint above the lower occlusal plane (at closure, signed).
 
 Functional geometry (the kinematic stand-ins for the anatomy, maxillary frame at closure):

@@ -463,7 +463,7 @@ def run_emg_check(
     slips past the comparator (e.g. a floating input the ADS1299 didn't trip
     on) but has an implausibly high impedance is still flagged.
 
-    The DRL/mastoid electrode (CH8, IN8N) gets its own short, isolated probe
+    The bias (DRL) electrode (CH8, IN8N) gets its own short, isolated probe
     sub-session with CH1-6 powered down (``mute_muscle``) *and* bias drive
     disabled (``probe_drl``, which also forces CH8SET out of BIAS_DRN back to
     a plain electrode input): during normal acquisition the ADS1299's own

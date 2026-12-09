@@ -18,7 +18,7 @@ Prices are EUR including 19 % German VAT (late 2025 / early 2026, DE distributor
 
 > **Planning estimates.** The tables of §1 and §2 were made before the build. The system as
 > recorded, with the parts actually bought, is [`hardware/bom/bom.yaml`](../hardware/bom/bom.yaml):
-> about 885 EUR, about 935 EUR with the optional items (SSD with its M.2 HAT+, ID EEPROM), which the recordings used (no hub, case or LED panel;
+> about 884 EUR, about 936 EUR with the optional items (SSD with its M.2 HAT+, ID EEPROM), which the recordings used (no hub, case or LED panel;
 > camera holders instead of tripods).
 
 | Subsystem | Track A (webcams) | Track B (2× Pi GS, default) |
@@ -48,20 +48,20 @@ The totals price every item; with **lab reuse** (no Pi case, shared filament, et
 
 ## 2. Cost scenarios
 
-The system costs about **885 EUR** without and about **935 EUR** with the optional items, which the recordings used (sums of the priced items in [`hardware/bom/bom.yaml`](../hardware/bom/bom.yaml), the source of the values in the papers). The scenarios below are planning estimates, summed from [`04_component_catalog.md`](04_component_catalog.md) (one system, printed ArUco tags, no retroreflective kit).
+The system costs about **884 EUR** without and about **936 EUR** with the optional items, which the recordings used (sums of the priced items in [`hardware/bom/bom.yaml`](../hardware/bom/bom.yaml), the source of the values in the papers). The scenarios below are planning estimates, summed from [`04_component_catalog.md`](04_component_catalog.md) (one system, printed ArUco tags, no retroreflective kit).
 
 | What you buy | Approx. EUR |
 |--------------|-------------|
 | **Full system — Track B, 2× Pi GS, minimal lighting** | **860–890** |
 | **Full system — Track A, 2× C920** | **~820** |
 | **Full system — Track B + LED panel + 3rd camera** | **~990–1000** |
-| **One populated HAT** (1/5 JLC panel + Mouser parts for one board) | **~114** |
+| **One populated HAT** (1/5 JLC panel + Mouser parts for one board) | **~114** (as built: about 100) |
 | **One populated HAT** (single-board JLC + Mouser; no panel economy) | **~161** |
 | **JLC fab + SMT only** (one board’s share of 5-panel order) | **~22** |
 | Dev bring-up only (Pico + ADS1299 EVM + debug probe) | +77 |
 | Optional Qualisys retroreflective kit | +65 |
 
-**HAT stack detail (one board):** JLC panel share 22 + catalog [§4–§5](04_component_catalog.md#4-custom-hat--active-ics) parts ~92 (§4: 56.6 + §5 with the pin headers H-CON-01CY: 35.1) ≈ **114 EUR** (the ADS1299 is counted with the catalog parts, not in the JLC SMT quote).
+**HAT stack detail (one board):** JLC panel share 22 + catalog [§4–§5](04_component_catalog.md#4-custom-hat--active-ics) parts ~92 (§4: 56.6 + §5 with the pin headers H-CON-01CY: 35.1) ≈ **114 EUR** (the ADS1299 is counted with the catalog parts, not in the JLC SMT quote). **As built** ([`hardware/bom/bom.yaml`](../hardware/bom/bom.yaml)): the parts of one board cost 78 EUR and the order of five fabricated and assembled boards 109 EUR, so one board costs about 100 EUR when all five are used. The system totals of 884 and 936 EUR count the whole order of five boards (187 EUR for the HAT).
 
 ---
 
@@ -133,6 +133,11 @@ Assume available at TU Darmstadt; add cost if replicating from scratch:
 ---
 
 ## 6. Ordering checklist
+
+> **Planning record of 2025.** The list was written before the first order and is kept as such.
+> It names parts that the recordings did not use (OpenBCI snap cables, the later production
+> leads). What was bought and used is in [`hardware/bom/bom.yaml`](../hardware/bom/bom.yaml)
+> and [`hardware/h00_build_guide.md`](hardware/h00_build_guide.md).
 
 Items to order:
 

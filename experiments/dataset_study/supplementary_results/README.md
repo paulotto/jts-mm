@@ -18,7 +18,7 @@ from the paper export, so nothing here is edited by hand.
 | `workspaceEnvelope.csv` | A data file without a figure (`figure` empty in the index), with the coordinates as the paper cites them. |
 
 The population is the 13 adult participants (pseudonymized P1 to P13, store `reporting_population`,
-snapshot `r21a`). Claim labels and the analysis plan are in
+snapshot `r23a`). Claim labels and the analysis plan are in
 [`../analysis_plan.md`](../analysis_plan.md), later changes in
 [`../change_log.md`](../change_log.md).
 
@@ -26,12 +26,12 @@ snapshot `r21a`). Claim labels and the analysis plan are in
 
 Every item was computed from one frozen snapshot of the processed data.
 
-- snapshot `r21a` (store `reporting_population`)
-- analysis code hash `d57eab1ba049125e`
-- bundle file `bundle_r21a.h5`
+- snapshot `r23a` (store `reporting_population`)
+- analysis code hash `e3c5d58c8adfb7a5`
+- bundle file `bundle_r23a.h5`
 - checksum of the content (sha256 over the bundle's manifest, which lists the sha256 of
-  every table, and its provenance) `1abcc9b14a7ae2ea85ac8deb86f8dd9b77343360b88f11b009a0f81c066dbda0`
-- checksum of the bundle file (sha256) `0f53b7dee7a684a877aec1e7da9c94bbf1d4ee557d46261d60bc4303def80081`
+  every table, and its provenance) `70469c743d99439e553043db43b33b2ffd9beea9d43b950da09eb2695dbfc414`
+- checksum of the bundle file (sha256) `aaa572be7d957fa84de379f3a120c927c23ff65efc427bb9da6f7c6d18fd993f`
 
 The data set is not part of this release. The bundle comes with the data, which are available
 from the authors on request (see the top README). A copy of the bundle can be checked against

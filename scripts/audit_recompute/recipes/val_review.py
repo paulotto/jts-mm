@@ -15,6 +15,10 @@ frozen validation store.
   of each system's incisor over the same rest frames. ``restIncisorLowShare*``: the JTS-MM
   rest incisor low-passed here (zero-phase 2nd-order Butterworth at the split frequency, frames
   in sequence), variance of the low part over (that variance + mean squared remainder).
+* ``restSlow{Jts,Fused,Qualisys}*`` (J49): the anterior (x) incisor coordinate over the same rest
+  frames, low-passed here at the split frequency (as above), population SD; JTS-MM optical
+  (``incisor_s_mm``), fused (``ref_fusion`` array ``rest_incisor_F2_mm``) and Qualisys.
+  ``restIncisorFused*``: the 3-D SD of the fused incisor over those frames.
 * ``clockLagResidTasks*``: the largest absolute value of the five per-task residual lags of
   the jaw array stored by the stage (``ref_sync:heldout``, body MP); only this aggregation is
   recomputed, the per-task lags are stage values.
@@ -54,6 +58,8 @@ import numpy as np
 
 KEYS = [*[f"{k}{p}" for k in ("motionRestRatioIncisor", "motionRestRatioRotation",
                               "restIncisorJts", "restIncisorQualisys", "restIncisorLowShare",
+                              "restSlowJts", "restSlowFused", "restSlowQualisys",
+                              "restIncisorFused",
                               "clockLagResidTasks", "refNoiseRatioHead", "refNoiseRatioMouth")
           for p in ("POne", "PTwo")],
         "effectRatioTaskRotationPOne", "effectRatioTaskCondylePTwo", "effectRatioMedianMin",
@@ -124,6 +130,24 @@ def _rest_motion(ctx: Any, R: Any) -> None:
             high = float(np.mean(np.sum((x - lp) ** 2, axis=1)))
             R.value(f"restIncisorLowShare{part}", 100.0 * low / (low + high),
                     note=f"{note}; own {fc:g}-Hz split at {fs:.1f} Hz")
+        slow_keys = [f"{k}{part}" for k in ("restSlowJts", "restSlowFused", "restSlowQualisys",
+                                             "restIncisorFused")]
+        if any(k in R.numbers for k in slow_keys):
+            decl = R.numbers.get("restSplitHz") or {}
+            fc = float(decl.get("value") or 6.0)
+            t = np.asarray(a["t_s"], float)[rest]
+            fs = 1.0 / float(np.median(np.diff(t)))
+            b, c = butter(2, fc / (fs / 2.0))
+            fz = np.asarray(ctx.arrays("ref_fusion", pid)["rest_incisor_F2_mm"], float)[rest]
+            if not np.isfinite(fz).all():
+                raise ValueError(f"{pid}: fused rest incisor not finite on the rest frames")
+            for key, x in ((f"restSlowJts{part}", js[rest]), (f"restSlowFused{part}", fz),
+                           (f"restSlowQualisys{part}", qs[rest])):
+                if key in R.numbers:
+                    R.value(key, float(np.std(filtfilt(b, c, x[:, 0]), ddof=0)),
+                            note=f"{note}; anterior, own {fc:g}-Hz low-pass at {fs:.1f} Hz")
+            if f"restIncisorFused{part}" in R.numbers:
+                R.value(f"restIncisorFused{part}", _sd3(fz), note=note)
         if f"clockLagResidTasks{part}" in R.numbers:
             h = ctx.table("ref_sync", "heldout")
             h = h[(h["pid"] == pid) & (h["body"] == "MP") & h["interval"].isin(MOVEMENT)]

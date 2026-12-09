@@ -30,9 +30,9 @@ optional.
 
 The bill of materials [`hardware/bom/bom.yaml`](../../hardware/bom/bom.yaml) lists one system
 as recorded, in groups (Pi with power and storage, HAT fabrication, HAT parts, sEMG, IMUs,
-cameras, filament, cables, consumables), with prices of late 2025 and early 2026 and the shops
-they came from. Items marked `optional: true` (the SSD with its M.2 HAT+, the HAT's ID EEPROM)
-are not needed for recording. The total is about 885 EUR (about 935 EUR with the optional items). The products used
+cameras, filament, cables, consumables), with prices of late 2025 and early 2026 and, where known,
+the shop. Items marked `optional: true` (the SSD with its M.2 HAT+, the HAT's ID EEPROM)
+are not needed for recording. The total is about 884 EUR (about 936 EUR with the optional items). The products used
 are also summarized in [`04_component_catalog.md`](../04_component_catalog.md) §6.1.
 
 ## 2. HAT
@@ -76,13 +76,14 @@ are also summarized in [`04_component_catalog.md`](../04_component_catalog.md) �
    delivers 5 V at 5 A to the Pi (with less, the Pi limits its USB ports,
    [`s01`](../software/s01_pi5_software_stack.md) §5). The sEMG front end is not galvanically
    isolated ([`h07`](h07_power_grounding_safety.md) §3).
-4. **Operating system and recorder.** Install Raspberry Pi OS (64-bit) and boot it from the
+4. **Operating system and recorder.** Install Raspberry Pi OS (64-bit; the recordings used the
+   Lite release of 2026-06-18, Debian 13 "Trixie") and boot it from the
    NVMe drive, or from the microSD card without one
    ([`s01`](../software/s01_pi5_software_stack.md)), then the recorder with [`scripts/install_pi.sh`](../../scripts/install_pi.sh)
    ([`software/jtsmm/README.md`](../../software/jtsmm/README.md#install)).
 5. **ID EEPROM (optional).** The EEPROM lets Raspberry Pi OS identify the board as a HAT+; the
    recorder does not need it. To use it, write the `_vert` image (board revision 0.0.1 has
-   vertical sEMG pins) ([`h02_hat_plus_eeprom_flashing.md`](h02_hat_plus_eeprom_flashing.md)).
+   the footprint of the vertical sEMG pin headers) ([`h02_hat_plus_eeprom_flashing.md`](h02_hat_plus_eeprom_flashing.md)).
 
 ## 4. Firmware
 
@@ -123,6 +124,8 @@ board alone; the bench values of the recorded board are in
    ([`h06_trigger_cable_assembly.md`](h06_trigger_cable_assembly.md)).
 4. **Trigger mode and focus.** Enable the external trigger of the camera driver and set the
    rates ([IMX296 trigger checklist](../../firmware/jtsmm/README.md#imx296-trigger-checklist)).
+   The trigger mode is lost at reboot and has to be set again after every boot (`jtsmm doctor`
+   reports when it is missing).
    Focus the lenses on the face distance in the live view (`jtsmm view`) and lock them.
 
 <p>

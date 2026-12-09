@@ -39,7 +39,7 @@ MUSCLE_CHANNEL_NAMES: tuple[str, ...] = (
 )
 DIGASTRIC: tuple[str, ...] = ("digastric_l", "digastric_r")
 
-# Experiment phases of the ICORR protocol. ``rest`` is unlabelled baseline (feature
+# Experiment phases of the dataset protocol. ``rest`` is unlabelled baseline (feature
 # thresholds, false activations); ``free_motion`` is never trained on.
 PHASES: tuple[str, ...] = (
     "rest", "open_close", "protrusion_retrusion", "left_right", "chewing", "free_motion",

@@ -48,14 +48,14 @@ def test_imu_lag_pools_the_fusion_lag_and_takes_the_accelerometer_median():
                         for p, lag in (("s10", 8.0), ("s14", 2.5))
                         for f in ("open_close", "chewing")
                         for b, dr in (("HP", 4.5), ("MP", 2.7))
-                        for v in (None, "precal")])
+                        for v in (None, "intake")])
     acc = pd.DataFrame([{"pid": p, "fold": f, "body": b, "primary": True, "variant": v,
                          "lag_ms": 5.0 if v == "sensor" else 99.0}
                         for p in ("s10", "s14") for f in ("open_close", "chewing")
                         for b in ("HP", "MP") for v in ("sensor", "no_lever")])
     t = derived.table(Ctx({("ref_fusion", "calibration"): cal,
                            ("ref_imu_accel", "calibration"): acc}), "imu_lag")
-    assert len(t) == 4                                   # the precal rows are left out
+    assert len(t) == 4                                   # the in-take rows are left out
     r = t[(t.pid == "s10") & (t.fold == "chewing")].iloc[0]
     assert r.lag_opt_ms == 8.0 and r.lag_ref_ms == 5.0
     assert r.drift_hp_deg_min == 4.5 and r.drift_mp_deg_min == 2.7

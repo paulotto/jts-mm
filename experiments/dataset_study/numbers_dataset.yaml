@@ -887,7 +887,7 @@ hwMassMouthMarker: {"source": "hw:parts", "column": "mass_printed_g", "filter": 
 cite:
   systems:
     study: ../jtsmm_validation/study.yaml
-    snapshot: v19          # re-run r21 (2026-12-02, values equal v18); v18 (r20), v17, v16 (J40) and v15: see the VD41 record
+    snapshot: v21          # re-run r23 (2026-12-09, J49 changed only the fusion); v19 (r21, values equal v18); v18 (r20), v17, v16 (J40) and v15: see the VD41 record
     label: systems paper
     from: ../jtsmm_validation/numbers_systems.yaml
     numbers:

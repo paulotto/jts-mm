@@ -4,4 +4,4 @@
 
 """JTS-MM machine learning pipeline for jaw motion classification."""
 
-__version__ = "0.1.0"
+__version__ = "1.1.0"

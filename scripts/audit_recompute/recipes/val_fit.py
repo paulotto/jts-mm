@@ -87,7 +87,7 @@ KEYS = ["emgProfileROpenClosePOne", "emgProfileROpenClosePTwo",
         *[f"fusion{e}{q}{p}" for e in ("Optical", "Kalman", "Causal", "Head", "HeadCausal",
                                        "Position")
           for q in ("Incisor", "Rotation") for p in ("POne", "PTwo")],
-        "fusionPrecalRotationPOne", "fusionPrecalRotationPTwo",      # VD14, supplement S6
+        "fusionIntakeRotationPOne", "fusionIntakeRotationPTwo",      # VD14 / J49, supplement S6
         *[f"fusionPaired{h}{q}{p}" for h in ("", "Head") for q in ("Incisor", "Rotation")
           for p in ("POne", "PTwo")],
         *[f"smoothErr{e}OpenClose{p}" for e in ("Optical", "Lowpass", "Kalman")
@@ -425,7 +425,7 @@ def _fusion(ctx: Any, R: Any) -> None:
         return
     # longest name first: "fusionHeadCausal..." must not match "Head"
     est = {"HeadCausal": "F2_head_causal", "Head": "F2_head", "Optical": "F0", "Kalman": "F2",
-           "Causal": "F2_causal", "Position": "F2P", "Precal": "F2_precal"}
+           "Causal": "F2_causal", "Position": "F2P", "Intake": "F2_intake"}
     for k in keys:
         part = "PTwo" if k.endswith("PTwo") else "POne"
         pid = _pid(R, k, part)

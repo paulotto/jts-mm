@@ -1,4 +1,4 @@
-# val_table_segments_both; source v19, run 20261201T143930Z_0a7486, exported 2026-12-03T09:26:27Z
+# val_table_segments_both; source v21, run 20261208T230452Z_adcbd5, exported 2026-12-09T09:30:50Z
 Participant,Task,Incisor RMS difference (mm),Rotation RMS difference (°),Incisor RMS difference (mm),Rotation RMS difference (°)
 T1,open-close,3.110643745334162,5.517586241403163,1.8327701048234266,1.0546760923997545
 T1,protrusion,3.6581332617578477,6.1011866947125215,1.906021075422909,1.001051549398236

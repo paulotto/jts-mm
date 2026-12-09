@@ -2,6 +2,8 @@
 # SPDX-FileCopyrightText: 2026 Paul-Otto Müller
 # SPDX-License-Identifier: MIT
 
+# Reference list of the recorder's third-party Python packages. Nothing installs from this
+# file: scripts/install_pi.sh installs the extras of the pyproject files (see below).
 # numpy comes from apt (python3-numpy: 1.24 on Bookworm, 2.2 on Trixie): the venv shares
 # it with python3-picamera2 / simplejpeg, which are built against it, so never pip-install
 # another numpy into the venv (install with -c ~/jtsmm/pip-constraints.txt, see below).
@@ -23,5 +25,4 @@ flask
 #   pip install -c ~/jtsmm/pip-constraints.txt -e "software/biomech[plot,stats]"
 # biomech[stats] includes spm1d (statistical parametric mapping), so no separate `pip install spm1d`.
 # The `jts` extra installs JTS (jaw-tracking-system>=1.2.0, https://github.com/paulotto/jaw_tracking_system)
-# from PyPI. A tree with the vendored copy at software/jaw_tracking installs that instead
-# (drop `jts` from the extras and add -e software/jaw_tracking).
+# from PyPI.

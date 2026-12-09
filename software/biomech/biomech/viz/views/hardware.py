@@ -32,6 +32,16 @@ UNSPECIFIED = ("which version of each part was used in this study is still to be
 # Reader words of the parts manifest's display text: no tag ids, body codes,
 # CLI or doc codes, British spelling of the manifest kept out of the IEEE paper.
 PART_TITLE = {"CT calibrater": "Tip calibrator"}
+# print names of the systems paper (Sensors readability round 2026-12-08): its terms, not the
+# repository's; the dataset study keeps PART_TITLE
+PART_TITLE_VALIDATION = {**PART_TITLE, "Teeth attachment": "Teeth clamp",
+                         "Mouth marker": "Jaw array", "Head marker": "Head array",
+                         "Calibration tool": "Digitizing pointer",
+                         "Trueness ladder": "Bench ladder", "Trueness array": "Bench array"}
+
+
+def _titles(study: str) -> dict[str, str]:
+    return PART_TITLE_VALIDATION if study == "jtsmm_validation" else PART_TITLE
 _PURPOSE_DROP = (r"\s*\((?:MP|HP|CT),\s*(?:ids|tags)\s*[\d/]+\)",   # "(MP, ids 13/17)"
                  r"\s*\(ids\s*[\d/]+\)",                        # "(ids 35/41)"
                  r"\s*\(jtsmm [a-z-]+\)",                        # "(jtsmm ct-calibrate)"
@@ -171,7 +181,7 @@ def parts_figure(req: ViewRequest, fid: str) -> FigureSpec:
         for part, v, specified, who in _entries(req, man, study):
             spec_all &= specified
             who = f" ({who})" if who else ""
-            t = f"{PART_TITLE.get(part.title, part.title)}{who}: {_version(v.title)}"
+            t = f"{_titles(study).get(part.title, part.title)}{who}: {_version(v.title)}"
             panels.append(image_panel(man.render(part.id, v.id), t))
         shows = ("the 3D-printed parts of the study, rendered from the print geometry "
                  "(STL) at a common view per part")
@@ -282,7 +292,7 @@ def parts_table(req: ViewRequest, tid: str) -> TableSpec:
         spec_all &= specified
         g = index.get(f"{pr.id}/{v.id}", {})
         rows.append({
-            "part_title": PART_TITLE.get(pr.title, pr.title) + (f" ({who})" if who else ""),
+            "part_title": _titles(study).get(pr.title, pr.title) + (f" ({who})" if who else ""),
             "version": _version(v.title),                       # candidates: said in the caption
             "purpose": _purpose(pr.role.split(";")[0].rstrip(".")),
             "material_name": pr.material.get("name", "–"),

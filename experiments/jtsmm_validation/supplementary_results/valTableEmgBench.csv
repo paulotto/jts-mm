@@ -1,4 +1,4 @@
-# val_table_emg_bench; source v19, run 20261201T143930Z_0a7486, exported 2026-12-03T09:26:27Z
+# val_table_emg_bench; source v21, run 20261208T230452Z_adcbd5, exported 2026-12-09T09:30:50Z
 Channel,scale k,max |error| (%),repeat (%),bench (µV),check limit (µV),in vivo (µV),bench / in vivo
 CH1,0.92,8.5,0.1,0.5 (0.5–0.7),10,16.4,0.03
 CH2,0.94,6.7,0.1,0.5 (0.5–1.0),10,9.5,0.05

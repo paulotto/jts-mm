@@ -8,7 +8,7 @@ experiments/system_checks/motion_trajectories and inter_subject_variability).
 This is the cycle definition of those evaluations, kept for comparability
 with its figures: one cycle runs from one excursion **peak to the next peak**.
 It is *not* :func:`biomech.kinematics.cycles.detect` (an02 §3), which cuts
-rest -> peak -> rest at the minima around each peak and is what the ICORR
+rest -> peak -> rest at the minima around each peak and is what the dataset
 pipeline uses. The two give different windows on the same trace; do not pool
 their results.
 

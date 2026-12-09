@@ -196,7 +196,7 @@ Still small compared with `R_pu`; ignore unless you run **> 1 MHz** on long harn
 | Sensor | Third **BNO085** breakout (same as I-01 in [`04_component_catalog.md`](../04_component_catalog.md)) |
 | Mount | 12 × 10 mm pad on DP handle, ~20–40 mm from marker cluster; cable strain relief on DP shell |
 | HAT connector | Third **JST-SH 7-pin** `J_IMU_DP` (same pinout as §3.3) |
-| Bus | **I2C1** through **PCA9546A** mux (**H-IC-13**, DNP): channel 0 = CRA, channel 1 = DP; both may use **0x4A** |
+| Bus | **I2C1** through **PCA9546A** mux (**H-IC-13**, fitted on board revision 0.0.1): channel 0 = CRA, channel 1 = DP; both may use **0x4A** |
 | INT | **GPIO12** (DP); CRA remains **GPIO17** |
 | Reset | Shared **GPIO22** `IMU_NRST` with MTA/CRA |
 
@@ -230,7 +230,7 @@ Wiring (each IMU on a dedicated I2C bus):
 
 The authoritative full-HAT RP2350A pin map is in [`h05_microcontroller_firmware.md`](h05_microcontroller_firmware.md) §1.1.
 
-**Third IMU (optional):** The RP2350A has only two I2C peripherals. A populated DP IMU shares **I2C1** with CRA via **PCA9546** (§3.4); firmware must select the mux channel before each CRA or DP access. Default v1 PCBs wire CRA **direct** to I2C1 with mux **DNP**.
+**Third IMU (optional):** The RP2350A has only two I2C peripherals. A populated DP IMU shares **I2C1** with CRA via **PCA9546** (§3.4); firmware must select the mux channel before each CRA or DP access. On board revision 0.0.1 the mux is fitted and CRA sits on its channel 0, which the firmware selects once at start. The DP connector is not populated.
 
 > **SPI alternative.** If a future revision needs lower latency or higher report rates, the BNO085 can run SPI (SCLK/MOSI/MISO/CS/INT/WAKE/nRST = 8 signals + shield → **9-pin** JST-SH/GH). The on-disk data format is unchanged. Document the harness change in this section if you take that path.
 

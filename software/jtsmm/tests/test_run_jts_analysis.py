@@ -155,7 +155,7 @@ def test_landmark_report_names_teeth_and_template_warning(tmp_path: Path):
     assert "no tooth IDs" in text
     assert "mand_point_1" in text and LANDMARK_TEETH["mand_point_1"] in text
     assert "max_point_1" in text and "upper central incisor" in text
-    assert "max_point_3" in text and "upper right first molar" in text
+    assert "max_point_3" in text and "upper right second molar" in text
     assert "frames [0, 2]" in text
     assert "← landmark CS origin" in text
     assert "WARNING" in text
@@ -198,7 +198,7 @@ def test_cli_landmarks_only(tmp_path: Path, capsys):
     rc = main([str(h5), "--landmarks-only"])
     assert rc == 0
     text = capsys.readouterr().out
-    assert "lower left first molar" in text
+    assert "lower left second molar" in text
     assert "Optical lock" in text
     assert not (tmp_path / "jaw_motion.h5").exists()
 

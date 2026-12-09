@@ -29,7 +29,8 @@ Two studies used these parts. In the files they have short ids: `icorr2027` is t
 study (the name of its result store, kept from its first paper), and `jtsmm_validation` is the
 systems study, the comparison with the Qualisys and Delsys reference systems. T1 and T2 are the
 pseudonyms of the two comparison participants of the systems study. To build JTS-MM without a
-Qualisys system, print the dataset-study versions. The Qualisys + ArUco versions add sockets
+Qualisys system, print the dataset-study versions and the pivot cup, which the tip calibration
+of the pointer needs. The Qualisys + ArUco versions add sockets
 for the reflective markers of the reference (see [Known issues](#known-issues)).
 
 | Part | Dataset study (`icorr2027`) | Systems study (`jtsmm_validation`) |
@@ -38,7 +39,7 @@ for the reflective markers of the reference (see [Known issues](#known-issues)).
 | Mouth marker (jaw array) | [`parts/mouth_marker/aruco.stl`](parts/mouth_marker/aruco.stl) (ArUco + IMU) | [`parts/mouth_marker/qualisys_aruco.stl`](parts/mouth_marker/qualisys_aruco.stl) |
 | Head marker (head array) | [`parts/head_marker/aruco_2026-08-18.stl`](parts/head_marker/aruco_2026-08-18.stl) (ArUco + IMU) | [`parts/head_marker/qualisys_aruco.stl`](parts/head_marker/qualisys_aruco.stl) for T2. T1 wore the dataset head marker with reflective markers stuck on |
 | Calibration tool (pointer) | [`parts/calibration_tool/aruco.stl`](parts/calibration_tool/aruco.stl) | [`parts/calibration_tool/qualisys_aruco.stl`](parts/calibration_tool/qualisys_aruco.stl) |
-| CT calibrater (pivot cup) | – | [`parts/ct_calibrater/v1.stl`](parts/ct_calibrater/v1.stl) |
+| CT calibrater (pivot cup) | [`parts/ct_calibrater/cad_2026-10-09.stl`](parts/ct_calibrater/cad_2026-10-09.stl) (CAD state of 9 Oct 2026) | [`parts/ct_calibrater/v1.stl`](parts/ct_calibrater/v1.stl) |
 | Trueness ladder and array | – | [`parts/trueness_ladder/v1.stl`](parts/trueness_ladder/v1.stl), [`parts/trueness_array/v1.stl`](parts/trueness_array/v1.stl) |
 
 - **ArUco tags.** The tags (`DICT_4X4_50`, ids in [`parts.yaml`](parts.yaml), sizes in
@@ -71,8 +72,8 @@ The table between the markers below is generated. Study ids and T1 / T2 are expl
 [Which version to print](#which-version-to-print). In the override line, `s10` is the
 participant code of T1 in the configuration of the systems study.
 
-Fill `usage` at the end of [`parts.yaml`](parts.yaml) with variant ids from the parts table below
-(`null` = not yet specified), per participant under `usage.overrides` if a part changed during a
+`usage` at the end of [`parts.yaml`](parts.yaml) names the variant ids of the parts table below
+that each study used, per participant under `usage.overrides` where a part changed during a
 study:
 
 ```yaml
@@ -98,7 +99,7 @@ supplement items show each part's `candidate` version, marked "(candidate)". A s
 <!-- usage:begin -->
 | Study | Teeth attachment | Mouth marker | Head marker | Calibration tool | CT calibrater | Trueness ladder | Trueness array |
 |---|---|---|---|---|---|---|---|
-| icorr2027 | `v5_print_2026-10-03` | `aruco` | `aruco_2026-08-18` | `aruco` | – | – | – |
+| icorr2027 | `v5_print_2026-10-03` | `aruco` | `aruco_2026-08-18` | `aruco` | `cad_2026-10-09` | – | – |
 | jtsmm_validation | `v5_print_2026-10-03` | `qualisys_aruco` | `qualisys_aruco` | `qualisys_aruco` | `v1` | `v1` | `v1` |
 
 Per-participant overrides: jtsmm_validation s10: head_marker=aruco_2026-08-18

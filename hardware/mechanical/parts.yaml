@@ -303,6 +303,7 @@ usage:
     mouth_marker: aruco
     head_marker: aruco_2026-08-18
     calibration_tool: aruco
+    ct_calibrater: cad_2026-10-09   # confirmed 2026-12-08
   jtsmm_validation:
     teeth_attachment: v5_print_2026-10-03
     mouth_marker: qualisys_aruco

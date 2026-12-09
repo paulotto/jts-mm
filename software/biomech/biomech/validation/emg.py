@@ -7,7 +7,7 @@
 **Design (cross-session).** The comparison takes carry no usable JTS-MM EMG (only the
 Delsys electrodes were on the skin). The JTS-MM side is therefore the *dataset take* of the
 same subject and its MVC take (read by path from ``reference.yaml``, never from the
-icorr2027 store); the Delsys side is the comparison take and its MVC CSVs. This is method
+result store of the dataset study); the Delsys side is the comparison take and its MVC CSVs. This is method
 comparability, not sample-wise agreement:
 
 * different days (s10: JTS-MM 10-13, Delsys 10-20, Delsys MVC 10-19; s14: 10-20 / 10-21 /

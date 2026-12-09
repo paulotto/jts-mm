@@ -15,8 +15,8 @@ transform cancels in ``T_head⁻¹ T_jaw``. Constant offsets of reconstructed ma
 (flat disks, sphere centres) are rigid in the body frame and cancel too, so the comparison
 does not depend on marker geometry (R5d.1).
 
-Conventions (``frames/landmarks``, user 2026-10-22): ``*_point_1`` is the incisor,
-``*_point_2`` the left first molar, ``*_point_3`` the right first molar. Both frames use
+Conventions (``frames/landmarks``): ``*_point_1`` is the incisor,
+``*_point_2`` the left second molar, ``*_point_3`` the right second molar. Both frames use
 the maxillary construction (``frames.maxillary.maxillary_frame``): origin at the incisor,
 x anterior, y left, z up. The lower-incisor position in the maxillary frame is therefore
 the translation of ``M``.

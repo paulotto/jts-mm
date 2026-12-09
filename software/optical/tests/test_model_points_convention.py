@@ -6,7 +6,7 @@
 
 JTS pairs ``coordinate_transform.model_points`` with the digitized maxillary
 points in list order (``max_point_1..3``), so the template rows must be the
-incisor, the participant's left first molar and the right first molar
+incisor, the participant's left second molar and the right second molar
 (``LANDMARK_TEETH``). The model frame is right-handed with +x the
 participant's left, +y superior and +z anterior (the same layout as the
 headpiece frame): the incisor is the most anterior point on the midline, the

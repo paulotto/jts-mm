@@ -179,6 +179,6 @@ def test_landmark_phases_carry_tooth_hint():
 
     assert [p.name for p in CALIBRATION_PHASES] == list(LANDMARK_HINTS)
     assert CALIBRATION_PHASES[0].hint.startswith("lower central incisor")
-    assert CALIBRATION_PHASES[4].hint == "upper left first molar"
+    assert CALIBRATION_PHASES[4].hint == "upper left second molar"
     assert "left condyle" in Phase("tmj_left", "calibration_tmj").hint
     assert Phase("open_close").hint is None

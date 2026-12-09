@@ -10,10 +10,10 @@ This document specifies the operating system, system services, Python environmen
 
 ## 1. Operating system
 
-- **Raspberry Pi OS Bookworm 64-bit (Lite, no desktop)** is the baseline.
+- **Raspberry Pi OS 64-bit (Lite, no desktop)** is the baseline. The recorder of both studies ran the release of 2026-06-18 (Debian 13 "Trixie", Python 3.13, kernel 6.18).
   - 64-bit is required for libcamera + picamera2 + NumPy on Pi 5.
   - The Lite edition (no desktop) keeps the system clean; we run the live viewer over the network from the operator's laptop.
-- Kernel: stock Pi OS kernel (currently 6.6.x in Bookworm) — **not** PREEMPT-RT. We achieve adequate determinism with `SCHED_FIFO` for hot processes; PREEMPT-RT would help but is overkill here and complicates kernel updates.
+- Kernel: stock Pi OS kernel (6.18 on the recorder of the studies) — **not** PREEMPT-RT. We achieve adequate determinism with `SCHED_FIFO` for hot processes; PREEMPT-RT would help but is overkill here and complicates kernel updates.
 - Filesystem: NVMe via PCIe HAT, ext4 with `noatime,commit=60` mount options to reduce write amplification.
 - Boot device: NVMe (root + `/home`); the microSD is only used as the bootloader landing pad if the firmware needs to be reloaded.
 
@@ -38,7 +38,7 @@ Disabled / removed:
 
 ## 3. Python environment
 
-- **Python 3.11+** (Bookworm ships 3.11; we lock to that).
+- **Python 3.11 or newer**, the Python of the operating system (3.11 on Bookworm, 3.13 on Trixie). The packages themselves need 3.10 or newer.
 - Plain `python3 -m venv --system-site-packages` at `~/jtsmm/venv` (so apt `picamera2` is visible); packages installed with pip by `scripts/build_install.sh`.
 
 ### 3.1 Core dependencies
@@ -250,7 +250,7 @@ session:
 
 Documented in detail in `scripts/install_pi.sh`; the high-level steps:
 
-1. Flash Pi OS Bookworm 64-bit Lite to the microSD; first-boot config sets up SSH.
+1. Flash Raspberry Pi OS 64-bit Lite to the microSD; first-boot config sets up SSH.
 2. Boot, log in via SSH, clone the repo and run `scripts/install_pi.sh`, which:
    - Updates apt, installs the native dependencies in §3.3 and `python3-picamera2` / `python3-libcamera` (no pip wheels exist for libcamera).
    - Creates `~/jtsmm/venv` with `--system-site-packages` (so the apt picamera2 is visible) and installs `software/jtsmm` and `software/optical` **editable** — the rig runs from its checkout.

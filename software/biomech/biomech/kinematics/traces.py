@@ -13,8 +13,8 @@ Two sources, in order of preference:
   frame, ``R_craᵀ (t_mta − t_cra)``, mm.
 
 ``opening_1d`` reduces either to the scalar opening ``‖p − p_rest‖`` the
-peak-to-peak cycle detection runs on. These are the earlier definitions; the ICORR pipeline uses the incisor point in the maxillary frame
-(``biomech.kinematics.analysis``) instead.
+peak-to-peak cycle detection runs on. These are the earlier definitions; the dataset pipeline uses the incisor
+point in the maxillary frame (``biomech.kinematics.analysis``) instead.
 """
 
 from __future__ import annotations

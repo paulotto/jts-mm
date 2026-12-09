@@ -4,7 +4,7 @@
 
 """CT tip verification for the Qualisys landmarks (validation plan V7).
 
-Both systems' CT tips were pivot-calibrated (user), but the sync fit's ``Y_CT`` puts the
+Both systems' CT tips were pivot-calibrated, but the sync fit's ``Y_CT`` puts the
 JTS-MM tip a few mm from the Qualisys CT origin. A tip offset is a constant vector ``d`` in
 the CT frame, so it can be re-estimated from the recordings themselves:
 

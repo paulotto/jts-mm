@@ -130,8 +130,8 @@ domains:
     F2_head_causal: {label: "Kalman filter, head IMU only (causal)", short: "Kalman head causal"}
     F2P: {label: "Kalman smoother with position fusion", short: "Kalman + position"}
     F2P_causal: {label: "Kalman filter with position fusion (causal)", short: "Kalman + position causal"}
-    F1_precal: {label: "complementary filter (pre-calibrated mounting)", short: "complementary pre-cal."}
-    F2_precal: {label: "Kalman smoother (pre-calibrated mounting)", short: "Kalman pre-cal."}
+    F1_intake: {label: "complementary filter (IMU mounting fitted in the take)", short: "complementary in-take"}
+    F2_intake: {label: "Kalman smoother (IMU mounting fitted in the take)", short: "Kalman in-take"}
     F0_lp6: {label: "optical, 6 Hz low-pass (dataset)", short: "optical + 6 Hz"}
     qualisys: {label: "Qualisys", short: "Qualisys"}
     quat: {label: "IMU quaternion", short: "quaternion"}
@@ -307,7 +307,7 @@ domains:
     onset_ksd_5: {label: "EMG onset threshold rest mean + 5 SD instead of 3 SD", short: "onset 5 SD"}
     s02_day2: {label: "second recording day of the one participant recorded twice", short: "second day"}
     imu_latency: {label: "IMU time base corrected by each participant's measured IMU-to-camera lag", short: "IMU lag removed"}
-    precal: {label: "hand-eye IMU mounting held fixed", short: "hand-eye mounting"}
+    intake: {label: "IMU mounting fitted in the take instead of the hand-eye mounting", short: "in-take mounting"}
     # requirements sensitivity variants (requirements:requirements_sensitivity)
     largest_cycle: {label: "largest cycle of the task per participant", short: "largest cycle"}
     imu_only: {label: "bandwidth from the IMU angular velocity alone", short: "IMU only"}

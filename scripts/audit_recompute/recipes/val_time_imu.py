@@ -39,8 +39,9 @@ the frozen validation store and the comparison takes' session files.
   tips over the runs (ddof 1) per axis, combined in 3-D.
 * ``dur*`` (supplement, protocol): the phase durations read from the session file's
   ``/phases`` datasets with h5py (``t_end_us - t_start_us``), not through the analysis loader.
-* ``openImuQualisys*``: per task the RMSE from the stored n, bias and SD
-  (``RMSE^2 = bias^2 + SD^2 (n-1)/n``), and the median over the tasks of RMSE, bias, SD.
+* ``openImuQualisys*`` / ``openOpticalQualisysRmse*``: per task the RMSE from the stored n,
+  bias and SD (``RMSE^2 = bias^2 + SD^2 (n-1)/n``), and the median over the tasks of RMSE, bias,
+  SD (IMU alone or the optics against Qualisys).
 * ``cam*`` / ``stream*``: recomputed from ``session.h5`` (MCU trigger config, the live
   tracker's camera calibration: baseline = distance of the two camera centres, field of
   view from the focal lengths and image size, stream size from the metadata).
@@ -80,11 +81,14 @@ KEYS = ["faultTakes", "faultSeeds", "faultCleanCorrect", "faultCadenceOffWrong",
         "imuStampOriPOne", "imuStampOriPTwo", "imuStampOriMax",
         "imuDriftHeadPOne", "imuDriftHeadPTwo", "imuDriftJawPOne", "imuDriftJawPTwo",
         "mountRepeatJaw", "mountRepeatHead", "mountRepeatJawMax", "mountRepeatHeadMax",
-        "tipRepeatSd",
+        "tipRepeatSd", "tipRepeatMax", "tipRepeatRmsMin", "tipRepeatRmsMax", "tipLengthMean",
+        "tipTiltN", "tipTiltRho", "clockDriftMsHourPOne", "clockDriftMsHourPTwo",
+        "imuCamLagMmPOne", "imuCamLagMmPTwo",
         *[f"dur{ph}{p}" for ph in ("Rest", "OpenClose", "Protrusion", "Laterotrusion",
                                    "Chewing", "FreeMotion") for p in ("POne", "PTwo")],
         "openImuQualisysRmsePOne", "openImuQualisysRmsePTwo", "openImuQualisysBiasPOne",
         "openImuQualisysBiasPTwo", "openImuQualisysSdPOne", "openImuQualisysSdPTwo",
+        "openOpticalQualisysRmsePOne", "openOpticalQualisysRmsePTwo",
         "camBaselinePOne", "camBaselinePTwo", "camExposurePOne", "camHfovPOne",
         "camVfovPOne", "streamWidthPOne", "streamHeightPOne",
         "emgMissedDrdyPOne", "emgMissedDrdyPTwo",
@@ -115,6 +119,7 @@ def run(ctx: Any, R: Any) -> None:
     _tip_repeat(ctx, R)
     _durations(ctx, R)
     _clock(ctx, R)
+    _clock_per_hour(ctx, R)
     _clock_rescore(ctx, R)
 
 
@@ -383,9 +388,10 @@ def _imu_cam_lag(ctx: Any, R: Any) -> None:
 
     for part, pid0 in PART.items():
         key = f"imuCamLag{part}"
-        if key not in R.numbers:
+        key_mm = f"imuCamLagMm{part}"      # the same lag as incisor travel at 100 mm/s
+        if key not in R.numbers and key_mm not in R.numbers:
             continue
-        filt = (R.numbers[key].get("filter") or {})
+        filt = (R.numbers.get(key, R.numbers.get(key_mm)).get("filter") or {})
         pid = filt.get("pid", pid0)
         if filt.get("take", "comparison") != "comparison":
             continue
@@ -413,8 +419,11 @@ def _imu_cam_lag(ctx: Any, R: Any) -> None:
             sb += [_grid_speed(t_i, w_i, grid, LAG_GAP_IMU_US), sep]
             used.append(name)
         L, r = _pearson_peak(np.concatenate(sa), np.concatenate(sb), LAG_KMAX)
-        R.value(key, L / LAG_FS * 1e3, note=f"{pid} comparison take: {len(used)} task "
-                                            f"intervals, peak r = {r:.3f}")
+        note = f"{pid} comparison take: {len(used)} task intervals, peak r = {r:.3f}"
+        if key in R.numbers:
+            R.value(key, L / LAG_FS * 1e3, note=note)
+        if key_mm in R.numbers:
+            R.value(key_mm, L / LAG_FS * 1e3 * 100.0 * 1e-3, note=note + "; ms x 100 mm/s")
 
 
 # ---------------------------------------------------------------------------------------------
@@ -440,31 +449,36 @@ def _drift_heading(ctx: Any, R: Any) -> None:
 
 
 def _opening(ctx: Any, R: Any) -> None:
-    if not any(k.startswith("openImuQualisys") for k in R.numbers):
+    if not any(k.startswith(("openImuQualisys", "openOpticalQualisys")) for k in R.numbers):
         return
     t = ctx.table("ref_fusion", "imu_opening")
-    for part, pid0 in PART.items():
-        for stat in ("Rmse", "Bias", "Sd"):
-            key = f"openImuQualisys{stat}{part}"
-            if key not in R.numbers:
-                continue
-            filt = R.numbers[key].get("filter") or {}
-            pid = filt.get("pid", pid0)
-            g = t[(t["pid"] == pid) & (t["comparison"] == filt.get("comparison",
-                                                                    "imu_vs_qualisys"))]
-            n = g["n"].to_numpy(float)
-            bias, sd = g["bias_deg"].to_numpy(float), g["sd_deg"].to_numpy(float)
-            if stat == "Rmse":
-                v = np.sqrt(bias ** 2 + sd ** 2 * (n - 1) / n)
-                note = (f"{pid}: per task sqrt(bias^2 + SD^2 (n-1)/n) from n, bias, SD; "
-                        f"max |diff| to the stored per-task RMSE "
-                        f"{np.max(np.abs(v - g['rmse_deg'].to_numpy(float))):.1e} deg")
-            else:
-                v = bias if stat == "Bias" else sd
-                note = f"{pid}: stored per-task value"
-            R.value(key, float(np.median(v)), note=f"{note}; median over {v.size} tasks")
-            if R.numbers[key].get("n") is not None:
-                R.n(key, 1, note="one participant")
+    combos = [(prefix, comp, part, pid0, stat)
+              for prefix, comp in (("openImuQualisys", "imu_vs_qualisys"),
+                                   ("openOpticalQualisys", "optical_vs_qualisys"))
+              for part, pid0 in PART.items() for stat in ("Rmse", "Bias", "Sd")]
+    for prefix, comp, part, pid0, stat in combos:
+        key = f"{prefix}{stat}{part}"
+        if key not in R.numbers:
+            continue
+        filt = R.numbers[key].get("filter") or {}
+        pid = filt.get("pid", pid0)
+        if filt.get("comparison", comp) != comp:
+            R.value(key, math.nan, note=f"filter comparison {filt.get('comparison')} != {comp}")
+            continue
+        g = t[(t["pid"] == pid) & (t["comparison"] == comp)]
+        n = g["n"].to_numpy(float)
+        bias, sd = g["bias_deg"].to_numpy(float), g["sd_deg"].to_numpy(float)
+        if stat == "Rmse":
+            v = np.sqrt(bias ** 2 + sd ** 2 * (n - 1) / n)
+            note = (f"{pid}: per task sqrt(bias^2 + SD^2 (n-1)/n) from n, bias, SD; "
+                    f"max |diff| to the stored per-task RMSE "
+                    f"{np.max(np.abs(v - g['rmse_deg'].to_numpy(float))):.1e} deg")
+        else:
+            v = bias if stat == "Bias" else sd
+            note = f"{pid}: stored per-task value"
+        R.value(key, float(np.median(v)), note=f"{note}; median over {v.size} tasks")
+        if R.numbers[key].get("n") is not None:
+            R.n(key, 1, note="one participant")
 
 
 # ---------------------------------------------------------------------------------------------
@@ -516,10 +530,14 @@ def _tip_repeat(ctx: Any, R: Any) -> None:
     import json
     import re
 
-    if "tipRepeatSd" not in R.numbers:
+    keys = ("tipRepeatSd", "tipRepeatMax", "tipRepeatRmsMin", "tipRepeatRmsMax",
+            "tipLengthMean", "tipTiltN", "tipTiltRho")
+    if not any(k in R.numbers for k in keys):
         return
+    from scipy.stats import spearmanr
+
     folder = Path(ctx.config.data_dir) / "calibration_repeatability" / "ct_recordings"
-    tips = []
+    tips, rms, res_all, tilt_all = [], [], [], []
     for leaf in sorted(q for q in folder.iterdir() if (q / "poses.json").is_file()):
         doc = json.loads((leaf / "poses.json").read_text())
         T = np.asarray(doc["poses_world_body"], float).reshape(-1, 4, 4)
@@ -528,10 +546,38 @@ def _tip_repeat(ctx: Any, R: Any) -> None:
         b = -T[:, :3, 3].reshape(-1)
         x, *_ = np.linalg.lstsq(A, b, rcond=None)
         tips.append(x[:3])
+        # residual per pose: distance of the transformed tip from the pivot point
+        r = np.linalg.norm(T[:, :3, :3] @ x[:3] + T[:, :3, 3] - x[3:], axis=1)
+        rms.append(float(np.sqrt(np.mean(r ** 2))))
+        # tilt from the run's mean orientation (chordal L2 mean: projection of the summed
+        # rotation matrices onto SO(3))
+        U, _, Vt = np.linalg.svd(T[:, :3, :3].sum(axis=0))
+        Rm = U @ np.diag([1.0, 1.0, np.sign(np.linalg.det(U @ Vt))]) @ Vt
+        cosang = (np.einsum("ij,nij->n", Rm, T[:, :3, :3]) - 1.0) / 2.0
+        tilt = np.degrees(np.arccos(np.clip(cosang, -1.0, 1.0)))
+        res_all.append(r)
+        tilt_all.append(tilt)
     tips = np.asarray(tips)
     sd = tips.std(axis=0, ddof=1)
-    R.value("tipRepeatSd", float(np.sqrt((sd ** 2).sum())),
-            note=f"{len(tips)} pivot runs refitted by an own least-squares pivot fit")
+    note = f"{len(tips)} pivot runs refitted by an own least-squares pivot fit"
+    if "tipRepeatSd" in R.numbers:
+        R.value("tipRepeatSd", float(np.sqrt((sd ** 2).sum())), note=note)
+    if "tipRepeatMax" in R.numbers:
+        R.value("tipRepeatMax", float(np.linalg.norm(tips - tips.mean(axis=0), axis=1).max()),
+                note=note + "; largest distance of a run's tip from the mean tip")
+    if "tipRepeatRmsMin" in R.numbers:
+        R.value("tipRepeatRmsMin", min(rms), note=note + "; smallest RMS residual of a run")
+    if "tipRepeatRmsMax" in R.numbers:
+        R.value("tipRepeatRmsMax", max(rms), note=note + "; largest RMS residual of a run")
+    if "tipLengthMean" in R.numbers:
+        R.value("tipLengthMean", float(np.linalg.norm(tips, axis=1).mean()),
+                note=note + "; mean tip distance from the array frame")
+    res, tilt = np.concatenate(res_all), np.concatenate(tilt_all)
+    if "tipTiltN" in R.numbers:
+        R.value("tipTiltN", float(res.size), note=note + "; poses over all runs")
+    if "tipTiltRho" in R.numbers:
+        R.value("tipTiltRho", float(spearmanr(tilt, res)[0]),
+                note=note + "; Spearman of residual with tilt from the chordal mean")
 
 
 def _durations(ctx: Any, R: Any) -> None:
@@ -572,6 +618,19 @@ def _clock(ctx: Any, R: Any) -> None:
             R.value(f"clockOffsetSe{part}", se_off, rtol=1e-2, note=f"{pid}: {info}")
         if f"clockDriftSe{part}" in R.numbers:
             R.value(f"clockDriftSe{part}", se_alpha, rtol=1e-2, note=f"{pid}: {info}")
+
+
+def _clock_per_hour(ctx: Any, R: Any) -> None:
+    """``clockDriftMsHour*``: the drift in ppm times 3.6 (ms per hour), from the fine-fit clock
+    of ``ref_sync`` read like ``clockDrift*`` (the conversion is recomputed, the drift read)."""
+    sync = ctx.table("ref_sync", "sync")
+    for part, pid0 in PART.items():
+        k = f"clockDriftMsHour{part}"
+        if k not in R.numbers:
+            continue
+        pid = _pid(R, k) or pid0
+        alpha = float(sync[sync["pid"] == pid].iloc[0]["alpha_ppm"])
+        R.value(k, alpha * 1e-6 * 3600 * 1e3, note=f"{pid}: {alpha:.3f} ppm x 3600 s x 1000")
 
 
 SYNC_EXPOSURE_S = 0.012     # frame time = trigger + exposure / 2

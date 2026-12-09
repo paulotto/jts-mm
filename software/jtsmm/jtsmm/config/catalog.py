@@ -10,7 +10,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Iterable, Sequence
 
-# The firmware rejects 16000 (emg_config_check.h: max 2000 SPS on this board).
+# The firmware rejects 16000 (emg_config_check.h: max 4000 SPS on this board).
 EMG_SAMPLE_RATES_SPS = (250, 500, 1000, 2000, 4000)
 # Default since 2026-09-25: the ADS1299's sinc3 filter is flat to 500 Hz at 4 kSPS
 # (-0.7 dB vs -2.7 dB at 2 kSPS) and rejects aliases by 51 dB (31 dB); verified on

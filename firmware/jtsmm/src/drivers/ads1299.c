@@ -54,7 +54,7 @@ static uint8_t leadoff_current_na = 6u;
  * because during normal DRL operation (bias on, MUX8=111 "BIAS_DRN") the
  * ADS1299's own bias amplifier actively drives IN8N through a low-impedance
  * closed loop, so the lead-off comparator/ADC just see the amplifier's own
- * output and never reflect whether the external mastoid electrode is really
+ * output and never reflect whether the external bias (DRL) electrode is really
  * connected. Only used for the short, isolated DRL probe in `jtsmm emg
  * check` (bias must be disabled by the caller for this to take effect). */
 static bool drl_probe_enabled = false;
@@ -479,7 +479,7 @@ static uint8_t ads_loff_reg_for_current(uint8_t current_na) {
      * it is derived from the ADS1299 master clock, not the configured output
      * data rate, so its frequency is exactly known on the host without having
      * to re-derive it per sample-rate profile, and 31.2 Hz resolves cleanly in
-     * a short capture at every supported SPS (250-2000). It is only enabled for
+     * a short capture at every supported SPS (250-4000). It is only enabled for
      * the dedicated `emg check`/`emg impedance` sessions (not during a live
      * recording), so sitting inside the EMG band is not a contamination risk. */
     uint8_t ilead = (current_na >= 24u) ? 1u : 0u;
@@ -512,7 +512,7 @@ static void ads_leadoff_channel_masks(uint8_t *sensp_out, uint8_t *sensn_out) {
     *sensp_out = muscle;
     *sensn_out = muscle;
     if (bias_drive_enabled || drl_probe_enabled) {
-        /* CH8 IN8N carries the mastoid DRL electrode (MUX8=111 in normal
+        /* CH8 IN8N carries the bias (DRL) electrode (MUX8=111 in normal
          * acquisition; forced to MUX=000 by drl_probe_enabled instead, see
          * ads_ch8set()). Either way the DC lead-off excitation
          * on IN8N is the only way to test that pin. */

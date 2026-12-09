@@ -55,7 +55,8 @@ with the data, which are available from the authors on request (see the
 against [`supplementary_results/`](supplementary_results/README.md). The validation stages have
 no synthetic stand-in (`biomech synth --out /tmp/jtsmm_synth` makes a synthetic dataset study).
 
-The comparison takes are in `data/jtsmm_qualisys_delsys_eval/`, which is git-ignored because it holds subject data.
+The comparison takes are expected in `data/jtsmm_qualisys_delsys_eval/`, which is not part of the
+repository (the recordings are available on request, see the [main README](../../README.md)).
 Each take folder has a `qualisys_emg/` subfolder that holds the QTM export (`.mat`, `.qtm`, `cal/`)
 and the Delsys CSVs. The JTS-MM dataset takes are read by path from
 `data/pilot_study/jtsmm_data/` (`reference.yaml: dataset_dir`). Results go to

@@ -6,6 +6,11 @@ SPDX-License-Identifier: CC-BY-4.0
 
 # 00 — System Overview
 
+> **Design document of the planning phase (2025, updated 2026).** Targets and tracks are the
+> plan's. The system as built is in [`hardware/h00_build_guide.md`](hardware/h00_build_guide.md)
+> and its costs in [`hardware/bom/bom.yaml`](../hardware/bom/bom.yaml): about 884 EUR, about
+> 936 EUR with the optional items.
+
 ## 1. The idea in one paragraph
 
 JTS-MM is an **open-source, low-cost, multimodal jaw acquisition platform** that drops in for the commercial Qualisys-based jaw tracking system described in our IEEE SENSORS 2025 paper, adds **six-channel facial sEMG** and **two IMUs**, and runs entirely on a Raspberry Pi 5 with a custom HAT. The platform is the hardware foundation for research on multimodal sensor fusion and user-intent recognition for adaptive jaw exoskeleton control, and is intended to be replicated by other labs at <1000 EUR per build.
@@ -34,7 +39,7 @@ Combined, these three modalities cover the chain *"intent → activation → mot
 
 OpenBCI Cyton-GS is the closest commercial option, but it costs ~$999 USD per board and bundles features we do not need (Bluetooth radio, SD card, plastic case). The KiCAD-open hardware equivalent ([Couby/OpenBCI_hardware_KiCAD](https://github.com/Couby/OpenBCI_hardware_KiCAD)) is a faithful clone of the same board.
 
-The chip that does the actual work — the TI **ADS1299** — costs ~35–40 EUR by itself. A purpose-built HAT around it, with **only** the features we need (6 EMG inputs, 2 IMU interfaces, camera trigger output, USB-CDC to a Pi 5), comes in at roughly **~99 EUR populated-board BOM** (≈121 EUR including the board's share of a 5-up JLC panel; see [`02_components_bom.md`](02_components_bom.md) §2). The cost reduction is ~7–10× per unit and we own the design, schematic, and firmware end to end. See [`04_component_catalog.md`](04_component_catalog.md) for line items and [`02_components_bom.md`](02_components_bom.md) for totals.
+The chip that does the actual work — the TI **ADS1299** — costs ~35–40 EUR by itself. A purpose-built HAT around it, with **only** the features we need (6 EMG inputs, 2 IMU interfaces, camera trigger output, USB-CDC to a Pi 5), comes in at about **100 EUR per populated board** as built (78 EUR of parts plus one fifth of the 109 EUR order of five fabricated and assembled boards; see [`02_components_bom.md`](02_components_bom.md) §2). The cost reduction is ~7–10× per unit and we own the design, schematic, and firmware end to end. See [`04_component_catalog.md`](04_component_catalog.md) for line items and [`02_components_bom.md`](02_components_bom.md) for totals.
 
 ## 3. Explicit deltas vs. the IEEE SENSORS 2025 system
 
@@ -86,7 +91,7 @@ The original system's mandibular tracking array (MTA), cranial reference array (
 Every decision in the docs below is justified against these five principles. When in doubt, read them and pick the option that scores best on the union of the five.
 
 1. **Open**. Every artifact (schematics, layout, firmware, software, docs) is released under a permissive license. Components are off-the-shelf and replaceable by alternatives that are also documented in the BOM.
-2. **Low-cost**. Target BOM <1000 EUR for a complete benchtop system (Track B ≈ 880–1000 EUR, Track A ≈ 830–910 EUR; see [`02_components_bom.md`](02_components_bom.md) §1). The **optical subsystem alone** is ~150 EUR (Track A) to ~290 EUR (Track B); the cost floor for a full system is set by the Pi 5, HAT, and EMG accessories, not the cameras.
+2. **Low-cost**. Target BOM <1000 EUR for a complete benchtop system (planned: Track B ≈ 880–1000 EUR, Track A ≈ 830–910 EUR; as built with Track B: about 884 EUR, 936 EUR with the optional items; see [`02_components_bom.md`](02_components_bom.md) §1). The **optical subsystem alone** is ~150 EUR (Track A) to ~290 EUR (Track B); the cost floor for a full system is set by the Pi 5, HAT, and EMG accessories, not the cameras.
 3. **Replicable**. A second lab with a competent builder must be able to build a working copy from this docs tree in ≤2 months, including PCB fab.
 4. **Time-coherent**. There is exactly **one** master clock (the MCU). Every datum, every frame, every quaternion carries an MCU timestamp. Cross-modal analysis must never have to guess about alignment.
 5. **Backwards-compatible**. The existing JTS pipeline at [paulotto/jaw_tracking_system](https://github.com/paulotto/jaw_tracking_system) keeps running unchanged on any HDF5 file produced by JTS-MM. New modalities live in new groups; existing groups are byte-identical in semantics to the published schema.

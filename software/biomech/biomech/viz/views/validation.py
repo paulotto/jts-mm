@@ -1471,16 +1471,16 @@ def table_quality(req: ViewRequest) -> TableSpec:
 
 # == optical + IMU fusion (V4; secondary, VD8) =====================================================
 # reader names only (no estimator codes F0-F2P in legends or ticks)
-EST = {"F0": ("optical only", "context"), "F1": ("complementary filter", "cat:1"),
+EST = {"F0": ("optical only", "context"), "F1": ("complementary filter", "cat:4"),
        "F2": ("Kalman smoother", "cat:2")}
 # all estimators of ref_fusion (time series, spectra, dropouts); F2P adds the position (VD6)
 EST_ALL = {**EST, "F0_hold": ("optical, hold last pose", "faint"),
            "I": ("IMU alone", "accent"),
            "F2_causal": ("Kalman filter, causal (no smoother)", "cat:2:dot"),
-           "F2P": ("Kalman smoother + position", "cat:4"),
-           "F2P_causal": ("Kalman + position, causal", "cat:4:dot"),
-           "F1_precal": ("complementary, hand-eye mounting", "cat:1:alt"),
-           "F2_precal": ("Kalman smoother, hand-eye mounting", "cat:2:alt")}
+           "F2P": ("Kalman smoother + position", "cat:0"),
+           "F2P_causal": ("Kalman + position, causal", "cat:0:dot"),
+           "F1_intake": ("complementary, in-take mounting", "cat:4:alt"),
+           "F2_intake": ("Kalman smoother, in-take mounting", "cat:2:alt")}
 # the time series and spectrum also show the head-IMU-only estimators (VD42); they stay out
 # of the paper figures that list EST_ALL
 EST_SERIES = {**EST_ALL, "F2_head": ("Kalman smoother, head IMU only", "cat:3"),
@@ -1739,10 +1739,10 @@ def fusion_dropout(req: ViewRequest) -> FigureSpec:
                                    role=role, label=lab_e))
             for i, pid in enumerate(sorted(per["pid"].unique())):
                 xp = per[(per["estimator"] == e) & (per["pid"] == pid)]
-                # black, larger participant markers on the estimator's line
+                # participant markers in the colour of the estimator (readability round 2026-12-08)
                 p.series.append(Series("scatter", xp["dropout_s"].to_numpy(), xp[col].to_numpy(),
                                        role=role, style={"ms": "o" if i == 0 else "s",
-                                                         "size": 1.3, "color": "ink"}))
+                                                         "size": 1.3}))
         panels.append(p)
     spec = FigureSpec(fid, title, panels, rows=2, cols=2, width="text", height_in=1.7,
                       sources=["ref_fusion:dropout"])
@@ -1751,7 +1751,7 @@ def fusion_dropout(req: ViewRequest) -> FigureSpec:
         "Qualisys on the dropped frames against the gap length, (a, b) rotation and (c, d) "
         "incisor, in each system's own anatomical frames and frame-aligned",
         [("lines", "mean of the participants' medians, one color per estimator (legend)"),
-         *[(f"black {'circles' if i == 0 else 'squares'}", f"{_who(ctx, p_)}'s median")
+         *[(f"{'circles' if i == 0 else 'squares'}", f"{_who(ctx, p_)}'s median, in the estimator's color")
            for i, p_ in enumerate(sorted(d["pid"].unique())[:2])]],
         n_text(ctx, d["pid"], f"{d['segment'].nunique()} held-out tasks each"),
         statistic="per participant the median over the held-out tasks; line: the descriptive "

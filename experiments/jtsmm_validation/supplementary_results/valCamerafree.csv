@@ -1,4 +1,4 @@
-# val_camerafree: Camera-free estimators vs Qualisys; source v19, run 20261201T143930Z_0a7486, exported 2026-12-03T09:26:27Z
+# val_camerafree: Camera-free estimators vs Qualisys; source v21, run 20261208T230452Z_adcbd5, exported 2026-12-09T09:30:50Z
 panel,panel_title,series,kind,label,role,point,x_label,x,y_label,y,y2,ylo,c,z
 0,(a) Opening angle,0,scatter,T1,accent,0,RMSE vs Qualisys (°),1.058159107893841,,-0.1,,,,
 0,(a) Opening angle,0,scatter,T1,accent,1,RMSE vs Qualisys (°),0.9550057689858696,,0.9,,,,

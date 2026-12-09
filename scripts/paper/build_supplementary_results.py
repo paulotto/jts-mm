@@ -301,7 +301,7 @@ nothing here is edited by hand.
 | `index.csv` | One row per item with `item` (the paper's label), `figure` (PDF), `data` (CSV), `kind`, `paper` (place in the paper, `S` for the supplement), `sources` and `shows`. `sources` names the store tables of the analysis pipeline. |
 | `<item>.pdf` | The figure or table with its full caption. The line under the caption names the store tables, the snapshot and the code version it was exported from. |
 | `<item>.csv` | The data behind it. The first line is a provenance comment (`#`). Figures are in long format (`panel`, `series`, `kind`, `x`, `y`, ...), tables as printed. A file above {zip_mb:g} MB is stored as `<item>.csv.zip` with the CSV as its only member. |
-| `numbers.csv` | Every number macro of the paper set (`\\num<Key>` in the manuscript, which prints a subset), with the printed text, the unrounded value, the unit, the interval, n, and the source as store table, filter and column. |
+| `numbers.csv` | Every number macro of the paper set (`\\num<Key>` in the manuscript, which prints a subset), with the printed text, the unrounded value, the unit, the interval, n, and the source as store table, filter and column. The values cited from the requirements study are rows of it too: the five effect sizes of the dataset (`datasetMedian*`) and the required range of motion (`reqOpening`, `reqOpeningAngle`). |
 
 Not in this folder are the setup photograph (Fig. 1), the architecture diagram (Fig. 2) and the
 tables that the manuscript writes as text (Tables I, II and S1). The values in Table II are
@@ -339,7 +339,7 @@ repository root). The analysis plan is
 # siunitx unit macros of numbers.json in plain text
 UNITS = {
     r"\milli\metre": "mm", r"\degree": "deg", r"\percent": "%", r"\hertz": "Hz",
-    r"\milli\second": "ms", r"\second": "s", r"\micro\second": "us",
+    r"\milli\second": "ms", r"\second": "s", r"\micro\second": "us", r"\micro\metre": "um",
     r"\milli\metre\per\second\squared": "mm/s^2", r"\milli\metre\per\second": "mm/s",
     r"\micro\volt": "uV", r"\degree\per\minute": "deg/min", r"\kilo\ohm": "kOhm",
     r"\gram": "g", r"\euro": "EUR", r"\degree\per\second": "deg/s", "px": "px", "": "",
@@ -504,11 +504,30 @@ def _label_lines(st: Study) -> str:
             f"and T2 is P2 (id `{pids[1]}`).")
 
 
+def _value_text(x: object) -> str:
+    """A number as its repr (full precision); a text value (the package versions and commits
+    of the provenance macros) as it is."""
+    if x is None:
+        return ""
+    try:
+        return repr(float(x))
+    except (TypeError, ValueError):
+        return str(x)
+
+
 def _numbers_csv(export: Path) -> tuple[str, int]:
     doc = json.loads((export / "numbers.json").read_text())
     prov = doc.get("provenance") or {}
     rows = []
-    for key, v in sorted(doc["numbers"].items(), key=lambda kv: kv[0].lower()):
+    # the values a paper cites from the other study (block `cite` of the number definitions) are
+    # macros of the manuscript too; their row names the study and snapshot they come from
+    entries = dict(doc["numbers"])
+    for key, v in (doc.get("cited") or {}).items():
+        if key not in entries:
+            entries[key] = {**v, "what": f"{v.get('what') or ''} (cited from the "
+                                         f"{v.get('cited_as') or 'other study'}, snapshot "
+                                         f"{v.get('snapshot')})"}
+    for key, v in sorted(entries.items(), key=lambda kv: kv[0].lower()):
         unit = v.get("unit") or ""
         if unit not in UNITS:
             raise SystemExit(f"numbers.csv: unit {unit!r} of {key} has no plain-text name (UNITS)")
@@ -516,7 +535,7 @@ def _numbers_csv(export: Path) -> tuple[str, int]:
         rows.append({
             "key": key, "macro": v.get("macro") or "", "text": v.get("text") or "",
             "unit": UNITS[unit], "ci_text": v.get("ci_text") or "",
-            "value": "" if v.get("value") is None else repr(float(v["value"])),
+            "value": _value_text(v.get("value")),
             "ci_low": "" if not v.get("ci") else repr(float(v["ci"][0])),
             "ci_high": "" if not v.get("ci") else repr(float(v["ci"][1])),
             "n": "" if v.get("n") is None else str(v["n"]), "n_of": v.get("n_of") or "",

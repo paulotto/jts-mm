@@ -293,7 +293,7 @@ def run_ref_tip(sy: Systems, registration: pd.DataFrame,
             dist_rows.append({"pid": pid, "variant": v, "a": k[0], "b": k[1],
                               "dist_jtsmm_mm": ds[k], "dist_qualisys_mm": dq[k],
                               "diff_mm": ds[k] - dq[k]})
-    # frame-free digitization symmetry (incisor to left vs right first molar; both jaws)
+    # frame-free digitization symmetry (incisor to left vs right second molar; both jaws)
     sym_rows = []
     for system, hv in [("jtsmm", holds_s)] + [(f"qualisys:{v}", qualisys_holds(sy, d, common))
                                                for v, d in variants.items()
@@ -1061,9 +1061,12 @@ def run_ref_fusion(sy: Systems, session: Any, landmarks: pd.DataFrame,
                    ) -> tuple[dict[str, pd.DataFrame], dict[str, np.ndarray]]:
     """Fused (F1, F2) vs optical-only (F0), one leave-one-task-out fold per movement task:
     calibration and lag on the sync windows plus the other tasks (JTS-MM optical only),
+    with the IMU mountings from the separate hand-eye calibration when the take has one (J49,
+    2026-12-08: the in-take fit of the mounting is weakly determined when the head barely
+    turns in the training tasks; the in-take calibration stays as the ``_intake`` variants),
     settings from the sensors, Qualisys only to evaluate -- at the optical frame times and
     at the 200-Hz reference frames between them; simulated dropouts; the descriptive τ curve
-    of F1. Both outcomes of equal value (user, 2026-10-23): each system's own anatomical
+    of F1. Both outcomes of equal value: each system's own anatomical
     frames (end-to-end) and frame-aligned (VD3: ``A M_S B`` fitted on the *optical-only*
     jaw-in-head poses of the other movement tasks, so fusion never shapes the alignment).
 
@@ -1091,9 +1094,10 @@ def run_ref_fusion(sy: Systems, session: Any, landmarks: pd.DataFrame,
     pid = sy.pid
     fp = dict(params or {})
     # IMU mounting from a separate hand-eye calibration (``imu_mounting``: name -> R_mount,
-    # body<-chip): F1/F2 are then also run with it fixed ("_precal"), next to the in-take
-    # calibration
+    # body<-chip): every estimator keeps it fixed (J49) and F1/F2 also run with the mounting
+    # fitted in the take ("_intake", the calibration of the main text up to v20)
     mounting = fp.pop("imu_mounting", None) or {}
+    fp_main = {**fp, "imu_mounting": mounting} if mounting else fp
     hs = holds_from_table(landmarks, "jtsmm", "-")
     hq = holds_from_table(landmarks, "qualisys", "primary")
     fs_, fq = AN.anatomical_frames(hs), AN.anatomical_frames(hq)
@@ -1107,7 +1111,7 @@ def run_ref_fusion(sy: Systems, session: Any, landmarks: pd.DataFrame,
     # cranial array (head IMU), the jaw orientation stays optical (F0) -- the rule for intent
     # references that must not contain the jaw IMU; same folds, outcomes and pairing as F2
     est = ("F0", "F0_hold", "I", "F1", "F2", "F2_causal", "F2P", "F2P_causal",
-           "F2_head", "F2_head_causal") + (("F1_precal", "F2_precal") if mounting else ())
+           "F2_head", "F2_head_causal") + (("F1_intake", "F2_intake") if mounting else ())
     seg_rows, drop_rows, tau_rows, cal_rows, diag_rows, pair_rows = [], [], [], [], [], []
     open_rows: list[dict[str, Any]] = []
     smooth_rows: list[dict[str, Any]] = []
@@ -1170,7 +1174,7 @@ def run_ref_fusion(sy: Systems, session: Any, landmarks: pd.DataFrame,
         others = [m for m in mov if m is not h]
         train = list(sy.windows) + others
         try:                                  # training never touches the evaluated task
-            ctx = VF.prepare(session, fp,
+            ctx = VF.prepare(session, fp_main,
                              lambda t: VK.mask_of(t, train) & ~VK.mask_of(t, [h]),
                              lambda t: VK.mask_of(t, [h]))
         except (ValueError, LookupError) as exc:
@@ -1201,22 +1205,22 @@ def run_ref_fusion(sy: Systems, session: Any, landmarks: pd.DataFrame,
         outs["I"] = (T_imu["HP"], T_imu["MP"])
         if mounting:
             try:
-                ctx_p = VF.prepare(session, {**fp, "imu_mounting": mounting},
+                ctx_p = VF.prepare(session, fp,
                                    lambda t: VK.mask_of(t, train) & ~VK.mask_of(t, [h]),
                                    lambda t: VK.mask_of(t, [h]))
                 out_p = VF.fuse(ctx_p, estimators=("F1", "F2"))
                 for e in ("F1", "F2"):
-                    outs[f"{e}_precal"] = (out_p["HP"]["T"][e], out_p["MP"]["T"][e])
+                    outs[f"{e}_intake"] = (out_p["HP"]["T"][e], out_p["MP"]["T"][e])
                 for name in ("HP", "MP"):
-                    c_free, c_pre = ctx.bodies[name].calibration, ctx_p.bodies[name].calibration
+                    c_pre, c_free = ctx.bodies[name].calibration, ctx_p.bodies[name].calibration
                     cal_rows.append({"pid": pid, "fold": h.name, "body": name,
-                                     "variant": "precal", "lag_ms": c_pre.lag_s * 1e3,
-                                     "rms_deg": c_pre.rms_deg,
+                                     "variant": "intake", "lag_ms": c_free.lag_s * 1e3,
+                                     "rms_deg": c_free.rms_deg,
                                      "mounting_vs_intake_deg": float(np.degrees(np.linalg.norm(
                                          Rotation.from_matrix(c_free.X.T @ c_pre.X).as_rotvec())))})
             except (ValueError, LookupError) as exc:
                 diag_rows.append({"pid": pid, "fold": h.name,
-                                  "error": f"precal: {type(exc).__name__}: {exc}"})
+                                  "error": f"intake: {type(exc).__name__}: {exc}"})
         for e, (T_hp_e, T_mp_e) in outs.items():
             M_S = AN.jaw_in_head(T_hp_e, T_mp_e, fs_)
             ei = np.linalg.norm(M_S[:, :3, 3] - M_Q[:, :3, 3], axis=1)
@@ -1379,9 +1383,36 @@ def run_ref_fusion(sy: Systems, session: Any, landmarks: pd.DataFrame,
                               "nis_in_95": float(np.mean(nis <= chi2.ppf(0.95, 3)))
                               if len(nis) else np.nan,
                               "n_gated": int(np.asarray(d2.get("gated", []), bool).sum())})
+    # J49 (2026-12-08): the fusion at rest (Sensors Fig. 5c, d). Calibration on the sync
+    # windows and all five movement tasks, evaluated on the rest phase (disjoint), Qualisys
+    # not used; the incisor in JTS-MM's own anatomical frames, as ``incisor_s_mm`` of
+    # ``ref_kinematics`` (F0 reproduces it). NaN outside the rest phase.
+    rest_rows: list[dict[str, Any]] = []
+    rest_arr: dict[str, np.ndarray] = {}
+    if rest:
+        tr_all = list(sy.windows) + mov
+        try:
+            ctx_r = VF.prepare(session, fp_main,
+                               lambda t: VK.mask_of(t, tr_all) & ~VK.mask_of(t, rest),
+                               lambda t: VK.mask_of(t, rest))
+            o_r = VF.fuse(ctx_r, estimators=("F0", "F2", "F2_causal"))
+        except (ValueError, LookupError) as exc:
+            diag_rows.append({"pid": pid, "fold": "rest",
+                              "error": f"rest: {type(exc).__name__}: {exc}"})
+        else:
+            kr = VK.mask_of(sy.tS, rest)
+            for e in ("F0", "F2", "F2_causal"):
+                M_r = AN.jaw_in_head(o_r["HP"]["T"][e], o_r["MP"]["T"][e], fs_)
+                rest_arr[f"rest_incisor_{e}_mm"] = np.where(kr[:, None], M_r[:, :3, 3], np.nan)
+            for name in ("HP", "MP"):
+                g = np.asarray(o_r[name]["diagnostics"]["F2"]["gated"], bool)
+                rest_rows.append({"pid": pid, "body": name, "n_rest": int(kr.sum()),
+                                  "n_train": int(ctx_r.train_mask.sum()),
+                                  "gated_share": float(g[kr].mean()) if kr.any() else np.nan,
+                                  "mounting": "hand-eye" if mounting else "in-take"})
     # paired differences fused − optical (pooled over the folds, block bootstrap)
     for e in ("I", "F1", "F2", "F2_causal", "F2P", "F2P_causal", "F2_head", "F2_head_causal") + (
-            ("F1_precal", "F2_precal") if mounting else ()):
+            ("F1_intake", "F2_intake") if mounting else ()):
         for oc in ("dyn", "rot", "inc", "rot_al", "inc_al"):
             d = err[e][oc] - err["F0"][oc]
             lo, hi = _block_ci(d, sy.tS, seed=seed)
@@ -1410,7 +1441,8 @@ def run_ref_fusion(sy: Systems, session: Any, landmarks: pd.DataFrame,
             if (L, e) in drop_err:
                 arrays[f"{tag}__{e}__incisor_aligned_err_mm"] = drop_err[(L, e)]
     arrays.update(audit)
-    return ({"segments": pd.DataFrame(seg_rows), "paired": pd.DataFrame(pair_rows),
+    arrays.update(rest_arr)
+    return ({"segments": pd.DataFrame(seg_rows), "rest": pd.DataFrame(rest_rows), "paired": pd.DataFrame(pair_rows),
              "smoothness": pd.DataFrame(smooth_rows),
              "smoothness_common": pd.DataFrame(common_rows, columns=COMMON_COLUMNS),
              "dropout": pd.DataFrame(drop_rows), "tau": pd.DataFrame(tau_rows),

@@ -1,4 +1,4 @@
-# val_table_agreement; source v19, run 20261201T143930Z_0a7486, exported 2026-12-03T09:26:27Z
+# val_table_agreement; source v21, run 20261208T230452Z_adcbd5, exported 2026-12-09T09:30:50Z
 Participant,incisor (mm),rotation (°),condyles L / R (mm),incisor (mm),rotation (°),condyles L / R (mm),scatter rest / tasks (mm),Qualisys share (%),amplitude (mm),incisor excursion (mm),rotation excursion (°)
 T1,3.3,5.9,13.3 / 8.5,1.99,1.07,2.1 / 2.3,1.64 / 2.06,2,1.1,1.3,2.1
 T2,4.3,4.9,23.7 / 14.3,3.54,1.60,4.1 / 3.4,2.10 / 2.35,30,1.8,3.4,2.5

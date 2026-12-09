@@ -84,7 +84,7 @@ The trigger GPIO goes through **2× 74LVC2G241** buffers (four outputs total) to
 |---------|-----|--------|---------------|
 | `TRIG_CSI1` | Camera 1 | **1.5 kΩ + 1.8 kΩ** divider → **XTR+**; **XTR−** → **GND** (2-wire cable) | **Populate** |
 | `TRIG_CSI2` | Camera 2 | Same | **Populate** |
-| `TRIG_BNC` | Bench scope (**`TP_TRIG`** / optional BNC) | **50 Ω** | **Populate** (test pads default; **J4** optional) |
+| `TRIG_BNC` | Bench scope (test pad **`TP_TRIG1`**) | **50 Ω** | **Populate** (test pad; board revision 0.0.1 has no BNC jack) |
 | `TRIG_USB` | USB3 GS cam (optional) | Optoisolator LED + **220 Ω** (separate return) | **DNP** |
 
 **XTR+ / XTR−:** vendor boards label the pair **XTR+** and **XTR−** (InnoMaker: **Trig+** / **Trig−**). **XTR− is ground**, not a second trigger input. Both cameras can share the same buffered edge on their **XTR+** lines (star at the buffer); each **XTR−** ties to local module ground.
@@ -127,7 +127,7 @@ MCU trigger settings live under **`mcu.trigger`** in `~/jtsmm.yaml`. Resolved by
 
 ### 3.5 Polarity verification checklist (before first capture)
 
-Run on the bench with a scope on **`TP_TRIG`** (or BNC **J4**):
+Run on the bench with a scope on **`TP_TRIG1`**:
 
 1. Flash **production** firmware (`firmware/jtsmm/build/jtsmm.uf2`).
 2. `config apply` with `mcu.trigger.profile: imx296_dual_csi`, then start the pulse with `jtsmm trigger` (or raw `trig_start` / `trig_start 30` over CDC).
@@ -198,7 +198,7 @@ This is the headline measurement of the project. Procedure:
 ### 6.1 Setup
 
 - Connect a 4-channel oscilloscope (≥100 MHz) to:
-  - Ch1: MCU trigger output (**`TP_TRIG`** on HAT, or optional BNC **J4**).
+  - Ch1: MCU trigger output (**`TP_TRIG1`** on the HAT).
   - Ch2: Pi GS Camera 1 exposure-active pin (a fly-wire to the camera board's CTL pin during validation only; remove for normal operation).
   - Ch3: Pi GS Camera 2 exposure-active pin.
   - Ch4: sync visible LED drive line.
@@ -241,7 +241,7 @@ Each `*_to_master` dataset is a **time series** of affine-fit snapshots (so drif
 
 | Symptom | Likely cause | Diagnostic + remedy |
 |---------|--------------|---------------------|
-| Camera frames have NaN `t_master_us` after `clock_align` | No trigger events received yet | Check **`TP_TRIG`** / optional BNC; **XTR+ / XTR−** cable; `trigger_mode`; Pi **R11** mod on official GS board |
+| Camera frames have NaN `t_master_us` after `clock_align` | No trigger events received yet | Check **`TP_TRIG1`**; **XTR+ / XTR−** cable; `trigger_mode`; Pi **R11** mod on official GS board |
 | Jitter histogram has 16 ms spikes | UVC driver dropped frames; PTS does not advance monotonically | Increase USB bandwidth allocation; lower camera resolution; pin capture process to a core |
 | Affine fit residual >5 ms on Track A | LED detection misfires (false positives) | Increase detection threshold; move LED away from windows; reduce ambient IR |
 | `clock_align` reports negative `a` for Pi monotonic | Pi clock stepped backwards (NTP correction) | Use `CLOCK_MONOTONIC_RAW`; disable chrony slewing during a session |

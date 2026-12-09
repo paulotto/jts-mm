@@ -9,7 +9,7 @@ IMU and EMG are arbitrary. This module writes, per participant, a motion take
 and an MVC take whose every signal follows from one physical model:
 
 * anatomy in the maxillary frame (x anterior, y left, z up, origin = upper
-  incisor): upper/lower incisor and first molars, skin-palpated condyles;
+  incisor): upper/lower incisor and second molars, skin-palpated condyles;
 * jaw motion per task: open_close and chewing as a hinge about a fixed axis
   through the condyles plus a *delayed* translation along ``u`` (rotation
   first, translation from 40 % of the opening on; ``translation_mm`` = 0 is a

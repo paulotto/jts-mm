@@ -1421,7 +1421,7 @@ def val_frame_intervals(req: ViewRequest) -> FigureSpec:
                                                    "1 (regular)" for v in lengths]),
                Axis("Intervals", "", log=True), [], legend="below")
     pb = Panel("Trigger jitter of the regular intervals", Axis("Interval − median", US),
-               Axis("Intervals", ""), [], legend="none")
+               Axis("Intervals", ""), [], legend="below")   # its own key (readability round 2026-12-08)
     w = 0.8 / max(len(pids), 1)
     for i, pid in enumerate(pids):
         r = ft[ft.pid == pid].iloc[0]
@@ -1433,7 +1433,7 @@ def val_frame_intervals(req: ViewRequest) -> FigureSpec:
         for xx, yy in zip(xs, yv):
             pa.series.append(Series("line", np.array([xx, xx]), np.array([1.0, yy]),
                                     role="context", style={"width": 2.0}))
-        pa.series.append(Series("scatter", xs, yv, role="accent",
+        pa.series.append(Series("scatter", xs, yv, role=f"participant:{i % 2}",   # as in (b)
                                 style={"ms": _pm(i), "size": 1.2}, label=_who(ctx, pid)))
         if pid in dts:
             dt = dts[pid]

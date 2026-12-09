@@ -122,7 +122,8 @@ drain wires joined in the blue shield wire with its 7-pin JST housing.*
    click on and hold.
 4. **HAT end.** Remove a few centimetres of jacket and foil. Keep the drain wires of both pairs
    and twist them together. Crimp (or solder) a Dupont socket to each of the four signal wires
-   and push it into a 1-pin housing.
+   and push it into a 1-pin housing. On the board of the recordings the header pins point
+   sideways (at 90° to the board normal), so the sockets in the photos leave the board flat.
 5. **Labels.** Label every Dupont socket with its channel and input, for example `1+` and `1−`
    for CH1 on `J_EMG_P1` and `J_EMG_N1`, and the cable itself near both ends with its
    channels. The recordings used labelled cables, and the montage follows the labels.

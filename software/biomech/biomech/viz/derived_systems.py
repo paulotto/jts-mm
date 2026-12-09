@@ -55,6 +55,19 @@ fingerprints) already holds; nothing here changes a result:
   gated, finite), the 3-D SD of the incisor of each system in its own frames and the split of
   the JTS-MM scatter at ``REST_SPLIT_HZ`` (zero-phase 2nd-order Butterworth on the frames in
   sequence: SD of the low part, RMS of the remainder, variance share of the low part).
+  Since J49 (2026-12-08) also the fused incisor at rest (``ref_fusion`` array
+  ``rest_incisor_F2_mm``: Kalman smoother, hand-eye mounting, calibrated on the sync windows and
+  all movement tasks): its 3-D SD on the same frames (``fused_rest_sd3_mm``), and for JTS-MM
+  optical, fused and Qualisys the SD of the anterior incisor coordinate after the same
+  low-pass (``*_rest_slow_ant_mm``, the curves of Sensors Fig. 5c, d).
+* ``rest_sources`` -- J47 (VD47): sources of the slow wander at rest (head pose, head
+  rotation, rotation of the head array about its tag line), from the VD47 audit file.
+* ``gated_in_tasks`` -- J46 (VD44): per take and array the smallest and largest share
+  (percent, over the folds) of camera frames whose orientation the fusion's gate rejected,
+  inside the held-out task and over the whole take, from the VD44 audit file.
+* ``head_tilt`` -- J46 (VD45, post hoc): per take the RMS and the largest difference of
+  the head-tilt change of the head IMU against the JTS-MM head array and against the Qualisys
+  head body, first phase and (sensitivity) rest phase as the reference, from the VD45 audit file.
 * ``bench_distance`` -- J44 (planned 2026-11-30): per bench distance condition the
   distance of the JTS-MM two-camera ladder slots from camera 0 (norm of the stored slot mean,
   ``ref_trueness:slots``), median, smallest and largest over the slots of both orientations.
@@ -326,6 +339,78 @@ def tag_viewing(ctx: Any) -> pd.DataFrame:
     return _audit_file(ctx, "vd30_tag_viewing")
 
 
+@_table("rest_sources")
+def rest_sources(ctx: Any) -> pd.DataFrame:
+    """VD47 (J47, post hoc, definitions fixed before computing): sources of the slow
+    wander at rest, one row per take. From the ``split`` part, the shares of the slow anterior
+    variance of the full JTS-MM incisor carried by the head pose alone (``head_share``) and by
+    the head rotation alone (``head_rotation_share``); from the ``axis`` part, the SD of the slow
+    head-array rotation about its tag line (``tagline_sd_deg``), its share of the head rotation
+    variance (``tagline_rot_share``), and the slow anterior variance of the incisor with only
+    that rotation varying over that of the full incisor (``tagline_var_share``; above 100 when
+    the head translation partly cancels the rotation at the incisor, as in T2, so not a share of
+    the wander for the text). Shares in percent."""
+    d = _audit_file(ctx, "vd47_rest_wander")
+    d = d[d["kind"] == "slow"]
+    rows = []
+    for pid, g in d.groupby("pid"):
+        def v(part: str, series: str, measure: str) -> float:
+            x = g[(g["part"] == part) & (g["series"] == series) & (g["measure"] == measure)]
+            return float(x["value"].iloc[0]) if len(x) else np.nan
+        full = v("split", "full", "var_anterior_mm2")
+        rows.append({"pid": pid, "take": str(g["take"].iloc[0]),
+                     "head_share": 100.0 * v("split", "summary", "head_share"),
+                     "head_rotation_share": 100.0 * v("split", "summary", "head_rotation_share"),
+                     "tagline_sd_deg": v("axis", "head_rotation", "sd_baseline_deg"),
+                     "tagline_rot_share": 100.0 * v("axis", "head_rotation", "baseline_share"),
+                     "tagline_var_share": 100.0 * v("axis", "head_baseline_rotation_only",
+                                                    "var_anterior_mm2") / full,
+                     "sha256": str(g["sha256"].iloc[0])})
+    return pd.DataFrame(rows)
+
+
+@_table("gated_in_tasks")
+def gated_in_tasks(ctx: Any) -> pd.DataFrame:
+    """VD44 (J46): one row per take and array (``body`` HP head, MP jaw) with the
+    smallest and largest share over the five folds of camera frames whose orientation update
+    the gate of the fusion (F2) rejected, inside the held-out task (``task_min_pct``,
+    ``task_max_pct``) and over the whole take (``take_min_pct``, ``take_max_pct``). The audit
+    reproduces the stored ``n_gated`` of ``ref_fusion:diagnostics`` exactly."""
+    d = _audit_file(ctx, "vd44_gated_in_tasks")
+    rows = []
+    for (pid, body), g in d.groupby(["pid", "body"]):
+        rows.append({"pid": pid, "take": str(g["take"].iloc[0]), "body": body,
+                     "task_min_pct": 100.0 * float(g["share_task"].min()),
+                     "task_max_pct": 100.0 * float(g["share_task"].max()),
+                     "take_min_pct": 100.0 * float(g["share_take"].min()),
+                     "take_max_pct": 100.0 * float(g["share_take"].max()),
+                     "sha256": str(g["sha256"].iloc[0])})
+    return pd.DataFrame(rows)
+
+
+@_table("head_tilt")
+def head_tilt(ctx: Any) -> pd.DataFrame:
+    """VD45 (J46, post hoc): one row per take. The head-tilt change of each protocol
+    phase against the first phase from (a) the gravity direction of the head IMU, (b) the
+    JTS-MM head array and (c) the Qualisys head body; ``imu_jts_*`` = |(a) - (b)|,
+    ``imu_qualisys_*`` = |(a) - (c)|, RMS over the later phases and largest value (deg);
+    ``*_rest_*`` the same with the rest phase as the reference (sensitivity, added after the
+    first run)."""
+    d = _audit_file(ctx, "vd45_head_tilt")
+    rows = []
+    for pid, g in d.groupby("pid"):
+        later, other = g.iloc[1:], g[g["phase"] != "rest"]
+        r = {"pid": pid, "take": str(g["take"].iloc[0]), "n_phases": len(g)}
+        for name, col, sub in (("imu_jts", "a_minus_b_deg", later),
+                               ("imu_qualisys", "a_minus_c_deg", later),
+                               ("imu_jts_rest", "a_minus_b_rest_ref_deg", other),
+                               ("imu_qualisys_rest", "a_minus_c_rest_ref_deg", other)):
+            r[f"{name}_rms_deg"] = float(np.sqrt((sub[col] ** 2).mean()))
+            r[f"{name}_max_deg"] = float(sub[col].max())
+        rows.append({**r, "sha256": str(g["sha256"].iloc[0])})
+    return pd.DataFrame(rows)
+
+
 @_table("array_noise_checks")
 def array_noise_checks(ctx: Any) -> pd.DataFrame:
     """VD29 checks of the propagation: per participant and point (incisor, condyle) on the
@@ -521,6 +606,21 @@ def rest_motion(ctx: Any) -> pd.DataFrame:
         lp = _range_lowpass(x, fs, REST_SPLIT_HZ)
         low = float(np.sqrt(np.sum(np.var(lp, axis=0, ddof=1))))
         high = float(np.sqrt(np.mean(np.sum((x - lp) ** 2, axis=1))))
+        try:
+            fz = np.asarray(ctx.arrays("ref_fusion", pid).get("rest_incisor_F2_mm"), float)
+        except Exception:          # noqa: BLE001 -- no ref_fusion arrays for this take
+            fz = np.full_like(js, np.nan)
+        if fz.shape != js.shape:
+            fz = np.full_like(js, np.nan)
+        fm = fz[m]
+        slow = {k_: float(np.std(_range_lowpass(v_[:, :1], fs, REST_SPLIT_HZ)[:, 0], ddof=0))
+                for k_, v_ in (("jts", x), ("qual", qs[m]))}
+        okf = bool(np.isfinite(fm).all())
+        slow["fused"] = (float(np.std(_range_lowpass(fm[:, :1], fs, REST_SPLIT_HZ)[:, 0], ddof=0))
+                         if okf else np.nan)
+        r.update({"fused_rest_sd3_mm": float(np.sqrt(np.sum(np.var(fm, axis=0, ddof=1))))
+                  if okf else np.nan,
+                  **{f"{k_}_rest_slow_ant_mm": v_ for k_, v_ in slow.items()}})
         r.update({"n_rest": int(m.sum()),
                   "jts_rest_sd3_mm": float(np.sqrt(np.sum(np.var(x, axis=0, ddof=1)))),
                   "qual_rest_sd3_mm": float(np.sqrt(np.sum(np.var(qs[m], axis=0, ddof=1)))),

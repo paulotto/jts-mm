@@ -17,7 +17,7 @@
 # segments (own + aligned), features (own + aligned), EMG agreement. Everything else
 # supporting or supplement; nothing is removed (the forms are picked in the gallery).
 venue: ieee            # IEEE Sensors / TBME-type layout; switch to springer if needed
-snapshot: v19          # re-run r21 (J40.1 folder moves, release v1.1.0, 2026-12-02): every value equals v18 (logs/r21/cmp_v18_v19.csv: no difference)
+snapshot: v21          # re-run r23 (J45 text fixes + J49 fusion with the hand-eye IMU mountings, 2026-12-09): differs from v19 only in ref_fusion, the fused agreement and the dyncal diagnostics (logs/r23/cmp_v19_v21)
 # Snapshot of the values the submitted JNER manuscript quotes from this study, kept (J1.4).
 # Only the lines are read, by biomech.results.snapshot.pinned; the export ignores this block.
 submitted:
@@ -29,6 +29,8 @@ submitted:
     snapshot: v17
   revision_round_v18:   # pin of 26 Nov - 2 Dec 2026 (before the r21 sync), kept
     snapshot: v18
+  revision_round_v19:   # pin of 2 - 9 Dec 2026 (before the r23 sync), kept
+    snapshot: v19
 numbers: numbers_systems.yaml   # in-text numbers -> numbers.tex
 captions: {default: captions_sensors.yaml}   # written captions of the Sensors revision (2026-11-19): replace the generated ones in captions.tex
 out_dir: ../../data/analysis/jtsmm_validation/paper_systems
@@ -64,7 +66,7 @@ items:
   - {id: val_kin_planes, form: paper_grid, part: core}       # F (2026-11-05): main agreement picture, both takes, sagittal + frontal per movement task
   - {id: val_kin_aligned_timeseries, pid: s10, part: supplement}   # frame-aligned jaw-in-head over the take (VD3), the example take; main text until 2026-11-05
   - {id: val_kin_aligned_timeseries, pid: s14, part: supplement}   # 2026-11-05: the other take, as the caption points to it
-  - {id: val_kin_error_ecdf, form: column, label: valKinErrorEcdf, part: core}   # one-column form since 2026-12-07 (page budget, the bench figure grew). Sensors page budget 2026-11-30: main-text figure of RQ3 (own vs aligned); the frame angles and the budget are in valMarkingCombined and valBudget
+  - {id: val_kin_error_ecdf, form: column_rest, label: valKinErrorEcdf, part: core}   # (c, d) rest wander added 2026-12-08 (readability round). One-column form since 2026-12-07 (page budget, the bench figure grew). Sensors page budget 2026-11-30: main-text figure of RQ3 (own vs aligned); the frame angles and the budget are in valMarkingCombined and valBudget
   - {id: val_kin_timeseries, pid: s10, part: supplement}     # both systems over the take, segments labelled
   - {id: val_kin_timeseries, pid: s14, part: supplement}
   - {id: val_kin_planes, pid: s10, part: supplement}    # incisor paths per segment, both systems
@@ -145,6 +147,7 @@ items:
   # geometry against the optical configuration and the pivot-calibrated tip
   - {id: val_hw_parts, form: used, label: suppParts, part: supplement}
   - {id: val_hw_table, form: parts, label: suppPartsTable, part: supplement}
-  - {id: val_hw_table, form: crosscheck, label: suppPartsCheck, part: supplement}
+  # the cross-check of print geometry and configuration (suppPartsCheck) stays in the release
+  # (hardware/mechanical), not in the paper (2026-12-08)
   # bill of materials of one system (hardware/bom/bom.yaml), Sensors supplement S9
   - {id: val_table_bom, label: suppBom, part: supplement}

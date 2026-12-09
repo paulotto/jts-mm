@@ -4,9 +4,10 @@
 
 """IMU streams of one take, sanitized and resampled (analysis_plan §3.3, an04 §2).
 
-The pilot recorded per IMU: game-rotation-vector quaternions (~390 Hz,
-world<-body, no magnetometer: each IMU has its own heading reference) and the
-raw accelerometer *including gravity* (~255 Hz). No raw gyroscope.
+The recordings hold per IMU: game-rotation-vector quaternions (390 Hz requested,
+about 350 Hz delivered; world<-body, no magnetometer: each IMU has its own heading
+reference) and the raw accelerometer *including gravity* (250 Hz requested, about
+245 Hz delivered). No raw gyroscope.
 """
 
 from __future__ import annotations

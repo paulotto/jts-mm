@@ -746,8 +746,9 @@ def table_agreement(req: ViewRequest) -> TableSpec:
             Column("m_inc", "incisor excursion (mm)", align="r", group="Equivalence margin"),
             Column("m_rot", "rotation excursion (°)", align="r", group="Equivalence margin")]
     notes = ("RMS differences over the movement tasks pooled. Scatter: bias-removed RMS "
-             "difference at the incisor in the rest phase and in the tasks (median). Qualisys "
-             "share of that variance in the tasks with the planned white noise model, an "
+             "difference at the incisor in own frames, in the rest phase and in the tasks "
+             "(median). Qualisys share of that variance in the tasks with the white noise "
+             "model as implemented, an "
              "upper bound (see text). Equivalence margin: smallest symmetric bound the bias CI "
              "lies inside, frames aligned, median over the tasks with cycles (T2: open-close "
              "and protrusion only). Per-task values in the supplement.")
@@ -900,7 +901,8 @@ def table_fitness(req: ViewRequest) -> TableSpec:
     notes = ("Hinge models: incisor RMS residual of the dataset's fixed-axis models over the "
              "same openings in both systems, unfiltered, with the incisor and the condyle "
              "points. Camera-free: the opening angle and incisor of the "
-             "estimators that need no camera, against Qualisys; the optics (JTS-MM) as the "
+             "estimators that need no camera, against Qualisys (T2 calibrated: heading from the "
+             "optical rest pose); the optics (JTS-MM) as the "
              "comparator. Sampling chain: the dataset's 40 Hz pose chain run on Qualisys, its "
              "peak opening velocity over Qualisys at 200 Hz (median per-cycle ratio), and the "
              "agreement of both systems after the chain, pooled over the five movement tasks "

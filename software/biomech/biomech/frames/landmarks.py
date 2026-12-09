@@ -11,11 +11,11 @@ left/right are the participant's):
 phase           landmark                                      body       role
 ==============  ============================================  =========  ===========
 mand_point_1    lower central incisor (incisal edge, midline) MP         incisor
-mand_point_2    lower left first molar                        MP         left
-mand_point_3    lower right first molar                       MP         right
+mand_point_2    lower left second molar                       MP         left
+mand_point_3    lower right second molar                      MP         right
 max_point_1     upper central incisor (incisal edge, midline) HP         incisor
-max_point_2     upper left first molar                        HP         left
-max_point_3     upper right first molar                       HP         right
+max_point_2     upper left second molar                       HP         left
+max_point_3     upper right second molar                      HP         right
 tmj_left        left condyle, skin-palpated                   MP and HP  condyle
 tmj_right       right condyle, skin-palpated                  MP and HP  condyle
 ==============  ============================================  =========  ===========
@@ -60,12 +60,12 @@ class LandmarkSpec:
 LANDMARKS: dict[str, LandmarkSpec] = {
     "mand_point_1": LandmarkSpec("mandible", "incisor", "mp",
                                  "lower central incisor (incisal edge, midline)"),
-    "mand_point_2": LandmarkSpec("mandible", "left", "mp", "lower left first molar"),
-    "mand_point_3": LandmarkSpec("mandible", "right", "mp", "lower right first molar"),
+    "mand_point_2": LandmarkSpec("mandible", "left", "mp", "lower left second molar"),
+    "mand_point_3": LandmarkSpec("mandible", "right", "mp", "lower right second molar"),
     "max_point_1": LandmarkSpec("maxilla", "incisor", "hp",
                                 "upper central incisor (incisal edge, midline)"),
-    "max_point_2": LandmarkSpec("maxilla", "left", "hp", "upper left first molar"),
-    "max_point_3": LandmarkSpec("maxilla", "right", "hp", "upper right first molar"),
+    "max_point_2": LandmarkSpec("maxilla", "left", "hp", "upper left second molar"),
+    "max_point_3": LandmarkSpec("maxilla", "right", "hp", "upper right second molar"),
     "tmj_left": LandmarkSpec("condyle", "left", "mp",
                              "left condyle (skin-palpated, participant's left)"),
     "tmj_right": LandmarkSpec("condyle", "right", "mp",
@@ -228,7 +228,7 @@ def dental_roles(points: dict[str, np.ndarray], tmj_left: np.ndarray, tmj_right:
     c = (conv["incisor"], conv["left"], conv["right"])
     agrees = (inc, left, right) == c
     # The incisor is always the convention's (mand_point_1 / max_point_1: the operator
-    # digitizes it first, user 2026-10-22); only the two molars may be swapped, and only
+    # digitizes it first); only the two molars may be swapped, and only
     # when their sides are unambiguous.
     a_l, a_r = asym[conv["left"]], asym[conv["right"]]
     if a_l > 0 > a_r and min(abs(a_l), abs(a_r)) > 0:
