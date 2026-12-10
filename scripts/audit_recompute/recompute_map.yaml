@@ -104,6 +104,10 @@ no_recompute:
   tiltImuQualisysMaxPTwo: "VD45 audit value (post hoc head-tilt check, head IMU against an optical head body; derived:head_tilt from vd45_head_tilt), only read; transport checks it"
   tiltRestImuQualisysRmsPTwo: "VD45 audit value (post hoc head-tilt check, head IMU against an optical head body; derived:head_tilt from vd45_head_tilt), only read; transport checks it"
   tiltRestImuQualisysMaxPTwo: "VD45 audit value (post hoc head-tilt check, head IMU against an optical head body; derived:head_tilt from vd45_head_tilt), only read; transport checks it"
+  datasetEmgSnrMasseter: "dataset-study value (qc:emg snr_db of the pinned dataset store, pooled median per muscle; derived:dataset_emg_snr), equal to the dataset paper's emgSnrMasseter; only read, transport checks it"
+  datasetEmgSnrTemporalis: "dataset-study value (qc:emg snr_db of the pinned dataset store, pooled median per muscle; derived:dataset_emg_snr), equal to the dataset paper's emgSnrTemporalis; only read, transport checks it"
+  datasetEmgSnrDigastric: "dataset-study value (qc:emg snr_db of the pinned dataset store, pooled median per muscle; derived:dataset_emg_snr), equal to the dataset paper's emgSnrDigastric; only read, transport checks it"
+  emgSnrMinDb: "config value stages.qc.usability.snr_min_db (biomech.yaml default 6 dB, the dataset study uses the default); only read, transport checks it"
   rangeLowpassHz: "code constant biomech.viz.derived_systems:RANGE_LP_HZ (J42 diagnostic cut-off); the transport reads it"
   # sensitivity runs: the variant's stored result in the frozen comparison file
   ksdFiveLeadDrive: "sensitivity run onset_ksd_5: the variant's requirements value read from the comparison file frozen with r16a (sha in the transport note); the requirements rows of the primary run are recomputed by recompute.py"

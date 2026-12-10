@@ -84,6 +84,9 @@ fingerprints) already holds; nothing here changes a result:
   re-scored with either sliding-window time model (VD19 variants ``sliding_omega`` and
   ``sliding_pose``) instead of the primary clock ``ct``. Replaces the value of the v8 record
   (0.006 mm / 0.006 deg) that the text had quoted.
+* ``dataset_emg_snr`` -- supplement S8 (10 Dec 2026): per muscle the sEMG signal-to-noise
+  ratio of the dataset study (``qc:emg`` of the pinned dataset store, median pooled over the
+  left and right channels of all participants, as the dataset paper's emgSnr* macros).
 """
 
 from __future__ import annotations
@@ -408,6 +411,36 @@ def head_tilt(ctx: Any) -> pd.DataFrame:
             r[f"{name}_rms_deg"] = float(np.sqrt((sub[col] ** 2).mean()))
             r[f"{name}_max_deg"] = float(sub[col].max())
         rows.append({**r, "sha256": str(g["sha256"].iloc[0])})
+    return pd.DataFrame(rows)
+
+
+@_table("dataset_emg_snr")
+def dataset_emg_snr(ctx: Any) -> pd.DataFrame:
+    """sEMG signal-to-noise ratio of the dataset study (supplement S8), read from the dataset
+    paper's pinned store: per muscle the median of ``qc:emg`` ``snr_db`` pooled over the left and
+    right channels of all participants (the definition of the dataset paper's emgSnr* macros),
+    with the number of channels and participants and the store label."""
+    from biomech import papers
+    from biomech.config import load_config
+    from biomech.io.context import DataContext
+    from biomech.viz.views.validation_r8 import DATASET_PAPER, DATASET_STUDY
+
+    ps = papers.load(DATASET_PAPER)
+    c = DataContext(ps.store_config(load_config(DATASET_STUDY)))
+    try:
+        q = c.table("qc", "emg")
+    finally:
+        close = getattr(c, "close", None)
+        if close:
+            close()
+    rows = []
+    for m in ("masseter", "temporalis", "digastric"):
+        g = q[q["muscle"].isin([f"{m}_l", f"{m}_r"])]
+        v = pd.to_numeric(g["snr_db"], errors="coerce")
+        ok = v.notna()
+        rows.append({"muscle": m, "snr_db_median": float(v[ok].median()),
+                     "n_channels": int(ok.sum()), "n_participants": int(g.loc[ok, "pid"].nunique()),
+                     "dataset_snapshot": str(ps.snapshot or "live")})
     return pd.DataFrame(rows)
 
 

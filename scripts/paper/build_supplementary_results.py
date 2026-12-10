@@ -268,7 +268,7 @@ RELEASE_SYSTEMS = [
     ("valEmgProfilesBothOpenCloseOverlayAll", "Fig. S18",
      "Open-close activation profiles of the six muscles, JTS-MM (data-set take) and Delsys "
      "(comparison take), with Pearson's r, CMC and SPM clusters."),
-    ("valTableEmgAgreement", "Table S8",
+    ("valTableEmgAgreement", "Table S9",
      "sEMG profile agreement of JTS-MM and Delsys in open-close and chewing, medians over the "
      "muscles."),
     ("valEmgSide", "Fig. S19",
@@ -276,7 +276,7 @@ RELEASE_SYSTEMS = [
      "masseter, temporalis and digastric."),
     ("suppParts", "Fig. S20",
      "The 3D-printed parts of the system, rendered from the print geometry."),
-    ("suppBom", "Table S9",
+    ("suppBom", "Table S11",
      "Cost of one system by subsystem, summed from the line items of the bill of materials."),
 ]
 
@@ -342,7 +342,8 @@ UNITS = {
     r"\milli\second": "ms", r"\second": "s", r"\micro\second": "us", r"\micro\metre": "um",
     r"\milli\metre\per\second\squared": "mm/s^2", r"\milli\metre\per\second": "mm/s",
     r"\micro\volt": "uV", r"\degree\per\minute": "deg/min", r"\kilo\ohm": "kOhm",
-    r"\gram": "g", r"\euro": "EUR", r"\degree\per\second": "deg/s", "px": "px", "": "",
+    r"\gram": "g", r"\euro": "EUR", r"\degree\per\second": "deg/s", r"\decibel": "dB",
+    "px": "px", "": "",
 }
 
 

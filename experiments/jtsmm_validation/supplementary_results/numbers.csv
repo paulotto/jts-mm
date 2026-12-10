@@ -1,4 +1,4 @@
-# numbers of paper_systems; source v21, run 20261208T230452Z_adcbd5, exported 2026-12-09T09:33:49Z
+# numbers of paper_systems; source v21, run 20261208T230452Z_adcbd5, exported 2026-12-10T10:09:33Z
 key,macro,text,unit,ci_text,value,ci_low,ci_high,n,n_of,source,filter,column,mean_of,what
 accelCohJawPOne,\numAccelCohJawPOne,0.98,,,0.981375547747066,,,1,participants,ref_imu_accel:accel,pid=s10; body=MP; variant=sensor; primary=True,coherence,,"band-mean coherence (0.5-6 Hz), jaw IMU (median over the held-out tasks), POne"
 accelCohJawPTwo,\numAccelCohJawPTwo,0.97,,,0.967146577738025,,,1,participants,ref_imu_accel:accel,pid=s14; body=MP; variant=sensor; primary=True,coherence,,"band-mean coherence (0.5-6 Hz), jaw IMU (median over the held-out tasks), PTwo"
@@ -310,6 +310,9 @@ ctSwappedPOne,\numCtSwappedPOne,7083,,,7083.0,,,,,ref_quality:label_correction,p
 ctSwappedPTwo,\numCtSwappedPTwo,8128,,,8128.0,,,,,ref_quality:label_correction,pid=s14; body=CT,n_swapped,,"CT frames with swapped labels, PTwo"
 ctUndecidedPOne,\numCtUndecidedPOne,661,,,661.0,,,,,ref_quality:label_correction,pid=s10; body=CT,n_undetermined,,"CT frames whose labelling stayed undecided (QTM labels kept, flagged), POne"
 ctUndecidedPTwo,\numCtUndecidedPTwo,113,,,113.0,,,,,ref_quality:label_correction,pid=s14; body=CT,n_undetermined,,"CT frames whose labelling stayed undecided (QTM labels kept, flagged), PTwo"
+datasetEmgSnrDigastric,\numDatasetEmgSnrDigastric,25,dB,,25.288200357165216,,,13,participants,derived:dataset_emg_snr,muscle=digastric,snr_db_median,,"sEMG SNR of the digastric in the dataset study (95th percentile of the reference-contraction envelope over the median rest envelope), median pooled over the left and right channels of all participants (supplement S8)"
+datasetEmgSnrMasseter,\numDatasetEmgSnrMasseter,26,dB,,25.59622667419397,,,13,participants,derived:dataset_emg_snr,muscle=masseter,snr_db_median,,"sEMG SNR of the masseter in the dataset study (95th percentile of the reference-contraction envelope over the median rest envelope), median pooled over the left and right channels of all participants (supplement S8)"
+datasetEmgSnrTemporalis,\numDatasetEmgSnrTemporalis,31,dB,,31.467600556406424,,,13,participants,derived:dataset_emg_snr,muscle=temporalis,snr_db_median,,"sEMG SNR of the temporalis in the dataset study (95th percentile of the reference-contraction envelope over the median rest envelope), median pooled over the left and right channels of all participants (supplement S8)"
 datasetMedianCondyle,\numDatasetMedianCondyle,10.3,mm,,10.334680327707206,,,,,derived:effect_ratio,pid=s10; effect=translation_mm,dataset_median,,median condyle-point excursion over the participants of the dataset study (requirements table of its pinned store)
 datasetMedianLaterotrusion,\numDatasetMedianLaterotrusion,12.1,mm,,12.067269669856596,,,,,derived:effect_ratio,pid=s10; effect=laterotrusion_mm,dataset_median,,median laterotrusion over the participants of the dataset study (requirements table of its pinned store)
 datasetMedianOpening,\numDatasetMedianOpening,31,mm,,31.05251712180917,,,,,derived:effect_ratio,pid=s10; effect=opening_mm,dataset_median,,median incisal opening over the participants of the dataset study (requirements table of its pinned store)
@@ -396,6 +399,7 @@ emgProfileRChewingPTwo,\numEmgProfileRChewingPTwo,0.85,,,0.8499874242953604,,,1,
 emgProfileROpenCloseMean,\numEmgProfileROpenCloseMean,0.79,,,0.788359687373183,,,2,participants,"mean_of:emgProfileROpenClosePOne,emgProfileROpenClosePTwo",,,emgProfileROpenClosePOne; emgProfileROpenClosePTwo,"median profile Pearson r, open-close, mean (POne, PTwo)"
 emgProfileROpenClosePOne,\numEmgProfileROpenClosePOne,0.71,,,0.7139895171136521,,,1,participants,ref_emg:profiles,pid=s10; profile=open_close,r,,"median over the muscles of the profile Pearson r, open-close, POne"
 emgProfileROpenClosePTwo,\numEmgProfileROpenClosePTwo,0.86,,,0.8627298576327138,,,1,participants,ref_emg:profiles,pid=s14; profile=open_close,r,,"median over the muscles of the profile Pearson r, open-close, PTwo"
+emgSnrMinDb,\numEmgSnrMinDb,6,dB,,6.0,,,,,config:stages.qc.usability.snr_min_db,,,,"sEMG usability: smallest SNR of the reference contraction (dataset study rule, supplement S8)"
 emgStampMax,\numEmgStampMax,132,us,,132.0,,,2,participants,derived:emg_stamps,,dev_max_us,,largest |sEMG stamp interval - median| over both takes
 emgStampPNineNinePOne,\numEmgStampPNineNinePOne,55,us,,55.0,,,,,derived:emg_stamps,pid=s10,dev_p999_us,,"P99.9 of |sEMG stamp interval - median|, POne"
 emgStampPNineNinePTwo,\numEmgStampPNineNinePTwo,55,us,,55.0,,,,,derived:emg_stamps,pid=s14,dev_p999_us,,"P99.9 of |sEMG stamp interval - median|, PTwo"
@@ -923,7 +927,7 @@ protAmpBiasFusedPOne,\numProtAmpBiasFusedPOne,-0.49,mm,,-0.4875157913867232,,,,,
 protAmpBiasFusedPTwo,\numProtAmpBiasFusedPTwo,-3.10,mm,,-3.103070397240281,,,,,ref_agreement:features_fused_aligned,pid=s14; task=protrusion_retrusion; feature=amp_mm,bias,,"the same with the F2 poses, PTwo"
 provBiomech,\numProvBiomech,1.1.0,,,1.1.0,,,,,prov:versions_analysis.biomech,,,,version of biomech in the snapshot runs
 provCodeHash,\numProvCodeHash,e3c5d58c8adfb7a5,,,e3c5d58c8adfb7a5,,,,,prov:code_hash,,,,analysis-code hash the snapshot was frozen with
-provCommit,\numProvCommit,53abdfa4,,,53abdfa4,,,,,prov:git.sha,,,,commit of the working repository the export was written from
+provCommit,\numProvCommit,1b165f5e,,,1b165f5e,,,,,prov:git.sha,,,,commit of the working repository the export was written from
 provHFive,\numProvHFive,3.16.0,,,3.16.0,,,,,prov:versions_analysis.h5py,,,,h5py version of the snapshot runs
 provJtsmm,\numProvJtsmm,1.1.0,,,1.1.0,,,,,prov:versions_analysis.jtsmm,,,,version of jtsmm in the snapshot runs
 provNumpy,\numProvNumpy,2.5.1,,,2.5.1,,,,,prov:versions_analysis.numpy,,,,NumPy version of the snapshot runs
