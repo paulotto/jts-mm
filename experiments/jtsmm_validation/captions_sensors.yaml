@@ -37,26 +37,27 @@ valBenchSteps:
 valKinErrorEcdf:
   panels: 4
   text: >-
-    Difference between JTS-MM and Qualisys. (a, b)~Share of movement-task frames at or below an
+    Difference between JTS-MM and Qualisys. (a, b)~Cumulative share of movement-task frames at or below an
     incisor and a rotation difference, own anatomical frames dotted, aligned frames solid,
     application bounds dashed grey (a guide, as they apply to cycle features). (c, d)~Anterior
-    incisor at rest about its mean after the 6-Hz low-pass, JTS-MM optics, fused with the IMUs
-    (green), and Qualisys (dashed).
+    incisor at rest about its mean after the 6-Hz low-pass, JTS-MM optics in the color of the
+    take.
 
 valTimebase:
   panels: 4
   text: >-
-    Time base of JTS-MM for T1 and T2. (a)~Deviation of the regular frame intervals from their
-    median. (b, c)~Frames assigned to a wrong trigger in replays with drop bursts and stamp or
-    trigger jitter (line, mean of ten runs; band, worst run; dashed, the 30 bridged periods).
+    Time base of JTS-MM, T1 and T2. (a)~Regular frame intervals minus their median.
+    (b, c)~Frames assigned to a wrong trigger in replays with drop bursts and stamp or
+    trigger jitter (line, mean of ten runs; band, worst run; grey, unassigned, in (b) below
+    1\,\%; dashed, 30 bridged periods).
     (d)~Residual lag to Qualisys per 15-s window after the clock fit, movement tasks shaded.
 
 valDifferenceSources:
   panels: 4
   text: >-
     Sources of the difference between JTS-MM and Qualisys in the movement tasks of T1 and T2.
-    (a, b)~Per-frame incisor and rotation difference in each system's own anatomical frames
-    (dotted) and with the frames aligned (solid). (c)~Frame rotation from the marked points and
+    (a, b)~Cumulative share of frames up to each incisor and rotation difference, in each
+    system's own anatomical frames (dotted) and with frames aligned (solid). (c)~Frame rotation from the marked points and
     from the motion. (d)~Error budget of the motion with the Qualisys part (black markers).
 
 valKinWaveformsSensors:
@@ -88,19 +89,19 @@ valTableTimebase:
   text: >-
     Time base of the two comparison takes: JTS-MM camera frames, the lag of the jaw IMU
     behind the optics, and the affine clock that maps the JTS-MM master clock onto the
-    \textit{Qualisys} time. Mean of T1 and T2 descriptive.
+    \textit{Qualisys} time. The mean is descriptive.
 
 valTableAgreement:
   text: >-
-    Agreement of JTS-MM with \textit{Qualisys} for T1 and T2: RMS differences in each
+    Agreement of JTS-MM with \textit{Qualisys}: RMS differences in each
     system's own frames and with the frames aligned, the incisor scatter at rest and in the
-    tasks with the \textit{Qualisys} share, and the equivalence margins. Mean descriptive.
+    tasks with the \textit{Qualisys} share, and the equivalence margins. The mean is descriptive.
 
 valTableFitness:
   text: >-
-    Fitness for purpose for T1 and T2: the dataset's hinge models on both systems, the
-    camera-free opening against \textit{Qualisys}, and the dataset's sampling chain. Mean
-    descriptive.
+    Fitness for purpose for T1 and T2: the hinge models of the requirements study on both
+    systems, the camera-free opening against \textit{Qualisys}, and the dataset chain. The mean
+    is descriptive.
 
 # -- supplement items (Sensors revision 2026-11-19, step 3): at most 60 words per figure,
 # 40 per table
@@ -250,7 +251,7 @@ valErrorsVsEffects:
 valHinge:
   panels: 2
   text: >-
-    The dataset's two fixed-hinge models fitted to the same openings on the JTS-MM (blue) and
+    The requirements study's two fixed-hinge models fitted to the same openings on the JTS-MM (blue) and
     \textit{Qualisys} (black) trajectories of T1 (circle) and T2 (square), each in its own maxillary
     frame. Incisor RMS residual of the best-fit fixed axis and of the axis through the condyle
     points for (a)~open-close and (b)~chewing. T2 chewing has no opening free of left-out

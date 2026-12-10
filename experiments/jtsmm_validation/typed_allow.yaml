@@ -65,6 +65,8 @@ allow:
   - {match: '^\(\\SI\{89\}\{nV\} per code\)', file: content/3_system_design.tex, why: "ADS1299 LSB at gain 6, Vref 4.5 V (datasheet arithmetic)"}
   - {match: 'by \\SI\{0\.5\}\{dB\} and its', file: content/3_system_design.tex, why: "sinc3 decimation filter attenuation at the band edge (ADS1299 datasheet)"}
   - {match: 'first alias by \\SI\{54\}\{dB\}', file: content/3_system_design.tex, why: "sinc3 decimation filter attenuation of the first alias (ADS1299 datasheet)"}
+  - {match: 'common-mode signals at \\SI\{50\}\{Hz\} by at least \\SI\{110\}\{dB\}', file: content/3_system_design.tex, why: "ADS1299 CMRR, minimum at 50/60 Hz (datasheet SBAS499, electrical characteristics)"}
+  - {match: '^recommended \\SI\{90\}\{dB\} \\cite\{Merletti2020\}', file: content/3_system_design.tex, why: "literature value (Merletti2020), as in Related Work"}
 
   # -- acquisition settings of the recordings (per session in the recorder metadata, not code or
   #    study-config constants; a macro needs a recompute recipe for derived:recorder, see
@@ -93,11 +95,11 @@ allow:
   - {match: '\\SI\{100\}\{mm\} and more', file: content/4_calibration_processing.tex, why: "worked example of the lever arm (order of magnitude)"}
   - {match: 'lag-1 autocorrelation', file: content/5_methods.tex, why: "name of the statistic"}
   - {match: 'resampled to the \\SI\{4\}\{kHz\} of', file: content/5_methods.tex, why: "acquisition rate of the sEMG (recorder metadata)"}
-  - {match: 'low-pass filtered at \\SI\{20\}\{Hz\}, the Nyquist', file: content/5_methods.tex, why: "low-pass of the 200-Hz velocity reference (code constant validation.sampling.PIPELINES ref200, a tuple entry)"}
+  - {match: 'once at \\SI\{200\}\{Hz\} with a low-pass at \\SI\{20\}\{Hz\}, the Nyquist', file: content/5_methods.tex, why: "velocity reference: Qualisys acquisition rate (file header) and its low-pass (code constant validation.sampling.PIPELINES ref200, a tuple entry)"}
   - {match: 'the \\SI\{200\}\{Hz\}', why: "acquisition rate of Qualisys (file header)"}
   - {match: 'speeds near \\SI\{100\}\{mm/s\}', why: "worked example (incisal speed order of magnitude, introduction)"}
   - {match: '^\\SI\{0\.05\}\{mm\}\. After the fit', file: content/6_results.tex, why: "worked example: offset SE times 100 mm/s"}
-  - {match: '^\\SI\{0\.2\}\{mm\} at that speed', file: content/6_results.tex, why: "worked example: residual lag of the jaw array (clockLagResidTasks*) times 100 mm/s"}
+  - {match: '^\\SI\{100\}\{mm/s\} only about \\SI\{0\.2\}\{mm\}', file: content/6_results.tex, why: "worked example: residual lag of the jaw array (clockLagResidTasks*) times 100 mm/s"}
   - {match: 'at \\SI\{100\}\{mm/s\}', file: content/6_results.tex, why: "worked example speed (frame-interval SD and IMU lag times 100 mm/s, as in the system design)"}
   - {match: 'where \\SI\{1\}\{\\degree\} moves the incisor, about \\SI\{100\}\{mm\} from|^\\SI\{1\.7\}\{mm\}\. With', file: content/6_results.tex, why: "worked example of eq. lever (100 mm x tan 1 deg)"}
 

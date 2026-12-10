@@ -1,4 +1,4 @@
-# numbers of paper_systems; source v21, run 20261208T230452Z_adcbd5, exported 2026-12-10T10:09:33Z
+# numbers of paper_systems; source v21, run 20261208T230452Z_adcbd5, exported 2026-12-10T16:18:57Z
 key,macro,text,unit,ci_text,value,ci_low,ci_high,n,n_of,source,filter,column,mean_of,what
 accelCohJawPOne,\numAccelCohJawPOne,0.98,,,0.981375547747066,,,1,participants,ref_imu_accel:accel,pid=s10; body=MP; variant=sensor; primary=True,coherence,,"band-mean coherence (0.5-6 Hz), jaw IMU (median over the held-out tasks), POne"
 accelCohJawPTwo,\numAccelCohJawPTwo,0.97,,,0.967146577738025,,,1,participants,ref_imu_accel:accel,pid=s14; body=MP; variant=sensor; primary=True,coherence,,"band-mean coherence (0.5-6 Hz), jaw IMU (median over the held-out tasks), PTwo"
@@ -841,8 +841,8 @@ noiseLimit,\numNoiseLimit,10,uV,,10.0,,,,,const:jtsmm.emg.check:NOISE_LIMIT_DEFA
 noiseLimitDigastric,\numNoiseLimitDigastric,15,uV,,15.0,,,,,const:jtsmm.emg.check:NOISE_LIMIT_BY_MUSCLE_UV.digastric,,,,pre-take check: largest accepted noise of the digastric channels (RMS)
 openImuQualisysBiasPOne,\numOpenImuQualisysBiasPOne,0.2,deg,,0.24659530302361132,,,1,participants,ref_fusion:imu_opening,pid=s10; comparison=imu_vs_qualisys,bias_deg,,"opening angle IMU alone vs Qualisys, bias (median over the tasks), POne"
 openImuQualisysBiasPTwo,\numOpenImuQualisysBiasPTwo,-1.0,deg,,-0.9791104280521687,,,1,participants,ref_fusion:imu_opening,pid=s14; comparison=imu_vs_qualisys,bias_deg,,"opening angle IMU alone vs Qualisys, bias (median over the tasks), PTwo"
-openImuQualisysRmsePOne,\numOpenImuQualisysRmsePOne,0.5,deg,,0.5165784483010244,,,1,participants,ref_fusion:imu_opening,pid=s10; comparison=imu_vs_qualisys,rmse_deg,,"opening angle IMU alone vs Qualisys, RMSE (median over the tasks), POne"
-openImuQualisysRmsePTwo,\numOpenImuQualisysRmsePTwo,1.5,deg,,1.5254734809138202,,,1,participants,ref_fusion:imu_opening,pid=s14; comparison=imu_vs_qualisys,rmse_deg,,"opening angle IMU alone vs Qualisys, RMSE (median over the tasks), PTwo"
+openImuQualisysRmsePOne,\numOpenImuQualisysRmsePOne,0.52,deg,,0.5165784483010244,,,1,participants,ref_fusion:imu_opening,pid=s10; comparison=imu_vs_qualisys,rmse_deg,,"opening angle IMU alone vs Qualisys, RMSE (median over the tasks), POne"
+openImuQualisysRmsePTwo,\numOpenImuQualisysRmsePTwo,1.53,deg,,1.5254734809138202,,,1,participants,ref_fusion:imu_opening,pid=s14; comparison=imu_vs_qualisys,rmse_deg,,"opening angle IMU alone vs Qualisys, RMSE (median over the tasks), PTwo"
 openImuQualisysSdPOne,\numOpenImuQualisysSdPOne,0.4,deg,,0.3626378055683026,,,1,participants,ref_fusion:imu_opening,pid=s10; comparison=imu_vs_qualisys,sd_deg,,"opening angle IMU alone vs Qualisys, SD of the difference (median over the tasks), POne"
 openImuQualisysSdPTwo,\numOpenImuQualisysSdPTwo,1.1,deg,,1.1123991502536446,,,1,participants,ref_fusion:imu_opening,pid=s14; comparison=imu_vs_qualisys,sd_deg,,"opening angle IMU alone vs Qualisys, SD of the difference (median over the tasks), PTwo"
 openOpticalQualisysRmsePOne,\numOpenOpticalQualisysRmsePOne,1.25,deg,,1.2494964840316847,,,1,participants,ref_fusion:imu_opening,pid=s10; comparison=optical_vs_qualisys,rmse_deg,,"opening angle JTS-MM optical vs Qualisys, RMSE (median over the tasks), POne"
@@ -927,7 +927,7 @@ protAmpBiasFusedPOne,\numProtAmpBiasFusedPOne,-0.49,mm,,-0.4875157913867232,,,,,
 protAmpBiasFusedPTwo,\numProtAmpBiasFusedPTwo,-3.10,mm,,-3.103070397240281,,,,,ref_agreement:features_fused_aligned,pid=s14; task=protrusion_retrusion; feature=amp_mm,bias,,"the same with the F2 poses, PTwo"
 provBiomech,\numProvBiomech,1.1.0,,,1.1.0,,,,,prov:versions_analysis.biomech,,,,version of biomech in the snapshot runs
 provCodeHash,\numProvCodeHash,e3c5d58c8adfb7a5,,,e3c5d58c8adfb7a5,,,,,prov:code_hash,,,,analysis-code hash the snapshot was frozen with
-provCommit,\numProvCommit,1b165f5e,,,1b165f5e,,,,,prov:git.sha,,,,commit of the working repository the export was written from
+provCommit,\numProvCommit,538e50fe,,,538e50fe,,,,,prov:git.sha,,,,commit of the working repository the export was written from
 provHFive,\numProvHFive,3.16.0,,,3.16.0,,,,,prov:versions_analysis.h5py,,,,h5py version of the snapshot runs
 provJtsmm,\numProvJtsmm,1.1.0,,,1.1.0,,,,,prov:versions_analysis.jtsmm,,,,version of jtsmm in the snapshot runs
 provNumpy,\numProvNumpy,2.5.1,,,2.5.1,,,,,prov:versions_analysis.numpy,,,,NumPy version of the snapshot runs

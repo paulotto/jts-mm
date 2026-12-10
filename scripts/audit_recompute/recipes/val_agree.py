@@ -58,7 +58,7 @@ import numpy as np
 
 KEYS = ["markFrameMaxPOne", "markFrameMaxPTwo", "markFrameMandPOne", "markFrameMandPTwo",
         "markPointTeethPOne", "markPointTeethPTwo", "markPointCondylePOne",
-        "markPointCondylePTwo",
+        "markPointCondylePTwo", "markToothDistPOne", "markToothDistPTwo",
         "motionFrameMaxPOne", "motionFrameMaxPTwo", "motionFrameMandPOne", "motionFrameMandPTwo",
         "alignedIncisorOffsetPOne", "alignedIncisorOffsetPTwo", "alignedIncisorScatterPOne",
         "alignedIncisorScatterPTwo",
@@ -96,7 +96,7 @@ def _want(R: Any, prefix: str) -> bool:
 
 def run(ctx: Any, R: Any) -> None:
     if _want(R, "markPointTeeth") or _want(R, "markPointCondyle") or \
-            _want(R, "markFrameMax") or _want(R, "markFrameMand"):
+            _want(R, "markFrameMax") or _want(R, "markFrameMand") or _want(R, "markToothDist"):
         _marking(ctx, R)
     if _want(R, "motionFrameMax") or _want(R, "motionFrameMand"):
         _motion(ctx, R)
@@ -194,6 +194,20 @@ def _marking(ctx: Any, R: Any) -> None:
                         note=f"{pid}: RMS over {int(m.sum())} {kind} landmarks of |e| from "
                              f"the axis components")
         d = dist[dist["pid"] == pid]
+        key = f"markToothDist{part}"
+        if key in R.numbers:
+            # distances between two tooth landmarks of the same body in each system, from the
+            # two stored distances (not the stored difference); no registration involved
+            diffs = []
+            for pts in TEETH.values():
+                for i, a in enumerate(pts):
+                    for b in pts[i + 1:]:
+                        r = d[((d["a"] == a) & (d["b"] == b)) | ((d["a"] == b) & (d["b"] == a))]
+                        diffs.append(float(r["dist_jtsmm_mm"].iloc[0])
+                                     - float(r["dist_qualisys_mm"].iloc[0]))
+            R.value(key, float(np.sqrt(np.mean(np.square(diffs)))),
+                    note=f"{pid}: RMS over {len(diffs)} within-body tooth pairs of "
+                         f"dist_jtsmm - dist_qualisys")
 
         def dd(a: str, b: str, col: str) -> float:
             r = d[((d["a"] == a) & (d["b"] == b)) | ((d["a"] == b) & (d["b"] == a))]

@@ -397,25 +397,31 @@ def timebase(req: ViewRequest) -> FigureSpec:
     tj = _panel(af, "Trigger time jitter")
     d = _lag_lanes(req)
     if b is not None:
+        # the unassigned share of the drop bursts stays below 1 % (dropped frames never reach
+        # the host), so its grey line lies on the axis: keyed under (c), where it shows
         for s in b.series:
             if s.kind == "line" and s.role == "accent":
                 s.label = "wrong trigger"
-            elif s.kind == "line" and s.label:
-                s.label = "unassigned"
+            elif s.kind == "line":
+                s.label = None
     if c is not None and tj is not None:
         # both jitters share the axis (SD in ms): time-stamp jitter circles (as drawn), trigger
-        # jitter triangles; the legend of (b) explains band and grey line once
+        # jitter triangles; the legend of (b) explains the black line, that of (c) the grey one
         for s in c.series:                 # keys on the markers, so the legend shows them
             if s.role == "accent" and s.kind in ("line", "scatter"):
                 s.label = "frame timestamps" if s.kind == "scatter" else None
             elif s.kind == "line":
-                s.label = None
+                s.label = "unassigned"
         for s in tj.series:
             if s.kind in ("line", "scatter") and s.role == "accent":
                 c.series.append(dataclasses.replace(
                     s, style={**(s.style or {}), "ms": "^"},
                     label="trigger times" if s.kind == "scatter" else None))
+        # the grey line keyed last, after both marker keys
+        grey = [s for s in c.series if s.label == "unassigned"]
+        c.series = [s for s in c.series if s.label != "unassigned"] + grey
         c.title = "Timestamp and trigger jitter"
+        c.x.label = "Jitter SD (ms)"       # SD of the injected noise per time stamp
         c.y.lim = None
     for p in (b, c):                       # markers readable at a quarter of the text width
         for s in (p.series if p is not None else ()):
@@ -428,6 +434,15 @@ def timebase(req: ViewRequest) -> FigureSpec:
     panels = [p for p in (a, b, c, d) if p is not None]
     if not panels:
         return _empty(fid, title, "no timing results")
+    # finer x ticks than the automatic two or three of a quarter-width panel
+    # every multiple of the step inside the padded data range
+    from biomech.viz.layout import data_extent
+    for p, step in ((a, 5.0), (b, 10.0), (c, 1.0), (d, 100.0)):
+        ext = data_extent(p)["x"] if p is not None else None
+        if ext:
+            pad = 0.04 * (ext[1] - ext[0])
+            k0, k1 = np.ceil((ext[0] - pad) / step), np.floor((ext[1] + pad) / step)
+            p.x.ticks = [float(k * step) for k in np.arange(k0, k1 + 1)]
     for p in panels:
         p.height = 1.0
         if p.legend_entries():
@@ -643,9 +658,8 @@ def table_timebase(req: ViewRequest) -> TableSpec:
             Column("offset_se", "offset SE (ms)", align="r", group="Clock to Qualisys")]
     notes = ("Interval SD: SD of the regular frame intervals (at most 1.5 times the median). "
              "Dropped: frames missing from the triggered sequence, share of the expected "
-             "frames. Assignment drift: slope of the frame-to-trigger residual. IMU behind "
-             "optics: lag of the jaw IMU behind the optical exposure center. Clock: affine "
-             "fit with HAC standard errors.")
+             "frames. Assignment drift: slope of the frame-to-trigger residual. Clock: affine "
+             "fit, drift ± its HAC standard error.")
     t = TableSpec("val_table_timebase", "", cols, rows, notes=notes, width="text",
                   sources=["ref_diagnostics:frame_timing", "ref_diagnostics:frame_gaps",
                            "ref_sync:sync", "ref_assoc:lag"])
@@ -747,11 +761,10 @@ def table_agreement(req: ViewRequest) -> TableSpec:
             Column("m_rot", "rotation excursion (°)", align="r", group="Equivalence margin")]
     notes = ("RMS differences over the movement tasks pooled. Scatter: bias-removed RMS "
              "difference at the incisor in own frames, in the rest phase and in the tasks "
-             "(median). Qualisys share of that variance in the tasks with the white noise "
-             "model as implemented, an "
-             "upper bound (see text). Equivalence margin: smallest symmetric bound the bias CI "
-             "lies inside, frames aligned, median over the tasks with cycles (T2: open-close "
-             "and protrusion only). Per-task values in the supplement.")
+             "(median). Qualisys share of that variance in the tasks from the white-noise "
+             "model, an upper bound (Sec. VI-C). Equivalence margin: smallest symmetric bound "
+             "the bias CI lies inside, frames aligned, median over the tasks with cycles (T2: "
+             "open-close and protrusion only).")
     t = TableSpec("val_table_agreement", "", cols, rows, notes=notes, width="text",
                   sources=["ref_kinematics:segments", "ref_kinematics:segments_aligned",
                            "ref_budget:budget", "ref_agreement:features_aligned"])
@@ -842,7 +855,7 @@ def table_emg_bench(req: ViewRequest) -> TableSpec:
 # quantity rows of the fitness table: (heading, label with unit, decimals (as the numbers),
 # stage, table, column, filter); one value per participant
 FITNESS: tuple[tuple[str, str, int, str, str, str, dict[str, Any]], ...] = (
-    ("Hinge models of the dataset (open-close, incisor residual)",
+    ("Hinge models of the requirements study (open-close, incisor residual)",
      "best-fit fixed axis, JTS-MM (mm)", 2, "ref_hinge", "hinge", "hinge_fit_mm",
      {"task": "open_close", "system": "jtsmm"}),
     ("", "best-fit fixed axis, Qualisys (mm)", 2, "ref_hinge", "hinge", "hinge_fit_mm",
@@ -862,17 +875,14 @@ FITNESS: tuple[tuple[str, str, int, str, str, str, dict[str, Any]], ...] = (
      {"segment": "movement_pooled", "estimator": "F0"}),
     ("", "incisor, per-user translation model (mm)", 1, "ref_camerafree", "cf_val_segments",
      "rmse_inc_mm", {"segment": "movement_pooled", "estimator": "E4own"}),
-    ("Sampling chain of the dataset",
+    ("Dataset chain",
      "peak opening velocity, 40 Hz chain / 200 Hz", 2, "ref_sampling", "peak_ratio_open",
      "ratio_median", {"task": "open_close", "pipeline": "ref40",
                       "quantity": "peak_open_vel_dps"}),
-    ("", "incisor RMS after the pose chain, aligned (mm)", 2, "ref_kinematics",
-     "segments_filtered", "incisor_rms_mm",
-     {"chain": "both", "frames": "aligned", "segment": "movement_pooled"}),
-    ("", "rotation RMS after the pose chain, aligned (°)", 2, "ref_kinematics",
-     "segments_filtered", "rot_rms_deg",
-     {"chain": "both", "frames": "aligned", "segment": "movement_pooled"}),
 )
+# Sensors review 2026-12-10: the two agreement rows after the pose chain were not discussed
+# and read like the camera-free optics rows; Table IV and the camera-free rows cover them
+
 
 
 @register("val_table_fitness", "dashboard", "Table: fitness for purpose", **G)
@@ -898,16 +908,11 @@ def table_fitness(req: ViewRequest) -> TableSpec:
     cols = ([Column("quantity", "Quantity", align="X")]
             + [Column(f"p{i}", w, align="r") for i, w in enumerate(who)]
             + [Column("mean", "Mean", align="r")])
-    notes = ("Hinge models: incisor RMS residual of the dataset's fixed-axis models over the "
-             "same openings in both systems, unfiltered, with the incisor and the condyle "
-             "points. Camera-free: the opening angle and incisor of the "
-             "estimators that need no camera, against Qualisys (T2 calibrated: heading from the "
-             "optical rest pose); the optics (JTS-MM) as the "
-             "comparator. Sampling chain: the dataset's 40 Hz pose chain run on Qualisys, its "
-             "peak opening velocity over Qualisys at 200 Hz (median per-cycle ratio), and the "
-             "agreement of both systems after the chain, pooled over the five movement tasks "
-             "including the free motion, which the camera-free rows leave out because the "
-             "per-user model is calibrated on it.")
+    notes = ("Hinge models: incisor RMS residual over the same openings in both systems, "
+             "unfiltered. Camera-free: the estimators that need no camera against Qualisys, "
+             "through the dataset's processing chain, free motion left out (T2 calibrated: "
+             "heading from the optical rest pose). Dataset chain: run on Qualisys at 40 Hz, its "
+             "peak opening velocity over Qualisys at 200 Hz (median per-cycle ratio).")
     t = TableSpec("val_table_fitness", "", cols, rows, notes=notes, width="column",
                   sources=srcs)
     return attach(t, CaptionSpec(

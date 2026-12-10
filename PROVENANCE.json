@@ -2,11 +2,11 @@
   "project": "JTS-MM",
   "url": "https://github.com/paulotto/jts-mm",
   "version": "1.1.0",
-  "release_date": "2026-12-09",
-  "source_commit": "77fe6e5bda39b959e89ab1cce8f5f5208956d8dd",
+  "release_date": "2026-12-10",
+  "source_commit": "a8effda1b23030c3af8cb95b8139cc110b1f6140",
   "paper_export_commits": [
     "0e1638e9ef44ef06938f6647b184c87a86030428",
-    "1b165f5e19239c8b79a736aee96583187979cfe9"
+    "538e50fe93266aef8b44ecccd3c30c225389eb07"
   ],
   "snapshots": "dataset `r23a`, analysis of record `r23`, validation `v21`",
   "paper_sets": [
@@ -55,7 +55,7 @@
       "exports": [
         {
           "snapshot": "v21",
-          "commit": "1b165f5e19239c8b79a736aee96583187979cfe9",
+          "commit": "538e50fe93266aef8b44ecccd3c30c225389eb07",
           "code_hash": "e3c5d58c8adfb7a5"
         }
       ]
@@ -67,7 +67,7 @@
       "exports": [
         {
           "snapshot": "v21",
-          "commit": "1b165f5e19239c8b79a736aee96583187979cfe9",
+          "commit": "538e50fe93266aef8b44ecccd3c30c225389eb07",
           "code_hash": "e3c5d58c8adfb7a5"
         }
       ]

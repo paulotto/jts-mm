@@ -302,7 +302,7 @@ def _rest_wander_panels(ctx: Any, pids: list[str]) -> list[Panel]:
             f = np.where(keep, fz[r, 0] - np.nanmean(fz[ok, 0]), np.nan)
             f = _range_lowpass(f[:, None], fs, REST_WANDER_HZ)[:, 0]
             fused = [Series("line", x=t, y=f, role="cat:2",
-                            label="JTS-MM fused with the IMUs" if not out else None)]
+                            label="fused with the IMUs" if not out else None)]
         who = _who(ctx, pid)
         p = Panel(f"({'cd'[len(out)]}) Rest, {who}", Axis("Time", SEC),
                   Axis("Anterior incisor", MM),
@@ -311,10 +311,13 @@ def _rest_wander_panels(ctx: Any, pids: list[str]) -> list[Panel]:
                    *fused,
                    Series("line", x=t, y=q, role="system:qualisys",
                           label="Qualisys" if not out else None)],
-                  legend="none", sharey="rest")
-        p.height = 0.7
+                  legend="none" if out else "below", sharey="rest")
+        # one key under (c) for both rest panels (2026-12-10); the panels a little
+        # lower so that the key costs no page
+        p.height = 0.55
+        p.y.ticks = [-2.5, 0.0, 2.5, 5.0]  # finer than the automatic 0 and 5 at this height
         if out:                            # the coordinate axis is named once
-            p.y = Axis("", "")
+            p.y = Axis("", "", ticks=[-2.5, 0.0, 2.5, 5.0])
         out.append(p)
     return out
 
