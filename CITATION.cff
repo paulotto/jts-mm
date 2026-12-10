@@ -24,8 +24,9 @@ identifiers:
   - type: doi
     value: 10.5281/zenodo.24275718
     description: "All versions (resolves to the latest)"
-  # Version 1.1.0: its DOI comes with the Zenodo release; add it here (above 1.0.2) in the
-  # follow-up commit, as for 1.0.2. The concept DOI above resolves to the latest version.
+  - type: doi
+    value: 10.5281/zenodo.25064216
+    description: "Version 1.1.0"
   - type: doi
     value: 10.5281/zenodo.24283858
     description: "Version 1.0.2"
