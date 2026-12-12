@@ -148,7 +148,7 @@ The recorder runs on a Raspberry Pi 5 ([`scripts/install_pi.sh`](scripts/install
 
 ## Versions and provenance
 
-This is release 1.1.1 (2026-12-12), built from commit `85ebc906` of the
+This is release 1.1.1 (2026-12-12), built from commit `8e9aa2ee` of the
 working repository. The revised manuscripts and the systems paper name the export commit
 `799532ac` and the frozen snapshots (dataset `r24a`, analysis of record `r24`, validation `v22`), which carry the hash of the
 analysis code `0ed82593e1617ec0`. The submitted versions of the JNER and ICORR papers cite earlier
@@ -167,7 +167,8 @@ plans, third-party datasheets and manufacturer 3D models.
 Cite the article that describes the part you use, and this repository for the system and the
 code ([`CITATION.cff`](CITATION.cff)). Every release is archived on Zenodo.
 [10.5281/zenodo.24275718](https://doi.org/10.5281/zenodo.24275718) resolves to the latest
-version, and each version has its own DOI (1.1.0:
+version, and each version has its own DOI (1.1.1:
+[10.5281/zenodo.25127604](https://doi.org/10.5281/zenodo.25127604), 1.1.0:
 [10.5281/zenodo.25064216](https://doi.org/10.5281/zenodo.25064216), 1.0.2:
 [10.5281/zenodo.24283858](https://doi.org/10.5281/zenodo.24283858), 1.0.1:
 [10.5281/zenodo.24281877](https://doi.org/10.5281/zenodo.24281877), 1.0.0:
