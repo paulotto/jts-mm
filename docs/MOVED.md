@@ -50,6 +50,19 @@ copied to `hardware/mechanical/legacy/`.
 
 No path of version 1.0.2 was removed without a new place.
 
+Version 1.1.1 removes seven files of version 1.1.0. The supplementary results follow the
+supplement of the systems paper, and the supplement of 11 Dec 2026 no longer holds these items.
+
+| Old path (1.1.0) | Why it was removed |
+|---|---|
+| `experiments/jtsmm_validation/supplementary_results/valCamerafree.pdf` | the systems paper no longer contains the camera-free item; the camera-free results of the data-set study stay in `experiments/dataset_study/supplementary_results/tabCameraFree.pdf` |
+| `experiments/jtsmm_validation/supplementary_results/valCamerafree.csv` | the values of `valCamerafree.pdf` |
+| `experiments/jtsmm_validation/supplementary_results/valFrameIntervals.pdf` | the systems paper no longer contains the frame-interval figure |
+| `experiments/jtsmm_validation/supplementary_results/valFrameIntervals.csv` | the values of `valFrameIntervals.pdf` |
+| `experiments/jtsmm_validation/supplementary_results/valHinge.pdf` | the systems paper no longer contains the hinge comparison |
+| `experiments/jtsmm_validation/supplementary_results/valHinge.csv` | the values of `valHinge.pdf` |
+| `experiments/jtsmm_validation/supplementary_results/valMotionAgreement.csv.zip` | replaced by `valMotionAgreement.csv` in the same folder (the figure of 11 Dec 2026 fits in a CSV of 85 lines, so it needs no archive) |
+
 Two files that the main branch carried between versions 1.0.2 and 1.1.0, and that no tagged
 version holds, are no longer part of the repository.
 

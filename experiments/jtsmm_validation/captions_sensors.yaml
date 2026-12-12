@@ -23,84 +23,87 @@ valBenchMerged:
     Bench characterization of both systems on the printed 20-mm ladder, without a participant.
     (a, b)~Step error against the nominal distance in the frontal and the lateral orientation.
     (c)~Static 3-D standard deviation per condition and (d)~of the detrended 30-s takes. Filled
-    and open markers: near and far camera distance. Eight conditions with 10 or 11 slots each.
+    markers show the near and open markers the far camera distance. Eight conditions with 10 or
+    11 slots each.
 
 valBenchSteps:
   panels: 4
   text: >-
-    Bench tests of the optical tracking, without a participant. (a)~An array is held still in
-    each slot of a printed ladder. (b, c)~Step error in the frontal and the lateral
-    orientation. (d)~Static precision, for JTS-MM along the camera axis and for
-    \textit{Qualisys} in 3-D, with the pre-set bound. Filled and open markers: near and far
-    camera distance.
+    Bench tests of the optical tracking, without a participant. (a)~An array held still in
+    each slot of a printed ladder. (b, c)~Step error, frontal and lateral orientation.
+    (d)~Static precision of the detrended 30-s takes, JTS-MM with two cameras and
+    with one along the camera axis, \textit{Qualisys} in 3-D, with the pre-set bound. Filled
+    markers near, open markers far camera distance.
 
 valKinErrorEcdf:
   panels: 4
   text: >-
-    Difference between JTS-MM and Qualisys. (a, b)~Cumulative share of movement-task frames at or below an
-    incisor and a rotation difference, own anatomical frames dotted, aligned frames solid,
-    application bounds dashed grey (a guide, as they apply to cycle features). (c, d)~Anterior
-    incisor at rest about its mean after the 6-Hz low-pass, JTS-MM optics in the color of the
-    take.
+    Difference between JTS-MM and \textit{Qualisys}. (a, b)~Cumulative share of movement-task
+    frames at or below an incisor and a rotation difference, own anatomical frames dotted,
+    aligned frames solid, application bounds dashed gray (a guide, as they apply to cycle
+    features). (c, d)~Anterior incisor at rest about its mean after the 6-Hz low-pass, JTS-MM
+    optics, Kalman smoother and \textit{Qualisys}.
 
 valTimebase:
   panels: 4
   text: >-
     Time base of JTS-MM, T1 and T2. (a)~Regular frame intervals minus their median.
-    (b, c)~Frames assigned to a wrong trigger in replays with drop bursts and stamp or
-    trigger jitter (line, mean of ten runs; band, worst run; grey, unassigned, in (b) below
-    1\,\%; dashed, 30 bridged periods).
-    (d)~Residual lag to Qualisys per 15-s window after the clock fit, movement tasks shaded.
+    (b, c)~Wrongly assigned frames in replays with drop bursts or jitter, mean (line) and worst
+    (band) of ten seeds, unassigned gray, dashed 30 bridged periods. (d)~Residual lag to
+    \textit{Qualisys} after the clock fit per 15-s window ($\pm$SE), from angular speed (color)
+    and registered poses (gray), tasks shaded.
 
 valDifferenceSources:
   panels: 4
   text: >-
-    Sources of the difference between JTS-MM and Qualisys in the movement tasks of T1 and T2.
-    (a, b)~Cumulative share of frames up to each incisor and rotation difference, in each
-    system's own anatomical frames (dotted) and with frames aligned (solid). (c)~Frame rotation from the marked points and
-    from the motion. (d)~Error budget of the motion with the Qualisys part (black markers).
+    Sources of the difference between JTS-MM and \textit{Qualisys} in the movement tasks of T1
+    and T2. (a, b)~Cumulative share of frames up to each incisor and rotation difference, in
+    each system's own anatomical frames (dotted) and with frames aligned (solid). (c)~Frame
+    rotation from the marked points and from the motion. (d)~Error budget of the motion with the
+    \textit{Qualisys} part (black markers).
 
 valKinWaveformsSensors:
   panels: 6
   text: >-
-    Open-close cycles of T1 (5 cycles) and T2 (7 cycles), frames aligned. Top: mean and SD of
-    the incisor displacement and the opening rotation, JTS-MM solid, Qualisys dashed. Bottom:
-    mean difference with its 95\,\% band, application bounds dashed, the plan's metrological bounds grey.
-    Bars mark the clusters of the SPM test.
+    T1 (5 cycles) and T2 (7 cycles), frames aligned. (a--c)~Mean and SD of the vertical and the
+    anterior incisor and of the opening rotation, JTS-MM solid, \textit{Qualisys} dashed.
+    (d--f)~Mean difference with its 95\,\% band, application bounds dashed, the plan's
+    metrological bounds gray. Bars mark the clusters of the SPM test.
 
 valEmgProfilesBothOpenCloseOverlayAll:
   panels: 6
   text: >-
-    Open-close activation profiles of the six muscles of T1 and T2, JTS-MM (dataset take) solid
-    and Delsys (comparison take) dotted, normalized per system (mean and SD over the cycles).
-    Titles give Pearson's $r$ and the coefficient of multiple correlation (CMC) of the mean
-    profiles, a dash where undefined. Bars mark SPM clusters.
+    Six muscles of T1 and T2, JTS-MM (dataset take) solid and \textit{Delsys} (comparison take)
+    dotted, normalized per system (mean and SD over the cycles). Titles give Pearson's $r$ and
+    the coefficient of multiple correlation (CMC), a dash where undefined. Bars, SPM
+    clusters. Cycles come from each take's own optics, not only those complete in both
+    optical systems as in \autoref{fig:s-valKinWaveformsSensors}.
 
 valEffectRatio:
   panels: 1
   text: >-
     Ratio of the median effect in the dataset~\cite{JTSMMData2026} to the equivalence margin of
-    JTS-MM against Qualisys for T1 and T2, frames aligned. The dashed line marks an effect as
-    large as the margin.
+    JTS-MM against \textit{Qualisys} for T1 and T2, frames aligned. The dashed line marks an
+    effect as large as the margin.
 
 # -- tables (Sensors revision 2026-11-19, step 3): a title sentence and the reading rule;
 # the column definitions are the table notes of the views
 valTableTimebase:
   text: >-
-    Time base of the two comparison takes: JTS-MM camera frames, the lag of the jaw IMU
-    behind the optics, and the affine clock that maps the JTS-MM master clock onto the
+    Time base of the two comparison takes. Given are the JTS-MM camera frames, the lag of the
+    jaw IMU behind the optics, and the affine clock that maps the JTS-MM master clock onto the
     \textit{Qualisys} time. The mean is descriptive.
 
 valTableAgreement:
   text: >-
-    Agreement of JTS-MM with \textit{Qualisys}: RMS differences in each
+    Agreement of JTS-MM with \textit{Qualisys}. Given are RMS differences in each
     system's own frames and with the frames aligned, the incisor scatter at rest and in the
     tasks with the \textit{Qualisys} share, and the equivalence margins. The mean is descriptive.
 
 valTableFitness:
   text: >-
-    Fitness for purpose for T1 and T2: the hinge models of the requirements study on both
-    systems, the camera-free opening against \textit{Qualisys}, and the dataset chain. The mean
+    Fitness for purpose for T1 and T2. Given are the hinge models of the requirements study on
+    both systems, the camera-free opening against \textit{Qualisys}, and the dataset chain. The mean
     is descriptive.
 
 # -- supplement items (Sensors revision 2026-11-19, step 3): at most 60 words per figure,
@@ -108,56 +111,48 @@ valTableFitness:
 valBench:
   panels: 6
   text: >-
-    Bench trueness and precision of JTS-MM and \textit{Qualisys} on the printed 20-mm
-    ladder. (a--d)~Measured minus nominal step in frontal and lateral
-    orientation at far and near camera distance, light lines the slot residual to a line at
-    nominal scale. (e)~Static 3-D standard deviation per condition and (f)~of each detrended 30-s
-    take. Eight conditions, 10 or 11 slots each.
+    JTS-MM and \textit{Qualisys} on the printed 20-mm ladder. (a--d)~Measured minus nominal step
+    in frontal and lateral orientation at far and near camera distance, light lines the slot
+    residual to a line at nominal scale. (e)~Static 3-D standard deviation per condition and
+    (f)~of each detrended 30-s take, gray markers without detrending. Eight conditions, 10 or 11
+    slots each.
 
 valTableLadder:
   text: >-
-    Trueness, scale error, accuracy (RMS) and static precision (3-D standard deviation within the slots) on the
-    20-mm bench ladder per system, orientation and camera distance. Trueness is the mean step
-    error with its 95\,\% confidence interval over the steps.
+    Per system, orientation and camera distance on the 20-mm bench ladder. Trueness is the mean
+    step error with its 95\,\% confidence interval over the steps. Precision is the 3-D standard
+    deviation within the slots.
 
 valTableMethods:
   text: >-
-    Sampling rates, JTS-MM camera frame timing and the affine clock that maps the
-    JTS-MM master clock onto the \textit{Qualisys} time for T1 and T2. The held-out residuals
-    contain the registrations and are a registration diagnostic, not a clock measure.
+    Per participant (T1, T2). The held-out residuals of the clock fit contain the registrations
+    and are a registration diagnostic, not a clock measure. The frame timing and the clock drift
+    are in the time-base table of the main text.
 
 valSyncCombined:
-  panels: 4
+  panels: 3
   text: >-
-    Shared clock of JTS-MM and \textit{Qualisys} from the digitizing pointer waved in view at the
-    start and end of the take. The top lane shows the recorded phases, sync windows
-    outlined. (a)~Pointer visibility with rising and falling edges and (b)~pointer angular speed after
-    the clock fit, T1. (c)~Residual lag of 15-s windows to the fitted clock (\textpm{}~SE), T1
-    and T2.
-
-valFrameIntervals:
-  panels: 2
-  text: >-
-    Timing of the JTS-MM camera frames in the comparison takes of T1 and T2. (a)~Count of frame
-    intervals per length in frame periods (log axis), so a long interval is a whole number of
-    dropped frames. (b)~Histogram of the deviation of the regular intervals from their median in
-    1-\textmu{}s bins.
+    Digitizing pointer waved in view of JTS-MM and \textit{Qualisys} at the start and end of the
+    take of T1. Top lane, recorded phases, sync windows shaded. (a)~Pointer visibility in each
+    system with its rising and falling edges. (b)~Pointer angular speed in the start window
+    after the clock fit, from the window start, broken where the pointer was not visible.
 
 assocFaults:
   panels: 6
   text: >-
-    Camera and trigger streams of four takes of T1 and T2 replayed through the frame-trigger
-    association with injected faults, one panel per fault. Black line and band show frames
-    assigned to a wrong trigger (mean and largest share), grey line unassigned frames. Dashed
-    line at 30 trigger periods, the largest gap the period counting bridges. Ten seeds per level.
+    Camera and trigger streams of the comparison and the dataset take of T1 and T2 replayed
+    with one injected fault per panel. Black line and band, frames assigned to a wrong trigger (mean and largest share over
+    ten seeds). Gray line, unassigned frames. Dashed line, 30 trigger periods, the largest gap
+    the period counting bridges.
 
 valMarkingCombined:
   panels: 4
   text: >-
-    Point marking of JTS-MM against \textit{Qualisys} for T1 (circle) and T2 (square), eight
-    points each, condyles in both bodies. (a)~Distance between the two systems' landmarks with its 95\,\%
-    CI, grey the \textit{Qualisys} uncertainty \jtsmmsym{σ}{\sigma}\textsubscript{Q}. (b)~Error budget of teeth and condyles. (c)~Frame rotation
-    from the marked points (black) and from motion (grey). (d)~Origin distance of the frames.
+    JTS-MM against \textit{Qualisys} for T1 (circle) and T2 (square), eight points each,
+    condyles in both bodies. (a)~Distance between the two systems' landmarks with its 95\,\% CI,
+    gray the \textit{Qualisys} uncertainty \jtsmmsym{σ}{\sigma}\textsubscript{Q}. (b)~Error
+    budget of teeth and condyles. (c)~Frame rotation from the marked points (black) and from
+    motion (gray). (d)~Origin distance of the frames.
 
 valTableMarking:
   text: >-
@@ -168,127 +163,107 @@ valTableMarking:
 valKinPlanesPaperGrid:
   panels: 16
   text: >-
-    Lower-incisor paths in the maxillary frame for the four protocol tasks in the sagittal and
-    the frontal plane, one column pair per task, rows T1 and T2 with one comparison take each.
-    JTS-MM frames are aligned to \textit{Qualisys} by constant offsets fitted on the other tasks.
-    JTS-MM solid, \textit{Qualisys} dashed, one mm scale for all panels.
+    Lower incisor in the maxillary frame for the four protocol tasks in the sagittal and the
+    frontal plane, one column pair per task, rows T1 and T2. The axes give the anterior, left
+    and vertical incisor coordinates on one mm scale. JTS-MM frames are aligned to
+    \textit{Qualisys} by constant offsets fitted on the other tasks.
 
 valTableSegmentsBoth:
   text: >-
-    Jaw-in-head difference of JTS-MM and \textit{Qualisys} per movement task for T1 and T2, in
-    own and aligned anatomical frames. Values are RMS of the lower-incisor distance and of the
-    rotation angle over the frames not left out.
+    Jaw-in-head difference of JTS-MM and \textit{Qualisys} for T1 and T2, as RMS of the
+    lower-incisor distance and of the rotation angle over the frames not left out.
 
 valTableFeaturesBoth:
   text: >-
-    Cycle-feature agreement of JTS-MM and \textit{Qualisys} for T1 and T2 over n cycles, in own and aligned
-    frames: Bland--Altman bias with 95\,\% CI, Lin's concordance (CCC), and
-    margin, the smallest symmetric bound containing the CI. Peak speed:
-    unfiltered frame differences.
+    Agreement of JTS-MM and \textit{Qualisys} for T1 and T2 over n cycles. Bland--Altman bias
+    with 95\,\% CI, Lin's concordance (CCC), and margin, the smallest symmetric bound containing
+    the CI. Peak speed from unfiltered frame differences.
 
 valBudget:
-  panels: 3
+  panels: 2
   text: >-
-    Error budget of the JTS-MM {\jtsmmminus} \textit{Qualisys} difference for T1 (circle) and T2
-    (square), split in quadrature into a \textit{Qualisys} and a JTS-MM part. (a)~Point marking
-    of the teeth and condyle points. (b)~Incisor and condyle motion and (c)~rotation at rest and
-    in the tasks, bias removed. Wide bar observed difference, narrow bar JTS-MM part, black
-    marker \textit{Qualisys} part.
+    Motion part of the JTS-MM {\jtsmmminus} \textit{Qualisys} difference for T1 (circle) and T2
+    (square), bias removed, split in quadrature into a \textit{Qualisys} and a JTS-MM part.
+    (a)~Incisor and condyles and (b)~rotation, at rest and in the tasks. Wide bar observed
+    difference, narrow bar JTS-MM part, black marker \textit{Qualisys} part. The marking budget
+    is in \autoref{fig:s-valMarkingCombined}b.
 
 valMotionAgreement:
-  panels: 6
+  panels: 3
   text: >-
-    Motion agreement of JTS-MM and \textit{Qualisys} in the movement tasks of T1 (2817 frames)
-    and T2 (2296 frames). (a, b)~Share of frames at or below an incisor and a rotation
-    difference, own frames dotted, frames aligned solid. (c)~Error budget of incisor and condyle
-    motion. (d--f)~Bias of three cycle features with its 95\,\% CI, frames aligned,
-    dashed lines the application bounds.
+    Bias of (a)~cycle amplitude, (b)~incisor excursion and (c)~rotation excursion of JTS-MM
+    against \textit{Qualisys} per task of T1 and T2, with its 95\,\% CI, frames aligned. Dashed
+    lines, the application bounds. In parentheses, the cycles per row. An arrow with a value
+    marks a CI end beyond the axis.
 
 valFusionDropout:
   panels: 4
   text: >-
-    RMS difference to \textit{Qualisys} in simulated optical gaps against the gap length per
-    estimator, five held-out tasks per take. (a, b)~Rotation and (c, d)~incisor, in own anatomical
-    frames and aligned. Lines, mean of the medians of T1 (circles) and T2 (squares). The own-frame
-    rotation starts high with the constant marking difference (\autoref{sec:s-marking}), so only
-    its rise shows the bridging.
+    RMS difference to \textit{Qualisys} in simulated optical gaps over gap length per
+    estimator, five held-out tasks per take. (a, b)~Rotation, where the four fused estimators
+    nearly coincide, and (c, d)~incisor, own frames and aligned. Markers, medians of T1
+    (circles) and T2 (squares), lines their mean. The own-frame rotation starts high from the
+    marking difference
+    (\autoref{sec:s-marking}), so only its rise shows the bridging.
 
 valFusionSmoothingOpenClose:
   panels: 4
   text: >-
-    Incisor of T1 over 4\,s of open-close. (a)~Anterior coordinate of the raw 40-Hz optics,
-    low-pass, fusion and \textit{Qualisys}, (b)~sagittal path. (c)~RMS difference to
-    \textit{Qualisys} on the samples all methods cover, (d)~its part above 6\,Hz, per task (pale),
-    medians of T1 (circle) and T2 (square), and their mean (grey). Dashed in (d), \textit{Qualisys}
-    itself. Tasks with under 90\,\% low-pass coverage are omitted.
+    (a)~Anterior incisor and (b)~sagittal path of T1 over 4\,s of open--close. (c)~RMS
+    difference to \textit{Qualisys} on the samples all estimators cover and (d)~its part above
+    6\,Hz, per task (pale lines), with the medians of T1 and T2 (markers) and their mean (diamonds),
+    dashed in (d) \textit{Qualisys} itself. Ticks abbreviate the legend names. Tasks with
+    under 90\,\% low-pass coverage are omitted.
 
 valFusionSmoothingOpenCloseColumn:
   panels: 2
   text: >-
-    Fusion with the IMUs against smoothing, incisor of T1 in open-close, frames aligned.
+    Fusion with the IMUs against smoothing, incisor of T1 in open--close, frames aligned.
     (a)~Anterior coordinate over 4\,s, dots the raw 40-Hz optical samples. (b)~RMS difference to
     \textit{Qualisys} on common frames per task (pale lines), with the medians of T1 (circle)
-    and T2 (square) and their mean (grey). Tasks with low-pass coverage below 90\,\% are left out.
+    and T2 (square) and their mean (diamond). Tasks with low-pass coverage below 90\,\% are left
+    out.
 
 valLabelSwaps:
   panels: 3
   text: >-
-    Marker label swaps by the motion-capture software in the takes of T1 and T2, corrected
-    before every result. (a)~Label margin of each \textit{Qualisys} body. A small margin lets
-    swapped labels go unnoticed. (b)~Share of pointer frames per segment with corrected
-    or undetermined labels and (c)~their runs over the take, corrected upper and undetermined
-    lower.
+    Swaps in the takes of T1 and T2, corrected before every result. (a)~Label margin of each
+    \textit{Qualisys} body, dashed at the 3-mm threshold below which a body counts as
+    label-ambiguous. A small margin lets swapped labels go unnoticed. (b)~Share of pointer
+    frames per segment with corrected or undetermined labels and (c)~their runs over the take,
+    corrected upper and undetermined lower.
 
 valErrorsVsEffects:
   panels: 2
   text: >-
-    Differences of JTS-MM against \textit{Qualisys} next to the effects in the
-    dataset~\cite{JTSMMData2026}. (a)~Equivalence margin of the matching cycle feature for T1
-    (circle) and T2 (square), frames aligned, median over tasks, next to the dataset median
-    to P95 (black diamond and bar). (b)~Dataset median divided by each margin. The line at 1
-    marks an effect as large as the margin.
-
-valHinge:
-  panels: 2
-  text: >-
-    The requirements study's two fixed-hinge models fitted to the same openings on the JTS-MM (blue) and
-    \textit{Qualisys} (black) trajectories of T1 (circle) and T2 (square), each in its own maxillary
-    frame. Incisor RMS residual of the best-fit fixed axis and of the axis through the condyle
-    points for (a)~open-close and (b)~chewing. T2 chewing has no opening free of left-out
-    frames.
-
-valCamerafree:
-  panels: 2
-  text: >-
-    Camera-free estimators of~\cite{Mueller2027icorr} against \textit{Qualisys} for T1 (circle)
-    and T2 (square), pooled over the four protocol tasks, all signals through the \SI{6}{Hz}
-    low-pass. (a)~Opening-angle and (b)~incisor RMS difference. Calibrated: mountings and the
-    heading offset of the IMUs (optical in T2). Anchored: resets at rest poses. Dashed: optics mean plus the
-    non-inferiority margin (\SI{0.5}{\degree}, \SI{1.0}{mm}).
+    Equivalence margins of JTS-MM against \textit{Qualisys} and dataset
+    effects~\cite{JTSMMData2026}. (a)~Margin for T1 (circle) and T2 (square), frames aligned,
+    median over tasks, with the dataset median and P95 (black diamond and bar). The condyle row
+    takes the condyle-excursion, the incisor rows the cycle-amplitude and the rotation row the
+    rotation-excursion margin. (b)~Dataset median divided by that margin, dashed at 1.
 
 valImuAlone:
   panels: 2
   text: >-
-    RMS difference of the opening angle per movement task, in recording order, for (a)~T1 and
-    (b)~T2, all frames of each task that were not left out. The calibrated head and jaw IMUs alone without optical
-    correction against \textit{Qualisys}, the JTS-MM optics against \textit{Qualisys}, and the
-    IMU against the optics.
+    RMS difference of the opening angle per movement task in recording order for (a)~T1 and
+    (b)~T2, all frames of each task not left out. Compared are the calibrated head and jaw IMUs
+    without optical correction and the JTS-MM optics, each against \textit{Qualisys}, and the
+    IMUs against the optics.
 
 valSampling:
   panels: 2
   text: >-
-    Peak velocities after 40-Hz optics and the dataset processing, and the opening-rate
-    power of \textit{Qualisys} above their Nyquist frequency, for T1 (circle) and T2 (square). (a)~Median peak ratio to
-    \textit{Qualisys} at 200\,Hz with its 95\,\% CI over cycles, \textit{Qualisys} at 40\,Hz
-    black, JTS-MM blue. (b)~Share of the unfiltered \textit{Qualisys} opening-rate power above
-    20\,Hz, noise floor subtracted, an upper bound.
+    T1 (circle) and T2 (square). (a)~Median ratio of the peak velocities after the dataset
+    processing to \textit{Qualisys} at 200\,Hz with 95\,\% CIs over cycles, dashed for
+    \textit{Qualisys} at 40\,Hz, solid for JTS-MM, a dashed line at 1 for no loss.
+    (b)~Share of the unfiltered \textit{Qualisys} opening-rate power above 20\,Hz, the Nyquist
+    frequency at 40\,Hz, noise floor subtracted, an upper bound.
 
 valTableEmgAgreement:
   text: >-
-    sEMG profile agreement of JTS-MM (dataset take) and \textit{Delsys} (comparison take) in
-    open-close and chewing for T1 and T2, with medians. Differences:
-    \textit{Delsys} minus JTS-MM. A dash marks an undefined
-    CMC (curves differ more in level than in shape).
+    sEMG profiles of JTS-MM (dataset take) and \textit{Delsys} (comparison take) for T1 and T2,
+    with medians. Differences are \textit{Delsys} minus JTS-MM. A dash marks an undefined CMC
+    (curves differ more in level than in shape).
 
 suppBom:
   text: >-
@@ -297,28 +272,28 @@ suppBom:
 
 valTableEmgBench:
   text: >-
-    The sEMG front end on the bench per channel, with (B1) the impedance scale against known
-    resistors at the dataset's lead-off current and (B2) the noise with shorted inputs next to
-    the same check in vivo (78 readings, 13 checks).
+    (B1)~Impedance scale against known resistors at the lead-off current of the dataset.
+    (B2)~Noise with shorted inputs next to the same check in vivo (78 readings, 13 checks).
 
 valEmgSide:
   panels: 3
   text: >-
-    Side check of the JTS-MM electrode montage against the side-labeled \textit{Delsys} sensors
-    for the (a)~masseter, (b)~temporalis and (c)~digastric of T1 and T2. The side index
-    ½[r(R,R) + r(L,L) {\jtsmmminus} r(R,L) {\jtsmmminus} r(L,R)] is +2 for the sides as in the
-    montage, {\jtsmmminus}2 for swapped and near 0 for not identifiable. Asterisks mark the
-    side-informative laterotrusion.
+    JTS-MM electrode sides against the side-labeled \textit{Delsys} sensors for the
+    (a)~masseter, (b)~temporalis and (c)~digastric of T1 and T2. The side index ½[r(R,R) +
+    r(L,L) {\jtsmmminus} r(R,L) {\jtsmmminus} r(L,R)] is +2 for the sides as in the montage,
+    {\jtsmmminus}2 for swapped and near 0 for not identifiable, dashed lines at these values.
+    Asterisks mark the side-informative laterotrusion.
 
 suppPartsTable:
   text: >-
-    The 3D-printed parts of the comparison takes. The version of the teeth clamp names the gap
-    between its inner arcs. Masses are estimated from the print geometry (solid walls, 10 to
-    15 \% infill), not weighed.
+    The version of the teeth clamp names the gap between its inner arcs. Masses are estimated
+    from the print geometry (solid walls, 10 to 15\,\% infill), not weighed. The note gives the
+    jaw array of the dataset.
+
 suppParts:
   panels: 8
   text: >-
-    The 3D-printed parts, rendered from the print geometry, not to a common scale. (a)~Clamp on
-    the lower teeth, (b)~jaw array, (c)~head array of T1 (dataset version, markers stuck on),
-    (d)~head array of T2 (with marker sockets), (e)~digitizing pointer, (f)~tip calibrator for the
-    pivoting, (g)~ladder and (h)~array of the bench test.
+    Rendered from the print geometry, not to a common scale. (a)~Clamp on the lower teeth,
+    (b)~jaw array, (c)~head array of T1 (dataset version, markers stuck on), (d)~head array of
+    T2 (with marker sockets), (e)~digitizing pointer, (f)~tip calibrator for the pivoting,
+    (g)~ladder and (h)~array of the bench test.

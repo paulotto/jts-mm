@@ -13,8 +13,8 @@
 # IEEE two-column format, 88 / 181 mm, figure text >= 8 pt (venue ieee8). "Step" is the
 # paper's word for a rung of the estimator ladder.
 variant: reporting_population
-snapshot: r23a         # re-run r23 (J45 / J49, 2026-12-09; values equal r21a apart from timings); r21a, r20a, r19a, r18a (J40, D37) and the submitted r17a stay pinned in paper_dataset.yaml
-record_snapshot: r23
+snapshot: r24a         # re-run r24 (release v1.1.1, 2026-12-11: package versions only; every value equals r23a, wall-clock timings aside, logs/r24/cmp_r23a_r24a.csv); r23a: re-run r23 (J45 / J49, 2026-12-09; values equal r21a apart from timings); r21a, r20a, r19a, r18a (J40, D37) and the submitted r17a stay pinned in paper_dataset.yaml
+record_snapshot: r24
 numbers: numbers_dataset.yaml   # the existing numCf... / numDyncal... macros (same names in both papers)
 captions: {conference: captions_icorr_cf.yaml}   # written short captions ("step", not "rung")
 targets:

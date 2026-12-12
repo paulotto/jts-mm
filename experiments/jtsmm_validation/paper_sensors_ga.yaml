@@ -6,7 +6,7 @@
 # aligned against Qualisys. The manuscript's tools/fig_ga_compose.py draws the exported data files.
 #   biomech export --config experiments/jtsmm_validation/study.yaml --paper experiments/jtsmm_validation/paper_sensors_ga.yaml
 venue: ieee
-snapshot: v21   # v19 until 2026-12-09 (r23, J49: the GA traces are optical and unchanged); v18 until 2026-12-02 (values equal, J40.1 re-run r21); v17 until 2026-11-26 (stale under the r20 code; the traces differ by at most 0.0005 mm)
+snapshot: v22   # v21 until 2026-12-11 (no difference, r24); v19 until 2026-12-09 (r23, J49: the GA traces are optical and unchanged); v18 until 2026-12-02 (values equal, J40.1 re-run r21); v17 until 2026-11-26 (stale under the r20 code; the traces differ by at most 0.0005 mm)
 out_dir: ../../data/analysis/jtsmm_validation/paper_sensors_ga
 items:
   - {id: sensors_ga_compare, pid: s10, phase: open_close, part: core}

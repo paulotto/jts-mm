@@ -1469,6 +1469,26 @@ def val_frame_intervals(req: ViewRequest) -> FigureSpec:
                   "frames", evidence=DESCRIPTIVE, notes=notes))
 
 
+def _label_margin_mm() -> float:
+    """The margin below which the label correction treats a body as ambiguous."""
+    import inspect
+
+    from biomech.io.reference import fix_label_swaps
+
+    return float(inspect.signature(fix_label_swaps).parameters["margin_mm"].default)
+
+
+HOLD_SEGMENTS = ("mand_point_", "max_point_", "tmj_")
+
+
+def _segment_name(seg: str) -> str:
+    """A protocol segment as the figures name it: a landmark hold by its short name ("L1
+    hold", "TMJ L hold", as the phase lanes and the marking figure), other phases by label."""
+    if str(seg).startswith(HOLD_SEGMENTS):
+        return f"{V.phase_label(seg, short=True)} hold"
+    return V.phase_label(seg)
+
+
 @register("val_label_swaps", "dashboard", "Motion-capture label swaps of the calibration tool",
           **G)
 def val_label_swaps(req: ViewRequest) -> FigureSpec:
@@ -1492,13 +1512,18 @@ def val_label_swaps(req: ViewRequest) -> FigureSpec:
     for i, (pid, b) in enumerate(rows):
         r = lc[(lc.pid == pid) & (lc.body == b)].iloc[0]
         amb = bool(r["ambiguous"])
+        # no category hue (2026-12-11): label-ambiguous an ink filled marker, unambiguous an
+        # open grey one; the shape is the participant
+        ms = _pm(pids.index(pid))
         pa.series.append(Series("scatter", np.array([float(r["margin_mm"])]),
-                                np.array([float(i)]), role="quaternary" if amb else "context",
-                                style={"ms": _pm(pids.index(pid)), "size": 1.3},
+                                np.array([float(i)]), role="accent" if amb else "context",
+                                style={"ms": ms if amb else ms * 2, "size": 1.3},
                                 label=(("label-ambiguous" if amb else "unambiguous")
                                        if amb not in named else None)))
         named.add(amb)
     _yrows(pa, [f"{_who(ctx, pid)} {body[b]}" for pid, b in rows])
+    # the margin below which a body counts as label-ambiguous (2026-12-11)
+    pa.series.append(Series("vline", x=np.array([_label_margin_mm()]), role="threshold"))
     panels = [pa]
     if not cons.empty and "frac_label_swapped" in cons:
         c = cons[(cons["body"] == "CT") & ((cons["frac_label_swapped"] > 0)
@@ -1510,12 +1535,13 @@ def val_label_swaps(req: ViewRequest) -> FigureSpec:
                        Axis(""), [], legend="below")
             y = np.arange(len(c), dtype=float)
             pb.series.append(Series("barh", 100 * c["frac_label_swapped"].to_numpy(float),
-                                    y - 0.17, role="cat:4", label="labels corrected",
+                                    y - 0.17, role="label:corrected", label="labels corrected",
                                     style={"bar_width": 0.32}))
             pb.series.append(Series("barh", 100 * c["frac_label_undetermined"].to_numpy(float),
-                                    y + 0.17, role="cat:5", label="labels undetermined",
+                                    y + 0.17, role="label:undetermined",
+                                    label="labels undetermined",
                                     style={"bar_width": 0.32}))
-            _yrows(pb, [f"{_who(ctx, r.pid)} {V.phase_label(r.segment)}"
+            _yrows(pb, [f"{_who(ctx, r.pid)} {_segment_name(r.segment)}"
                         for r in c.itertuples()])
             panels.append(pb)
     pt = Panel("Where in the take", Axis("Time in take", SEC), Axis(""), [], legend="none")
@@ -1526,8 +1552,8 @@ def val_label_swaps(req: ViewRequest) -> FigureSpec:
             continue
         t0 = float(k["t_master_s"][0]) if "t_master_s" in k else float(a["t_qm_s"][0])
         t = np.asarray(a["t_qm_s"], float) - t0
-        for key, role, dy in (("CT_label_swapped", "cat:4", -0.12),
-                              ("CT_label_undetermined", "cat:5", 0.12)):
+        for key, role, dy in (("CT_label_swapped", "label:corrected", -0.12),
+                              ("CT_label_undetermined", "label:undetermined", 0.12)):
             m = np.asarray(a.get(key, np.zeros(len(t), bool)), bool)
             for s, e in timebase.segments(m):
                 pt.series.append(Series("line", np.array([t[s], t[e - 1]]),
@@ -1547,9 +1573,9 @@ def val_label_swaps(req: ViewRequest) -> FigureSpec:
         "so swapped labels go unnoticed), (b) the share of calibration-tool frames per segment "
         "whose labels were corrected or stayed undetermined, and (c) where in the take those "
         "frames lie; the correction is applied before every result",
-        [("markers (a)", "one body, circle / square = participant, color = label-ambiguous "
-                         "or not (legend)"),
-         ("bars (b)", "corrected and undetermined frames (legend)"),
+        [("markers (a)", "one body, circle / square = participant, filled ink = label-"
+                         "ambiguous, open gray = unambiguous"),
+         ("bars (b)", "corrected (purple) and undetermined (dark gray) frames"),
          ("thick segments (c)", "runs of corrected (upper) and undetermined (lower) frames, "
                                 "same colors")],
         n_text(ctx, pids),
@@ -1663,7 +1689,10 @@ def val_errors_vs_effects(req: ViewRequest) -> FigureSpec:
                       width="column" if ratio else "text",
                       height_in=B.rows_height(len(rows), per=0.32, extra=0.8),
                       sources=[f"ref_agreement:features{'_aligned' if frames == 'aligned' else ''}",
-                               "requirements:requirements (dataset paper)"])
+                               "requirements:requirements (dataset paper)"],
+                      # the legend of (a) may run under (b): its four keys in one row
+                      # (2026-12-11: the last one wrapped alone)
+                      meta={} if ratio else {"legend_span": "figure"})
     n_ds = int(req_t["n"].max()) if not req_t.empty and "n" in req_t else 0
     fr_txt = ("frames aligned" if frames == "aligned" else "each system in its own frames")
     m_txt = ("the median over the movement tasks" if how == "median" else

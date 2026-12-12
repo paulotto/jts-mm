@@ -40,8 +40,30 @@ PART_TITLE_VALIDATION = {**PART_TITLE, "Teeth attachment": "Teeth clamp",
                          "Trueness ladder": "Bench ladder", "Trueness array": "Bench array"}
 
 
+# the systems paper's names in the Purpose column too (Sensors revision 2026-12-11)
+PURPOSE_VALIDATION = (("the mouth-marker interface", "the jaw-array interface"),
+                      ("the mouth marker", "the jaw array"),
+                      ("the mouth-piece tags and the mandible IMU",
+                       "the tags of the jaw array and the jaw IMU"),
+                      ("the head-piece tags", "the tags of the head array"),
+                      ("the calibration-tool tip calibration",
+                       "the tip calibration of the digitizing pointer"),
+                      ("the trueness ladder", "the bench ladder"))
+# the jaw array of the dataset (not worn in the comparison takes), named in a note of the
+# systems paper's parts table, since the main text gives its mass (hwMassMouthMarker)
+DATASET_STUDY, DATASET_JAW = "icorr2027", "mouth_marker"
+
+
 def _titles(study: str) -> dict[str, str]:
     return PART_TITLE_VALIDATION if study == "jtsmm_validation" else PART_TITLE
+
+
+def _purpose_for(study: str, text: str) -> str:
+    t = _purpose(text)
+    if study == "jtsmm_validation":
+        for a, b in PURPOSE_VALIDATION:
+            t = t.replace(a, b)
+    return t
 _PURPOSE_DROP = (r"\s*\((?:MP|HP|CT),\s*(?:ids|tags)\s*[\d/]+\)",   # "(MP, ids 13/17)"
                  r"\s*\(ids\s*[\d/]+\)",                        # "(ids 35/41)"
                  r"\s*\(jtsmm [a-z-]+\)",                        # "(jtsmm ct-calibrate)"
@@ -64,6 +86,20 @@ def _version(title: str) -> str:
     import re
 
     return re.sub(r"\s*\(print \d{4}-\d{2}-\d{2}\)", "", str(title)).strip()
+
+
+# Parts that carry an IMU in every version (systems paper, 2026-12-11): their version names
+# list it, so "Qualisys + ArUco" and "ArUco + IMU" do not read as one with and one without.
+IMU_PARTS = ("mouth_marker", "head_marker")
+
+
+def _version_for(study: str, part_id: str, title: str) -> str:
+    """:func:`_version`, in the systems study with "+ IMU" on the parts that carry one."""
+    v = _version(title)
+    if study == "jtsmm_validation" and part_id in IMU_PARTS and "IMU" not in v \
+            and "ArUco" in v:
+        v += " + IMU"
+    return v
 
 
 def _quantity(q: str) -> tuple[str, str]:
@@ -181,7 +217,9 @@ def parts_figure(req: ViewRequest, fid: str) -> FigureSpec:
         for part, v, specified, who in _entries(req, man, study):
             spec_all &= specified
             who = f" ({who})" if who else ""
-            t = f"{_titles(study).get(part.title, part.title)}{who}: {_version(v.title)}"
+            t = f"{_titles(study).get(part.title, part.title)}{who}"
+            if study != "jtsmm_validation":   # systems paper: the versions are in its table
+                t += f": {_version_for(study, part.id, v.title)}"
             panels.append(image_panel(man.render(part.id, v.id), t))
         shows = ("the 3D-printed parts of the study, rendered from the print geometry "
                  "(STL) at a common view per part")
@@ -293,20 +331,32 @@ def parts_table(req: ViewRequest, tid: str) -> TableSpec:
         g = index.get(f"{pr.id}/{v.id}", {})
         rows.append({
             "part_title": _titles(study).get(pr.title, pr.title) + (f" ({who})" if who else ""),
-            "version": _version(v.title),                       # candidates: said in the caption
-            "purpose": _purpose(pr.role.split(";")[0].rstrip(".")),
+            "version": _version_for(study, pr.id, v.title),     # candidates: said in the caption
+            "purpose": _purpose_for(study, pr.role.split(";")[0].rstrip(".")),
             "material_name": pr.material.get("name", "–"),
             "size": " × ".join(f"{x:.0f}" for x in g.get("size_mm", [])) or "–",
             "mass_printed": f"{g['mass_printed_g']:.1f}" if g.get("mass_printed_g") else "–",
             "mass_solid": f"{g['mass_solid_g']:.1f}" if g.get("mass_solid_g") else "–",
-            "cad_source": "pending" if v.cad_pending else ("FreeCAD" if v.fcstd_body else "STL")})
+            # systems paper: a pending FreeCAD model leaves the released STL as the CAD source
+            "cad_source": ("STL" if study == "jtsmm_validation" else "pending")
+            if v.cad_pending else ("FreeCAD" if v.fcstd_body else "STL")})
     cols = [Column("part_title", "Part", align="l"), Column("version", "Version", align="X"),
             Column("purpose", "Purpose", align="X"), Column("material_name", "Material", align="l"),
             Column("size", "Size (mm)", align="l"),
             Column("mass_printed", "Printed", align="r", group="Mass (g)"),
             Column("mass_solid", "Solid", align="r", group="Mass (g)"),
             Column("cad_source", "CAD", align="l")]
-    t = TableSpec(tid, "", cols, rows, width="text", sources=SOURCES)
+    notes = ""
+    jaw = man.used(DATASET_STUDY, DATASET_JAW) if study == "jtsmm_validation" else None
+    gj = index.get(f"{DATASET_JAW}/{jaw.id}", {}) if jaw is not None else {}
+    if gj.get("mass_printed_g"):
+        # the main text's jaw-array mass (hwMassMouthMarker, ".0f") is of this version
+        notes = (f"The jaw array of the dataset ({_version(jaw.title).split(' (')[0]}, without "
+                 "the reflective-marker sockets, not worn in the comparison takes) has an estimated "
+                 f"printed mass of {gj['mass_printed_g']:.0f} g"
+                 + (" (" + " × ".join(f"{x:.0f}" for x in gj["size_mm"]) + " mm)"
+                    if gj.get("size_mm") else "") + ".")
+    t = TableSpec(tid, "", cols, rows, notes=notes, width="text", sources=SOURCES)
     return attach(t, CaptionSpec(
         "the 3D-printed parts of the study: version, purpose, material, bounding box, and mass",
         # the printed mass is an estimate: the parts were not weighed (the IMU and its cable

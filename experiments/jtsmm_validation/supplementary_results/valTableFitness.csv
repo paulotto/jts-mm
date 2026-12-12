@@ -1,6 +1,6 @@
-# val_table_fitness; source v21, run 20261208T230452Z_adcbd5, exported 2026-12-10T16:14:03Z
+# val_table_fitness; source v22, run 20261211T142423Z_9c4308, exported 2026-12-12T10:11:18Z
 Quantity,T1,T2,Mean
-"Hinge models of the requirements study (open-close, incisor residual)",,,
+"Hinge models of the requirements study (open–close, incisor residual)",,,
 "best-fit fixed axis, JTS-MM (mm)",3.02,2.68,2.85
 "best-fit fixed axis, Qualisys (mm)",1.82,1.19,1.50
 "axis through the condyles, JTS-MM (mm)",8.58,5.67,7.13
@@ -9,7 +9,7 @@ Quantity,T1,T2,Mean
 "opening, JTS-MM optics (°)",1.06,1.29,1.17
 "opening, anchored IMU rotation (°)",1.02,1.08,1.05
 "opening, calibrated IMU rotation (°)",0.68,1.50,1.09
-"incisor, JTS-MM optics (mm)",1.5,3.6,2.6
-"incisor, per-user translation model (mm)",7.1,5.5,6.3
+"incisor, JTS-MM optics (mm)",1.52,3.60,2.56
+"incisor, per-user translation model (mm)",7.14,5.47,6.30
 Dataset chain,,,
 "peak opening velocity, 40 Hz chain / 200 Hz",0.88,0.76,0.82

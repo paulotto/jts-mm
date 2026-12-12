@@ -148,12 +148,12 @@ The recorder runs on a Raspberry Pi 5 ([`scripts/install_pi.sh`](scripts/install
 
 ## Versions and provenance
 
-This is release 1.1.0 (2026-12-10), built from commit `25939371` of the
+This is release 1.1.1 (2026-12-12), built from commit `85ebc906` of the
 working repository. The revised manuscripts and the systems paper name the export commit
-`0e1638e9, 538e50fe` and the frozen snapshots (dataset `r23a`, analysis of record `r23`, validation `v21`), which carry the hash of the
-analysis code `e3c5d58c8adfb7a5`. The submitted versions of the JNER and ICORR papers cite earlier
+`799532ac` and the frozen snapshots (dataset `r24a`, analysis of record `r24`, validation `v22`), which carry the hash of the
+analysis code `0ed82593e1617ec0`. The submitted versions of the JNER and ICORR papers cite earlier
 exports. This
-repository computes `e3c5d58c8adfb7a5` with
+repository computes `0ed82593e1617ec0` with
 `python -c "from biomech import pipeline; print(pipeline.code_hash())"`.
 [`PROVENANCE.json`](PROVENANCE.json) records the commits. Every hashed file of the analysis code is
 the source file byte for byte, so the two hashes are equal, and the build of a release fails

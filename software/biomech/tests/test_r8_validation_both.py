@@ -104,7 +104,7 @@ def test_waveforms_overlay_puts_both_differences_on_one_axis(fake_build):
     spec = VB.kin_waveforms_both(_req())
     assert (spec.rows, spec.cols) == (2, 3)
     p1, p2, d = spec.panels[:3]
-    assert (p1.title, p2.title) == ("P1: Incisor z", "P2: Incisor z")
+    assert (p1.title, p2.title) == ("P1: Vertical incisor", "P2: Vertical incisor")
     assert p1.sharey == p2.sharey
     roles = {s.role for s in d.series if s.kind in ("band", "line")}
     assert roles == {"participant:0", "participant:1"}
@@ -117,7 +117,7 @@ def test_waveforms_columns_form(fake_build):
     spec = VB.kin_waveforms_both(_req(form="columns"))
     assert (spec.rows, spec.cols) == (2, 4)
     t = [p.title for p in spec.panels[:4]]
-    assert t == ["P1: Incisor z", "P1: Δ", "P2: Incisor z", "P2: Δ"]
+    assert t == ["P1: Vertical incisor", "P1: Δ", "P2: Vertical incisor", "P2: Δ"]
     assert spec.panels[1].sharey == spec.panels[3].sharey
 
 

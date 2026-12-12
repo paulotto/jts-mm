@@ -329,16 +329,49 @@ def reader_text(text: str) -> str:
     return s.strip()
 
 
+# Wording of the systems paper (IEEE Sensors revision 2026-12-11): the views of the validation
+# study (spec ids "val_...", exported only by the systems paper set) name the open–close task
+# with an en dash, the cycle features as the paper does ("Cycle amplitude", "Incisor
+# excursion"), and the descriptive mean row "Mean". The dataset views (JNER, ICORR) keep
+# their wording.
+def _cycle_amp(m: re.Match) -> str:
+    return ("C" if m.group(1) == "I" else "c") + "ycle amplitude"
+
+
+SYSTEMS_WORDING = ((re.compile(r"\b([Oo])pen-close\b"), r"\1pen–close"),
+                   (re.compile(r"\b([Ii])ncisal amplitude\b"), _cycle_amp),
+                   (re.compile(r"\b([Ii])ncisal excursion\b"), r"\1ncisor excursion"),
+                   (re.compile(r"^mean of \d+$"), "Mean"),
+                   # American spelling, as in the IEEE manuscript (2026-12-11)
+                   (re.compile(r"\bgrey"), "gray"), (re.compile(r"\bGrey"), "Gray"))
+
+
+def systems_wording(text: str) -> str:
+    """``text`` in the systems paper's wording (:data:`SYSTEMS_WORDING`)."""
+    if not text:
+        return text
+    for pat, rep in SYSTEMS_WORDING:
+        text = pat.sub(rep, text)
+    return text
+
+
+SYSTEMS_ITALIC = ("Qualisys", "Delsys")
+
+
 def reader_spec(spec: Any) -> Any:
     """A copy of a FigureSpec / TableSpec whose reader-facing text (caption, notes, titles,
     labels, legend entries, in-panel text, table cells and headers) uses reader wording
-    (:func:`reader_text`). The original (possibly cached by the viewer) is not changed."""
+    (:func:`reader_text`; for the validation views ``val_...`` also :func:`systems_wording`).
+    The original (possibly cached by the viewer) is not changed."""
     from biomech.viz.spec import FigureSpec
 
     from biomech.viz.caption import expand_abbreviations, plain_prose
 
     out = copy.deepcopy(spec)
     R = reader_text
+    if str(getattr(out, "id", "")).startswith("val_"):
+        def R(t: str) -> str:                         # noqa: N802 -- the same role as above
+            return systems_wording(reader_text(t))
     if isinstance(out, FigureSpec):
         out.caption = plain_prose(expand_abbreviations(R(out.caption)))
         for p in out.panels:
@@ -361,4 +394,7 @@ def reader_spec(spec: Any) -> Any:
             c.group = R(c.group) if c.group else c.group
         out.rows = [{k: (R(v) if isinstance(v, str) else v) for k, v in r.items()}
                     for r in out.rows]
+        if str(getattr(out, "id", "")).startswith("val_"):
+            # the systems paper sets the product names in italics (2026-12-11)
+            out.meta = {**(out.meta or {}), "italic": list(SYSTEMS_ITALIC)}
     return out

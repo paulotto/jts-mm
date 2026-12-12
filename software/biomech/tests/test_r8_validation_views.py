@@ -23,7 +23,7 @@ PIDS = ("s01", "s02")
 FORMS = {"val_bench": ("panels", "dumbbell", "strip", "merged", "steps"),
          "val_sync_overview": ("panels", "compact"),
          "val_kin_aligned_timeseries": ("timeseries", "multiples"),
-         "val_budget": ("bars", "stacked", "dot"),
+         "val_budget": ("bars", "stacked", "dot", "motion"),
          "val_hinge": ("offset_dots", "dumbbell", "difference"),
          "val_camerafree": ("offset_dots", "ladder", "slope"),
          "val_emg_profiles": ("panels", "overlay", "difference"),

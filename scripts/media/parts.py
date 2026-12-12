@@ -43,7 +43,8 @@ from media_common import KB, MEDIA, check_no_metadata, need, report, save_clean_
 # -- layout (px of the 1600-px canvas) ------------------------------------------------------
 W = 1600
 MARGIN, GAP = 36, 20
-TILE_W, IMG_H = (W - 2 * MARGIN - 3 * GAP) // 4, 250
+COLS = 5
+TILE_W, IMG_H = (W - 2 * MARGIN - (COLS - 1) * GAP) // COLS, 230
 ROW_HEAD, LABEL_H, ROW_GAP = 46, 88, 24
 FONT = "'DejaVu Sans',Verdana,Arial,sans-serif"
 INK, INK2, RULE = "#1F2328", "#57606A", "#D8DCE0"
@@ -57,16 +58,21 @@ PART = {"teeth_attachment": "Teeth attachment", "mouth_marker": "Jaw array",
         "head_marker": "Head array", "calibration_tool": "Pointer",
         "ct_calibrater": "Pivot cup", "trueness_ladder": "Trueness ladder",
         "trueness_array": "Trueness array"}
+# A tile is a part id, or (part id, participant, title suffix, note): the variant that this
+# participant wore (``usage.overrides``, else the study's), with the suffix after the part
+# name and the note after the variant label.
 ROWS = [
     ("Dataset study", "icorr2027",
-     ("teeth_attachment", "mouth_marker", "head_marker", "calibration_tool")),
+     ("teeth_attachment", "mouth_marker", "head_marker", "calibration_tool", "ct_calibrater")),
     ("Systems study (reflective markers added for the Qualisys reference)", "jtsmm_validation",
-     ("teeth_attachment", "mouth_marker", "head_marker", "calibration_tool")),
+     ("teeth_attachment", "mouth_marker",
+      ("head_marker", "s10", " (T1)", "markers stuck on"),
+      ("head_marker", None, " (T2)", ""),
+      "calibration_tool")),
     ("Calibration and trueness parts (systems study)", "jtsmm_validation",
      ("ct_calibrater", "trueness_ladder", "trueness_array")),
 ]
-NOTE = ("T1 wore the dataset head array with reflective markers stuck on. "
-        "Masses are print estimates (about 10 % infill), without IMU, cable and tags.")
+NOTE = "Masses are print estimates (about 10 % infill), without IMU, cable and tags."
 
 
 def variant_label(title: str) -> str:
@@ -129,8 +135,10 @@ def main() -> None:
             body.append(f'<rect x="{MARGIN}" y="{y + 38}" width="{W - 2 * MARGIN}" height="1.5" '
                         f'style="fill:{RULE}"/>')
             y += ROW_HEAD
-            for k, pid in enumerate(parts):
-                vid = usage[study][pid]
+            for k, tile in enumerate(parts):
+                pid, who, suffix, extra = (tile, None, "", "") if isinstance(tile, str) else tile
+                over = ((usage.get("overrides") or {}).get(study) or {}).get(who) or {}
+                vid = over.get(pid, usage[study][pid])
                 key = (pid, vid)
                 if key not in cache:
                     cache[key] = render_png(man, pid, vid, tmp)
@@ -141,8 +149,9 @@ def main() -> None:
                 g = index[f"{pid}/{vid}"]
                 size = " \u00d7 ".join(f"{v:.0f}" for v in g["size_mm"])
                 sub = variant_label(man.parts[pid].variants[vid].title)
+                sub = f"{sub}, {extra}" if extra else sub
                 mass = g.get("mass_printed_g")
-                labels.append(text(x0 + TILE_W / 2, y + IMG_H + 24, PART[pid], 21,
+                labels.append(text(x0 + TILE_W / 2, y + IMG_H + 24, PART[pid] + suffix, 21,
                                    weight="bold", anchor="middle"))
                 labels.append(text(x0 + TILE_W / 2, y + IMG_H + 49, sub, 16, INK2,
                                    anchor="middle"))

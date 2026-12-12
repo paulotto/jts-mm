@@ -887,7 +887,7 @@ hwMassMouthMarker: {"source": "hw:parts", "column": "mass_printed_g", "filter": 
 cite:
   systems:
     study: ../jtsmm_validation/study.yaml
-    snapshot: v21          # re-run r23 (2026-12-09, J49 changed only the fusion); v19 (r21, values equal v18); v18 (r20), v17, v16 (J40) and v15: see the VD41 record
+    snapshot: v22          # re-run r24 (release v1.1.1, 2026-12-11: package versions only; no difference to v21, logs/r24/cmp_v21_v22.csv); v21: re-run r23 (2026-12-09, J49 changed only the fusion); v19 (r21, values equal v18); v18 (r20), v17, v16 (J40) and v15: see the VD41 record
     label: systems paper
     from: ../jtsmm_validation/numbers_systems.yaml
     numbers:
@@ -900,8 +900,9 @@ cite:
       alignedIncisorPTwo: same
       alignedRotationPOne: same        # 2026-11-11 (JNER shortening round): instrument accuracy in the Methods
       alignedRotationPTwo: same        #   (frame-aligned jaw rotation vs Qualisys, movement tasks pooled)
-      ownIncisorPOne: same             #   the same comparison in each system's own anatomical frames (gated),
-      ownIncisorPTwo: same             #   reported next to the aligned values so they do not read as selective
+      ownIncisorPOne: {same: true, fmt: ".1f"}   # the same comparison in each system's own anatomical frames (gated),
+      ownIncisorPTwo: {same: true, fmt: ".1f"}   #   reported next to the aligned values so they do not read as selective;
+      #   1 decimal as written here (the systems paper prints 2 since 2026-12-11)
       ownRotationPOne: same
       ownRotationPTwo: same
       ladderJtsmmFrontalNear: same     #   bench trueness on the printed ladder: mean 20-mm step error with 95 % CI

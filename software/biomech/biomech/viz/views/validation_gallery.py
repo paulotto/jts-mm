@@ -265,7 +265,7 @@ def _rest_wander_panels(ctx: Any, pids: list[str]) -> list[Panel]:
     """Sensors readability round (2026-12-08): the slow wander of the optical poses at rest,
     one panel per participant. Anterior (x) coordinate of the lower incisor in the maxillary
     frame over the whole rest phase, each system about its own rest mean, all after the 6-Hz
-    low-pass of the dataset chain: JTS-MM optics (participant colour), JTS-MM fused with the
+    low-pass of the dataset chain: JTS-MM optics (blue, estimator key), JTS-MM fused with the
     IMUs (J49: Kalman smoother, hand-eye mounting; green) and Qualisys (dashed). Samples as in
     derived ``rest_motion`` (evaluated, Qualisys gate passed, both finite); the others are
     gaps. The anterior axis carries nearly all of the JTS-MM rest scatter in both takes."""
@@ -301,12 +301,14 @@ def _rest_wander_panels(ctx: Any, pids: list[str]) -> list[Panel]:
         if fz.shape == js.shape and np.isfinite(fz[ok]).all():
             f = np.where(keep, fz[r, 0] - np.nanmean(fz[ok, 0]), np.nan)
             f = _range_lowpass(f[:, None], fs, REST_WANDER_HZ)[:, 0]
-            fused = [Series("line", x=t, y=f, role="cat:2",
-                            label="fused with the IMUs" if not out else None)]
+            fused = [Series("line", x=t, y=f, role="estimator:kalman",
+                            label="Kalman smoother" if not out else None)]
         who = _who(ctx, pid)
         p = Panel(f"({'cd'[len(out)]}) Rest, {who}", Axis("Time", SEC),
                   Axis("Anterior incisor", MM),
-                  [Series("line", x=t, y=lp, role=f"participant:{i % 2}",
+                  # the estimator colour key of the systems paper (2026-12-11): the optics
+                  # blue in both rest panels, the take is the panel
+                  [Series("line", x=t, y=lp, role="estimator:optics",
                           label="JTS-MM optics" if not out else None),
                    *fused,
                    Series("line", x=t, y=q, role="system:qualisys",
@@ -766,9 +768,10 @@ def bench(req: ViewRequest) -> FigureSpec:
 
 # Sensors revision (2026-11-19): the system's own marker (JTS-MM circle, Qualisys square, as
 # its role), filled at the near and open at the far camera distance -- circle / triangle for
-# near / far read as the participants' shapes elsewhere in the paper
+# near / far read as the participants' shapes elsewhere in the paper. Qualisys diamond since
+# 2026-12-11 (a square means T2 in every participant figure of the paper).
 BENCH_MARK = {("system:jtsmm", "near"): "o", ("system:jtsmm", "far"): "oo",
-              ("system:qualisys", "near"): "s", ("system:qualisys", "far"): "ss"}
+              ("system:qualisys", "near"): "d", ("system:qualisys", "far"): "dd"}
 
 
 def bench_merged(req: ViewRequest, precision: bool = True) -> FigureSpec:
@@ -824,7 +827,7 @@ def bench_merged(req: ViewRequest, precision: bool = True) -> FigureSpec:
     return attach(spec, CaptionSpec(
         "trueness and precision of both systems on the hand-measured 20-mm ladder (bench, no "
         "participant), per orientation; near and far camera distance in one panel",
-        [("solid blue circles / dashed black squares", "JTS-MM / Qualisys"),
+        [("solid blue circles / dashed black diamonds", "JTS-MM / Qualisys"),
          ("filled / open markers", "near / far camera distance"),
          ("lines with markers", "measured minus nominal step at the far slot of each step "
                                 "(trueness)"),
@@ -970,6 +973,28 @@ def bench_steps(req: ViewRequest) -> FigureSpec:
                 q.style = {**q.style, "size": 1.25}
         p.sharey = "step"
         p.legend = "none"
+    # the key shows line style and marker together (system by line, distance by marker), and
+    # the step errors keep a margin to the axes (2026-12-11: a far point sat on the axis)
+    keys = []
+    for p in steps:
+        for q in p.series:
+            if q.kind == "scatter" and q.label:
+                keys.append((q.label, q.role, q.style.get("ms", "o")))
+                q.label = None
+    order = {"far": 0, "near": 1}
+    keys = sorted(dict.fromkeys(keys), key=lambda k: (order.get(k[0].rsplit(", ", 1)[-1], 2),
+                                                       k[1] != "system:jtsmm"))
+    steps[0].series += [Series("line", np.array([np.nan]), np.array([np.nan]), role=role,
+                               label=lab, style={"legend_mark": ms, "size": 1.25})
+                        for lab, role, ms in keys]
+    ys = np.concatenate([np.asarray(q.y, float) for p in steps for q in p.series
+                         if q.kind in ("line", "scatter")])
+    ys = ys[np.isfinite(ys)]
+    if ys.size:
+        lo, hi = float(ys.min()), float(ys.max())
+        pad = 0.08 * (hi - lo if hi > lo else 1.0)
+        for p in steps:
+            p.y.lim = (lo - pad, hi + pad)
     steps[0].legend = "below"
     prec = _precision_panel(req.ctx)
     panels = [_ladder_sketch(), *steps] + ([prec] if prec is not None else [])
@@ -988,7 +1013,7 @@ def bench_steps(req: ViewRequest) -> FigureSpec:
         "trueness and precision of both systems on the 20-mm ladder (bench, no participant): "
         "(a) the test as a schematic, (b, c) the step errors per orientation, (d) the static "
         "precision",
-        [("solid blue circles / dashed black squares", "JTS-MM / Qualisys"),
+        [("solid blue circles / dashed black diamonds", "JTS-MM / Qualisys"),
          ("filled / open markers", "near / far camera distance"),
          ("lines with markers (b, c)", "measured minus nominal step at the far slot of each "
                                        "step (trueness)"),
@@ -1131,7 +1156,6 @@ def table_methods(req: ViewRequest) -> TableSpec:
         t = np.asarray(a.get("t_s", np.zeros(0)), float)
         dt = np.diff(t[np.isfinite(t)]) if t.size > 1 else np.zeros(0)
         med = float(np.median(dt)) if dt.size else np.nan
-        long_ = dt > 1.5 * med if dt.size else np.zeros(0, bool)
         r = sy[sy["pid"] == pid].iloc[0] if not sy.empty and (sy["pid"] == pid).any() else None
         e = tl[tl["pid"] == pid].iloc[0] if not tl.empty and (tl["pid"] == pid).any() else None
         delsys = "–"
@@ -1149,14 +1173,9 @@ def table_methods(req: ViewRequest) -> TableSpec:
         rows.append({
             "pid": f"{label_prefix(ctx)}{ctx.pseudonym(pid)}",
             "jtsmm_rate": f"{1.0 / med:.1f}" if dt.size else "–",
-            "jtsmm_jitter": f"{1e6 * np.std(dt[~long_]):.1f}" if dt.size else "–",
-            "jtsmm_missing": f"{100 * long_.mean():.1f}" if dt.size else "–",
             "qualisys_rate": f"{r['qtm_fs_hz']:.0f}" if r is not None else "–",
             "delsys_rate": delsys,
             "emg_grid": f"{e['resample_hz']:.0f}" if e is not None else "–",
-            "drift": (f"{r['alpha_ppm']:.1f} ± {r['se_alpha_ppm_hac']:.1f}"
-                      if r is not None else "–"),
-            "offset_se": f"{r['se_offset_ms_hac']:.2f}" if r is not None else "–",
             "heldout_body": (f"{r['heldout_mp_pos_rms_mm']:.2f} / "
                              f"{r['heldout_hp_pos_rms_mm']:.2f}" if r is not None else "–"),
             "heldout": (f"{r['heldout_rel_pos_rms_mm']:.2f} / {r['heldout_rel_rot_rms_deg']:.2f}"
@@ -1164,35 +1183,26 @@ def table_methods(req: ViewRequest) -> TableSpec:
         rot = _heldout_rot(ho, pid, "HP")
         if np.isfinite(rot):
             head_rot.append(f"{_who(ctx, pid)} {rot:.1f}°")
+    # Sensors revision 2026-12-11: the frame timing (interval SD, long intervals) and the
+    # clock model (drift, offset SE) are in the main-text time-base table
+    # (val_table_timebase); this table keeps the rates and the held-out residuals.
     cols = [Column("pid", "Participant", align="l"),
             Column("jtsmm_rate", "JTS-MM optics (Hz)", align="r", group="Sampling rate"),
-            Column("jtsmm_jitter", "interval SD (µs)", align="r", group="Sampling rate"),
-            Column("jtsmm_missing", "long intervals (%)", align="r",
-                   group="Sampling rate"),
             Column("qualisys_rate", "Qualisys (Hz)", align="r", group="Sampling rate"),
-            Column("delsys_rate", "Delsys EMG (Hz)", align="r", group="Sampling rate"),
-            Column("emg_grid", "EMG grid (Hz)", align="r"),
-            Column("drift", "drift γ (ppm)", align="r", group="Clock model"),
-            Column("offset_se", "offset SE (ms)", align="r", group="Clock model"),
+            Column("delsys_rate", "Delsys sEMG (Hz)", align="r", group="Sampling rate"),
+            Column("emg_grid", "sEMG grid (Hz)", align="r"),
             Column("heldout_body", "jaw / head array position (mm)", align="r",
                    group="Held-out intervals"),
-            Column("heldout", "jaw in head (mm / °)", align="r",
+            Column("heldout", "jaw in head\n(mm / °)", align="r",
                    group="Held-out intervals")]
     # the column definitions as a table note under the table, so the caption stays short
-    #
     defs = ("Sampling rate: from the median of the recorded camera-frame intervals (JTS-MM), the rate in "
             "the Qualisys and Delsys file headers"
             + (" (Delsys sensors at different rates: " + "; ".join(mixed) + ")" if mixed
                else "")
-            + ". Interval SD: SD of the JTS-MM frame intervals without the intervals longer "
-            "than 1.5 times the median (hardware-triggered cameras). Long intervals: share of "
-            "JTS-MM frame intervals longer than 1.5 times the median, one per gap of one or more "
-            "dropped frames. EMG grid: common rate "
-            "both electromyography (EMG) systems are resampled to. Drift γ: clock drift of the clock fit ± "
-            "its heteroscedasticity- and autocorrelation-consistent (HAC) standard error, which "
-            "comes from the per-window offsets. "
-            "Offset SE: HAC standard error of the clock offset. Held-out intervals: RMS "
-            "residual on the movement intervals not used for the clock fit; jaw / head array "
+            + ". sEMG grid: common rate both sEMG systems are resampled to. Held-out "
+            "intervals: RMS residual on the movement intervals not used for the clock fit; "
+            "jaw / head array "
             "position: each registered array against Qualisys at its body origin; jaw in head: "
             "the jaw-array pose relative to the head array, position / rotation. The jaw-in-head "
             "position is taken at the jaw-array origin in the head-array frame, so an orientation "
@@ -1204,18 +1214,20 @@ def table_methods(req: ViewRequest) -> TableSpec:
             + "; it is a frame diagnostic, not a timing error. The head-array rotation "
             "difference lies almost entirely about the long axis of the Qualisys head-marker "
             "cluster, which nearly coincides with the tag baseline of the JTS-MM head array, "
-            "the weakest axis of both; it is not assigned to either system.")
+            "the weakest axis of both. The registration alone does not assign it to either "
+            "system. The head-IMU check of the section on the motion agreement puts its tilt "
+            "part on Qualisys.")
     t = TableSpec("val_table_methods", "", cols, rows, notes=defs, width="text",
                   sources=["ref_kinematics:arrays", "ref_sync:sync", "ref_sync:heldout",
                            "ref_emg:timeline"])
     return attach(t, CaptionSpec(
-        "the two measurement systems in the comparison takes: sampling rates, the "
-        "timing of the JTS-MM camera frames, and the affine clock that maps Qualisys and Delsys "
-        "time onto the JTS-MM master clock (columns defined below the table)", [],
+        "the two measurement systems in the comparison takes: sampling rates and the "
+        "held-out residuals of the affine clock that maps Qualisys and Delsys time onto the "
+        "JTS-MM master clock (columns defined below the table; frame timing and clock model "
+        "in the time-base table)", [],
         n_text(ctx, _pids(ctx)),
-        statistic="per participant one take: median and SD of the frame intervals, share of "
-                  "long intervals; clock drift and offset from the affine fit with HAC "
-                  "standard errors",
+        statistic="per participant one take: median frame interval; RMS residuals on the "
+                  "held-out movement intervals",
         notes=[_imu_rate_note(ctx),
                "The held-out residuals are evaluated at the body origins, so they contain "
                "the world and body registrations: a registration diagnostic, not a measure of "
@@ -1360,10 +1372,11 @@ def table_features_both(req: ViewRequest) -> TableSpec:
                Column("feature", "Feature", align="l"), Column("feature_unit", "Unit", align="l"),
                Column("n", "n", align="r")]
     for grp, sfx in (("own frames", ""), ("frames aligned", "__al")):
-        columns += [Column("bias" + sfx, "Bias (CI)", align="r", group=grp),
+        columns += [Column("bias" + sfx, "Bias [95\u00a0%\u00a0CI]", align="r", group=grp),
                     Column("ccc" + sfx, "CCC", align="r", group=grp),
                     Column("margin" + sfx, "Margin", align="r", group=grp)]
     t = TableSpec("val_table_features_both", "", columns, rows, width="text",
+                  notes="Peak speed has no margin (–), as no bound was set for it.",
                   sources=["ref_agreement:features", "ref_agreement:features_aligned"])
     return attach(t, CaptionSpec(
         "cycle-feature agreement of JTS-MM and Qualisys, each system in its own anatomical "

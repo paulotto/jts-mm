@@ -105,7 +105,7 @@ def marking_combined(req: ViewRequest) -> FigureSpec:
     _rows_from(a, _panel(acc, "Anterior"))           # (d) of the source shares (a)'s rows
     _rows_from(d, c)
     if a is not None:
-        a.title = "Landmark difference |e|"
+        a.title = "Landmark distance"            # |e| was not defined in the figure
     if b is not None:
         b.title = "Error budget of the points"
     panels = [p for p in (a, b, c, d) if p is not None]
@@ -147,21 +147,32 @@ def marking_combined(req: ViewRequest) -> FigureSpec:
         notes=list(dict.fromkeys((ca.get("notes") or []) + (cf.get("notes") or [])))))
 
 
-@register("val_motion_agreement", "dashboard", "Motion agreement in one figure", **G)
+MOTION_FORMS = ("full", "features")
+
+
+@register("val_motion_agreement", "dashboard", "Motion agreement in one figure",
+          choices={"form": MOTION_FORMS}, form="full", **G)
 def motion_agreement(req: ViewRequest) -> FigureSpec:
     """Motion agreement for the paper: (a, b) per-frame disagreement in own vs aligned frames,
-    (c) the motion error budget, (d–f) cycle-feature biases against the application bounds."""
+    (c) the motion error budget, (d–f) cycle-feature biases against the application bounds.
+    Form ``features`` (Sensors supplement, 2026-12-11): the cycle-feature biases alone, as
+    (a–c), since the other panels are in the main text and the budget figure."""
     from biomech.viz.views.validation import kin_agreement
     from biomech.viz.views.validation_gallery import kin_error_ecdf
     from biomech.viz.views.validation_part_i import val_budget
 
     fid, title = "val_motion_agreement", "Motion agreement: frames, budget and cycle features"
-    ec, bud, ag = kin_error_ecdf(req), val_budget(req), kin_agreement(req)
+    features = req.options.get("form", "full") == "features"
+    # the sources in their default forms (this view's own form is not theirs)
+    sub = dataclasses.replace(req, options={k: v for k, v in req.options.items()
+                                            if k != "form"})
+    ec, bud, ag = kin_error_ecdf(sub), val_budget(sub), kin_agreement(sub)
     mb = _panel(bud, "Motion: incisor")
     _keys_from(mb, _panel(bud, "Point marking"))     # the budget legend sits on its (a)
     if mb is not None:
         mb.title = "Error budget, motion"             # one line at a third of the width
-    top = [p for p in (_panel(ec, "Incisor"), _panel(ec, "Rotation"), mb) if p is not None]
+    top = [] if features else \
+        [p for p in (_panel(ec, "Incisor"), _panel(ec, "Rotation"), mb) if p is not None]
     low = list(getattr(ag, "panels", []))[:3]
     panels = top + low
     if not panels:
@@ -171,6 +182,17 @@ def motion_agreement(req: ViewRequest) -> FigureSpec:
     for p in low:
         p.height = 0.9
         p.legend = "none"
+    if features:                                 # the tasks by their full names (2026-12-11)
+        full = {V.phase_label(t, short=True): V.phase_label(t) for t in V.TASKS}
+        for p in low:
+            if p.y.ticklabels:
+                p.y.ticklabels = [" ".join(full.get(w, w) for w in str(t).split(" "))
+                                  for t in p.y.ticklabels]
+        # the same rows in every panel: named once, under (a), so the panels keep their width
+        if len(low) > 1 and all(p.y.ticklabels == low[0].y.ticklabels
+                                and p.y.ticks == low[0].y.ticks for p in low[1:]):
+            for p in low[1:]:
+                p.y.ticklabels = [""] * len(p.y.ticklabels or [])
     _letter(panels)
     spec = FigureSpec(fid, title, panels, rows=int(np.ceil(len(panels) / 3)), cols=3,
                       width="text", height_in=1.55, sources=_sources(ec, bud, ag))
@@ -187,6 +209,16 @@ def motion_agreement(req: ViewRequest) -> FigureSpec:
                                              "axis"),
              ("dashed lines", "application bound (2 mm, 1.2°)"),
              ("circle / square", "T1 / T2")]
+    if features:
+        return attach(spec, CaptionSpec(
+            "bias of the cycle features cycle amplitude, incisor excursion and rotation "
+            "excursion of JTS-MM against Qualisys in the movement tasks, frames aligned",
+            [("markers with whiskers (a–c)", "bias JTS-MM − Qualisys with its 95 % CI; rows: "
+                                             "participant, task and number of cycles; arrow "
+                                             "with value: a CI end beyond the axis"),
+             marks[3], marks[4]],
+            cg.get("n") or "", statistic=cg.get("statistic") or "",
+            evidence=cg.get("evidence") or "", notes=list(cg.get("notes") or [])))
     return attach(spec, CaptionSpec(
         "agreement of the jaw-in-head motion of JTS-MM and Qualisys in the movement tasks: "
         "(a, b) per-frame incisor and rotation disagreement, each system in its own anatomical "
@@ -201,7 +233,25 @@ def motion_agreement(req: ViewRequest) -> FigureSpec:
         notes=list(dict.fromkeys((cg.get("notes") or []) + (ce.get("notes") or [])))))
 
 
-SYNC_FORMS = ("both_lag", "one_take")
+SYNC_FORMS = ("both_lag", "one_take", "no_lag")
+
+
+def _break_gaps(s: Any, factor: float = 4.0) -> Any:
+    """A line series with NaN at every gap longer than ``factor`` times the median sample
+    interval, so the line is not drawn straight across the frames where the body was not
+    visible (Sensors supplement, 2026-12-11)."""
+    x = np.asarray(s.x, float)
+    y = np.asarray(s.y, float)
+    if x.size < 3:
+        return s
+    dt = np.diff(x)
+    med = float(np.median(dt[dt > 0])) if np.any(dt > 0) else 0.0
+    cut = np.flatnonzero(dt > factor * med) if med > 0 else np.array([], int)
+    if not cut.size:
+        return s
+    xs = np.insert(x, cut + 1, np.nan)
+    ys = np.insert(y, cut + 1, np.nan)
+    return dataclasses.replace(s, x=xs, y=ys)
 
 
 @register("val_sync_combined", "dashboard", "Clock link in one figure", params=("pid",),
@@ -211,7 +261,9 @@ def sync_combined(req: ViewRequest) -> FigureSpec:
     angular speed of both systems in the start window after the clock fit (the example take
     ``pid``), and the residual lag of sliding windows over the take -- form ``both_lag``
     (default, 2026-11-05): of both takes on one axis (marker shape = participant), since the
-    takes differ in the pre-specified clock checks; ``one_take``: of the example take only."""
+    takes differ in the pre-specified clock checks; ``one_take``: of the example take only;
+    ``no_lag`` (Sensors supplement, 2026-12-11): without the residual lag, which the main-text
+    time-base figure (``val_timebase`` (d)) shows, and with a time axis under (a)."""
     from biomech.viz.views import registry as R
     from biomech.viz.views.validation import sync_lag, sync_overview, sync_windows
 
@@ -220,20 +272,37 @@ def sync_combined(req: ViewRequest) -> FigureSpec:
     pid = _pid(req)
     if pid is None:
         return _empty(fid, title, "no participants")
+    form = req.options.get("form", "both_lag")
     ov, wn, lg = sync_overview(req), sync_windows(req), sync_lag(req)
     lane = next((p for p in ov.panels if not p.heading()[1] and not p.title), None)
     vis = _panel(ov, "CT visible")
     om = next((p for p in wn.panels if p.y.label == "|ω|"), None)
-    rl = next((p for p in lg.panels if p.title.startswith("(a)")), None)
+    rl = None if form == "no_lag" else \
+        next((p for p in lg.panels if p.title.startswith("(a)")), None)
     if vis is None and om is None and rl is None:
         return _empty(fid, title, f"no sync results for {_who(ctx, pid)}")
     if vis is not None:
         vis.title, vis.height = "Pointer visible, with the detected edges", 0.75
+        if form == "no_lag":                      # its own time axis (the lane's has no label)
+            vis.x.label, vis.x.unit = "Time in take", "\\second"
     if om is not None:
         om.title, om.legend, om.height = "Pointer speed in the start window", "below", 0.6
         om.sharex = None
-    others = [q for q in sorted(ctx.pids()) if q != pid] \
-        if req.options.get("form", "both_lag") == "both_lag" else []
+        if form == "no_lag":                      # Sensors supplement, 2026-12-11
+            om.x.label = "Time from the window start"
+            om.series = [_break_gaps(s) if s.kind == "line" else s for s in om.series]
+    if form == "no_lag" and lane is not None:
+        from biomech.viz.views import blocks as B
+        from biomech.viz.views.validation import _arrays, _spans, _sync_spans
+
+        k = _arrays(ctx, "ref_kinematics", pid)
+        if k:                                     # the tasks by their full names (2026-12-11)
+            new = B.phase_lane(_spans(k), extra=_sync_spans(k), full_tasks=True)
+            lane.series = new.series
+        # no tick marks on the lane (an empty tick list draws pgfplots' default ticks): one
+        # tick below the lane's range, unlabeled
+        lane.y = dataclasses.replace(lane.y, lim=(0.0, 1.0), ticks=[-1.0], ticklabels=[""])
+    others = [q for q in sorted(ctx.pids()) if q != pid] if form == "both_lag" else []
     if rl is not None:
         rl.title, rl.legend, rl.height = "Residual lag over the take", "below", 0.6
         if others:
@@ -283,6 +352,8 @@ def sync_combined(req: ViewRequest) -> FigureSpec:
                                               "registered poses") + "; flat = the clock model "
                                            "holds"),
              ("dashed horizontal line (c)", "the fitted clock (zero residual lag)")]
+    if rl is None:                               # form no_lag: no (c)
+        marks = marks[:4]
     return attach(spec, CaptionSpec(
         "how JTS-MM and Qualisys share one clock without a hardware sync line: the calibration "
         "tool is waved in view of both systems at the start and the end of the take, and an "
@@ -292,8 +363,8 @@ def sync_combined(req: ViewRequest) -> FigureSpec:
            f"supplement; (c) shows both takes" if both else ""),
         marks, (f"(a, b) {ex}; (c) {ex} and {rest}, comparison takes" if both
                 else f"{_who(ctx, pid)}, comparison take"),
-        statistic="raw signals of one take, no summary; lag per 15-s window with its standard "
-                  "error",
+        statistic="raw signals of one take, no summary" + (
+            "; lag per 15-s window with its standard error" if rl is not None else ""),
         evidence=co.get("evidence") or "", notes=co.get("notes") or []))
 
 
@@ -352,7 +423,9 @@ def _lag_lanes(req: ViewRequest) -> Panel | None:
                 role="faint", style={"alpha": 0.55, "edge": False},
                 label="movement tasks" if j == 0 and k == 0 else None))
         mk = pmark(pids.index(q))
-        for body, role, lab in (("pose", "context", "poses" if j == 0 else None),
+        # the poses have no key (it would show one participant's marker): the caption says
+        # gray with the participant's marker (2026-12-11)
+        for body, role, lab in (("pose", "context", None),
                                 ("joint", f"participant:{j}",
                                  f"angular speed, {_who(ctx, q)}")):
             d = sl[sl["body"] == body]
@@ -430,7 +503,7 @@ def timebase(req: ViewRequest) -> FigureSpec:
     if a is not None:
         a.title = "Frame-interval deviation"
     if b is not None:
-        b.title = "Drop bursts"
+        b.title = "Frame drop\nbursts"          # two lines as (a, c, d): the rows align
     panels = [p for p in (a, b, c, d) if p is not None]
     if not panels:
         return _empty(fid, title, "no timing results")
@@ -731,7 +804,9 @@ def table_agreement(req: ViewRequest) -> TableSpec:
         tmj_vals["own_tmj"].append(t_own)
         tmj_vals["al_tmj"].append(t_al)
         rows.append({"pid": _who(ctx, pid),
-                     "own_inc": _fmt(v["own_inc"], 1), "own_rot": _fmt(v["own_rot"], 1),
+                     # own frames with the precision of the aligned values they are compared
+                     # with (2026-12-11; the macros ownRotation* are .2f too)
+                     "own_inc": _fmt(v["own_inc"], 2), "own_rot": _fmt(v["own_rot"], 2),
                      "own_tmj": f"{_fmt(t_own[0], 1)} / {_fmt(t_own[1], 1)}",
                      "al_inc": _fmt(v["al_inc"], 2), "al_rot": _fmt(v["al_rot"], 2),
                      "al_tmj": f"{_fmt(t_al[0], 1)} / {_fmt(t_al[1], 1)}",
@@ -739,7 +814,7 @@ def table_agreement(req: ViewRequest) -> TableSpec:
                      "share": _fmt(v["share"], 0), "m_amp": _fmt(v["m_amp"], 1),
                      "m_inc": _fmt(v["m_inc"], 1), "m_rot": _fmt(v["m_rot"], 1)})
     if len(pids) > 1:
-        dec = {"own_inc": 1, "own_rot": 1, "al_inc": 2, "al_rot": 2, "s_rest": 2, "s_task": 2,
+        dec = {"own_inc": 2, "own_rot": 2, "al_inc": 2, "al_rot": 2, "s_rest": 2, "s_task": 2,
                "share": 0, "m_amp": 1, "m_inc": 1, "m_rot": 1}
         mean = {k: _mean_cell(vals[k], dec[k]) for k in vals}
         mean["scatter"] = f"{mean.pop('s_rest')} / {mean.pop('s_task')}"
@@ -756,7 +831,7 @@ def table_agreement(req: ViewRequest) -> TableSpec:
             Column("al_tmj", "condyles L / R (mm)", align="r", group="Frames aligned, RMS"),
             Column("scatter", "scatter rest / tasks (mm)", align="r", group="Incisor budget"),
             Column("share", "Qualisys share (%)", align="r", group="Incisor budget"),
-            Column("m_amp", "amplitude (mm)", align="r", group="Equivalence margin"),
+            Column("m_amp", "cycle amplitude (mm)", align="r", group="Equivalence margin"),
             Column("m_inc", "incisor excursion (mm)", align="r", group="Equivalence margin"),
             Column("m_rot", "rotation excursion (°)", align="r", group="Equivalence margin")]
     notes = ("RMS differences over the movement tasks pooled. Scatter: bias-removed RMS "
@@ -764,7 +839,7 @@ def table_agreement(req: ViewRequest) -> TableSpec:
              "(median). Qualisys share of that variance in the tasks from the white-noise "
              "model, an upper bound (Sec. VI-C). Equivalence margin: smallest symmetric bound "
              "the bias CI lies inside, frames aligned, median over the tasks with cycles (T2: "
-             "open-close and protrusion only).")
+             "open–close and protrusion only).")
     t = TableSpec("val_table_agreement", "", cols, rows, notes=notes, width="text",
                   sources=["ref_kinematics:segments", "ref_kinematics:segments_aligned",
                            "ref_budget:budget", "ref_agreement:features_aligned"])
@@ -823,7 +898,7 @@ def table_emg_bench(req: ViewRequest) -> TableSpec:
             Column("noise", "bench (µV)", align="r", group="B2 noise RMS"),
             Column("limit", "check limit (µV)", align="r", group="B2 noise RMS"),
             Column("vivo", "in vivo (µV)", align="r", group="B2 noise RMS"),
-            Column("ratio", "bench / in vivo", align="r", group="B2 noise RMS")]
+            Column("ratio", "bench /\nin vivo", align="r", group="B2 noise RMS")]
     k24 = _bench("emg_impedance_channels")
     k24 = (k24[(k24["current_na"] == 24) & (k24["channel"].astype(str) == "all")]
            if not k24.empty else k24)
@@ -871,9 +946,11 @@ FITNESS: tuple[tuple[str, str, int, str, str, str, dict[str, Any]], ...] = (
      "rmse_open_deg", {"segment": "movement_pooled", "estimator": "E3b"}),
     ("", "opening, calibrated IMU rotation (°)", 2, "ref_camerafree", "cf_val_segments",
      "rmse_open_deg", {"segment": "movement_pooled", "estimator": "E2b"}),
-    ("", "incisor, JTS-MM optics (mm)", 1, "ref_camerafree", "cf_val_segments", "rmse_inc_mm",
+    # incisor rows to 2 decimals as the rest of the table and Table IV (2026-12-11; the
+    # macros cfIncRmse* keep 1 decimal, the JNER text cites them)
+    ("", "incisor, JTS-MM optics (mm)", 2, "ref_camerafree", "cf_val_segments", "rmse_inc_mm",
      {"segment": "movement_pooled", "estimator": "F0"}),
-    ("", "incisor, per-user translation model (mm)", 1, "ref_camerafree", "cf_val_segments",
+    ("", "incisor, per-user translation model (mm)", 2, "ref_camerafree", "cf_val_segments",
      "rmse_inc_mm", {"segment": "movement_pooled", "estimator": "E4own"}),
     ("Dataset chain",
      "peak opening velocity, 40 Hz chain / 200 Hz", 2, "ref_sampling", "peak_ratio_open",

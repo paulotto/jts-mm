@@ -22,8 +22,8 @@
 variant: reporting_population   # reporting population: the reporting_population store, n = 13; the primary store (n = 14) stays the analysis of record
 # With `variant: reporting_population` the pin names a snapshot of the reporting_population store
 # (`biomech snapshot --variant reporting_population <name>`); `--snapshot live` reads the live store.
-snapshot: r23a         # paper store (D35/D36, 13 adults) of the re-run r23 (J45 text fixes + J49, release v1.1.0, 2026-12-09): every value equals r21a, wall-clock timings aside (logs/r23/cmp_r21a_r23a.csv); r17a = the submitted JNER/ICORR versions
-record_snapshot: r23    # the analysis of record (primary store, n = 14): never read by the paper, pinned so it is never deleted (biomech snapshot --delete)
+snapshot: r24a         # re-run r24 (release v1.1.1, 2026-12-11: package versions only; every value equals r23a, wall-clock timings aside, logs/r24/cmp_r23a_r24a.csv); r23a: paper store (D35/D36, 13 adults) of the re-run r23 (J45 text fixes + J49, release v1.1.0, 2026-12-09): every value equals r21a, wall-clock timings aside (logs/r23/cmp_r21a_r23a.csv); r17a = the submitted JNER/ICORR versions
+record_snapshot: r24    # r24 since 2026-12-11 (equals r23, logs/r24/cmp_r23_r24.csv); the analysis of record (primary store, n = 14): never read by the paper, pinned so it is never deleted (biomech snapshot --delete)
 # Snapshots of the submitted versions, kept (J1.4: a pinned snapshot is never deleted): JNER and
 # ICORR were submitted from r17a (analysis of record r17). Only the lines are read, by
 # biomech.results.snapshot.pinned; the export ignores this block.
@@ -43,6 +43,9 @@ submitted:
   revision_round_r21:   # pins of 2 - 9 Dec 2026 (before the r23 sync), kept
     snapshot: r21a
     record_snapshot: r21
+  release_v110_r23:   # pins of 9 - 11 Dec 2026 (public release v1.1.0, before the r24 sync), kept
+    snapshot: r23a
+    record_snapshot: r23
 numbers: numbers_dataset.yaml   # in-text numbers -> numbers.tex
 captions: {journal: captions_jner.yaml}   # written captions of the JNER target (2026-11-10 compression round): replace the generated ones in captions.tex
 supplementary_videos:   # J2.7: rendered from the pinned store (biomech animate --variant reporting_population)

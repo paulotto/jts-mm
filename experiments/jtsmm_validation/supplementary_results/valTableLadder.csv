@@ -1,4 +1,4 @@
-# val_table_ladder; source v21, run 20261208T230452Z_adcbd5, exported 2026-12-09T09:30:50Z
+# val_table_ladder; source v22, run 20261211T142423Z_9c4308, exported 2026-12-12T10:11:18Z
 System,Orientation,Camera distance,Trueness and 95 % CI (mm),Scale error (%),Accuracy (RMS) (mm),Static precision (3-D SD) (mm)
 JTS-MM,frontal,far,"−0.26 [−0.37, −0.16]",-1.2340049550837562,0.7952272265441944,0.04644949449319241
 JTS-MM,frontal,near,"−0.12 [−0.21, −0.03]",-0.496851183047331,0.35891703540008524,0.01305671883616231

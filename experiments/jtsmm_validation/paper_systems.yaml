@@ -17,7 +17,7 @@
 # segments (own + aligned), features (own + aligned), EMG agreement. Everything else
 # supporting or supplement; nothing is removed (the forms are picked in the gallery).
 venue: ieee            # IEEE Sensors / TBME-type layout; switch to springer if needed
-snapshot: v21          # re-run r23 (J45 text fixes + J49 fusion with the hand-eye IMU mountings, 2026-12-09): differs from v19 only in ref_fusion, the fused agreement and the dyncal diagnostics (logs/r23/cmp_v19_v21)
+snapshot: v22          # re-run r24 (release v1.1.1, 2026-12-11: package versions only; no difference to v21, logs/r24/cmp_v21_v22.csv); v21: re-run r23 (J45 text fixes + J49 fusion with the hand-eye IMU mountings, 2026-12-09): differs from v19 only in ref_fusion, the fused agreement and the dyncal diagnostics (logs/r23/cmp_v19_v21)
 # Snapshot of the values the submitted JNER manuscript quotes from this study, kept (J1.4).
 # Only the lines are read, by biomech.results.snapshot.pinned; the export ignores this block.
 submitted:
@@ -31,6 +31,8 @@ submitted:
     snapshot: v18
   revision_round_v19:   # pin of 2 - 9 Dec 2026 (before the r23 sync), kept
     snapshot: v19
+  release_v110_v21:   # pin of 9 - 11 Dec 2026 (public release v1.1.0, before the r24 sync), kept
+    snapshot: v21
 numbers: numbers_systems.yaml   # in-text numbers -> numbers.tex
 captions: {default: captions_sensors.yaml}   # written captions of the Sensors revision (2026-11-19): replace the generated ones in captions.tex
 out_dir: ../../data/analysis/jtsmm_validation/paper_systems
@@ -50,9 +52,9 @@ items:
   - {id: val_table_methods, part: core}                 # T: sensors, achieved rates, frame timing, clock model, held-out residuals per body
   - {id: val_table_integrity, part: supporting}   # Sensors revision 2026-11-19: in valTableTimebase;               # T: recording integrity per take (dropped frames, assignment drift, valid poses; sEMG / IMU loss not stored)
   - {id: val_sync_overview, part: core}                 # F: sync: CT visibility, phases, edges (pid s10); also in valSyncCombined
-  - {id: val_sync_combined, pid: s10, part: supporting}  # Sensors revision 2026-11-19: its (c) is in valTimebase; F (condensed): clock link lane, CT visibility + edges, start-window |ω|, residual lag (replaces valSetup's clock link + valSyncOverview in a short main text)
+  - {id: val_sync_combined, pid: s10, form: no_lag, label: valSyncCombined, part: supporting}  # 2026-12-11: without the residual lag (main-text valTimebase (d)), time axis under (a). Sensors revision 2026-11-19: its (c) is in valTimebase; F (condensed): clock link lane, CT visibility + edges, start-window |ω|, residual lag (replaces valSetup's clock link + valSyncOverview in a short main text)
   - {id: val_sync_lag, pid: s10, part: supporting}      # clock model holds over the take; clock variants
-  - {id: val_frame_intervals, part: supplement}         # J2.5: frame timing is hardware-exact; gaps are whole frames
+  # val_frame_intervals (J2.5, frame timing): left the paper set on 2026-12-11 (its numbers stay)
   - {id: val_assoc_faults, label: assocFaults, part: supporting}   # VD26 (J14): the frame-trigger association under injected faults
   - {id: val_timebase, pid: s10, label: valTimebase, part: core}   # Sensors revision 2026-11-19 (RQ1): frame-interval deviation, fault replay (bursts; time-stamp and trigger jitter), residual lag to Qualisys of both takes
   - {id: val_table_timebase, label: valTableTimebase, part: core}   # Sensors revision 2026-11-19 (Table III): frame timing, IMU lag, clock to Qualisys per take
@@ -81,8 +83,8 @@ items:
   - {id: val_kin_agreement, frames: own, part: supporting}   # same, own frames (VD5)
   - {id: val_table_segments_both, part: core}           # T: per-task agreement, own and aligned side by side
   - {id: val_table_features_both, part: core}           # T: cycle features, own and aligned side by side
-  - {id: val_budget, part: core}                        # F (VD22): error budget per participant -- marking and motion split into reference and JTS-MM part, per participant; point and incisor panels also in valMarkingCombined / valMotionAgreement
-  - {id: val_motion_agreement, part: supporting}        # Sensors revision 2026-11-19: (a-c) in valDifferenceSources, (d-f) in the agreement table; F (condensed): per-frame error own vs aligned (incisor, rotation), incisor budget, cycle-feature bias vs bounds
+  - {id: val_budget, form: motion, label: valBudget, part: core}   # 2026-12-11: without the point-marking panel (valMarkingCombined (b)). F (VD22): error budget per participant -- marking and motion split into reference and JTS-MM part, per participant; point and incisor panels also in valMarkingCombined / valMotionAgreement
+  - {id: val_motion_agreement, form: features, label: valMotionAgreement, part: supporting}   # 2026-12-11: the cycle-feature biases alone (a-c). Sensors revision 2026-11-19: (a-c) in valDifferenceSources, (d-f) in the agreement table; F (condensed): per-frame error own vs aligned (incisor, rotation), incisor budget, cycle-feature bias vs bounds
   - {id: val_difference_sources, label: valDifferenceSources, part: supporting}   # Sensors revision 2026-11-19 (RQ3): own vs aligned ECDF, frame angle marks vs motion, motion budget Main text until 2026-11-30.
   - {id: val_table_agreement, label: valTableAgreement, part: core}   # Sensors revision 2026-11-19 (Table IV): own vs aligned RMS, budget share, equivalence margins, IMU opening RMSE per participant
   - {id: val_table_budget, part: supporting}            # VD22: the budget per participant + descriptive mean
@@ -110,9 +112,9 @@ items:
   - {id: val_errors_vs_effects, form: ratio, label: valEffectRatio, part: supporting}   # Sensors revision 2026-11-19 (RQ4): the ratio panel alone, column width; sizes in the fitness table Supplement since 2026-11-30 (page budget).
   - {id: val_errors_vs_effects, part: supporting}       # J2.5: each systems error next to the dataset effect it must resolve
   - {id: val_table_fitness, part: core}                 # T: fitness for purpose in one table (hinge models, camera-free opening, sampling chain), P1 / P2 / mean
-  - {id: val_hinge, part: supporting}                   # VD21: the dataset's C1 hinge models on JTS-MM and Qualisys, same openings
+  # val_hinge (VD21, hinge models on both systems): left the paper set on 2026-12-11 (in valTableFitness)
   - {id: val_table_hinge, part: supplement}             # VD21: hinge residuals per participant and task, JTS-MM minus Qualisys
-  - {id: val_camerafree, part: supporting}              # VD20: camera-free opening (and incisor) against Qualisys, next to the optics
+  # val_camerafree (VD20, camera-free opening): left the paper set on 2026-12-11 (in valTableFitness)
   - {id: val_table_camerafree, part: supporting}        # VD20: non-inferiority to F0 per participant
   - {id: val_table_camerafree_drift, part: supporting}  # VD20: drift (split from the table above)
   - {id: val_imu_alone, part: supporting}               # VD10 bridge (dataset C3a): IMU alone vs Qualisys, opening angle

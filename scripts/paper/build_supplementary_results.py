@@ -174,7 +174,7 @@ these values with `biomech bundle --config experiments/dataset_study/study.yaml 
 # -- systems paper (IEEE Sensors Journal) ----------------------------------------------------
 
 # (export label, place in the paper, one line on what it shows); paper order, main text first.
-# Numbering as in the manuscript of 2026-11-30 (review round 4); `--manuscript DIR` checks it
+# Numbering as in the manuscript of 2026-12-11 (second check before submission); `--manuscript DIR` checks it
 # against the manuscript's .aux files.
 RELEASE_SYSTEMS = [
     ("valTimebase", "Fig. 3",
@@ -198,83 +198,75 @@ RELEASE_SYSTEMS = [
      "opening against Qualisys, and the data set's sampling chain."),
     ("valSyncCombined", "Fig. S1",
      "Shared clock of JTS-MM and Qualisys from the pointer waved at the start and end of the "
-     "take, with the residual lag of 15-s windows."),
+     "take: pointer visibility in both systems and its angular speed after the clock fit."),
     ("assocFaults", "Fig. S2",
-     "Frame-trigger association of four takes replayed with injected faults, frames assigned "
-     "to a wrong trigger and unassigned frames per fault level."),
-    ("valFrameIntervals", "Fig. S3",
-     "Camera frame intervals of both takes in frame periods, and the deviation of the regular "
-     "intervals from their median."),
+     "Frame-trigger association of the comparison and the dataset take of T1 and T2 replayed "
+     "with injected faults, frames assigned to a wrong trigger and unassigned frames per fault "
+     "level."),
     ("valTableMethods", "Table S2",
-     "Sampling rates, camera frame timing and the affine clocks of Qualisys and Delsys with "
-     "their held-out residuals."),
-    ("valBench", "Fig. S4",
-     "Bench trueness and precision of both systems on the ladder, residuals along the ladder, "
-     "static precision and drift."),
+     "Sensors, sampling rates and the affine clocks of Qualisys and Delsys with their "
+     "held-out residuals."),
+    ("valBench", "Fig. S3",
+     "Step error of both systems on the 20-mm bench ladder per orientation and camera "
+     "distance, with the slot residuals, and the static precision."),
     ("valTableLadder", "Table S3",
      "Trueness, scale error, accuracy and static precision on the bench ladder per system, "
      "orientation and camera distance."),
     ("valTableEmgBench", "Table S4",
      "The sEMG front end on the bench per channel, impedance scale against known resistors "
      "and noise with shorted inputs next to the in-vivo check."),
-    ("valMarkingCombined", "Fig. S5",
+    ("valMarkingCombined", "Fig. S4",
      "Point marking of JTS-MM against Qualisys, landmark distances, the error budget of teeth "
      "and condyles, and the frame errors from the marks and from motion."),
     ("valTableMarking", "Table S5",
      "Point marking as RMS difference of the tooth distances, frame angle differences, the "
      "incisor offset at rest and the precision of the pointer tip."),
-    ("valLabelSwaps", "Fig. S6",
+    ("valLabelSwaps", "Fig. S5",
      "Marker label swaps of the motion-capture software, corrected before every result, with "
      "the label margin of each Qualisys body."),
-    ("valKinPlanesPaperGrid", "Fig. S7",
+    ("valKinPlanesPaperGrid", "Fig. S6",
      "Lower-incisor paths of both systems in the sagittal and the frontal plane for the four "
      "protocol tasks, frames aligned."),
-    ("valKinWaveformsSensors", "Fig. S8",
+    ("valKinWaveformsSensors", "Fig. S7",
      "Open-close cycles of both systems, frames aligned, with the mean difference, its 95 % "
      "band and the SPM clusters."),
-    ("valMotionAgreement", "Fig. S9",
-     "Motion agreement in the movement tasks, the per-frame differences, the error budget of "
-     "the motion and the bias of three cycle features."),
+    ("valMotionAgreement", "Fig. S8",
+     "Bias of cycle amplitude, incisor excursion and rotation excursion per task, with 95 % "
+     "CIs, frames aligned."),
     ("valTableSegmentsBoth", "Table S6",
      "Jaw-in-head difference per movement task, RMS of the incisor distance and of the "
      "rotation angle, in own and aligned frames."),
     ("valTableFeaturesBoth", "Table S7",
      "Cycle-feature agreement in own and aligned frames, Bland-Altman bias with its 95 % CI, "
      "concordance and margin."),
-    ("valBudget", "Fig. S10",
-     "Error budget of the difference to Qualisys, split in quadrature into a Qualisys and a "
-     "JTS-MM part, for marking, motion and rotation."),
-    ("valImuAlone", "Fig. S11",
+    ("valBudget", "Fig. S9",
+     "Error budget of the motion difference to Qualisys, split in quadrature into a Qualisys "
+     "and a JTS-MM part, for incisor, condyles and rotation at rest and in the tasks."),
+    ("valImuAlone", "Fig. S10",
      "Opening angle from the calibrated IMUs alone against Qualisys per movement task in "
      "recording order, next to the optics."),
-    ("valFusionDropout", "Fig. S12",
+    ("valFusionDropout", "Fig. S11",
      "Difference to Qualisys on simulated optical dropouts against the gap length, per "
      "estimator, rotation and incisor."),
-    ("valFusionSmoothingOpenClose", "Fig. S13",
+    ("valFusionSmoothingOpenClose", "Fig. S12",
      "Incisor of T1 over 4 s of open-close for the optics and the fused estimates, with the "
      "difference to Qualisys and its part above 6 Hz per task."),
-    ("valErrorsVsEffects", "Fig. S14",
+    ("valErrorsVsEffects", "Fig. S13",
      "Equivalence margins of the matching cycle features next to the effects in the data set, "
      "and their ratio."),
-    ("valHinge", "Fig. S15",
-     "The data set's two fixed-hinge models fitted to the same openings on both systems, "
-     "incisor residuals for open-close and chewing."),
-    ("valCamerafree", "Fig. S16",
-     "Camera-free estimators of the ICORR paper against Qualisys, opening-angle and incisor "
-     "differences pooled over the protocol tasks."),
-    ("valSampling", "Fig. S17",
+    ("valSampling", "Fig. S14",
      "Peak velocities after 40-Hz optics and the data-set processing, and the opening-rate "
      "bandwidth of Qualisys."),
-    ("valEmgProfilesBothOpenCloseOverlayAll", "Fig. S18",
+    ("valEmgProfilesBothOpenCloseOverlayAll", "Fig. S15",
      "Open-close activation profiles of the six muscles, JTS-MM (data-set take) and Delsys "
      "(comparison take), with Pearson's r, CMC and SPM clusters."),
     ("valTableEmgAgreement", "Table S9",
      "sEMG profile agreement of JTS-MM and Delsys in open-close and chewing, medians over the "
      "muscles."),
-    ("valEmgSide", "Fig. S19",
+    ("valEmgSide", "Fig. S16",
      "Side check of the JTS-MM electrode montage against the side-labelled Delsys sensors for "
      "masseter, temporalis and digastric."),
-    ("suppParts", "Fig. S20",
+    ("suppParts", "Fig. S17",
      "The 3D-printed parts of the system, rendered from the print geometry."),
     ("suppBom", "Table S11",
      "Cost of one system by subsystem, summed from the line items of the bill of materials."),

@@ -42,8 +42,9 @@ RDP_TOL_MM = 0.05
 _DASH = {"solid": "solid", "dashed": "dash pattern=on 3pt off 2pt", "dotted":
          "dash pattern=on 0.8pt off 1.4pt"}
 _MARK = {"o": "*", "s": "square*", "^": "triangle*", "d": "diamond*", "v": "triangle*",
-         "x": "x", "|": "|", "oo": "o", "ss": "square", "none": "*"}
-# "oo" / "ss": open circle / square (e.g. a null; the far camera distance on the bench)
+         "x": "x", "|": "|", "oo": "o", "ss": "square", "dd": "diamond", "none": "*"}
+# "oo" / "ss" / "dd": open circle / square / diamond (e.g. a null; the far camera distance
+# on the bench)
 # Marker shapes that need a rotation to differ from another ('v' is a '^' turned over).
 _MARK_ROT = {"v": 180}
 # Absolute font sizes per venue (D1): macros defined by write_style, so a figure never drifts
@@ -54,7 +55,7 @@ _FONT_CMD = {k: f"\\jtsmmfont{k}" for k in ("label", "title", "tick", "legend", 
 # Stroke-only marks: the role mark styles outline filled marks in white (a halo on dense
 # scatter), which would erase a cross or tick entirely (the condyle-midpoint cross
 # was invisible); their outline is drawn in the series colour instead.
-_STROKE_MARKS = ("x", "|", "oo", "ss")
+_STROKE_MARKS = ("x", "|", "oo", "ss", "dd")
 
 
 def _mark(m: str) -> str:
@@ -340,6 +341,9 @@ def _series_tex(s: Series, pl: L.PanelLayout, pi: int, si: int, out: Path, rel: 
         mode = "no markers" if k == "line" else f"only marks, jtsmm/mark/{_role_key(s.role)}"
         if k == "scatter" and "ms" in s.style:     # the per-series marker, as for real points
             mode += ", " + _mark(s.style["ms"])
+        if k == "line" and s.style.get("legend_mark"):
+            # a key of line and marker together (a line drawn through markers, 2026-12-11)
+            mode = f"jtsmm/mark/{_role_key(s.role)}, {_mark(str(s.style['legend_mark']))}"
         lines.append(f"\\addlegendimage{{{_opts(s, mode)}}}")
         lines.append(f"\\addlegendentry{{{_esc(s.label)}}}")
         return lines, True
@@ -745,6 +749,13 @@ def _header_chars(width: str, n_cols: int) -> int:
     return max(8, int(pts / 4.4 / max(n_cols, 1)) - 1)
 
 
+def _stack(lines: list[str]) -> str:
+    """Header lines as a ``\\shortstack``; a line that starts with "[" gets an empty group
+    first, so ``\\\\[`` is not read as a line break with a length (2026-12-11)."""
+    return "\\shortstack{" + "\\\\".join("{}" + x if x.startswith("[") else x
+                                         for x in lines) + "}"
+
+
 def _wrap_header(text: str, unit: str, max_chars: int | None) -> str:
     """A column header that never forces the table wider than the page: long headers break
     into lines (``\\shortstack``), the unit on its own line when it does not fit; wrapping
@@ -755,6 +766,11 @@ def _wrap_header(text: str, unit: str, max_chars: int | None) -> str:
     u = f"(\\si[per-mode=symbol]{{{unit}}})" if unit else ""
     # Inline math ($...$) is a few glyphs wide and must never be split across lines.
     visible = re.sub(r"\$[^$]*\$", "xx", text)
+    if "\n" in text:                     # the view's own line breaks (2026-12-11)
+        lines = [_esc(x) for x in text.split("\n")]
+        if u:
+            lines.append(u)
+        return _stack(lines)
     if max_chars is None or len(visible) + (len(unit) + 3 if unit else 0) <= max_chars \
             or "$" in text:
         return _esc(text) + (f" {u}" if u else "")
@@ -767,7 +783,7 @@ def _wrap_header(text: str, unit: str, max_chars: int | None) -> str:
             lines[-1] += f" {u}"
         else:
             lines.append(u)
-    return "\\shortstack{" + "\\\\".join(lines) + "}"
+    return _stack(lines)
 
 
 def render_table(spec: TableSpec, out_dir: str | Path, prov: dict | None = None) -> Path:
@@ -789,6 +805,16 @@ def render_table(spec: TableSpec, out_dir: str | Path, prov: dict | None = None)
         return c.align
 
     width = "\\columnwidth" if spec.width == "column" else "\\textwidth"
+    # Names set in italics (TableSpec.meta["italic"]; the systems paper sets the products
+    # Qualisys and Delsys in italics, 2026-12-11), applied to the escaped text
+    ital = [str(w) for w in (spec.meta or {}).get("italic", ())]
+    # not inside a word or a macro name (a "\\" line break before the name is fine)
+    pat = re.compile(r"(?<!\w)(?<!(?<!\\)\\)(" + "|".join(map(re.escape, ital)) + r")\b") \
+        if ital else None
+
+    def it(t: str) -> str:
+        return pat.sub(r"\\textit{\1}", t) if pat is not None else t
+
     # Wrapping columns need tabularx (X columns share the width left by the others);
     # otherwise tabular* spreads the slack between the columns.
     wrap = any(c.align == "X" for c in spec.columns)
@@ -796,6 +822,7 @@ def render_table(spec: TableSpec, out_dir: str | Path, prov: dict | None = None)
     per_col = _header_chars(width, len(spec.columns))
     for c in spec.columns:
         h = _wrap_header(c.header, c.unit, None if c.align == "X" else per_col)
+        h = it(h)
         head.append(f"{{{h}}}" if c.align == "S" else h)
     lines = [f"% Generated by biomech.viz.render_pgf from table spec '{spec.id}' -- do not edit.",
              f"% Sources: {', '.join(spec.sources)}", *_prov_line(prov),
@@ -812,7 +839,7 @@ def render_table(spec: TableSpec, out_dir: str | Path, prov: dict | None = None)
             while j + 1 < len(groups) and groups[j + 1] == groups[i]:
                 j += 1
             n = j - i + 1
-            cells.append(f"\\multicolumn{{{n}}}{{c}}{{{_esc(groups[i] or '')}}}")
+            cells.append(f"\\multicolumn{{{n}}}{{c}}{{{it(_esc(groups[i] or ''))}}}")
             if groups[i]:
                 rules.append(f"\\cmidrule(lr){{{i + 1}-{j + 1}}}")
             i = j + 1
@@ -826,16 +853,16 @@ def render_table(spec: TableSpec, out_dir: str | Path, prov: dict | None = None)
             lines.append("\\midrule")
             continue
         if r.get("_head"):                 # a group heading: one italic line across the table
-            text = _esc(str(r.get(spec.columns[0].key, "") or ""))
+            text = it(_esc(str(r.get(spec.columns[0].key, "") or "")))
             lines.append(f"\\multicolumn{{{len(spec.columns)}}}{{@{{}}l}}"
                          f"{{\\textit{{{text}}}}} \\\\")
             continue
-        lines.append(" & ".join(_cell(r.get(c.key), c) for c in spec.columns) + " \\\\")
+        lines.append(" & ".join(it(_cell(r.get(c.key), c)) for c in spec.columns) + " \\\\")
     lines.append("\\bottomrule")
     lines.append("\\end{tabularx}" if wrap else "\\end{tabular*}")
     if spec.notes:
         lines.append("\\par\\vspace{2pt}{\\footnotesize\\raggedright\\textit{Note.} "
-                     f"{_esc(spec.notes)}\\par}}")
+                     f"{it(_esc(spec.notes))}\\par}}")
     path = out / f"{spec.id}.tex"
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")
     return path

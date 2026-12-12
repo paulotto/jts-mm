@@ -81,7 +81,7 @@ allow:
 
   # -- protocol and audit parameters without a code constant ------------------------------------
   - {match: '\\SI\{99\.9\}\{\\percent\} of them', file: content/6_results.tex, why: "the percentile that defines the reported stamp spread (P99.9 macro next to it)"}
-  - {match: 'speeds near 100\\,mm/s, an unknown delay|of 5\\,ms displaces the jaw by|^0\.5\\,mm, more than', file: content/0_abstract.tex, why: "worked example of eq. (1) in the abstract (v times delta t), not a result"}
+  - {match: 'speeds near 100\\,mm/s, an unknown delay|of 5\\,ms misplaces the jaw by|^0\.5\\,mm, more than', file: content/0_abstract.tex, why: "worked example of eq. (1) in the abstract (v times delta t), not a result"}
   - {match: 'instrument under 1000 euros', file: content/0_abstract.tex, why: "cost target R5 of the requirements (BOM 884 to 936 EUR, numBomTotalMin/Max)"}
   - {match: 'for less than \\SI\{1000\}\{\\euro\}', file: content/8_conclusion.tex, why: "cost target R5 of the requirements (BOM 884 to 936 EUR, numBomTotalMin/Max)"}
   - {match: 'digastric, \\SIrange\{20\}\{30\}\{mm\}', file: content/3_system_design.tex, why: "electrode spacing of the protocol (center to center, supplement S8 and the dataset paper), not a code constant"}

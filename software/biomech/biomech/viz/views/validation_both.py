@@ -51,6 +51,20 @@ def _cap(spec: FigureSpec) -> dict[str, Any]:
 
 # picker ``drop``: channels left out of the figure (a choice, so the export id names it)
 DROP_CHANNELS = {"none": (), "incisor_y": ("Incisor y",)}
+# the incisor coordinates as the systems paper names them (2026-12-11; main-text figure:
+# "Anterior incisor"); the single-take views keep "Incisor x"
+CHANNEL_NAME = {"Incisor x": "Anterior incisor", "Incisor y": "Left incisor",
+                "Incisor z": "Vertical incisor"}
+
+
+def _named(p: Panel, ch: str) -> None:
+    """Panel ``p`` of channel ``ch`` with the paper's coordinate name in title and y label."""
+    new = CHANNEL_NAME.get(ch)
+    if not new:
+        return
+    p.title = p.title.replace(ch, new)
+    if p.y.label.startswith(ch):
+        p.y = dataclasses.replace(p.y, label=new + p.y.label[len(ch):])
 
 
 @register("val_kin_waveforms_both", "dashboard", "Cycle waveforms of both takes",
@@ -87,6 +101,8 @@ def kin_waveforms_both(req: ViewRequest) -> FigureSpec:
         if form == "columns":
             for w, p in zip(who, dif):
                 p.title, p.sharey, p.legend = f"{w}: Δ", f"diff{i}", "none"
+            for q in cyc:
+                _named(q, ch)
             panels += [cyc[0], dif[0], cyc[1], dif[1]]
             continue
         d = Panel(f"Δ {ch}", dif[0].x, dataclasses.replace(dif[0].y),
@@ -103,8 +119,13 @@ def kin_waveforms_both(req: ViewRequest) -> FigureSpec:
         if lims:
             d.y.lim = (min(lo for lo, _ in lims), max(hi for _, hi in lims))
         if form == "overlay_all":
-            panels += [_both_cycles(cyc, who, ch, first), d]
+            pc = _both_cycles(cyc, who, ch, first)
+            _named(pc, ch)
+            _named(d, ch)
+            panels += [pc, d]
             continue
+        for q in (*cyc, d):
+            _named(q, ch)
         panels += [cyc[0], cyc[1], d]
     if form == "overlay_all":                     # channels across: cycles row, Δ row
         panels = panels[0::2] + panels[1::2]
@@ -250,6 +271,7 @@ def _emg_overlay(fid: str, title: str, subs: list, who: list[str], task: str,
                           src for _, s in subs for src in (s.sources or []))),
                       perspective=f"{' and '.join(who)}, {V.phase_label(task)}",
                       meta={"combines": ["val_emg_profiles"], "legend_span": "figure"})
+    _integer_yticks(spec)
     c0 = _cap(subs[0][1])
     return attach(spec, CaptionSpec(
         f"{V.phase_label(task)} cycles of each muscle in both comparison takes on one axis "
@@ -258,3 +280,19 @@ def _emg_overlay(fid: str, title: str, subs: list, who: list[str], task: str,
         f"{' and '.join(who)}, cycle count n per system in the legend",
         statistic=c0.get("statistic") or "", test=c0.get("test") or "",
         notes=c0.get("notes") or []))
+
+
+def _integer_yticks(spec: FigureSpec) -> None:
+    """Whole-percent y ticks where the automatic ones would have decimals (2026-12-11: one
+    activation panel read 2.5, 5.0, 7.5 next to whole numbers in the others): the step
+    becomes 2 or 5 on the limits the layout resolves, the limits stay."""
+    from biomech.viz import layout as L
+
+    lay = L.compute(spec)
+    for p, pl in zip(spec.panels, lay.panels):
+        ay = pl.y
+        if ay.log or all(float(t).is_integer() for t in ay.ticks):
+            continue
+        lo, hi = ay.lim
+        step = 5.0 if (hi - lo) >= 10.0 else 2.0
+        p.y.ticks = [float(v) for v in np.arange(np.ceil(lo / step) * step, hi + 1e-9, step)]

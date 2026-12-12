@@ -137,7 +137,7 @@ def _budget(ctx: Any, R: Any) -> None:
             R.value(kj, float(np.median(x)), note=f"{x.size} of 5 tasks resolvable; {note}")
             R.n(kj, 1, note="one participant (take)")
         if ks in R.numbers:
-            R.value(ks, float(np.median(share)), note=note)
+            R.value(ks, 100.0 * float(np.median(share)), note=note)  # percent (macro scale 100)
             R.n(ks, 1, note="one participant (take)")
         for k, vals in ((ko, obs_l), (kr, ref_l)):
             if k in R.numbers:
@@ -287,7 +287,7 @@ def _arrays(ctx: Any, R: Any) -> None:
             note = f"{pid}: noise and levers recomputed from the stored poses; " + "; ".join(cmp)
             key = f"craShare{pname}Rest{part}"
             if key in R.numbers:
-                R.value(key, v["Cra"] / (v["Cra"] + v["Mta"]), note=note)
+                R.value(key, 100.0 * v["Cra"] / (v["Cra"] + v["Mta"]), note=note)  # percent (macro scale 100)
             key = f"sigmaP{pname}Rest{part}"
             if key in R.numbers:
                 R.value(key, math.sqrt(v["Cra"] + v["Mta"]), note=note)

@@ -1,4 +1,4 @@
-# kin_null_variants: Hinge residual against every noise null; source r23a, run 20261208T154946Z_95ae56, exported 2026-12-09T09:04:32Z
+# kin_null_variants: Hinge residual against every noise null; source r24a, run 20261211T130638Z_e57425, exported 2026-12-12T10:14:17Z
 panel,panel_title,series,kind,label,role,point,x_label,x,y_label,y,y2,ylo,c,z
 0,(a) Residual over noise,0,scatter,"participants, plausible condyles",context,0,Observed / noise-only P99,6.80802796070707,,-0.04000000000000001,,,,
 0,(a) Residual over noise,0,scatter,"participants, plausible condyles",context,1,Observed / noise-only P99,11.606481179494018,,0.039999999999999994,,,,

@@ -136,6 +136,22 @@ ROLES: dict[str, tuple[str, str, str]] = {
     "system:jtsmm": ("blue", "solid", "o"),
     "system:qualisys": ("ink", "dashed", "s"),
     "system:delsys": ("ink", "dotted", "d"),
+    # One estimator colour key for the systems paper (Sensors, approved 2026-12-11): every
+    # pair >= 7.6 CVD dE and >= 15 normal-vision dE in OKLab (protan / deutan / tritan);
+    # green / purple is the weakest pair, kept apart by legend order. The reference stays
+    # system:qualisys (ink dashed); bounds stay reference / threshold.
+    "estimator:optics": ("blue", "solid", "o"),          # incl. SLERP / linear bridging
+    "estimator:hold": ("lightgrey", "solid", "o"),       # low contrast: always in the legend
+    "estimator:lowpass": ("orange", "solid", "o"),
+    "estimator:complementary": ("sky", "solid", "o"),
+    "estimator:kalman": ("green", "solid", "o"),
+    "estimator:kalman_pos": ("purple", "solid", "o"),
+    "estimator:kalman_pos_causal": ("purple", "dotted", "o"),
+    "estimator:imu": ("vermillion", "solid", "o"),       # IMU alone, without optics
+    "comparison:imu_optics": ("grey", "solid", "o"),     # a comparison, not an estimator
+    # the label correction of the systems paper (S5): corrected purple, undetermined ink2
+    "label:corrected": ("purple", "solid", "s"),
+    "label:undetermined": ("ink2", "solid", "s"),
     "axis:x": ("vermillion", "solid", "none"),
     "axis:y": ("green", "solid", "none"),
     "axis:z": ("blue", "solid", "none"),

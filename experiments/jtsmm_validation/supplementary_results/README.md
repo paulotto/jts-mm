@@ -36,12 +36,12 @@ Number macros keep the older form (`...POne` for T1, `...PTwo` for T2).
 
 Every item was computed from one frozen snapshot of the processed data.
 
-- snapshot `v21` (system validation study, two participants)
-- analysis code hash `e3c5d58c8adfb7a5`
-- bundle file `bundle_v21.h5`
+- snapshot `v22` (system validation study, two participants)
+- analysis code hash `0ed82593e1617ec0`
+- bundle file `bundle_v22.h5`
 - checksum of the content (sha256 over the bundle's manifest, which lists the sha256 of
-  every table, and its provenance) `f0321b12d6d7ad41d1f075dbffa84323655a913f9dc1bfa6467afb37ec8f9c8b`
-- checksum of the bundle file (sha256) `a360b6344e09ed4985b816e466ae0a47cc96c68b1fb5fa745e0b8de261c89b6f`
+  every table, and its provenance) `87f462f3a0f539e3fa158fdd9b58d87af22bec6ea9f3b3ff506dbe3151c70bb9`
+- checksum of the bundle file (sha256) `6df963da3ff5b780c679c90c49e8b04bc0bf8e4a37efff45e0cadadf2edb7d3f`
 
 The recordings are not part of this release. The bundle comes with the data, which are
 available from the authors on request (see the top README). A copy of the bundle can be checked

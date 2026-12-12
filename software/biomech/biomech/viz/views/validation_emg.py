@@ -606,6 +606,9 @@ def table_emg_agreement(req: ViewRequest) -> TableSpec:
                       columns=["pid", "task", "muscle", "r", "cmc", "rms_diff_pct",
                                "mean_diff_pct", "spm_h0reject", "active_both"], ctx=req.ctx)
     t.sources = ["ref_emg:profiles", "ref_emg:relevance"]
+    for c in t.columns:                 # the correlation symbol in italics (2026-12-11)
+        if c.key == "r":
+            c.header = c.header.replace("Pearson r", "Pearson $r$")
     if "pid" in d and len(d):           # the numbers the claim quotes: median over muscles
         from biomech.viz.views.validation import add_summary_rows
 
@@ -676,7 +679,9 @@ def table_ladder(req: ViewRequest) -> TableSpec:
                 r["trueness_step_mean_mm"] = B.est_ci(v, lo, hi, 2, adaptive=False)
         for c in t.columns:
             if c.key == "trueness_step_mean_mm":
-                c.header, c.align = "Trueness and 95\u00a0%\u00a0CI", "l"
+                c.header, c.align = "Trueness and 95\u00a0%\u00a0CI", "r"
+            elif c.key == "precision_static_sd_3d_mm":    # never "(3-D / SD)" across lines
+                c.header = "Static precision\n(3-D SD)"
     return attach(t, CaptionSpec(
         "bench ladder (20-mm steps): mean step error (trueness), scale error, accuracy (RMS) and "
         "static precision (3-D SD), per system, orientation and camera distance",

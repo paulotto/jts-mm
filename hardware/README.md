@@ -64,7 +64,7 @@ temporalis, the masseter and the anterior digastric (eyes blurred, as in the sys
 
 <picture>
 <source media="(prefers-color-scheme: dark)" srcset="../docs/media/parts_dark.png">
-<img src="../docs/media/parts.png" alt="Renders of the printed parts in three rows, the teeth attachment, jaw array, head array and pointer of the dataset study and of the systems study, then the pivot cup, trueness ladder and trueness array of the systems study, each with its version, size and printed mass">
+<img src="../docs/media/parts.png" alt="Renders of the printed parts in three rows: the teeth attachment, jaw array, head array, pointer and pivot cup of the dataset study, the teeth attachment, jaw array, head arrays of T1 and T2 and pointer of the systems study, then the pivot cup, trueness ladder and trueness array of the systems study, each with its version, size and printed mass">
 </picture>
 
 The figure is generated from [`mechanical/parts.yaml`](mechanical/parts.yaml), which states the

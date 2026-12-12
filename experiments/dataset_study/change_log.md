@@ -235,7 +235,7 @@ Rows follow the order of the working log. X1 to X5 were added after the freeze a
 
 ## 5. Later entries (J), work plan of November 2026
 
-The work plan of 2026-11-02 was written when the results of both papers were final, so every J entry comes after results. Entries J1, J7, J8, J10 to J12, J36 to J38, J40, J40.1, and J42 to J49 changed no data-set analysis and stand in the short table at the end of this section. J1 to J13 carry no date in their headings.
+The work plan of 2026-11-02 was written when the results of both papers were final, so every J entry comes after results. Entries J1, J7, J8, J10 to J12, J36 to J38, J40, J40.1, and J42 to J50 changed no data-set analysis and stand in the short table at the end of this section. J1 to J13 carry no date in their headings.
 
 | Id | Date | Outcome or area | Change | Reason | Results seen |
 |---|---|---|---|---|---|
@@ -329,6 +329,7 @@ Entries without a change of an analysis:
 | J47 | 2026-12-08 | none of the data-set analyses | Audits of the validation study (VD47, VD48: the wander at rest and the fusion at rest). | Fig. 5c, d of the systems paper. | n/a (no data-set analysis changed) |
 | J48 | 2026-12-08 | none of the data-set analyses | A fusion variant audited in the validation study (VD49, not adopted). | As J47. | n/a (no data-set analysis changed) |
 | J49 | 2026-12-08 | re-run r23 / r23a (with v21 of the validation study) | The IMU fusion of the validation study uses the hand-eye mounting (VD51). No data-set analysis changes. The code hash moves, so r22 was not frozen: its units, computed in a full run with the same stage code, are reused by r23 through the stage fingerprints (J43), and r23 / r23a are compared with r21 / r21a (every unit value expected equal apart from wall-clock timings and the landmark description column, as J45). | The systems paper adopts the hand-eye mounting for the fusion. | n/a (no data-set analysis changed) |
+| J50 | 2026-12-11 | re-run r24 / r24a (with v22 of the validation study) | Release v1.1.1: the package versions follow the release (1.1.1). `biomech/__init__.py` is a hashed analysis file, so the code hash moves (`e3c5d58c8adfb7a5` to `0ed82593e1617ec0`) and every store was run again in full. No analysis code changed. | None: every value equals r23 / r23a, wall-clock timings aside. | n/a (no data-set analysis changed) |
 
 ### Re-runs after the submissions (written 2026-11-25)
 
@@ -389,6 +390,12 @@ The submitted JNER and ICORR versions read r17 / r17a. Re-runs since then:
   and r21a was frozen again with its audits, seed audit and manifest (2026-12-02). Seed audit
   on r21a without error. No printed value can change; the papers read r21a from 2026-12-02.
   *(Shortened in the public version: participant privacy.)*
+- **r24 / r24a (2026-12-11, code hash `0ed82593e1617ec0`, J50, release v1.1.1):**
+  package versions 1.1.1 only (the version string is part of the hashed analysis code); every
+  store was run again in full. Every unit value equals r23 / r23a (`logs/r24/cmp_r23_r24.csv`,
+  `cmp_r23a_r24a.csv`): only wall-clock columns differ (`ml_eval` fit times and their summary
+  rows, `ml_online` chunk, calibration and replay times). Seed audit on r24a without error. The
+  papers read r24a from 2026-12-12. *(Shortened in the public version: participant privacy.)*
 
 ## 6. Evidence register (E43)
 

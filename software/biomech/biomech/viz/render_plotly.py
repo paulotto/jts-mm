@@ -43,7 +43,7 @@ from biomech.viz.spec import FigureSpec, Panel, Series
 _DASH = {"solid": "solid", "dashed": "dash", "dotted": "dot"}
 _SYM = {"o": "circle", "s": "square", "^": "triangle-up", "d": "diamond", "v": "triangle-down",
         "x": "x", "|": "line-ns-open", "oo": "circle-open", "ss": "square-open",
-        "none": "circle"}
+        "dd": "diamond-open", "none": "circle"}
 # Viewer typography (pt -> px at 96 dpi, slightly larger than print).
 VIEW_FONT = {"label": 10.0, "tick": 9.0, "title": 10.5, "legend": 9.0, "note": 8.5,
              "tag": 10.5}

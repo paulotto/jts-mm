@@ -272,7 +272,7 @@ def write_table(spec: TableSpec, out_dir: str | Path, prov: dict[str, Any] | Non
             fh.write(f"# {spec.id}; source {prov.get('snapshot')}, run "
                      f"{prov.get('newest_run')}, exported {prov.get('exported_utc')}\n")
         w = csv.writer(fh)
-        w.writerow([plain_text(c.header) + (f" ({plain_unit(c.unit)})" if c.unit else "")
+        w.writerow([plain_text(c.header.replace("\n", " ")) + (f" ({plain_unit(c.unit)})" if c.unit else "")
                     for c in spec.columns])
         for r in spec.rows:
             if r.get("_rule"):

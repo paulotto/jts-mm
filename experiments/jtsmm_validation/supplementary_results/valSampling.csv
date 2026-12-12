@@ -1,4 +1,4 @@
-# val_sampling: Sampling: peak velocities and bandwidth; source v21, run 20261208T230452Z_adcbd5, exported 2026-12-09T09:30:50Z
+# val_sampling: Sampling: peak velocities and bandwidth; source v22, run 20261211T142423Z_9c4308, exported 2026-12-12T10:11:18Z
 panel,panel_title,series,kind,label,role,point,x_label,x,y_label,y,y2,ylo,c,z
 0,(a) Peak relative to Qualisys at 200 Hz,0,line,,system:qualisys,0,Ratio,0.8708072747196892,,-0.17,,,,
 0,(a) Peak relative to Qualisys at 200 Hz,0,line,,system:qualisys,1,Ratio,1.0985146583739913,,-0.17,,,,

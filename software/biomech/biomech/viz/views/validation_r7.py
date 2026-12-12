@@ -35,10 +35,12 @@ from biomech.viz.views.validation import pshape_text, shape_by_pid, shape_by_row
 G = {"group": "validation", "domain": "validation"}
 DEG, HZ, MM = "\\degree", "\\hertz", "\\milli\\metre"
 # IMU in orange (Sensors revision 2026-11-19): green is "frames aligned" there, sky is T2
-COMPARISONS = (("imu_vs_qualisys", "IMU alone vs Qualisys", "accent", "^"),
-               ("optical_vs_qualisys", "JTS-MM optics vs Qualisys", "system:jtsmm", "o"),
-               ("imu_vs_optical", "IMU alone vs JTS-MM optics", "muted", "s"))
-METRICS = {"rmse_deg": ("RMSE", "RMS difference of the opening angle"),
+# colours of the systems paper's estimator key (2026-12-11): IMU alone vermillion, optics
+# blue, the IMU-against-optics comparison grey
+COMPARISONS = (("imu_vs_qualisys", "IMU alone vs Qualisys", "estimator:imu", "^"),
+               ("optical_vs_qualisys", "JTS-MM optics vs Qualisys", "estimator:optics", "o"),
+               ("imu_vs_optical", "IMU alone vs JTS-MM optics", "comparison:imu_optics", "s"))
+METRICS = {"rmse_deg": ("RMS difference", "RMS difference of the opening angle"),
            "bias_deg": ("Bias", "mean difference of the opening angle (first minus second)"),
            "sd_deg": ("SD", "SD of the difference (bias removed)")}
 QUANTITY = {"peak_open_vel_dps": "opening velocity", "peak_close_vel_dps": "closing velocity",
@@ -100,16 +102,26 @@ def val_imu_alone(req: ViewRequest) -> FigureSpec:
         p.y.reverse = True
         shape_by_pid([p], i_pid)              # shape = participant, colour = comparison (X1)
         panels.append(p)
-    for p in panels[:-1]:                     # one legend, under the last panel
+    # one legend across the figure keyed by color alone (2026-12-11): the marker is the
+    # participant of the panel, so a marker key under one panel showed the wrong shape
+    for p in panels:
+        for s in p.series:
+            if s.kind == "scatter":
+                s.label = None
         p.legend = "none"
+    if panels:
+        panels[0].series += [Series("line", np.array([np.nan]), np.array([np.nan]), role=role,
+                                    label=lab) for _, lab, role, _ in COMPARISONS]
+        panels[0].legend = "below"
     spec = FigureSpec(fid, title, panels, rows=1, cols=len(panels), width="text",
-                      height_in=2.1, sources=["ref_fusion:imu_opening"])
+                      height_in=2.1, sources=["ref_fusion:imu_opening"],
+                      meta={"legend_span": "figure"})
     return attach(spec, CaptionSpec(
         f"opening-angle agreement per movement task ({mdesc}): the IMU alone (the "
         "calibrated head and mouth IMUs, no optical correction) against Qualisys, JTS-MM "
         "optics against Qualisys, and the IMU against the optics; tasks in recording order",
-        [("colors", "IMU alone vs Qualisys (orange), JTS-MM optics vs Qualisys (blue), IMU alone vs "
-                    "JTS-MM optics (grey) (legend)"),
+        [("colors", "IMU alone vs Qualisys (vermillion), JTS-MM optics vs Qualisys (blue), "
+                    "IMU alone vs JTS-MM optics (gray) (legend)"),
          ("circle / square", "panel of " + " / ".join(_who(req.ctx, x) for x in
                                                     sorted(d["pid"].unique())))],
         n_text(req.ctx, d["pid"], "all frames of each task"),
@@ -268,11 +280,13 @@ def val_table_filtered(req: ViewRequest) -> TableSpec:
 
 
 # == VD16: smoothing of the optical trajectories ==================================================
+# estimator names of the supplement's paragraph "Estimators" (2026-12-11)
+# roles: the estimator colour key of the systems paper (style.ROLES, 2026-12-11)
 SMOOTH = (("qualisys", "Qualisys, 200 Hz", "system:qualisys"),
-          ("F0", "JTS-MM optical, 40 Hz", "system:jtsmm"),
-          ("F0_lp6", "optical + 6 Hz low-pass", "cat:1"),
-          ("F2", "optical + IMU, rotation", "cat:2"),
-          ("F2P", "optical + IMU, rotation and position", "cat:4"))
+          ("F0", "JTS-MM optics, 40 Hz", "estimator:optics"),
+          ("F0_lp6", "low-pass, 6 Hz", "estimator:lowpass"),
+          ("F2", "Kalman smoother", "estimator:kalman"),
+          ("F2P", "Kalman smoother + position", "estimator:kalman_pos"))
 
 
 RATES = {"mixed": "optics at its 40-Hz frames, Qualisys and fusion at 200 Hz",
@@ -330,9 +344,11 @@ def _total_rows(ctx, pids, segments) -> "pd.DataFrame":
     return pd.DataFrame(rows)
 
 
-def _task_panel(ctx, title, df, col, order, ylabel="RMS"):
+def _task_panel(ctx, title, df, col, order, ylabel="RMS difference"):
     """Per participant: one pale line per task over the estimators, the median over the
-    tasks (circle T1, square T2) and the mean of the two medians (grey)."""
+    tasks (circle T1, square T2) and the mean of the two medians. The x axis names the
+    estimators, so the participants are drawn without hues (2026-12-11): pale lines
+    lightgrey, medians ink2 circle / square, the mean an ink diamond."""
     from biomech.viz.views.validation import EST_SHORT
 
     xs = np.arange(len(order), dtype=float)
@@ -344,18 +360,19 @@ def _task_panel(ctx, title, df, col, order, ylabel="RMS"):
         segs = sorted(set(df[df.pid == p_].segment))
         for seg in segs:
             g = df[(df.pid == p_) & (df.segment == seg)].set_index("estimator").reindex(order)
-            pc.series.append(Series("line", xs, g[col].to_numpy(float),
-                                    role=f"participant:{i % 2}",
-                                    style={"width": 0.6, "alpha": 0.35},
-                                    label=f"tasks, {_who(ctx, p_)}" if seg == segs[0] else None))
+            pc.series.append(Series("line", xs, g[col].to_numpy(float), role="faint",
+                                    style={"width": 1.4},
+                                    label="one task" if i == 0 and seg == segs[0] else None))
         med = df[(df.pid == p_) & df.estimator.isin(order)].groupby("estimator")[col] \
             .median().reindex(order).to_numpy(float)
-        pc.series.append(Series("scatter", xs, med, role=f"participant:{i % 2}",
-                                style={"ms": "o" if i == 0 else "s", "size": 1.2},
+        pc.series.append(Series("scatter", xs, med, role="accent",
+                                style={"color": "ink2", "ms": "o" if i == 0 else "s",
+                                       "size": 1.2},
                                 label=f"{_who(ctx, p_)} median over tasks"))
     per = df[df.estimator.isin(order)].groupby(["estimator", "pid"])[col].median()
     mean = per.groupby("estimator").mean().reindex(order).to_numpy(float)
-    pc.series.append(Series("scatter", xs, mean, role="reference", style={"size": 1.6},
+    pc.series.append(Series("scatter", xs, mean, role="accent",
+                            style={"ms": "d", "size": 1.9},
                             label="mean of the participants' medians"))
     return pc
 
@@ -405,10 +422,11 @@ def val_fusion_smoothing(req: ViewRequest) -> FigureSpec:
                   "F0": (to[ko], a["incisor_aligned_F0_mm"][ko]),
                   "F0_lp6": (to[ko], a["incisor_aligned_F0_lp6_mm"][ko]),
                   "F2P": (tq[kq], a["incisor_q200_F2P_mm"][kq])}
+    # the incisor coordinates as the main text names them (2026-12-11)
     pa = Panel("(a) Anterior incisor position", Axis("Time in take", "\\second"),
-               Axis("x (anterior)", MM), [], legend="below")
-    pb = Panel("(b) Sagittal incisor path", Axis("x (anterior)", MM), Axis("z (superior)", MM),
-               [], equal=True)
+               Axis("Anterior incisor", MM), [], legend="below")
+    pb = Panel("(b) Sagittal incisor path", Axis("Anterior incisor", MM),
+               Axis("Vertical incisor", MM), [], equal=True)
     # draw order: raw optics and low-pass underneath, fusion and Qualisys on top (2026-11-24:
     # the fused trace was hidden under the others); colours unchanged
     widths = {"qualisys": 0.9, "F0": 0.5, "F0_lp6": 0.6, "F2": 1.0, "F2P": 1.0}
@@ -420,7 +438,12 @@ def val_fusion_smoothing(req: ViewRequest) -> FigureSpec:
         if not np.isfinite(x).any():
             continue
         st = {"width": widths[key]}
-        pa.series.append(Series("line", t, x[:, 0], role=role, style=st, label=lab))
+        thin = widths[key] < 0.9                  # its key with the width of the fused trace
+        pa.series.append(Series("line", t, x[:, 0], role=role, style=st,
+                                label=None if thin else lab))
+        if thin:                                  # (2026-12-11: a hairline key read as black)
+            pa.series.append(Series("line", np.array([np.nan]), np.array([np.nan]), role=role,
+                                    style={"width": 1.0}, label=lab))
         pb.series.append(Series("line", x[:, 0], x[:, 2], role=role, style=st))
         if key == "F0" and rate != "reference":   # the 40-Hz samples themselves
             pa.series.append(Series("scatter", t, x[:, 0], role=role,
@@ -465,9 +488,9 @@ def val_fusion_smoothing(req: ViewRequest) -> FigureSpec:
             [("ticks", "optics: raw 40-Hz optics; low-pass: optics with the 6-Hz low-pass; "
                        "Kalman: Kalman smoother of the orientation; + position: with the "
                        "accelerometer-driven position fusion"),
-             ("pale lines", "one movement task each (vermillion T1, sky blue T2)"),
-             ("circle / square", "the participant's median over the tasks"),
-             ("grey dots", "mean of the two medians")],
+             ("pale gray lines", "one movement task each"),
+             ("dark gray circle / square", "the median over the tasks of T1 / T2"),
+             ("black diamonds", "mean of the two medians")],
             n_text(ctx, tot["pid"] if not tot.empty else sm["pid"]),
             statistic="RMS per participant and task, the median per participant and the mean "
                       "of the two medians",
@@ -491,13 +514,14 @@ def val_fusion_smoothing(req: ViewRequest) -> FigureSpec:
              ("ticks (b)", "optics: raw 40-Hz optics; low-pass: optics with the 6-Hz low-pass; "
                          "Kalman: Kalman smoother of the orientation; + position: with the "
                          "accelerometer-driven position fusion"),
-         ("pale lines (b)", "one movement task each (vermillion T1, sky blue T2)"),
-             ("circle / square (b)", "the participant's median over the tasks"),
-             ("grey dots (b)", "mean of the two medians")],
+             ("pale gray lines (b)", "one movement task each"),
+             ("dark gray circle / square (b)", "the median over the tasks of T1 / T2"),
+             ("black diamonds (b)", "mean of the two medians")],
             n_text(ctx, tot["pid"] if not tot.empty else sm["pid"]),
             statistic="(a) raw signals of one task window; (b) RMS per participant and task, "
                       "the median per participant and the mean of the two medians",
             evidence="post hoc (descriptive)"))
+    pd_.legend = "none"         # the same keys as (c): one legend (2026-12-11)
     spec = FigureSpec(fid, title, [pa, pb, pc, pd_], rows=2, cols=2, width="text",
                       height_in=2.2,
                       sources=["ref_fusion:arrays", "ref_fusion:smoothness",

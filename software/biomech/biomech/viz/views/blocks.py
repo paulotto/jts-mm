@@ -784,11 +784,13 @@ def phase_spans(t: np.ndarray, labels: Sequence[str]) -> list[tuple[str, float, 
 
 
 def phase_lane(spans: Sequence[tuple[str, float, float]], title: str = "", *,
-               extra: Sequence[tuple[str, float, float]] = (), short: bool = True) -> Panel:
+               extra: Sequence[tuple[str, float, float]] = (), short: bool = True,
+               full_tasks: bool = False) -> Panel:
     """A thin lane panel (share x with the data panels below): one band per phase in its
     phase colour (tasks, rest) or neutral (holds), a text label at each band centre.
     Labels of neighbouring short bands alternate between two rows. ``extra`` spans (e.g.
-    the sync windows) are drawn as outlined neutral bands in the upper row."""
+    the sync windows) are drawn as outlined neutral bands in the upper row. ``full_tasks``:
+    the movement tasks by their full names, the other phases short (2026-12-11)."""
     p = Panel(title=title, x=Axis("", lim=None), y=Axis("", lim=(0.0, 1.0), ticks=[]),
               height=0.27, legend=None, sharex="time")
     by_role: dict[str, list[tuple[float, float]]] = {}
@@ -809,7 +811,12 @@ def phase_lane(spans: Sequence[tuple[str, float, float]], title: str = "", *,
     char_w = 0.011 * width
     right_end = [-np.inf, -np.inf]
     # phase labels prefer the lower row, the extra (sync) labels the upper one; all in order
-    labels = sorted([(0.5 * (a + b), V.phase_label(n, short=short), 0) for n, a, b in spans]
+    def lab(n: str) -> str:
+        if full_tasks and V.phase_role(n) not in ("faint", "context"):
+            return V.phase_label(n)
+        return V.phase_label(n, short=short)
+
+    labels = sorted([(0.5 * (a + b), lab(n), 0) for n, a, b in spans]
                     + [(0.5 * (a + b), V.phase_label(n, short=True), 1) for n, a, b in extra])
     for c, t, pref in labels:
         half = 0.5 * char_w * (len(t) + 1)

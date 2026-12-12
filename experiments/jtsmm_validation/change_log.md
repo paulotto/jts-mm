@@ -207,3 +207,6 @@ value equals `v14`; the paper reads `v15`.
   `ref_fusion` and what reads it differ from v19/v20, every other unit is expected equal to v19
   (`logs/r23/cmp_v19_v21.csv`). r22 / v20 were not frozen: the chain was stopped after its
   stage 1 and continued as r23 / r23a / v21 with the dataset units of r22 reused (J43).
+- **v22 (2026-12-11, code hash `0ed82593e1617ec0`, J50, release v1.1.1):** package
+  versions 1.1.1 only (no analysis code changed), run in full. Every unit equals v21
+  (`logs/r24/cmp_v21_v22.csv`, no difference). The Sensors paper reads v22 from 2026-12-12.

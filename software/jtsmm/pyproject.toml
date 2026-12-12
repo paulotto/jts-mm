@@ -8,7 +8,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "jtsmm"
-version = "1.1.0"
+version = "1.1.1"
 description = "Production multimodal capture stack for JTS-MM (Pi 5 host)"
 readme = "README.md"
 requires-python = ">=3.10"

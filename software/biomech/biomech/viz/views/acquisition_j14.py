@@ -84,7 +84,7 @@ FAULT_TITLES = {"frame_drop": ("Extra camera drops", "Dropped frames (%)"),
                 "trigger_loss": ("Lost trigger events", "Lost events (%)"),
                 "trigger_jitter": ("Trigger time jitter", "SD (ms)"),
                 "sensor_jitter": ("Frame timestamp jitter", "SD (ms)"),
-                "delivery_delay": ("Late trigger events", "Delay (ms)")}
+                "delivery_delay": ("Delivery delay", "Delay (ms)")}
 
 
 @register("val_assoc_faults", "paper", "Frame-trigger association under injected faults", **GV)
@@ -111,7 +111,7 @@ def val_assoc_faults(req: ViewRequest) -> FigureSpec:
                                style={"alpha": 0.15}))
         # ink (Sensors revision 2026-11-19): vermillion is participant C1 in that paper
         p.series.append(Series("line", x, g["wrong_pct_mean"].to_numpy(float),
-                               role="accent", label="wrong trigger (mean; band: largest)"))
+                               role="accent", label="wrong trigger"))   # mean and band: the caption
         p.series.append(Series("scatter", x, g["wrong_pct_mean"].to_numpy(float),
                                role="accent", style={"ms": "o"}))
         p.series.append(Series("line", x, g["unassigned_pct_mean"].to_numpy(float),

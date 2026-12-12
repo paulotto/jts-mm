@@ -123,15 +123,17 @@ def _budget_panel(ctx: Any, d: pd.DataFrame, title: str, unit: str) -> Panel:
 
 
 @register("val_budget", "dashboard", "Error budget per participant",
-          choices={"form": ("bars", "stacked", "dot")}, form="bars", **G)
+          choices={"form": ("bars", "stacked", "dot", "motion")}, form="bars", **G)
 def val_budget(req: ViewRequest) -> FigureSpec:
     """VD22: per participant the observed error (point marking; rest and movement tasks of
     the motion), its reference part and the JTS-MM part, σ_obs² = σ_JTS² + σ_Q², in one
     row. The per-hold marking error against the CT-predicted tip error is in
     ``val_marking_causes`` (b) and ``val_tip_holds`` (b) (one message per figure).
-    Forms ``stacked`` / ``dot``: ``validation_r8`` (J2.6)."""
+    Forms ``stacked`` / ``dot``: ``validation_r8`` (J2.6). Form ``motion`` (Sensors
+    supplement, 2026-12-11): the bars without the point-marking panel, which
+    ``val_marking_combined`` (b) shows."""
     form = str(req.options.get("form", "bars"))
-    if form != "bars":
+    if form not in ("bars", "motion"):
         from biomech.viz.views.validation_r8 import budget_form
 
         return budget_form(req, form)
@@ -143,23 +145,32 @@ def val_budget(req: ViewRequest) -> FigureSpec:
     lines = budget_lines(b)
     panels = []
     for lab, part, outs, unit in BUDGET_PANELS:
+        if form == "motion" and part == "marking":
+            continue
         d = lines[(lines["part"] == part) & lines["outcome"].isin(outs)]
         if not d.empty:
             d = d.sort_values(["pid", "outcome"], key=lambda c: c.map(
                 {o: i for i, o in enumerate(outs)}) if c.name == "outcome" else c,
                 kind="stable")
             panels.append(_budget_panel(ctx, d, lab, unit))
+    if form == "motion":                         # lettered from (a)
+        for i, p in enumerate(panels):
+            p.title = f"({chr(97 + i)}) {p.heading()[1]}"
     if panels:
         panels[0].legend = "below"
     n_rows = max(len(lines.drop_duplicates(["pid", "part", "outcome"])) // max(len(panels), 1), 4)
+    if form == "motion" and panels:              # the rows of the longest panel
+        n_rows = max(n_rows, max(len(p.y.ticks or []) for p in panels) - 2)
     spec = FigureSpec(fid, title, panels, rows=1, cols=max(len(panels), 1), width="text",
                       height_in=B.rows_height(n_rows, per=0.18),
                       sources=["ref_budget:budget"])
     return attach(spec, CaptionSpec(
         "error budget per participant: the observed JTS-MM − Qualisys difference split in "
         "quadrature into the Qualisys part and the JTS-MM part (σ_obs² = σ_JTS² + σ_Q²) "
-        "for (a) the point marking (registered point difference of the teeth and condyle points) "
-        "and (b, c) the motion at rest and in the movement tasks (bias-removed jaw-in-head "
+        + ("for (a, b) the motion" if form == "motion" else
+           "for (a) the point marking (registered point difference of the teeth and condyle "
+           "points) and (b, c) the motion") +
+        " at rest and in the movement tasks (bias-removed jaw-in-head "
         "disagreement; tasks: median over the tasks of each term, the JTS-MM part over the "
         "tasks where it is resolvable)",
         [("wide bar", "observed difference"), ("narrow bar", "JTS-MM part"),

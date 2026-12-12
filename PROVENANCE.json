@@ -1,80 +1,79 @@
 {
   "project": "JTS-MM",
   "url": "https://github.com/paulotto/jts-mm",
-  "version": "1.1.0",
-  "release_date": "2026-12-10",
-  "source_commit": "25939371a3959e840591ba47a655d222e49dee1c",
+  "version": "1.1.1",
+  "release_date": "2026-12-12",
+  "source_commit": "85ebc906f533751db6991e3f522c15e83a95179f",
   "paper_export_commits": [
-    "0e1638e9ef44ef06938f6647b184c87a86030428",
-    "538e50fe93266aef8b44ecccd3c30c225389eb07"
+    "799532ac6e532ab81b495006c09f24af8da91896"
   ],
-  "snapshots": "dataset `r23a`, analysis of record `r23`, validation `v21`",
+  "snapshots": "dataset `r24a`, analysis of record `r24`, validation `v22`",
   "paper_sets": [
     {
       "path": "experiments/dataset_study/paper_dataset.yaml",
       "variant": "reporting_population",
-      "record_snapshot": "r23",
-      "snapshot": "r23a",
+      "record_snapshot": "r24",
+      "snapshot": "r24a",
       "exports": [
         {
-          "snapshot": "r23a",
-          "commit": "0e1638e9ef44ef06938f6647b184c87a86030428",
-          "code_hash": "e3c5d58c8adfb7a5"
+          "snapshot": "r24a",
+          "commit": "799532ac6e532ab81b495006c09f24af8da91896",
+          "code_hash": "0ed82593e1617ec0"
         }
       ]
     },
     {
       "path": "experiments/dataset_study/paper_camerafree.yaml",
       "variant": "reporting_population",
-      "record_snapshot": "r23",
-      "snapshot": "r23a",
+      "record_snapshot": "r24",
+      "snapshot": "r24a",
       "exports": [
         {
-          "snapshot": "r23a",
-          "commit": "0e1638e9ef44ef06938f6647b184c87a86030428",
-          "code_hash": "e3c5d58c8adfb7a5"
+          "snapshot": "r24a",
+          "commit": "799532ac6e532ab81b495006c09f24af8da91896",
+          "code_hash": "0ed82593e1617ec0"
         }
       ]
     },
     {
       "path": "experiments/dataset_study/paper_sensors_ga.yaml",
       "variant": "reporting_population",
-      "snapshot": "r23a",
+      "snapshot": "r24a",
       "exports": [
         {
-          "snapshot": "r23a",
-          "commit": "0e1638e9ef44ef06938f6647b184c87a86030428",
-          "code_hash": "e3c5d58c8adfb7a5"
+          "snapshot": "r24a",
+          "commit": "799532ac6e532ab81b495006c09f24af8da91896",
+          "code_hash": "0ed82593e1617ec0"
         }
       ]
     },
     {
       "path": "experiments/jtsmm_validation/paper_systems.yaml",
       "variant": null,
-      "snapshot": "v21",
+      "snapshot": "v22",
       "exports": [
         {
-          "snapshot": "v21",
-          "commit": "538e50fe93266aef8b44ecccd3c30c225389eb07",
-          "code_hash": "e3c5d58c8adfb7a5"
+          "snapshot": "v22",
+          "commit": "799532ac6e532ab81b495006c09f24af8da91896",
+          "code_hash": "0ed82593e1617ec0"
         }
       ]
     },
     {
       "path": "experiments/jtsmm_validation/paper_sensors_ga.yaml",
       "variant": null,
-      "snapshot": "v21",
+      "snapshot": "v22",
       "exports": [
         {
-          "snapshot": "v21",
-          "commit": "538e50fe93266aef8b44ecccd3c30c225389eb07",
-          "code_hash": "e3c5d58c8adfb7a5"
+          "snapshot": "v22",
+          "commit": "799532ac6e532ab81b495006c09f24af8da91896",
+          "code_hash": "0ed82593e1617ec0"
         }
       ]
     }
   ],
-  "code_hash": "e3c5d58c8adfb7a5",
-  "public_code_hash": "e3c5d58c8adfb7a5",
+  "code_hash": "0ed82593e1617ec0",
+  "public_code_hash": "0ed82593e1617ec0",
   "code_hash_command": "python -c \"from biomech import pipeline; print(pipeline.code_hash())\"",
   "hashed_files": [
     {
@@ -85,8 +84,8 @@
     },
     {
       "path": "software/biomech/biomech/__init__.py",
-      "sha256_source": "61c08d085e23e80d8fbf8ae76a0f0a7a40a2ea8ea6f6cc388c897c207847d932",
-      "sha256_public": "61c08d085e23e80d8fbf8ae76a0f0a7a40a2ea8ea6f6cc388c897c207847d932",
+      "sha256_source": "ce8bcf197b769061ed445d5e338f6a88fef5efbf9e8afa1d13fcd10f09a59a1a",
+      "sha256_public": "ce8bcf197b769061ed445d5e338f6a88fef5efbf9e8afa1d13fcd10f09a59a1a",
       "difference": "identical"
     },
     {
@@ -1009,8 +1008,8 @@
     },
     {
       "path": "software/ml/ml/__init__.py",
-      "sha256_source": "9d66689dde4b8ead97cc4205a7cbe0c1d8326fb97074b939c5eb23ac53863741",
-      "sha256_public": "9d66689dde4b8ead97cc4205a7cbe0c1d8326fb97074b939c5eb23ac53863741",
+      "sha256_source": "d073be1868830393b88ff8654e10f93cf1acfc8e9e6c6ee5be4d700e5c28ee39",
+      "sha256_public": "d073be1868830393b88ff8654e10f93cf1acfc8e9e6c6ee5be4d700e5c28ee39",
       "difference": "identical"
     },
     {
@@ -1543,7 +1542,7 @@
     }
   ],
   "change_logs": {
-    "experiments/dataset_study/change_log.md": 206,
+    "experiments/dataset_study/change_log.md": 207,
     "experiments/jtsmm_validation/change_log.md": 92
   },
   "note": "Each hashed file of the analysis code is the source file of the working repository, byte for byte ('identical'). 'code_hash' is the hash of those source files, which the snapshots and paper exports carry; 'public_code_hash' is what code_hash_command computes in this repository. The build fails unless they are equal."

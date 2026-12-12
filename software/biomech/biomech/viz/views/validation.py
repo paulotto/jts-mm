@@ -672,10 +672,14 @@ def kin_planes_grid(req: ViewRequest) -> FigureSpec:
         for j, task in enumerate(tasks):
             for r, (pl, pl_lab) in enumerate(planes):
                 c = 2 * j + r
-                head = (f"{V.phase_label(task, short=True)}, {pl_lab}" if pid == pids[0]
-                        else "")
+                # every title on two lines, so the panels of a row start at one height
+                # (2026-12-11: "protr., sagittal" wrapped, "open, sagittal" did not); the
+                # full task names, and the titles in both rows (2026-12-11, second round)
+                head = f"{V.phase_label(task)},\n{pl_lab}"
                 pan = _plane_panel(head, pl)
-                xl = ("x" if pl == "sagittal" else "y", MM)
+                # the incisor coordinates by their direction (2026-12-11); the caption names
+                # them incisor coordinates, the narrow cells leave no room for more
+                xl = ("Anterior" if pl == "sagittal" else "Left", MM)
                 if pid != pids[-1]:
                     pan.hidden_labels["x"] = (pan.x.label, pan.x.unit)
                     pan.x = Axis("", "")
@@ -685,7 +689,7 @@ def kin_planes_grid(req: ViewRequest) -> FigureSpec:
                     pan.hidden_labels["y"] = (pan.y.label, pan.y.unit)
                     pan.y = Axis("", "")
                 else:
-                    pan.y = Axis(f"{_who(ctx, pid)}: z", MM)
+                    pan.y = Axis(f"{_who(ctx, pid)}: vertical", MM)
                 k = ph == task
                 for s_, key in (("s", "incisor_s_aligned_mm"), ("q", "incisor_q_mm")):
                     ix, iy = PLANES[pl]
@@ -1715,9 +1719,14 @@ def fusion_dropout(req: ViewRequest) -> FigureSpec:
     d = _table(ctx, "ref_fusion", "dropout")
     if d.empty:
         return _empty(fid, title, "no dropout table")
-    roles = {"F0_hold": ("hold last pose", "faint"), "F0": ("SLERP / linear", "context"),
-             "F1": EST["F1"], "F2": EST["F2"], "F2P": EST_ALL["F2P"],
-             "F2P_causal": EST_ALL["F2P_causal"]}
+    # the estimator names of the supplement's paragraph "Estimators" (2026-12-11)
+    # the estimator colour key of the systems paper (style.ROLES "estimator:*", 2026-12-11)
+    roles = {"F0_hold": ("hold last pose", "estimator:hold"),
+             "F0": ("JTS-MM optics, SLERP / linear", "estimator:optics"),
+             "F1": (EST["F1"][0], "estimator:complementary"),
+             "F2": (EST["F2"][0], "estimator:kalman"),
+             "F2P": (EST_ALL["F2P"][0], "estimator:kalman_pos"),
+             "F2P_causal": ("causal Kalman filter + position", "estimator:kalman_pos_causal")}
     panels = []
     for col, lab, unit in (("rot_rms_deg", "(a) Rotation, own frames", DEG),
                            ("rot_aligned_rms_deg", "(b) Rotation, frames aligned", DEG),
@@ -1729,7 +1738,7 @@ def fusion_dropout(req: ViewRequest) -> FigureSpec:
         # descriptive mean of the participants (line), as the dropout macros.
         per = d.groupby(["estimator", "dropout_s", "pid"])[col].median().reset_index()
         g = per.groupby(["estimator", "dropout_s"])[col].mean().reset_index()
-        p = Panel(lab, Axis("Gap", SEC, log=True), Axis("RMS", unit), [],
+        p = Panel(lab, Axis("Gap", SEC, log=True), Axis("RMS difference", unit), [],
                   legend="below" if not panels else "none")
         for e, (lab_e, role) in roles.items():
             x = g[g["estimator"] == e]
@@ -1744,8 +1753,9 @@ def fusion_dropout(req: ViewRequest) -> FigureSpec:
                                        role=role, style={"ms": "o" if i == 0 else "s",
                                                          "size": 1.3}))
         panels.append(p)
+    # the legend of (a) may run under (b) (2026-12-11: the full estimator names)
     spec = FigureSpec(fid, title, panels, rows=2, cols=2, width="text", height_in=1.7,
-                      sources=["ref_fusion:dropout"])
+                      sources=["ref_fusion:dropout"], meta={"legend_span": "figure"})
     return attach(spec, CaptionSpec(
         "how well each estimator bridges simulated optical dropouts: RMS difference to "
         "Qualisys on the dropped frames against the gap length, (a, b) rotation and (c, d) "

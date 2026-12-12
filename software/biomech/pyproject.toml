@@ -8,7 +8,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "biomech"
-version = "1.1.0"
+version = "1.1.1"
 description = "Jaw biomechanics and neuromechanics analysis over recorded JTS-MM sessions"
 readme = "README.md"
 requires-python = ">=3.10"
