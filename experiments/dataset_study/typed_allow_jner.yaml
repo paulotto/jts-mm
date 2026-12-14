@@ -28,7 +28,10 @@ allow:
   - {match: 'in October 2026', why: "date of the recordings"}
   - {match: '\\ac\{ICC\}\(3,1\)', why: "name of the intraclass correlation form ICC(3,1)"}
   - {match: 'Additional file 1', why: "name of the additional file"}
-  - {match: 'version 1\.0\.2', file: content/6_declarations.tex, why: "archived release version (Zenodo)"}
+  - {match: 'version 1\.1\.1', file: content/6_declarations.tex, why: "archived release version (Zenodo); the submitted version gives 1.0.2"}
+  - {match: 'Debian 13', file: content/6_declarations.tex, why: "operating-system version of the recorder"}
+  - {match: '\\SI\{50\}\{k\\ohm\}', file: additional_files/af1_results_text.tex, why: "contact limit of the recording app (jtsmm/emg/impedance.py CONTACT_Z_MAX_KOHM), not an analysis parameter"}
+  - {match: '\\SI\{10\}\{\\micro V\} \(\\SI\{15\}\{\\micro V\}', file: additional_files/af1_results_text.tex, why: "noise warning limits of the recording app (jtsmm/emg/check.py NOISE_LIMIT_*), not analysis parameters"}
   - {match: 'Ubuntu 24\.04', file: content/6_declarations.tex, why: "operating-system version"}
   - {match: '64-bit', file: content/6_declarations.tex, why: "operating-system architecture"}
   - {match: 'Python 3\.10', file: content/6_declarations.tex, why: "software requirement"}

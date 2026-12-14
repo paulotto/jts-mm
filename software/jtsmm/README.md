@@ -97,6 +97,15 @@ See [`docs/software/s08_runtime_configuration.md`](../../docs/software/s08_runti
 
 ## Native capture backend
 
+"Native" means compiled code that runs directly on the CPU, as opposed to Python code run by
+the interpreter. The native capture backend is a C++ extension module, built with CMake and
+pybind11 from [`native/`](native/) and loaded by the Python package. It keeps several USB
+transfers in flight and parses outside Python's global interpreter lock, so the 4-kHz sEMG
+stream arrives without the jitter of the former Python reader
+([`s01`](../../docs/software/s01_pi5_software_stack.md) §3.3). [`scripts/install_pi.sh`](../../scripts/install_pi.sh)
+builds it. The commands below do the same by hand, for a development computer or after a change
+in `native/`.
+
 Real recording always uses the C++/libusb USB capture (`NativeCapture`) and errors without the build.
 HDF5 goes through the native **libhdf5** writer (`NativeWriter`) unless `--optical-track`, CT
 calibration or an experiment plan is active (then the Python `Hdf5Writer`). `host.capture.native_prefer: false`

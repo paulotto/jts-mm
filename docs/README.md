@@ -135,22 +135,25 @@ Conventions: [`hardware/_schematic_build_guide_conventions.md`](hardware/_schema
 
 | Resource | Topic |
 |----------|-------|
-| **[`firmware/jtsmm/README.md`](../firmware/jtsmm/README.md)** | **Production**, dual-core polling/DMA, `0x55 0xAA` framed records over USB vendor bulk + CDC |
+| **[`firmware/jtsmm/README.md`](../firmware/jtsmm/README.md)** | **Production**, build and flash, dual-core polling/DMA, `0x55 0xAA` framed records over USB vendor bulk + CDC |
 | [`hardware/h05_microcontroller_firmware.md`](hardware/h05_microcontroller_firmware.md) §7 | Build flow summarized in the MCU spec |
 | [`hardware/h08_rp2350_flashing.md`](hardware/h08_rp2350_flashing.md) §6 | SWD wiring, OpenOCD, UF2 |
 
 ### Software
 
+Install the recorder and flash the firmware: the commands in the top-level
+[README](../README.md#recorder-and-firmware), explained in
+[`s01`](software/s01_pi5_software_stack.md) §9.
 The packages in one table with their data flow: [`../software/README.md`](../software/README.md).
 Helper scripts by purpose: [`../scripts/README.md`](../scripts/README.md).
 
 | File | Topic |
 |------|-------|
-| **[`software/jtsmm/README.md`](../software/jtsmm/README.md)** | **Production**, multimodal capture, YAML config, HDF5 sessions |
+| **[`software/jtsmm/README.md`](../software/jtsmm/README.md)** | **Production**, multimodal capture, native capture backend (compiled C++), YAML config, HDF5 sessions |
 | **[`software/optical/README.md`](../software/optical/README.md)** | **Optical tracking**, ArUco calibration, pose estimation, experiment phases |
 | **[JTS](https://github.com/paulotto/jaw_tracking_system)** | **JTS analysis**, jaw kinematics of the IEEE SENSORS 2025 system (external package `jaw-tracking-system` >= 1.2.0, installed from PyPI) |
 | [`schema/README.md`](../schema/README.md) | Shared config contract (JSON Schema v1) |
-| [`s01_pi5_software_stack.md`](software/s01_pi5_software_stack.md) | OS, dependencies, real-time scheduling, services |
+| [`s01_pi5_software_stack.md`](software/s01_pi5_software_stack.md) | OS, install and update procedure, dependencies, real-time scheduling, services |
 | [`s02_data_pipeline.md`](software/s02_data_pipeline.md) | Multi-process capture + **canonical HDF5 schema** (strict superset of JTS) |
 | [`s03_camera_pipeline.md`](software/s03_camera_pipeline.md) | Cameras + ArUco in `jtsmm record --optical-track` (lores) and standalone [`software/optical/`](../software/optical/README.md) |
 | [`s04_emg_signal_processing.md`](software/s04_emg_signal_processing.md) | Filter chain, envelope, features, onset detection |

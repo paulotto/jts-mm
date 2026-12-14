@@ -30,6 +30,7 @@ One open-close take of participant P8 of the dataset study then runs as measured
 | I want to | Start here |
 |---|---|
 | Build the instrument | the [build guide](docs/hardware/h00_build_guide.md), step by step from the parts to the first recording; [`hardware/`](hardware/README.md) (HAT, cameras, IMUs, cables, printed parts, BOM), [`firmware/jtsmm/`](firmware/jtsmm/README.md) |
+| Install the recorder software and flash the firmware | [Recorder and firmware](#recorder-and-firmware) below, the short form of the [build guide](docs/hardware/h00_build_guide.md#3-raspberry-pi-stack-and-power) §3 to §4 |
 | Record sessions | [`software/jtsmm/`](software/jtsmm/README.md) (recorder), [`software/optical/`](software/optical/README.md), [`docs/operations/`](docs/operations/op01_setup_checklist.md) |
 | Analyse the dataset study | [`experiments/dataset_study/`](experiments/dataset_study/README.md), [`software/biomech/`](software/biomech/README.md) |
 | Reproduce the systems paper | [`experiments/jtsmm_validation/`](experiments/jtsmm_validation/README.md) |
@@ -125,6 +126,52 @@ whose code is the package JTS
 
 ## Installation and data
 
+### Recorder and firmware
+
+The recorder runs on a Raspberry Pi 5 with Raspberry Pi OS 64-bit Lite (the recordings used
+Debian 13 "Trixie"). The [build guide](docs/hardware/h00_build_guide.md) puts these steps in
+order with the hardware, and [`s01`](docs/software/s01_pi5_software_stack.md#9-install-procedure)
+explains each of them.
+
+```bash
+# on the Pi, logged in over SSH as the operator (not root)
+sudo apt install -y git
+git clone https://github.com/paulotto/jts-mm.git && cd jts-mm
+./scripts/install_pi.sh --skip-wifi   # Ethernet only; with Wi-Fi see docs/operations/op05_remote_viewer.md
+```
+
+The installer creates the environment `~/jtsmm/venv`, installs the recorder and the analysis
+packages, builds the native capture backend, installs the udev rules and writes the
+configuration `~/jtsmm.yaml`. The native capture backend is the compiled C++ part of the
+recorder. It reads the USB stream of the HAT and writes the session file, and a recording
+does not start without it ([`software/jtsmm/`](software/jtsmm/README.md#native-capture-backend)).
+
+The firmware of the HAT is built and flashed once per board, on the Pi or on any Linux
+computer, with a Raspberry Pi Debug Probe on the HAT's SWD socket `J_SWD1` (mind the pin order,
+[`firmware/jtsmm/`](firmware/jtsmm/README.md#flash)).
+
+```bash
+sudo apt install -y cmake build-essential gcc-arm-none-eabi libnewlib-arm-none-eabi libstdc++-arm-none-eabi-newlib
+git clone --branch 2.2.0 https://github.com/raspberrypi/pico-sdk.git ~/pico/pico-sdk
+git -C ~/pico/pico-sdk submodule update --init
+export PICO_SDK_PATH=~/pico/pico-sdk
+cmake -S firmware/jtsmm -B firmware/jtsmm/build -DPICO_PLATFORM=rp2350
+cmake --build firmware/jtsmm/build -j"$(nproc)"
+./scripts/install_openocd.sh   # once, the OpenOCD build that knows the RP2350
+./scripts/flash_swd.sh         # HAT on the powered Pi
+```
+
+Then reboot the Pi and check the whole chain.
+
+```bash
+source ~/jtsmm/venv/bin/activate
+jtsmm info                    # firmware version of the HAT
+jtsmm doctor                  # pre-flight checks before every session
+jtsmm record --duration 10    # a 10-s test recording into ~/jtsmm_data
+```
+
+### Analysis
+
 Python 3.10 or newer. The pinned results were computed with Python 3.12 on Ubuntu 24.04, with
 the package versions of [`software/constraints_results.txt`](software/constraints_results.txt)
 (add `-c software/constraints_results.txt` to the install command to get the same versions).
@@ -143,12 +190,11 @@ for p in biomech optical jtsmm; do (cd software/$p && python -m pytest -q) || br
 biomech synth --out /tmp/jtsmm_synth        # synthetic sessions, cohort and study, every stage run
 ```
 
-The firmware has its own build and host tests ([`firmware/jtsmm/`](firmware/jtsmm/README.md)).
-The recorder runs on a Raspberry Pi 5 ([`scripts/install_pi.sh`](scripts/install_pi.sh)).
+The firmware has its own host tests ([`firmware/jtsmm/`](firmware/jtsmm/README.md#tests)).
 
 ## Versions and provenance
 
-This is release 1.1.1 (2026-12-12), built from commit `8e9aa2ee` of the
+This is release 1.1.1 (2026-12-12), built from commit `f9659c8f` of the
 working repository. The revised manuscripts and the systems paper name the export commit
 `799532ac` and the frozen snapshots (dataset `r24a`, analysis of record `r24`, validation `v22`), which carry the hash of the
 analysis code `0ed82593e1617ec0`. The submitted versions of the JNER and ICORR papers cite earlier

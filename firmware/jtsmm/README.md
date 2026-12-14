@@ -66,7 +66,15 @@ The recordings of both studies were made with firmware 1.0.0 (`/meta` `firmware_
 Prerequisites are the Arm GNU toolchain (`arm-none-eabi-gcc` 12 or newer), CMake 3.13 or newer
 and the pico-sdk with its submodules
 ([`h05` §7.1](../../docs/hardware/h05_microcontroller_firmware.md)). Version 1.2.0 was built
-with pico-sdk 2.2.0 and `arm-none-eabi-gcc` 13.2.1.
+with pico-sdk 2.2.0 and `arm-none-eabi-gcc` 13.2.1. On Raspberry Pi OS or Debian, once:
+
+```bash
+sudo apt install -y cmake build-essential gcc-arm-none-eabi libnewlib-arm-none-eabi libstdc++-arm-none-eabi-newlib
+git clone --branch 2.2.0 https://github.com/raspberrypi/pico-sdk.git ~/pico/pico-sdk
+git -C ~/pico/pico-sdk submodule update --init
+```
+
+Then, from the repository root:
 
 ```bash
 export PICO_SDK_PATH=~/pico/pico-sdk

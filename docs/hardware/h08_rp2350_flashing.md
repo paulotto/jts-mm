@@ -172,7 +172,7 @@ sudo apt install cmake gcc-arm-none-eabi libnewlib-arm-none-eabi \
   libstdc++-arm-none-eabi-newlib build-essential git
 
 # pico-sdk — once
-git clone https://github.com/raspberrypi/pico-sdk.git ~/pico/pico-sdk
+git clone --branch 2.2.0 https://github.com/raspberrypi/pico-sdk.git ~/pico/pico-sdk
 cd ~/pico/pico-sdk && git submodule update --init
 
 # Build (from repo clone)

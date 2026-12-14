@@ -79,8 +79,10 @@ are also summarized in [`04_component_catalog.md`](../04_component_catalog.md) ย
 4. **Operating system and recorder.** Install Raspberry Pi OS (64-bit; the recordings used the
    Lite release of 2026-06-18, Debian 13 "Trixie") and boot it from the
    NVMe drive, or from the microSD card without one
-   ([`s01`](../software/s01_pi5_software_stack.md)), then the recorder with [`scripts/install_pi.sh`](../../scripts/install_pi.sh)
-   ([`software/jtsmm/README.md`](../../software/jtsmm/README.md#install)).
+   ([`s01`](../software/s01_pi5_software_stack.md) ยง9), then the recorder with [`scripts/install_pi.sh`](../../scripts/install_pi.sh)
+   (commands in the [README](../../README.md#recorder-and-firmware)). The installer also builds
+   the native capture backend, the compiled C++ part of the recorder that reads the HAT's USB
+   stream ([`software/jtsmm/README.md`](../../software/jtsmm/README.md#native-capture-backend)).
 5. **ID EEPROM (optional).** The EEPROM lets Raspberry Pi OS identify the board as a HAT+; the
    recorder does not need it. To use it, write the `_vert` image (board revision 0.0.1 has
    the footprint of the vertical sEMG pin headers) ([`h02_hat_plus_eeprom_flashing.md`](h02_hat_plus_eeprom_flashing.md)).
@@ -93,7 +95,7 @@ Probe ([`firmware/jtsmm/README.md`](../../firmware/jtsmm/README.md#build),
 **Mind the SWD pin order:** `J_SWD1` has ground on pin 1 and SWCLK on pin 2, the probe's JST
 cable the other way round, so swap these two contacts in the cable.
 
-**Check:** `jtsmm info` reports the firmware version (current 1.2.0, bench-tested on the HAT
+**Check:** after a reboot and `source ~/jtsmm/venv/bin/activate`, `jtsmm info` reports the firmware version (current 1.2.0, bench-tested on the HAT
 with both IMUs), `jtsmm doctor --mcu-selftest` passes.
 
 ## 5. First check of the sEMG front end

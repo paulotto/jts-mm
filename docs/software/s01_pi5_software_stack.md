@@ -14,8 +14,8 @@ This document specifies the operating system, system services, Python environmen
   - 64-bit is required for libcamera + picamera2 + NumPy on Pi 5.
   - The Lite edition (no desktop) keeps the system clean; we run the live viewer over the network from the operator's laptop.
 - Kernel: stock Pi OS kernel (6.18 on the recorder of the studies) — **not** PREEMPT-RT. We achieve adequate determinism with `SCHED_FIFO` for hot processes; PREEMPT-RT would help but is overkill here and complicates kernel updates.
-- Filesystem: NVMe via PCIe HAT, ext4 with `noatime,commit=60` mount options to reduce write amplification.
-- Boot device: NVMe (root + `/home`); the microSD is only used as the bootloader landing pad if the firmware needs to be reloaded.
+- Boot device: the NVMe SSD on the Raspberry Pi M.2 HAT+ where one is fitted (root + `/home`, as in the recordings), else the microSD card, which then also holds the sessions ([`h00`](../hardware/h00_build_guide.md) §3).
+- Filesystem: ext4; on the NVMe SSD with `noatime,commit=60` mount options to reduce write amplification.
 
 ## 2. System services
 
@@ -25,7 +25,7 @@ Installed and enabled:
 |---------|---------|-------|
 | `systemd-timesyncd` | NTP for absolute wall clock | Not for fusion; just for human-readable timestamps |
 | `ssh` | Remote operator access | Mandatory; the system runs headless |
-| `udev` | Stable `/dev/jtsmm` symlinks for the HAT USB | See §4.1 |
+| `udev` | Stable `/dev/jtsmm_hat` symlink for the HAT USB | See §4.1 |
 | `nginx` (optional) | Serve the live viewer over HTTPS | Pi-side only; web UI lives in `software/jtsmm/viewer_web/` |
 
 Disabled / removed:
@@ -33,7 +33,7 @@ Disabled / removed:
 | Service | Why removed |
 |---------|------------|
 | Bluetooth | RF interference risk, unused |
-| `wpa_supplicant` (Wi-Fi) | Use Ethernet only during recording sessions; Wi-Fi RF noise |
+| Wi-Fi during a take (optional) | RF noise near the sEMG front end. `install_pi.sh --skip-wifi` sets up an Ethernet-only rig; on a Wi-Fi rig `pi_wifi disable --duration 3h` switches Wi-Fi off for the recording window ([`op05`](../operations/op05_remote_viewer.md)) |
 | `chrony` slewing during a session | We disable NTP slewing while recording is active to avoid backwards steps on `CLOCK_MONOTONIC` mid-session |
 
 ## 3. Python environment
@@ -85,7 +85,9 @@ Sessions come from `--data-dir`, else `$JTSMM_DATA_DIR`, else `~/jtsmm_data`
 
 ### 3.3 Native libraries
 
-Some Python packages need apt-installed system libraries; the install script (`scripts/install_pi.sh`) handles:
+"Native" means compiled code that runs directly on the CPU, as opposed to Python code run by the interpreter. The recorder's **native capture backend** is a C++ extension module (`jtsmm/native/_jtsmm_native`, built with CMake and pybind11 from [`software/jtsmm/native/`](../../software/jtsmm/native/)). It reads the HAT's USB stream with libusb (`NativeCapture`) and writes the session file with libhdf5 (`NativeWriter`). It keeps several USB transfers in flight and parses outside Python's global interpreter lock. The former Python reader added jitter when it drained the USB transfers at 2 kHz and was removed ([`s02`](s02_data_pipeline.md), implementation status). A real recording does not start without it ([`software/jtsmm/README.md`](../../software/jtsmm/README.md#native-capture-backend)).
+
+It and some Python packages need apt-installed system libraries; the install script (`scripts/install_pi.sh`) handles:
 
 ```
 sudo apt install -y \
@@ -248,21 +250,29 @@ session:
 
 ## 9. Install procedure
 
-Documented in detail in `scripts/install_pi.sh`; the high-level steps:
+The [build guide](../hardware/h00_build_guide.md) §3 to §4 puts these steps in order with the hardware, and the top-level [README](../../README.md#recorder-and-firmware) has them as commands. `scripts/install_pi.sh` documents each step in detail.
 
-1. Flash Raspberry Pi OS 64-bit Lite to the microSD; first-boot config sets up SSH.
-2. Boot, log in via SSH, clone the repo and run `scripts/install_pi.sh`, which:
+1. Write Raspberry Pi OS 64-bit Lite (§1) to the boot drive, the NVMe SSD where one is fitted, else the microSD card. Raspberry Pi Imager can set the user name and enable SSH.
+2. Boot, log in over SSH as the operator (not root), clone the repository and run the installer, which calls `sudo` itself for the privileged steps:
+   ```bash
+   sudo apt install -y git
+   git clone https://github.com/paulotto/jts-mm.git && cd jts-mm
+   ./scripts/install_pi.sh --skip-wifi   # Ethernet only; Wi-Fi rigs: op05
+   ```
+   The installer:
    - Updates apt, installs the native dependencies in §3.3 and `python3-picamera2` / `python3-libcamera` (no pip wheels exist for libcamera).
    - Creates `~/jtsmm/venv` with `--system-site-packages` (so the apt picamera2 is visible) and installs `software/jtsmm` and `software/optical` **editable** — the rig runs from its checkout.
    - Installs the offline analysis stack (`jtsmm[analysis]`, JTS, `software/biomech[plot,stats]`, §3.2.1) under a `numpy==<apt version>` constraint; `--no-analysis` skips it.
-   - Builds the native capture extension, copies the udev rules, adds the user to `dialout`/`plugdev`/`video`.
+   - Builds the native capture backend (§3.3), copies the udev rules (§4), adds the user to `dialout`/`plugdev`/`video`, sets the CPU governor (§5.2) and switches Bluetooth off (§2).
+   - Sets the hostname `jtsmm` (`jtsmm.local`), the firewall (SSH and the viewer port 8770) and, without `--skip-wifi`, the Wi-Fi profiles ([`op05`](../operations/op05_remote_viewer.md)).
    - Writes `~/jtsmm.yaml` from the template with `host.paths.data_dir` = `~/jtsmm_data` (`--data-dir` to change).
-3. Reboot. Plug in the HAT. `/dev/jtsmm_hat` should appear.
-4. Run `jtsmm doctor` then `jtsmm record --duration 10` to confirm capture (use `--mock` without HAT hardware).
+3. Build and flash the HAT firmware with the Debug Probe on `J_SWD1` ([`firmware/jtsmm/README.md`](../../firmware/jtsmm/README.md#build), [`h08`](../hardware/h08_rp2350_flashing.md) §6). The HAT sits on the powered Pi.
+4. Reboot. Plug in the HAT's USB link. `/dev/jtsmm_hat` should appear.
+5. `source ~/jtsmm/venv/bin/activate`, then `jtsmm info` (firmware version), `jtsmm doctor` and `jtsmm record --duration 10` to confirm capture (use `--mock` without HAT hardware).
 
 ## 10. Update procedure
 
-- Source code: `git pull` in the checkout (editable install); rebuild the native extension (`software/jtsmm/native/build.sh`) if it changed.
+- Source code: `git pull` in the checkout (editable install); rebuild the native capture backend (`software/jtsmm/native/build.sh --python ~/jtsmm/venv/bin/python`) if it changed.
 - **Firmware (build):** [`firmware/jtsmm/README.md`](../../firmware/jtsmm/README.md) — `firmware/jtsmm/build/`.
 - **Firmware (flash):** `./scripts/flash_swd.sh` with a **Raspberry Pi Debug Probe** over **3-wire SWD** ([`h08`](../hardware/h08_rp2350_flashing.md) §6), or hold BOOTSEL and copy the `.uf2` to the RP2350 drive.
 - OS: `sudo apt update && sudo apt upgrade` — always **before** a recording session, never during.
