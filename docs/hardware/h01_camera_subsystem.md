@@ -70,7 +70,8 @@ See [`../calibration_validation/cv01_camera_calibration.md`](../calibration_vali
 
 > **As built (both studies):** two **InnoMaker IMX296** modules with 6 mm CS-mount lenses (CLENS-6WW)
 > in two-axis metal holders (BBG-CAM-H) on a wooden base, on the two CSI ports of the Raspberry Pi 5, triggered through the **Trig+ / Trig−** header pins by
-> twisted-pair cables from `J_TRIG_CSI1` / `J_TRIG_CSI2`
+> twisted-pair cables from `J_TRIG_CSI1` / `J_TRIG_CSI2` with an NPN switch, because their
+> optocoupler trigger input needs 3.3 to 5 V and the HAT gives 1.8 V
 > ([`h06_trigger_cable_assembly.md`](h06_trigger_cable_assembly.md)). The planning text below
 > names the Raspberry Pi Global Shutter Camera as default; it works the same way, with the
 > board preparation noted under "Electrical notes".
@@ -87,8 +88,8 @@ Sony **IMX296** modules expose several **hardware** pads. Names vary by vendor; 
 
 | Label (typical) | Role | Used in JTS-MM? |
 |-----------------|------|-----------------|
-| **XTR+** / **Trig+** / touchpad **XTR** | External trigger input (**XTRIG**, 1.8 V logic) | **Yes** — HAT `TRIG_CSI1/2` → **XTR+** |
-| **XTR−** / **Trig−** / **GND** next to trigger | Ground reference for the trigger input | **Yes** — tie to **camera/module GND** (common with HAT **DGND**) |
+| **XTR+** / **Trig+** / touchpad **XTR** | External trigger input: the sensor's **XTRIG** (1.8 V logic) on the Pi GS camera, an optocoupler input for **3.3 to 5 V** on the InnoMaker module | **Yes** — HAT `TRIG_CSI1/2` → **XTR+** (InnoMaker: through the NPN switch of the cable) |
+| **XTR−** / **Trig−** / **GND** next to trigger | Return of the trigger input (module ground; on the InnoMaker module the cathode of the optocoupler LED, isolated from the module ground) | **Yes** — to HAT **DGND** (InnoMaker: to the collector of the NPN switch) |
 | **XVS** | Vertical sync (master/slave camera chaining) | **No** — not used; we use one MCU fan-out to both **XTR+** pins |
 | **XHS** | Horizontal sync (used with XVS in sink mode) | **No** |
 | **MAS** | Master/slave strap (hardware mode select at boot) | **No** — leave open / factory default; do **not** bridge for our stack |
@@ -99,9 +100,10 @@ There is **not** a differential trigger pair in the sense of two driven signals:
 
 **Electrical notes:**
 
-- **XTRIG is 1.8 V** — do not drive it from 3.3 V without a divider or level shifter (Pi doc: 1.5 kΩ series + 1.8 kΩ from **XTR+** to **GND** when sourcing from 3.3 V).
+- **XTRIG is 1.8 V** at the sensor — do not drive the bare sensor pin (Pi GS camera) from 3.3 V without a divider or level shifter (Pi doc: 1.5 kΩ series + 1.8 kΩ from **XTR+** to **GND** when sourcing from 3.3 V).
+- **InnoMaker IMX296 (recordings):** Trig+ / Trig− on header `J3` is an **isolated optocoupler input for 3.3 to 5 V** (manual CAM-IMX296, version 2.0.2: "3.3V-5.0V External Trigger Input"). Trig+ feeds the LED through 200 Ω on the module, and the optocoupler's transistor pulls the sensor's FSIN (XTRIG) up to 1.8 V against a 10 kΩ pull-down. It needs about 10 mA, which the HAT's 1.8 V divider cannot deliver. The recordings switched the 3.3 V of the Pi header through it with an NPN transistor in each cable ([`h06_trigger_cable_assembly.md`](h06_trigger_cable_assembly.md), [`hardware/trigger_cable/`](../../hardware/trigger_cable/README.md)). The module does not invert: LED dark means exposure, as with a low XTRIG.
 - **Official Pi GS board:** may require removing **R11** (and checking **Q2**) before external trigger works — see Pi doc “Preparation”. Third-party boards often ship with **Trig+/Trig−** headers already broken out.
-- **HAT output:** 3.3 V via **74LVC2G241**, then on-HAT **1.5 kΩ / 1.8 kΩ** divider per **`TRIG_CSI`** → **~1.81 V** at **J1/J2** (Pi GS doc; **no** CSI **100 Ω** — see [`h06_trigger_io_schematic_build_guide.md`](h06_trigger_io_schematic_build_guide.md) Step 2b).
+- **HAT output:** 3.3 V via **74LVC2G241**, then on-HAT **1.5 kΩ / 1.8 kΩ** divider per **`TRIG_CSI`** → **~1.81 V** at **J1/J2** (Pi GS doc; **no** CSI **100 Ω** — see [`h06_trigger_io_schematic_build_guide.md`](h06_trigger_io_schematic_build_guide.md) Step 2b). For a 3.3 V output, bridge `R57` / `R59` and remove `R58` / `R60`; the next board revision gets a jumper per output ([`IMPROVEMENTS.md`](../../IMPROVEMENTS.md)).
 
 **Module choice (short):**
 
@@ -109,7 +111,7 @@ There is **not** a differential trigger pair in the sense of two driven signals:
 |--------|----------------|-----------------|-------|
 | **Raspberry Pi Global Shutter Camera** | Solder **XTR** + **GND** touchpads | Best documented; `imx296` in Pi OS | **Recommended default** |
 | **Waveshare IMX296 Global Camera (A)** | **XTR+**, **XTR−**, XVS, XHS, MAS | Pi-compatible CSI; same sensor | Good if you want pre-populated headers; ignore unused sync pins |
-| **InnoMaker IMX296 (Amazon etc.)** | **Trig+**, **Trig−** (same as XTR+/−) | `imx296` in Pi OS, external trigger works | **Used in the recordings** (88 EUR the pair); check the ribbon for the Pi 5 (22-pin) |
+| **InnoMaker IMX296 (Amazon etc.)** | **Trig+**, **Trig−** (optocoupler input, 3.3 to 5 V) | `imx296` in Pi OS, external trigger works | **Used in the recordings** (88 EUR the pair); needs the NPN trigger cable or a HAT with 3.3 V outputs; check the ribbon for the Pi 5 (22-pin) |
 
 Do **not** use IMX296 **XVS/XHS master–slave** wiring unless you deliberately abandon the MCU trigger path — the Pi **imx296** stack is built around **external trigger on XTRIG**, not multi-camera XVS chaining.
 
@@ -152,7 +154,7 @@ Two IMX296 @ 60 fps fit Pi 5 CSI bandwidth; encode to FFV1/H.264 on NVMe. Tag de
 
 The HAT provides camera triggers only (no IR ring power):
 
-- `TRIG_CSI1` / `TRIG_CSI2` → **2-wire** each: **signal → XTR+**, **GND → XTR−** (see §3.1.1).
+- `TRIG_CSI1` / `TRIG_CSI2` → **2-wire** each: **signal → XTR+**, **GND → XTR−** (see §3.1.1); for a 3.3 to 5 V trigger input (InnoMaker), the cable with the NPN switch ([`h06_trigger_cable_assembly.md`](h06_trigger_cable_assembly.md)).
 - `TRIG_USB` → optional USB3 GS camera (opto-isolated).
 - `SYNC_LED` JST → **optional** bench visible LED for Track A only (**DNP** on default GS build).
 
@@ -174,7 +176,7 @@ See [`h02_custom_hat_shield.md`](h02_custom_hat_shield.md) §7 and [`h06_trigger
 ## 7. Cabling and physical install
 
 - CSI ribbons ≤30 cm.
-- Trigger fan-out: plain **2-wire** JST from HAT **J1/J2** to each camera **XTR+ / XTR−** (~**1.8 V** from on-HAT **R51/R53 + R57/R59**).
+- Trigger fan-out: **2-wire** JST from HAT **J1/J2** to each camera **XTR+ / XTR−** (~**1.8 V** from the on-HAT divider `R57` / `R58` and `R59` / `R60`); for the InnoMaker modules of the recordings with the NPN switch and a 3.3 V lead from the Pi header ([`h06_trigger_cable_assembly.md`](h06_trigger_cable_assembly.md)).
 - *(If sync LED populated)* Cable from HAT `SYNC_LED` JST to a small white LED mounted in FOV (gaffer-tape to tripod or light stand).
 
 ## 8. Lens choice

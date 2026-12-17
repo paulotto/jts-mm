@@ -108,7 +108,7 @@ Revision 0.0.1 carries the pin headers **H-CON-01CY** as its EMG connector; the 
 | H-CON-01C | EMG HAT connector — **per-channel (Option C)** | **7× LEMO `ECG.1B.302.CLN`** (2-pin) / Binder M16-2 ×7 | **7** | 10 | **70** | One receptacle per bipolar channel + DRL ([`h03`](hardware/h03_emg_frontend.md) §10.2.3) | CH7/CH8: no contact | Pairs with stock Witacon 2-snap cables |
 | H-CON-01F | *(production alt.)* Touch-proof jack | **DIN 42802** 1.5 mm (Multi-Contact / Lemo compatible) | **13** | 2 | **26** | Shielded lead option; touch-proof at device ([`h03`](hardware/h03_emg_frontend.md) §10.2.4); does **not** fit 56.5 mm edge | CH7/CH8: no jack | Not first-iteration — use **H-CON-01CY** instead |
 | H-CON-02 | IMU cable assembly | **JST-SH 7-pin** `SM07B` / plug **SHR-07V-S-B** (HAT) + **JST-GH 7-pin** `GHR-07V-S` (breakout) | 3 on the HAT; cables 2 (+1 opt.) | 1 | 3 | HAT receptacles **`J_IMU_MTA1`**, **`J_IMU_CRA1`**, **`J_IMU_DP1`** (all fitted); cables for MTA + CRA, optional 3rd for **DP** ([`h04`](hardware/h04_imu_subsystem.md) §3.4) | **7×24 AWG** shielded; pin **7** = shield → **AGND** @ HAT ([`h04_imu_cable_assembly.md`](hardware/h04_imu_cable_assembly.md)) | **9-pin** if SPI; legacy **6-pin** lacks shield contact |
-| H-CON-03 | Trigger fan-out | **JST-SH 2-pin** `SM02B-SRSS-TB` ×2 on the HAT (**`J_TRIG_CSI1`**, **`J_TRIG_CSI2`**) + harness | 1 set | 1 | 1 | **2×** plain 2-wire to CSI **XTR+/XTR−** (~**1.8 V** set on HAT) | Camera trigger | Divider **R57/R59 + R58/R60** (H-PAS-10) on HAT, not in cable |
+| H-CON-03 | Trigger fan-out | **JST-SH 2-pin** `SM02B-SRSS-TB` ×2 on the HAT (**`J_TRIG_CSI1`**, **`J_TRIG_CSI2`**) + harness | 1 set | 1 | 1 | **2×** plain 2-wire to CSI **XTR+/XTR−** (~**1.8 V** set on HAT); for 3.3 to 5 V camera inputs (InnoMaker) with an NPN switch in the cable | Camera trigger | Divider **R57/R59 + R58/R60** (H-PAS-10) on HAT, not in cable |
 | H-CON-04 | Sync LED connector *(not on revision 0.0.1)* | **JST-SH 2-pin** | 0 | 0.5 | 0 | Visible LED in FOV | **Track A** time sync — no footprint on the board | — |
 | H-CON-05 | Bench test pads | **Test pads** (copper only) | 14 | 0 | 0 | **14 pads:** power `TP_5VIN1`, `TP_3V3D1`, `TP_5VA1`, `TP_DGND_PWR1`; EMG `TP_ADS_DRDY1`, `TP_VREFP1`, `TP_AGND1`, `TP_BIASOUT1`, `TP_VCAP1`; trigger `TP_TRIG1`, `TP_DGND_TRIG1`, `TP_CSI1`, `TP_CSI2`, `TP_TRIG_PIO1` (**no pads** on the MCU and IMU sheets). Map: [`h02`](hardware/h02_custom_hat_shield.md) §6.1. No BNC / SMB footprint on the board. | Bring-up / validation | **`TestPoint:TestPoint_Pad_D1.0mm`** (1.0 mm round SMD) — copper only, no part cost. The HAT+ template pads `GND1` / `WP1` (bottom side) are not counted. |
 | H-CON-06 | USB-C | **GCT USB4105-GF-A** (horizontal, top-mount) | 1 | 1 | 1 | USB 2.0 FS; device to Pi; cable exits board edge | USB-CDC stream | KiCad: `Connector:USB_C_Receptacle_USB2.0_16P` + `Connector_USB:USB_C_Receptacle_GCT_USB4105-xx-A_16P_TopMnt_Horizontal`. LCSC **C3020560**. |
@@ -157,12 +157,12 @@ The planning rows above list options; the dataset and validation recordings used
 | EMG leads (3 cables) | **Belden 8723** (2 × 2 × 22 AWG, Cu, PVC, grey) | two individually shielded pairs, one cable per region (right face, chin, left face); hand-soldered snaps at the electrode end, Dupont sockets on the HAT pin headers; the drain wires of all three joined to one shield wire on **AGND** (pin 7 of the free IMU connector `J_IMU_DP1`); assembly in [`h03_emg_cable_assembly.md`](hardware/h03_emg_cable_assembly.md) |
 | DRL / bias lead (1 cable) | **HELU SiF 0.25 mm²** (MPN 23205; single core, silicone, white) | unshielded single conductor, snap and Dupont socket |
 | IMU cables (2) | **LAPP UNITRONIC LiYCY (TP) 3 × 2 × 0.14 mm²** (MPN 0035141, PVC, grey) | shielded, twisted pairs, shield to **AGND** (HAT pin 7); soldered to the breakout pads, 7-pin JST-SH at the HAT ([`h04_imu_cable_assembly.md`](hardware/h04_imu_cable_assembly.md)) |
-| Cameras (2) | **InnoMaker IMX296** global-shutter modules (88 EUR the pair; any IMX296 module with an external trigger input works) | external trigger on the **Trig+ / Trig−** header pins; not the Raspberry Pi Global Shutter Camera of CAM-B-01 |
+| Cameras (2) | **InnoMaker IMX296** global-shutter modules (88 EUR the pair; any IMX296 module with an external trigger input works) | external trigger on the **Trig+ / Trig−** header pins, an optocoupler input for 3.3 to 5 V; not the Raspberry Pi Global Shutter Camera of CAM-B-01 |
 | Lenses, cables, holders (2 each) | **CLENS-6WW** 6 mm CS-mount, **RPI-CC-SM-50** camera cable 500 mm, **BerryBase BBG-CAM-H** holder | holders on a self-made wooden base; no tripods |
 | Power during recordings | **Hama High Power 150 W, 24000 mAh** USB-C power bank and a **Geekworm** 5 V / 5 A power module | no mains with a participant connected; no USB hub |
 | Electrode snaps | 3.5 mm snaps of **axion TENS/EMS lead cables** (4 packs of 2 cables, 2 snaps each) | cut off with a short lead and soldered to the sEMG and DRL wires |
 | Cable lengths | sEMG 3 × 1.5 m, DRL 1.5 m, IMU 1 m (jaw) and 1.5 m (head) | |
-| Camera trigger cables (2) | two **28 AWG** stranded wires, twisted | 2-pin JST-SH (crimped) at `J_TRIG_CSI1/2`, Dupont sockets on Trig+ / Trig− ([`h06_trigger_cable_assembly.md`](hardware/h06_trigger_cable_assembly.md)) |
+| Camera trigger cables (2) | two **28 AWG** stranded wires, twisted, and an NPN switch per cable (small-signal NPN such as 2N3904 or BC547B, 470 Ω base resistor; part number of the recordings not recorded) | 2-pin JST-SH (crimped) at `J_TRIG_CSI1/2`, a 3.3 V lead to Pi header pin 1 or 17, Dupont sockets on Trig+ / Trig− ([`h06_trigger_cable_assembly.md`](hardware/h06_trigger_cable_assembly.md), [`hardware/trigger_cable/`](../hardware/trigger_cable/README.md)) |
 | HAT PCB (H-PCB-01) | **JLCPCB** | the recorded systems' boards were fabricated by JLCPCB; the AISLER route below is an alternative, not used |
 
 Cables bought from TME (Germany). The HAT carried the pin headers of the bring-up option
@@ -189,7 +189,7 @@ recordings, the self-made shielded cables above were.
 |----|-----------|---------------|-----|------|-----|-------------------|------|--------------|
 | CAM-B-01 | Pi GS camera | **IMX296** (Pi Global Shutter Camera) | 2 | 55 | 110 | GS; 1456×1088 @ 60 fps; **XTR+ / XTR−** fast trigger | Stereo pose | [§8.3](#83-camera-alternatives-matrix); Waveshare/InnoMaker alts |
 | CAM-B-01b | GS camera (alt) | **Waveshare** IMX296 Global Camera (A) | 0–2 | ~55 | — | Same sensor; **XTR±** + XVS/XHS/MAS on header (use XTR± only) | Alt. to CAM-B-01 | Berrybase / Waveshare |
-| CAM-B-01c | GS camera (alt) | **InnoMaker** IMX296 MIPI | 0–2 | ~45 | — | **Trig+ / Trig−**; verify Pi OS + ribbon | Budget alt. | Amazon / InnoMaker |
+| CAM-B-01c | GS camera (alt) | **InnoMaker** IMX296 MIPI | 0–2 | ~45 | — | **Trig+ / Trig−** (optocoupler input, 3.3 to 5 V: NPN trigger cable or 3.3 V HAT outputs); verify Pi OS + ribbon | Budget alt.; used in the recordings | Amazon / InnoMaker |
 | CAM-B-02 | Lens | M12 visible **4–6 mm** C/CS | 2 | 22 | 44 | ~46° HFOV @ 80 cm; no IR-pass coating | Sharp tag edges | 8 mm: narrower FOV, more distance. |
 | CAM-B-03 | CSI ribbon | 22-pin FFC, 30 cm | 2 | 4 | 8 | ≤30 cm for signal integrity | Pi ↔ camera | Longer ribbon: CSI errors. |
 | CAM-B-04 | Tripod | Manfrotto Pixi / equiv. | 2 | 15 | 30 | Stable aim | Extrinsics stability | Gorilla pod: OK for bench. |
@@ -212,7 +212,7 @@ recordings, the self-made shielded cables above were.
 | Arducam B0298 USB | Global | SW + sync LED | 80 | ArUco / AprilTag | Track A but need GS |
 | **Pi GS (IMX296)** | **Global** | **XTR+ / XTR−** | **55** | **ArUco / AprilTag** | **Default** — best Pi docs |
 | Waveshare IMX296 Global (A) | Global | **XTR+ / XTR−** | ~55 | ArUco / AprilTag | Pre-populated headers |
-| InnoMaker IMX296 | Global | **Trig+ / Trig−** | ~45 | ArUco / AprilTag | Verify cable + support |
+| InnoMaker IMX296 | Global | **Trig+ / Trig−** (3.3 to 5 V) | ~45 | ArUco / AprilTag | Used in the recordings; NPN trigger cable |
 | Arducam UC-599 USB3 | Global | HAT TRIG (opto) | 95 | ArUco / AprilTag | Third view / redundancy |
 
 Full discussion: [`hardware/h01_camera_subsystem.md`](hardware/h01_camera_subsystem.md).

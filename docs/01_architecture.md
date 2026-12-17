@@ -106,6 +106,7 @@ For cameras (Track B, hardware-triggered):
 
 ```
 RP2350A GPIO ──> 74LVC buffer ──> [1.5k/1.8k ÷ on HAT] ──> camera XTR+ (XTR− = GND)
+                  (InnoMaker, 3.3–5 V opto input: NPN switch in the cable, 3.3 V from the Pi header)
 Camera CSI/USB ──> Pi 5 ──> libcamera/OpenCV ──> capture_cam ──> frame + PTS
 ```
 

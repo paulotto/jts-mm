@@ -194,7 +194,7 @@ The firmware has its own host tests ([`firmware/jtsmm/`](firmware/jtsmm/README.m
 
 ## Versions and provenance
 
-This is release 1.1.1 (2026-12-12), built from commit `f407bed8` of the
+This is release 1.1.1 (2026-12-12), built from commit `c15eb1f4` of the
 working repository. The revised manuscripts and the systems paper name the export commit
 `799532ac` and the frozen snapshots (dataset `r24a`, analysis of record `r24`, validation `v22`), which carry the hash of the
 analysis code `0ed82593e1617ec0`. The submitted versions of the JNER and ICORR papers cite earlier

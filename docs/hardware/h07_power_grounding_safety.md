@@ -58,7 +58,7 @@ Pi 5 GPIO header (5 V, pin 2/4) ──> HAT  [DEFAULT BUILD]
 | +3V3D rail | TPS73633DBV | 100 mA | 160 mA | RP2350A (incl. on-chip 1.1 V core SMPS, dual M33 @150 MHz) + USB-CDC + IMU JST (logic/supply to daughterboards). The core buck draws from +3V3D; reflected core current is small (1.1 V load ÷ 3.3 V in, η≈80 %), regulator can deliver up to ~200 mA on DVDD. |
 | +5VA rail | boost + ADP7142AUJZ-5.0 | 35 mA | 65 mA | ADS1299 AVDD only (internal 4.5 V ref — no external ref IC) |
 | SYNC_LED *(optional)* | 5 V via GPIO + FET | 0 | 25 mA | **DNP** on default GS build; Track A only ([`h06_synchronization.md`](h06_synchronization.md) §4) |
-| Camera triggers | 3.3 V PIO | &lt;5 mA | 10 mA | **XTR+** via **R51/R53 + R57/R59** divider (~**1.8 V** at **J1/J2**); cameras powered elsewhere |
+| Camera triggers | 3.3 V PIO | &lt;5 mA | 10 mA | **XTR+** via the divider `R57` / `R58` and `R59` / `R60` (~**1.8 V** at **J1/J2**); cameras powered elsewhere. With the NPN trigger cables of the InnoMaker cameras, the camera inputs draw about 10 mA each from the Pi's 3.3 V header pins 1 and 17 |
 
 **Total at 5 V (default GS build):** ~1.0–1.2 W typical. **No IR ring** or **sync LED** current from the HAT unless those optional blocks are populated.
 

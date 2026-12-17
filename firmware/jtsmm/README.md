@@ -192,6 +192,9 @@ Before the first camera capture ([`h06` §3.5](../../docs/hardware/h06_synchroni
 2. On the Pi, `echo 1 | sudo tee /sys/module/imx296/parameters/trigger_mode`. The setting is
    lost at reboot, so set it again after every boot. `jtsmm doctor` reports when it is missing.
 3. Match `mcu.trigger.rate_hz` and `host.cameras.list[].trigger.expect_rate_hz` in the YAML.
+4. Check that the trigger cables fit the cameras' trigger level: 1.8 V inputs (Raspberry Pi
+   Global Shutter Camera) take the plain cable, 3.3 to 5 V inputs (InnoMaker IMX296) the cable
+   with the NPN switch ([`h06` cables](../../docs/hardware/h06_trigger_cable_assembly.md)).
 
 ## Tests
 

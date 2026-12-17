@@ -74,7 +74,7 @@ The RP2350A PIO state machine `trigger_gen` drives a single GPIO at the configur
 
 **IMX296 fast trigger (Raspberry Pi / Sony):** integration starts when **XTRIG** goes **low**, ends when it goes **high**; exposure time ≈ **low pulse width + ~14.26 µs**. Frame rate follows pulse rate. Firmware and PIO polarity must match this (invert if the scope shows the wrong edge starting exposure). Enable: `echo 1 | sudo tee /sys/module/imx296/parameters/trigger_mode`.
 
-**Idle level:** between runs the line rests at the **inactive** level of `pulse.polarity` — **HIGH** for `imx296_fast` (the 74LVC2G241 is non-inverting and the divider only level-shifts; the camera pulls XTR up itself), **LOW** for `active_high`. It is driven there from boot, by `config apply`, and on `trig_stop`; the PIO hands over edge-free (latch preloaded, template pulls do not side-set), and every run starts with the non-exposure (HIGH) phase. A `trig_stop` during the LOW phase ends that exposure early: one short frame whose `TRIGGER_EVENT` already exists. (Before 2026-09 the line idled LOW for both polarities — the IMX296 *exposing* level — and a stop mid-HIGH-phase added a stray falling edge.) The TRIG LED shares the pin, so with `imx296_fast` it is **lit while idle** and blinks dark with the exposures.
+**Idle level:** between runs the line rests at the **inactive** level of `pulse.polarity` — **HIGH** for `imx296_fast` (the 74LVC2G241 is non-inverting and the divider only level-shifts; with the NPN cable of the InnoMaker cameras the optocoupler LED is lit while idle, so the sensor's trigger pin is held high), **LOW** for `active_high`. It is driven there from boot, by `config apply`, and on `trig_stop`; the PIO hands over edge-free (latch preloaded, template pulls do not side-set), and every run starts with the non-exposure (HIGH) phase. A `trig_stop` during the LOW phase ends that exposure early: one short frame whose `TRIGGER_EVENT` already exists. (Before 2026-09 the line idled LOW for both polarities — the IMX296 *exposing* level — and a stop mid-HIGH-phase added a stray falling edge.) The TRIG LED shares the pin, so with `imx296_fast` it is **lit while idle** and blinks dark with the exposures.
 
 ### 3.2 Pulse fan-out
 
@@ -82,20 +82,22 @@ The trigger GPIO goes through **2× 74LVC2G241** buffers (four outputs total) to
 
 | HAT net | To | Wiring | Default build |
 |---------|-----|--------|---------------|
-| `TRIG_CSI1` | Camera 1 | **1.5 kΩ + 1.8 kΩ** divider → **XTR+**; **XTR−** → **GND** (2-wire cable) | **Populate** |
+| `TRIG_CSI1` | Camera 1 | **1.5 kΩ + 1.8 kΩ** divider → **XTR+**; **XTR−** → **GND** (2-wire cable); InnoMaker (3.3 to 5 V input): cable with NPN switch | **Populate** |
 | `TRIG_CSI2` | Camera 2 | Same | **Populate** |
 | `TRIG_BNC` | Bench scope (test pad **`TP_TRIG1`**) | **50 Ω** | **Populate** (test pad; board revision 0.0.1 has no BNC jack) |
 | `TRIG_USB` | USB3 GS cam (optional) | Optoisolator LED + **220 Ω** (separate return) | **DNP** |
 
-**XTR+ / XTR−:** vendor boards label the pair **XTR+** and **XTR−** (InnoMaker: **Trig+** / **Trig−**). **XTR− is ground**, not a second trigger input. Both cameras can share the same buffered edge on their **XTR+** lines (star at the buffer); each **XTR−** ties to local module ground.
+**XTR+ / XTR−:** vendor boards label the pair **XTR+** and **XTR−** (InnoMaker: **Trig+** / **Trig−**). **XTR− is the return**, not a second trigger input (on the InnoMaker module the cathode of its optocoupler LED). Both cameras can share the same buffered edge on their **XTR+** lines (star at the buffer); each **XTR−** ties to local module ground.
 
 **Buffer enables:** on each **74LVC2G241**, tie **1OE → GND** and **2OE → +3V3D** so both outputs drive ([`h06_trigger_io_schematic_build_guide.md`](h06_trigger_io_schematic_build_guide.md) Step 2).
 
-**1.8 V at the camera:** IMX296 **XTRIG** is **1.8 V** logic. The buffer outputs **3.3 V** — the HAT uses the Pi GS **1.5 kΩ + 1.8 kΩ** divider per **`TRIG_CSI`** channel (**R51/R53 + R57/R59** on `trigger_io`), **directly** from **U1** with **no** extra **100 Ω** ([`h06_trigger_io_schematic_build_guide.md`](h06_trigger_io_schematic_build_guide.md) Step 2b).
+**1.8 V at the camera:** IMX296 **XTRIG** is **1.8 V** logic. The buffer outputs **3.3 V** — the HAT uses the Pi GS **1.5 kΩ + 1.8 kΩ** divider per **`TRIG_CSI`** channel (`R57` / `R59` in series, `R58` / `R60` to `DGND` on the board; **R51/R53 + R57/R59** in the design names of the build guide), **directly** from **U1** with **no** extra **100 Ω** ([`h06_trigger_io_schematic_build_guide.md`](h06_trigger_io_schematic_build_guide.md) Step 2b).
+
+**3.3 V cameras:** the InnoMaker IMX296 modules of the recordings take the trigger on an optocoupler input for 3.3 to 5 V, which the divider output cannot drive. Their cables switch the 3.3 V of the Pi header with an NPN transistor (not inverting, so `polarity: imx296_fast` stays). The alternative is a HAT with 3.3 V outputs (`R57` / `R59` bridged, `R58` / `R60` removed) and plain cables ([`h06_trigger_cable_assembly.md`](h06_trigger_cable_assembly.md), [`hardware/trigger_cable/`](../../hardware/trigger_cable/README.md)).
 
 **Not used:** **XVS**, **XHS**, **MAS** on Waveshare/Pi-style IMX296 boards — those are for sensor master/slave sync, not our MCU fan-out ([`h01`](h01_camera_subsystem.md) §3.1.1).
 
-All CSI trigger outputs see the same edge within &lt;2 ns of each other, far below our timing budget.
+All CSI trigger outputs see the same edge within &lt;2 ns of each other, far below our timing budget. With the NPN cables of the InnoMaker cameras, the transistor and the camera's optocoupler add a switching delay per camera (data sheet times of the optocoupler: a few microseconds; not measured on the rig). It is constant for a given cable and camera, so it shifts the trigger-to-frame offset of §3.3 and adds no jitter.
 
 ### 3.3 Camera reaction
 

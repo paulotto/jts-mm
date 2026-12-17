@@ -5,7 +5,7 @@
 
 """Wiring diagrams of the cables, one per cable type, for the build guide.
 
-    software/jtsmm/.venv/bin/python scripts/media/wiring.py [--only emg|imu|trigger]
+    software/jtsmm/.venv/bin/python scripts/media/wiring.py [--only emg|imu|trigger|trigger_npn]
 
 Draws the cables as built for the recordings (``docs/hardware/h03_emg_cable_assembly.md``,
 ``h04_imu_cable_assembly.md``, ``h06_trigger_cable_assembly.md``): the HAT end with pin
@@ -13,7 +13,8 @@ numbers and signal names, the cable body (twisted pairs, the shield and where it
 and insulated, the unshielded pigtail) and the far end (electrode snaps, BNO085 breakout pads,
 camera trigger pins). The sEMG diagram includes the DRL lead and the shield wire.
 
-Writes ``docs/media/assembly/wiring_emg.svg``, ``wiring_imu.svg`` and ``wiring_trigger.svg``
+Writes ``docs/media/assembly/wiring_emg.svg``, ``wiring_imu.svg``, ``wiring_trigger.svg`` and
+``wiring_trigger_npn.svg``
 (named Inkscape layers ``background``, ``cable`` (jackets, cable breaks), ``shield``
 (foil, braid, drain and shield wire), ``wires``, ``connectors`` (sockets, housings, snaps,
 breakout), ``labels``; text as text) and their exports ``*.png`` and ``*_dark.png``
@@ -422,7 +423,101 @@ def trigger() -> Figure:
     return fig
 
 
-FIGURES = {"emg": emg, "imu": imu, "trigger": trigger}
+# -- trigger with the NPN switch (alternative, as built for the InnoMaker cameras) ----------------
+NPN_H = 470
+NPN_TITLE = "Camera trigger cable with NPN switch: for cameras whose trigger input needs 3.3 V"
+NPN_SUB = ("As built for the InnoMaker IMX296 cameras: the HAT's 1.8 V trigger switches the 3.3 V "
+           "of the Raspberry Pi header through the camera's trigger input")
+NPN_X = dict(housing=262, sleeve0=330, r0=372, r1=432, q=512, sleeve1=660, tw0=720, brk=930,
+             tw1=1120, socket=1200, module0=1262, module1=1500)
+NPN_Y = dict(v33=200, coll=230, trig=290, gnd=320)
+NPN_NOTES = [
+    (40, 392, ["Q1: any small-signal NPN, e.g. 2N3904 or BC547B (TO-92) or MMBT3904 (SOT-23). The "
+               "pin order differs (2N3904 E-B-C, BC547B C-B-E): check the data sheet."]),
+    (40, 416, ["R1: 470 Ω (330 Ω to 1 kΩ). Cable 1: J_TRIG_CSI1 and header pin 1 (3V3); cable 2: "
+               "J_TRIG_CSI2 and header pin 17 (3V3). Not inverting: polarity stays imx296_fast."]),
+    (40, 440, ["Schematic: hardware/trigger_cable/. Not needed when the HAT outputs 3.3 V "
+               "(R57 / R59 bridged, R58 / R60 removed): then the plain twisted pair works."]),
+]
+
+
+def trigger_npn() -> Figure:
+    X, Y = NPN_X, NPN_Y
+    fig = Figure(W, NPN_H, "JTS-MM camera trigger cable with NPN switch", LAYERS)
+    title(fig, NPN_TITLE, NPN_SUB)
+    heads(fig, [(40, "HAT end and Pi header", "start"),
+                ((X["sleeve0"] + X["sleeve1"]) / 2, "in a heat-shrink sleeve", "middle"),
+                ((X["tw0"] + X["tw1"]) / 2, "cable", "middle"),
+                (X["module0"], "camera module (IMX296)", "start")], y=132)
+    # HAT plug (pin 1 trigger, pin 2 DGND) and the Dupont socket on the Pi header (3V3)
+    pts = jst_housing(fig, X["housing"], Y["trig"], 2, {1: INK, 2: INK}, "housing")
+    hx = X["housing"] + CELL - SOCKET[0]
+    fig.add("connectors", group("pi-socket", [socket(hx, Y["v33"])]))
+    fig.add("labels", group("left-labels", [
+        text(X["housing"] - 12, Y["trig"] + 6, "trigger, 1.8 V", SIZE_SMALL, INK, anchor="end"),
+        text(X["housing"] - 12, Y["gnd"] + 6, "DGND (return)", SIZE_SMALL, INK, anchor="end"),
+        text(hx - 12, Y["v33"] + 6, "Pi header pin 1 (3V3)", SIZE_SMALL, INK, anchor="end")]))
+    # sleeve with R1 and Q1
+    fig.add("cable", rect(X["sleeve0"], Y["v33"] + 14, X["sleeve1"] - X["sleeve0"],
+                          Y["gnd"] - Y["v33"] + 6, stroke=MUTED, fill=FAINT, width=1.4, r=8))
+    qx, qy, qr = X["q"], (Y["coll"] + Y["gnd"]) / 2 + 6, 24
+    bx = qx - 9                                  # base bar
+    cy_, ey_ = qy - 9, qy + 9
+    cx_, ex_ = qx + 12, qx + 12
+    rh = 14
+    parts = [
+        rect(X["r0"], Y["trig"] - rh / 2, X["r1"] - X["r0"], rh, stroke=INK, fill=WHITE, width=2),
+        circle(qx, qy, qr, INK, WHITE, 2),
+        line([(bx, qy - 13), (bx, qy + 13)], INK, 3, cap="butt"),
+        line([(bx, cy_), (cx_, qy - 20)], INK, 2),
+        line([(bx, ey_), (ex_, qy + 20)], INK, 2),
+        path(f"M{ex_:.1f},{qy + 20:.1f} l-9,-2 l5,-6 Z", INK, 1, fill=INK),   # emitter arrow
+    ]
+    fig.add("connectors", group("r1-q1", parts))
+    wires = [
+        line([pts[0], (X["r0"], Y["trig"])], INK, WIRE_W),                       # pin 1 -> R1
+        line([(X["r1"], Y["trig"]), (bx - 18, Y["trig"]), (bx - 18, qy), (bx, qy)], INK, WIRE_W),
+        line([pts[1], (ex_, Y["gnd"]), (ex_, qy + 20)], INK, WIRE_W),            # pin 2 -> emitter
+        line([(cx_, qy - 20), (cx_, Y["coll"]), (X["tw0"], Y["coll"])], INK, WIRE_W),   # collector
+        line([(hx + SOCKET[0], Y["v33"]), (X["tw0"], Y["v33"])], INK, WIRE_W),   # 3V3 over the sleeve
+    ]
+    yc = (Y["v33"] + Y["coll"]) / 2
+    for y, e in ((Y["v33"], yc - TRIG_TWIST_HALF), (Y["coll"], yc + TRIG_TWIST_HALF)):
+        wires.append(lead(X["tw0"], y, X["tw0"] + 40, e))
+        wires.append(lead(X["tw1"], e, X["socket"], y))
+    fig.add("wires", group("leads", wires))
+    fig.add("wires", twisted(X["tw0"] + 40, X["tw1"], yc, TRIG_TWIST_HALF, "pair"))
+    fig.add("breaks", cable_break(X["brk"], yc - 22, yc + 22))
+    fig.add("labels", group("part-labels", [
+        text((X["r0"] + X["r1"]) / 2, Y["trig"] - 14, "R1 470 Ω", SIZE_SMALL, INK, "bold", "middle"),
+        text(qx + qr + 30, qy + 6, "Q1 NPN", SIZE_SMALL, INK, "bold"),
+        text(bx - 24, qy - 6, "B", SIZE_SMALL, INK2, anchor="end"),
+        text(cx_ + 8, Y["coll"] + 22, "C", SIZE_SMALL, INK2),
+        text(ex_ + 8, Y["gnd"] - 6, "E", SIZE_SMALL, INK2)]))
+    ys = [Y["v33"], Y["coll"]]
+    fig.add("connectors", group("sockets", [socket(X["socket"], y) for y in ys]))
+    m0, m1 = X["module0"], X["module1"]
+    pin_x = m0 + 24
+    fig.add("connectors", group("module", [
+        rect(m0, ys[0] - 26, m1 - m0, ys[1] - ys[0] + 52, stroke=INK, fill=WHITE, width=2, r=10),
+        *[line([(X["socket"] + 6, y), (pin_x, y)], INK, 3.2, cap="butt") for y in ys],
+        *[rect(pin_x - 5, y - 5, 10, 10, stroke=INK, fill=INK, width=1) for y in ys]]))
+    fig.add("labels", group("socket-labels", [
+        text(X["socket"] + SOCKET[0] / 2, ys[0] - 14, "T+", SIZE_SMALL, INK, "bold", "middle"),
+        text(X["socket"] + SOCKET[0] / 2, ys[1] + 28, "T−", SIZE_SMALL, INK, "bold", "middle")]))
+    fig.add("labels", group("module-pins", [
+        text(pin_x + 18, ys[0] + 6, "Trig+", SIZE_SMALL, INK, "bold"),
+        text(pin_x + 18, ys[1] + 6, "Trig−", SIZE_SMALL, INK, "bold"),
+        text(pin_x + 96, yc + 6, "header J3", SIZE_SMALL, INK2),
+        text(m0, ys[1] + 52, "optocoupler input, 3.3 to 5 V", SIZE_SMALL, INK2)]))
+    fig.add("labels", text((X["tw0"] + X["brk"]) / 2, ys[0] - 22,
+                           "twisted pair: 3V3 and the collector wire", SIZE_SMALL, INK2, anchor="middle"))
+    for x, y, lines in NPN_NOTES:
+        fig.add("labels", group(f"note-{y}", labels_block(x, y, lines, SIZE_SMALL, pitch=22)))
+    return fig
+
+
+FIGURES = {"emg": emg, "imu": imu, "trigger": trigger, "trigger_npn": trigger_npn}
 
 
 def main() -> None:

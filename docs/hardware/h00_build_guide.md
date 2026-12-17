@@ -47,6 +47,12 @@ are also summarized in [`04_component_catalog.md`](../04_component_catalog.md) �
 
 1. **Order** the board from the fabrication files, with factory assembly of the SMD parts
    ([`hardware/jtsmm_hat/README.md`](../../hardware/jtsmm_hat/README.md#order)).
+   **Choose the cameras first.** The camera trigger outputs give about 1.8 V, right for the
+   Raspberry Pi Global Shutter Camera. The InnoMaker modules of the recordings need 3.3 to 5 V
+   at their trigger input. For them, either have `R57` / `R59` (1.5 kΩ) replaced by 0 Ω and
+   `R58` / `R60` (1.8 kΩ) left out, or keep the board as it is and build the trigger cables with
+   the NPN switch in §6, as the recordings did
+   ([`h06_trigger_cable_assembly.md`](h06_trigger_cable_assembly.md)).
 2. **Solder by hand** the Pi header socket `J1` (Samtec HLE-120-02, a bottom-entry socket: the
    Pi's pins enter from below, so no pin header goes on the HAT) and the three sEMG pin headers
    `J_EMG_P1`, `J_EMG_N1`, `J_EMG_DRL1`.
@@ -109,8 +115,8 @@ board alone; the bench values of the recorded board are in
 
 1. **Cameras.** Two global-shutter camera modules with the Sony IMX296 sensor and an external
    trigger input, for example the InnoMaker modules of the recordings (trigger on two header
-   pins) or the Raspberry Pi Global Shutter Camera (trigger on solder pads, needs a small
-   board change, [`h01`](h01_camera_subsystem.md) §3.1). The recorder uses the `imx296` driver
+   pins, optocoupler input for 3.3 to 5 V) or the Raspberry Pi Global Shutter Camera (trigger
+   on solder pads, 1.8 V, needs a small board change, [`h01`](h01_camera_subsystem.md) §3.1). The recorder uses the `imx296` driver
    of Raspberry Pi OS. The recordings used 6 mm wide-angle CS-mount lenses (CLENS-6WW); choose
    the focal length for your camera distance. Connect each camera to one of the Pi 5's two
    camera ports with a camera cable that has the narrow 22-pin plug at the Pi end (recordings:
@@ -123,7 +129,11 @@ board alone; the bench values of the recorded board are in
    in the live view. The stands must not move between the calibration and the end of a
    session.
 3. **Trigger cables.** Make and connect the two twisted-pair trigger cables
-   ([`h06_trigger_cable_assembly.md`](h06_trigger_cable_assembly.md)).
+   ([`h06_trigger_cable_assembly.md`](h06_trigger_cable_assembly.md)). For cameras with a
+   3.3 to 5 V trigger input on a HAT with the 1.8 V outputs (the InnoMaker modules of the
+   recordings), each cable gets an NPN switch and a lead to a 3.3 V pin of the Pi header (pin 1
+   for camera 1, pin 17 for camera 2; second sketch below, schematic in
+   [`hardware/trigger_cable/`](../../hardware/trigger_cable/README.md)).
 4. **Trigger mode and focus.** Enable the external trigger of the camera driver and set the
    rates ([IMX296 trigger checklist](../../firmware/jtsmm/README.md#imx296-trigger-checklist)).
    The trigger mode is lost at reboot and has to be set again after every boot (`jtsmm doctor`
@@ -141,7 +151,16 @@ board alone; the bench values of the recorded board are in
 <img src="../media/assembly/wiring_trigger.png" alt="Wiring of a camera trigger cable" width="100%">
 </picture>
 
-*Trigger cable ([`h06_trigger_cable_assembly.md`](h06_trigger_cable_assembly.md)).*
+*Plain trigger cable, for a 1.8 V camera input or a HAT with 3.3 V outputs
+([`h06_trigger_cable_assembly.md`](h06_trigger_cable_assembly.md)).*
+
+<picture>
+<source media="(prefers-color-scheme: dark)" srcset="../media/assembly/wiring_trigger_npn_dark.png">
+<img src="../media/assembly/wiring_trigger_npn.png" alt="Alternative trigger cable with an NPN switch and a 3.3 V lead from the Raspberry Pi header, for cameras whose trigger input needs 3.3 V" width="100%">
+</picture>
+
+*Alternative: trigger cable with NPN switch, as built for the InnoMaker cameras of the
+recordings ([`h06_trigger_cable_assembly.md`](h06_trigger_cable_assembly.md)).*
 
 **Check:** `jtsmm view` shows both cameras, and a short test recording has one frame per
 trigger pulse on both cameras.

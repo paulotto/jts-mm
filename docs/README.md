@@ -107,7 +107,7 @@ The design files themselves (KiCad, FreeCAD, bill of materials, bench tables) ar
 | [`h05_microcontroller_firmware.md`](hardware/h05_microcontroller_firmware.md) | RP2350A pin map, task model, PIO, USB protocol, ADS1299 registers |
 | [`h05_sensor_pipeline_architecture.md`](hardware/h05_sensor_pipeline_architecture.md) | End-to-end sample flow: dual-core split, SPI/I2C DMA, USB vendor bulk vs CDC, SPSC rings, back-pressure |
 | [`h06_synchronization.md`](hardware/h06_synchronization.md) | HW camera trigger + LED-flash fallback + clock disciplining |
-| [`h06_trigger_cable_assembly.md`](hardware/h06_trigger_cable_assembly.md) | Camera trigger cables as built: twisted 28 AWG pairs, JST-SH at the HAT, Dupont on the camera pins |
+| [`h06_trigger_cable_assembly.md`](hardware/h06_trigger_cable_assembly.md) | Camera trigger cables: twisted 28 AWG pairs, JST-SH at the HAT, Dupont on the camera pins; the NPN switch for cameras with a 3.3 V trigger input (as built for the InnoMaker cameras) |
 | [`h07_power_grounding_safety.md`](hardware/h07_power_grounding_safety.md) | Power tree, star ground, IEC 60601 awareness |
 | [`h08_rp2350_flashing.md`](hardware/h08_rp2350_flashing.md) | RP2350A SWD (3-wire Debug Probe), power, BOOTSEL/UF2, optional 10-pin header |
 | [`h09_footprint_master_table.md`](hardware/h09_footprint_master_table.md) | Cross-sheet footprint index and BOM field conventions |

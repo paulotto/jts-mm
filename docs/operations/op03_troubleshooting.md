@@ -25,7 +25,7 @@ Status **LEDs** show rail presence and firmware activity; **test pads** allow ex
 | Pre-SWD flash | `TP_3V3D1` ≈ 3.3 V | `J_IMU_MTA1` pin 1 vs pin 2 | 3V3 LED |
 | ADS1299 does not start | `TP_VREFP1` ≈ 4.5 V (return: `TP_AGND1`); scope `TP_ADS_DRDY1` @ 4 kHz (default rate) | `selftest` / `ads_regs` over USB-CDC | `LED_EMG_LO1` |
 | IMU does not start (`imu_status`) | No pad on the IMU nets | Logic analyzer at `J_IMU_MTA1` pin 3 (SDA), pin 4 (SCL), pin 5 (INT), harness off; CRA / DP behind the mux at `J_IMU_CRA1` / `J_IMU_DP1` pins 3–5 | `LED_MTA1` flicker |
-| Camera sync / NaN timestamps | Scope: `TP_TRIG_PIO1` vs `TP_CSI1` / `TP_CSI2` (~3.3 V vs ~1.8 V); ground: `TP_DGND_TRIG1` | `TP_TRIG1` vs `J_TRIG_CSI1` pin 1 | `LED_TRIG1` amber |
+| Camera sync / NaN timestamps | Scope: `TP_TRIG_PIO1` vs `TP_CSI1` / `TP_CSI2` (~3.3 V vs ~1.8 V; ~1.1 V with the NPN trigger cables plugged in); ground: `TP_DGND_TRIG1` | `TP_TRIG1` vs `J_TRIG_CSI1` pin 1 | `LED_TRIG1` amber |
 
 Use **`TP_AGND1`** (not `DGND`) as scope return for `TP_VREFP1` and `+5VA` ripple. Do not probe USB D+/D− — use `J_USB1`.
 
@@ -323,6 +323,7 @@ Only after the above: notch the fundamental **and its harmonics**, or use the sp
 
 - **Trigger events not arriving**: check **`TP_TRIG1`** on the scope (ground: **`TP_DGND_TRIG1`**); compare **`TP_TRIG_PIO1`** (PIO, ~3.3 V) vs **`TP_CSI1`** / **`TP_CSI2`** (~1.8 V); the firmware logs each trigger.
 - **Trigger cable not wired**: each CSI camera needs **2 wires** — **XTR+** (signal) and **XTR−** (ground). InnoMaker labels them **Trig+ / Trig−**; same thing.
+- **InnoMaker camera gives no frames in trigger mode:** its Trig+ input is an optocoupler for 3.3 to 5 V, and the HAT's 1.8 V output cannot drive it. Use the trigger cable with the NPN switch and check that its 3.3 V socket sits on Pi header pin 1 (cable 1) or pin 17 (cable 2), or rework the HAT outputs to 3.3 V ([`h06_trigger_cable_assembly.md`](../hardware/h06_trigger_cable_assembly.md)).
 - **3.3 V on XTRIG (divider not effective):** confirm the series resistors **R57 / R59 = 1.5 kΩ** and the resistors to `DGND` **R58 / R60 = 1.8 kΩ**; measure **~1.81 V** on **`TP_CSI1`** / **`TP_CSI2`** or on pin 1 of **`J_TRIG_CSI1`** / **`J_TRIG_CSI2`** (harness off).
 - **Official Pi GS board:** external trigger may require **R11** removed — see [Pi external-trigger guide](https://www.raspberrypi.com/documentation/accessories/global-shutter-camera.html).
 - **Not in fast-trigger mode:** `echo 1 | sudo tee /sys/module/imx296/parameters/trigger_mode`; in picamera2/libcamera use fixed gain/exposure (`external_sync` / pipeline flags per your OS image).

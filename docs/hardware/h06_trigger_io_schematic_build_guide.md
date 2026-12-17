@@ -253,6 +253,8 @@ TP2 (TP_DGND) ──► DGND          (scope ground — pair with TP1)
 
 The buffer outputs **3.3 V**. Sony **IMX296 XTRIG** is **1.8 V** logic. Use the **Raspberry Pi Global Shutter external-trigger divider** directly from **U1** outputs — **no extra 100 Ω** in series (the **1.5 kΩ** leg already limits fault current and sets the level).
 
+> **Camera input level.** The 1.8 V suits the bare sensor input of the Raspberry Pi Global Shutter Camera. Camera boards with an optocoupler trigger input need **3.3 to 5 V** and about 10 mA, for example the **InnoMaker IMX296** modules of the recordings. For them, bridge the series resistor and leave out the shunt (board names `R57` / `R59` and `R58` / `R60`), or keep the divider and use the trigger cable with the NPN switch, as the recordings did ([`h06_trigger_cable_assembly.md`](h06_trigger_cable_assembly.md), [`hardware/trigger_cable/`](../../hardware/trigger_cable/README.md)). The next board revision gets a jumper per output ([`IMPROVEMENTS.md`](../../IMPROVEMENTS.md)).
+
 #### Reference designators on `trigger_io.kicad_sch`
 
 The sheet (revision 0.0.1) implements the default circuit below. Its reference designators, against the working designators of this guide:

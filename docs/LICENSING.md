@@ -33,11 +33,11 @@ A path that ends in a folder stands for everything below it, unless a narrower r
 | `software/jtsmm/viewer_web/vendor/uPlot*` | uPlot for the live viewer (third party). | systems | MIT |
 | `requirements_pi.txt`<br>`.gitignore`<br>`.clangd`<br>`docs/tests`<br>`scripts/docs_pdf` | Repository-wide configuration and the documentation link test. | all | MIT |
 | `docs/*.md`<br>`docs/pdf/jtsmm_docs.pdf`<br>`IMPROVEMENTS.md` | Documentation index, system overview, architecture, components, the README template, the table of moved paths and the planned improvements (IMPROVEMENTS.md). | all | CC-BY-4.0 |
-| `hardware/README.md`<br>`hardware/jtsmm_hat/README.md`<br>`software/README.md`<br>`scripts/README.md` | Overview READMEs of the hardware, software and scripts folders. | all | CC-BY-4.0 |
+| `hardware/README.md`<br>`hardware/jtsmm_hat/README.md`<br>`hardware/trigger_cable/README.md`<br>`software/README.md`<br>`scripts/README.md` | Overview READMEs of the hardware, software and scripts folders. | all | CC-BY-4.0 |
 | `docs/media`<br>`scripts/media/README.md`<br>`scripts/media/scene3d/README.md` | Figures, animations and short videos of the READMEs, made by scripts/media. The TU Darmstadt and SIM logos in the fit animation (docs/media/fit.*, fit_still.png) are marks of Technische Universität Darmstadt and are not licensed under CC-BY-4.0. | all | CC-BY-4.0 |
 | `scripts/media` | Scripts that make the README media from the repository and the pinned paper exports. | all | MIT |
 | `firmware/jtsmm` | RP2350 firmware of the HAT: acquisition, master clock, USB framing. | systems | MIT |
-| `hardware/jtsmm_hat`<br>`hardware/jtsmm_hat_schematics.pdf` | KiCad project of the Raspberry Pi 5 HAT: schematic, PCB, libraries, production files, EEPROM. | systems | CERN-OHL-P-2.0 |
+| `hardware/jtsmm_hat`<br>`hardware/jtsmm_hat_schematics.pdf`<br>`hardware/trigger_cable` | KiCad project of the Raspberry Pi 5 HAT: schematic, PCB, libraries, production files, EEPROM; KiCad schematic of the camera trigger cable with the NPN switch. | systems | CERN-OHL-P-2.0 |
 | `hardware/mechanical/viewer/vendor` | OrbitControls of three.js for the 3D viewer of the parts (third party). | systems | MIT |
 | `hardware/mechanical/analyses/**/scripts`<br>`hardware/mechanical/viewer/index.html`<br>`hardware/mechanical/viewer/viewer.js`<br>`hardware/mechanical/viewer/viewer.css` | Scripts of the design and concept studies of the tooth attachment, and the 3D viewer of the parts. | systems | MIT |
 | `hardware/mechanical/analyses` | Design and concept studies of the tooth attachment (report, figures, CAD exports). | systems | CC-BY-4.0 |
