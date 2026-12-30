@@ -38,7 +38,9 @@ Before flashing:
   1. HAT must have 5 V (Pi on + HAT stacked, or bench 5 V on header pins 2/4)
   2. USB-C on the HAT does NOT power the board — only Pi 5 V does
   3. Debug Probe USB → PC; 3-wire cable → J_SWD1 (pin1=GND, pin2=SWCLK, pin3=SWDIO)
-  4. If connection fails, try flipping the JST plug 180° or update Debug Probe firmware
+  4. If connection fails: the probe cable has SWCLK on pin 1 and GND on pin 2, J_SWD1 the
+     other way round, so swap these two contacts in the cable (docs/hardware/h08 §2); or
+     update the Debug Probe firmware
 
 Build first (if missing):
   export PICO_SDK_PATH=~/pico/pico-sdk
@@ -48,8 +50,9 @@ Build first (if missing):
 OpenOCD install (once):
   ${REPO_ROOT}/scripts/install_openocd.sh
 
-UF2 alternative:
-  Hold BOOTSEL, plug HAT USB-C, copy ${BUILD_DIR}/jtsmm.uf2 to the RP2350 drive.
+UF2 alternative (HAT USB-C connected to the computer):
+  Hold BOOTSEL, press and release SW_RESET1 (or power-cycle the Pi), release BOOTSEL,
+  copy ${BUILD_DIR}/jtsmm.uf2 to the RP2350 drive. Plugging in USB-C alone does not reset the MCU.
 
 See also: docs/hardware/h08_rp2350_flashing.md
 EOF
@@ -166,12 +169,14 @@ All speeds failed (last exit ${last_err}).
 Common fixes for "cannot read IDR":
   1. Power: apply 5 V via Pi 40-pin header (pins 2/4). HAT USB-C does NOT power the MCU.
   2. Ground: Debug Probe GND must reach J_SWD1 pin 1 (DGND).
-  3. Cable: pin2=SWCLK, pin3=SWDIO — try rotating the JST plug 180°.
+  3. Cable: J_SWD1 pin1=GND, pin2=SWCLK, pin3=SWDIO; the probe cable has SWCLK and GND
+     swapped, so swap these two contacts in the cable (a keyed JST plug cannot be turned).
   4. Speed: export SWD_SPEED=100 and re-run, or use --speed 100
   5. Reset: hold SW_RESET1 on the HAT, run ${SCRIPT_DIR}/flash_swd.sh, release after "clock speed"
   6. Probe FW: update Debug Probe — https://github.com/raspberrypi/debugprobe/releases
   7. Rescue: ${SCRIPT_DIR}/flash_swd.sh --rescue --speed 100
-  8. Skip SWD: hold BOOTSEL, plug HAT USB-C, copy ${BUILD_DIR}/jtsmm.uf2 to RP2350 drive
+  8. Skip SWD: HAT USB-C to the computer, hold BOOTSEL, press and release SW_RESET1,
+     release BOOTSEL, copy ${BUILD_DIR}/jtsmm.uf2 to the RP2350 drive
 
 EOF
 exit "${last_err}"

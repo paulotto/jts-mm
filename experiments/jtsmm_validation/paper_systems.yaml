@@ -17,7 +17,7 @@
 # segments (own + aligned), features (own + aligned), EMG agreement. Everything else
 # supporting or supplement; nothing is removed (the forms are picked in the gallery).
 venue: ieee            # IEEE Sensors / TBME-type layout; switch to springer if needed
-snapshot: v22          # re-run r24 (release v1.1.1, 2026-12-11: package versions only; no difference to v21, logs/r24/cmp_v21_v22.csv); v21: re-run r23 (J45 text fixes + J49 fusion with the hand-eye IMU mountings, 2026-12-09): differs from v19 only in ref_fusion, the fused agreement and the dyncal diagnostics (logs/r23/cmp_v19_v21)
+snapshot: v23          # re-run r25 (2026-12-18: comments and docstrings of hashed files only; no difference to v22, logs/r25/cmp_v22_v23.csv); v22: re-run r24 (release v1.1.1, 2026-12-11: package versions only; no difference to v21, logs/r24/cmp_v21_v22.csv); v21: re-run r23 (J45 text fixes + J49 fusion with the hand-eye IMU mountings, 2026-12-09): differs from v19 only in ref_fusion, the fused agreement and the dyncal diagnostics (logs/r23/cmp_v19_v21)
 # Snapshot of the values the submitted JNER manuscript quotes from this study, kept (J1.4).
 # Only the lines are read, by biomech.results.snapshot.pinned; the export ignores this block.
 submitted:
@@ -33,6 +33,8 @@ submitted:
     snapshot: v19
   release_v110_v21:   # pin of 9 - 11 Dec 2026 (public release v1.1.0, before the r24 sync), kept
     snapshot: v21
+  release_v111_v22:   # pin of 11 - 30 Dec 2026 (public release v1.1.1, before the r25 sync), kept
+    snapshot: v22
 numbers: numbers_systems.yaml   # in-text numbers -> numbers.tex
 captions: {default: captions_sensors.yaml}   # written captions of the Sensors revision (2026-11-19): replace the generated ones in captions.tex
 out_dir: ../../data/analysis/jtsmm_validation/paper_systems

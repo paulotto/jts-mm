@@ -4,11 +4,11 @@ SPDX-FileCopyrightText: 2026 Paul-Otto Müller
 SPDX-License-Identifier: CC-BY-4.0
 -->
 
-# cv04 — Phantom and Qualisys Validation
+# cv04 — Phantom and Qualisys validation
 
 > **Superseded for the Qualisys part:** the executable protocol for the reference validation (Qualisys Oqus and Delsys Trigno registered to the JTS-MM clock **offline** from shared impacts and motion, no wiring to JTS-MM; 3D-printed step ladder as trueness ground truth; full list of what to record) is [`cv05_reference_validation_protocol.md`](cv05_reference_validation_protocol.md). §2 below is kept for history only; its TTL/LED synchronization is not used.
 
-This document describes the two validation experiments planned for JTS-MM: a (future-work) **phantom rig** and a **side-by-side comparison with the existing Qualisys-based JTS**. This project delivers only the Qualisys comparison; the phantom rig is fully specified here for follow-on work.
+This page records the validation plan of the design phase: a phantom rig and a side-by-side comparison with the Qualisys-based JTS. It is kept as history. The validation that was run is [`cv05`](cv05_reference_validation_protocol.md): Qualisys and Delsys as references, and trueness measured on a printed step ladder instead of a phantom. Its analysis is in the `biomech` stages of the systems study ([`an14`](../analysis/an14_system_validation.md)).
 
 ## 1. Goals
 
@@ -40,7 +40,7 @@ The Qualisys system has its own clock; we synchronize it to JTS-MM via:
 
 Fallback (if the Qualisys trigger input is busy or wired for a different experiment):
 
-1. Drive the HAT **visible `SYNC_LED`** (or another co-visible white LED) with a known temporal pattern (e.g. 1 Hz pulses) — **not** an IR ring for retroreflective tracking.
+1. Drive a co-visible white LED (board revision 0.0.1 has no sync LED output) with a known temporal pattern (e.g. 1 Hz pulses) — **not** an IR ring for retroreflective tracking.
 2. Both systems detect the flash in their image streams (Qualisys may see it as a bright blob if in FOV).
 3. Post-hoc alignment via cross-correlation of LED-on detections.
 
@@ -143,3 +143,9 @@ The Qualisys side-by-side experiment is accepted when:
 - Farronato M. et al., 2021 — workflow for mandibular kinematic acquisition with portable systems (validation rig design).
 - Nagy Z. et al., 2023 — *"In-vitro accuracy of a novel jaw-tracking technology"* — a phantom-rig validation paper to model our methodology on.
 - Abdi A. H. et al., 2018 — *"Minimizing fiducial localization error using sphere-based registration in jaw tracking"* — for the phantom-rig pose-registration approach.
+
+## See also
+
+[`cv05` reference validation protocol](cv05_reference_validation_protocol.md), [`an14` system validation](../analysis/an14_system_validation.md).
+
+<!-- docs-reviewed: 2026-12-17 -->

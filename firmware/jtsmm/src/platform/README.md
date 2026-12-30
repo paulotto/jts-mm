@@ -4,8 +4,6 @@ SPDX-FileCopyrightText: 2026 Paul-Otto Müller
 SPDX-License-Identifier: MIT
 -->
 
--->
-
 # platform/
 
 RP2350 system configuration (clocks, SPI, I2C, USB, PIO, interrupts, buffers).
@@ -18,4 +16,9 @@ RP2350 system configuration (clocks, SPI, I2C, USB, PIO, interrupts, buffers).
 | `dma_irq.c`, `gpio_irq.c` | shared interrupt dispatch |
 | `usb/usb_descriptors.c` | USB descriptors (CDC and vendor bulk) |
 
-Up: [`firmware/jtsmm/`](../../README.md).
+## See also
+
+Up: [`firmware/jtsmm/`](../../README.md). Build and tests: [Build](../../README.md#build),
+[Tests](../../README.md#tests), [`tests/`](../../tests/README.md).
+
+<!-- docs-reviewed: 2026-12-17 -->

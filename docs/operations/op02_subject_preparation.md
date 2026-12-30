@@ -4,7 +4,7 @@ SPDX-FileCopyrightText: 2026 Paul-Otto Müller
 SPDX-License-Identifier: CC-BY-4.0
 -->
 
-# op02 — Subject Preparation
+# op02 — Participant preparation
 
 This document details how to prepare the subject for a JTS-MM session: skin preparation, electrode placement, MTA / CRA mounting, and the safety-related checks. The setup is non-invasive, takes ~15–20 minutes, and should be done with the subject seated, hair pulled back, and any cosmetic creams already removed.
 
@@ -21,13 +21,13 @@ Per subject (single-use unless noted):
 - Dental bite-registration material as the adhesive of the teeth attachment (recordings: Kanibite hart, Kaniedenta).
 - The head array (CRA) with its hook-and-loop strap (2 cm wide), re-used between subjects after disinfection.
 - Sterile dental cotton rolls (for bite trials of the maximum voluntary contraction). *Not used in the 2026 dataset: the closing muscles were contracted with the teeth in contact ([`cv03`](../calibration_validation/cv03_emg_setup_mvc.md) §6).*
-- Tongue depressor (gauze-wrapped) for digastric MVC.
+- Tongue depressor (gauze-wrapped) for digastric MVC. *Not used in the 2026 dataset: the participants opened without resistance ([`cv03`](../calibration_validation/cv03_emg_setup_mvc.md) §6).*
 
 ## 2. Skin preparation procedure
 
 For each of the 13 electrode sites (two for each of the six sEMG channels, one DRL):
 
-1. **Identify the landmark** using the diagrams in §3 below.
+1. **Identify the landmark** as described in §3 below.
 2. **Wipe with alcohol pad**; let dry (~10 s).
 3. **Abrade with Nuprep**: on a cotton swab tip, apply a small amount of Nuprep and rub in circles for ~5 s. Stop at slight pinkness; do not break the skin.
 4. **Wipe off the gel** with a fresh alcohol pad; let dry (~10 s).
@@ -38,42 +38,42 @@ Total time per site: ~1 min, so ~13 min for all electrodes.
 
 ## 3. Electrode placement (with landmarks)
 
-Channel numbers follow the cable labels and the montage table of [an03 §1](../analysis/an03_emg_processing.md#1-montage) (sides are the participant's). The placements follow SENIAM where available and Castroflorio et al. 2005 for the digastric. The text below describes the placement.
+Channel numbers follow the cable labels and the montage table of [an03 §1](../analysis/an03_emg_processing.md#1-montage) (sides are the participant's). The electrodes of a channel lie along the muscle fibres (SENIAM, Hermens et al. 2000), 20 to 30 mm apart centre to centre, above the minimum of 10 to 15 mm suggested for the jaw elevators (Castroflorio et al. 2005). The text below describes the placement.
 
 ### 3.1 Masseter (CH1 right, CH5 left)
 
 - Ask the subject to clench. The masseter is the prominent muscle on the side of the cheek that bulges visibly.
-- Place the **active electrode** in the middle of the muscle belly, approximately **2 cm above the lower edge of the mandibular angle**.
-- Place the **reference electrode** directly next to it, anterior along the muscle fiber direction (fibers run nearly vertically): about 20–30 mm centre to centre, as recorded (photographs).
+- Place the active electrode in the middle of the muscle belly, approximately 2 cm above the lower edge of the mandibular angle.
+- Place the reference electrode directly next to it along the fibres, which run nearly vertically, so above or below the active electrode: about 20–30 mm centre to centre, as recorded.
 - Both electrodes should be firmly within the muscle belly; if you can feel the bone underneath, move up by 5 mm.
 
 ### 3.2 Anterior Temporalis (CH2 right, CH6 left)
 
 - Ask the subject to clench. The temporalis fibers contract at the temple.
-- Place the **active electrode** ~2 cm above and ~2 cm posterior to the frontozygomatic suture (where the cheekbone meets the temple).
-- Place the **reference electrode** directly next to it, superior along the fiber direction (about 20–30 mm centre to centre, as recorded).
+- Place the active electrode ~2 cm above and ~2 cm posterior to the frontozygomatic suture (where the cheekbone meets the temple).
+- Place the reference electrode directly next to it, superior along the fiber direction (about 20–30 mm centre to centre, as recorded).
 - Fibers are roughly vertical at this location; align the electrode pair accordingly.
 - Note: the hair line is often close; trim a small patch of hair (with subject consent) if necessary for good contact.
 
 ### 3.3 Anterior Digastric (CH3 right, CH4 left)
 
 - Ask the subject to open the mouth against resistance (operator gently pushes up under the chin). The digastric should be palpable just behind the chin, lateral to the midline.
-- Place the **active electrode** ~10 mm lateral to the midline, in the anterior belly.
-- Place the **reference electrode** directly next to it, anterior along the fiber direction (about 20–30 mm centre to centre, as recorded).
+- Place the active electrode ~10 mm lateral to the midline, in the anterior belly.
+- Place the reference electrode directly next to it, anterior along the fiber direction (about 20–30 mm centre to centre, as recorded).
 - The submandibular region has thin skin; press electrodes firmly but be careful of subject discomfort.
 
 ### 3.4 DRL / bias (separate lead)
 
-> **As run in the 2026 dataset:** the DRL / bias electrode was on the **forehead**.
+> **As run in the 2026 dataset:** the DRL / bias electrode was on the forehead.
 
-- Place a single electrode on the **forehead**, clear of the CRA band.
-- Alternatives are the **mastoid process** (bony bump behind the ear) of either side or the earlobe. Both are bony or away from muscle and give a stable common-mode reference.
-- With the bias drive on (`bias.enabled: true` in the config, the default, or `--bias-drive`), the DRL electrode **must** be connected — otherwise 50 Hz common-mode rejection is not improved.
+- Place a single electrode on the forehead, clear of the CRA band.
+- Alternatives are the mastoid process (bony bump behind the ear) of either side or the earlobe. Both are bony or away from muscle and give a stable common-mode reference.
+- With the bias drive on (`bias.enabled: true` in the config, the default, or `--bias-drive`), the DRL electrode must be connected — otherwise 50 Hz common-mode rejection is not improved.
 
 ## 4. CRA mounting
 
 - The CRA is the printed head array, worn on the forehead and held by a 2 cm hook-and-loop strap around the head (as in the first-generation JTS).
-- Place it on the forehead such that the **two ArUco tags** face the cameras (cheek/forehead arc unobstructed).
+- Place it on the forehead such that the two ArUco tags face the cameras (cheek/forehead arc unobstructed).
 - Verify each tag is clean and undamaged (the tags are printed into the array in black and white).
 - Tighten the strap behind the head; verify it does not slip when the subject nods.
 - Verify the CRA-mounted IMU sits flat against the headband (not twisted).
@@ -88,7 +88,7 @@ The MTA is the most invasive piece of the system (it sits on the teeth). The tee
 3. Operator applies a small amount of the bite-registration material to the tooth-contact surface of the teeth attachment.
 4. Operator presses the teeth attachment onto the lower teeth and holds it until the material has set (per its instructions).
 5. Verify the MTA does not move when the subject moves their tongue or smiles.
-6. Confirm the **two ArUco tags** on the MTA arc point toward the cameras and are not covered by the cheek or lips at rest.
+6. Confirm the two ArUco tags on the MTA arc point toward the cameras and are not covered by the cheek or lips at rest.
 
 The IMU breakout on the MTA sits on the cheek side, outside the mouth. Its cable runs along the cheek and joins the sEMG cables (§6).
 
@@ -96,11 +96,11 @@ The IMU breakout on the MTA sits on the cheek side, outside the mouth. Its cable
 
 - **sEMG cables as recorded:** three shielded 2-channel cables (right face CH1 + CH2, chin CH3 + CH4, left face CH5 + CH6), one DRL lead and the shield wire on `J_IMU_DP1` ([`h03_emg_cable_assembly.md`](../hardware/h03_emg_cable_assembly.md)). Snap each pair onto the two electrodes of its channel as labelled.
 - Lead the sEMG and IMU cables together over the shoulder to the HAT and fix them at one point near the participant (clip or tape on the clothing), so a pull on a cable does not reach an electrode or the arrays.
-- Bought unshielded snap leads (bring-up, [`h03`](../hardware/h03_emg_frontend.md) §10.2.0) are for **short bench runs only**, not for recordings.
+- Bought unshielded snap leads (bring-up, [`h03`](../hardware/h03_emg_frontend.md) §10.2.0) are for short bench runs only, not for recordings.
 - Provide a service loop of ~5 cm at the electrode end so head motion does not tug.
-- Cable length to the HAT: as short as the set-up allows, about **1.2–1.5 m** (length budget: [`h03_emg_frontend.md`](../hardware/h03_emg_frontend.md) §10.1); IMU I2C budget: [`h04_imu_subsystem.md`](../hardware/h04_imu_subsystem.md) §3.3.1.
+- Cable length to the HAT: as short as the set-up allows, about 1.2–1.5 m (length budget: [`h03_emg_frontend.md`](../hardware/h03_emg_frontend.md) §10.1); IMU I2C budget: [`h04_imu_subsystem.md`](../hardware/h04_imu_subsystem.md) §3.3.1.
 - Tape any cable bend that the subject is likely to disturb (e.g. behind the ear) with Micropore.
-- **IMU cables:** use the **7-pin** harness only at the HAT (**SH** plug). Do not solder the cable shield to the BNO085 breakout **GND** pad — pin **7** is for the braid only ([`h04_imu_cable_assembly.md`](../hardware/h04_imu_cable_assembly.md)).
+- **IMU cables:** use the 7-pin harness only at the HAT (SH plug). Do not solder the cable shield to the BNO085 breakout GND pad — pin 7 is for the braid only ([`h04_imu_cable_assembly.md`](../hardware/h04_imu_cable_assembly.md)).
 
 ## 7. Pre-recording subject checks
 
@@ -114,7 +114,7 @@ The IMU breakout on the MTA sits on the cheek side, outside the mouth. Its cable
 ## 8. End-of-session removal
 
 - Stop the recording first; do not remove anything live.
-- Remove the MTA last (it requires careful prying); use a dental-release agent if needed. The subject's teeth may feel slightly residue-sticky for a few minutes after removal — provide a glass of water.
+- Remove the MTA first (it requires careful prying); use a dental-release agent if needed. The subject's teeth may feel slightly residue-sticky for a few minutes after removal — provide a glass of water.
 - Remove the CRA.
 - Remove the EMG electrodes: peel slowly from one edge to avoid pulling skin / hair. Warn the subject before each one.
 - Inspect the skin for irritation or redness; document if any.
@@ -130,7 +130,7 @@ The IMU breakout on the MTA sits on the cheek side, outside the mouth. Its cable
 ## 10. Data privacy reminder
 
 - The session HDF5 contains the subject's anonymized ID, not their name.
-- Video files contain the subject's face; treat as personal data, encrypt during transfer, delete from working copies once analysis is complete (per the consent form).
+- No video is recorded. The small camera previews of each phase (`preview/`) show the face. Treat them as personal data and remove them before sharing data, as the public data release does.
 - The mapping subject-name ↔ anonymized-ID is held only by the study lead and is not part of the data directory.
 
 ## 11. Operator's body posture
@@ -140,6 +140,12 @@ A note for the operator's well-being: subject preparation involves leaning over 
 ## 12. References
 
 - Original JTS paper (IEEE SENSORS 2025) §II.A — MTA attachment procedure.
-- SENIAM project — electrode placement for masseter and temporalis.
-- Castroflorio T. et al., 2005 — anterior digastric placement.
+- Hermens H. J. et al., 2000 (SENIAM): electrode placement along the fibres.
+- Castroflorio T. et al., 2005: inter-electrode distance for the jaw elevators.
 - Ethics approval of your study for consent and data handling (the recordings of this project: TU Darmstadt EK 73/2026).
+
+## See also
+
+[`op01` setup checklist](op01_setup_checklist.md), [`cv03` sEMG setup and MVC](../calibration_validation/cv03_emg_setup_mvc.md), [`h03` sEMG cables](../hardware/h03_emg_cable_assembly.md), [`an03` sEMG processing](../analysis/an03_emg_processing.md).
+
+<!-- docs-reviewed: 2026-12-17 -->

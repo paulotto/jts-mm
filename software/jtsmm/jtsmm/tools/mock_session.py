@@ -124,7 +124,7 @@ def _synthetic_poses(n: int, *, seed: int = 0) -> tuple[np.ndarray, np.ndarray, 
     pose_ct[:, 1, 3] = (0.5 * np.cos(t + 0.3)).astype(np.float32)
     # Tiny noise so poses are not perfectly deterministic across axes.
     pose_mta[:, :3, 3] += rng.normal(0.0, 0.05, size=(n, 3)).astype(np.float32)
-    # Camera-world placement like s01_f_30 (HP-MP ~160 mm apart, ~0.7 m away).
+    # Camera-world placement like an early pilot session (HP-MP ~160 mm apart, ~0.7 m away).
     pose_cra[:, :3, 3] += np.float32([40.0, -65.0, 700.0])
     pose_mta[:, :3, 3] += np.float32([55.0, 80.0, 645.0])
     pose_ct[:, :3, 3] += np.float32([50.0, 45.0, 680.0])

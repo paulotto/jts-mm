@@ -6,7 +6,7 @@
 
 from __future__ import annotations
 
-# Canonical order matches docs/ml/README.md §4.
+# Canonical order matches docs/ml/ml01_ground_truth_labeling.md (Classes).
 CLASS_NAMES: dict[int, str] = {
     0: "REST",
     1: "OPEN",

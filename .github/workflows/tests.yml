@@ -1,0 +1,137 @@
+# This file is part of JTS-MM (https://github.com/paulotto/jts-mm).
+# SPDX-FileCopyrightText: 2026 Paul-Otto Müller
+# SPDX-License-Identifier: MIT
+
+# Tests of the public repository, from a clean install.
+#
+# Every push and pull request: the Python packages on the oldest and the newest supported
+# Python, the firmware build with its host tests, and the licence check. Every Monday, or by
+# hand (Actions > tests > Run workflow): the slow end-to-end tests of biomech and ml as well.
+#
+# Not covered: tests that need the HAT, the cameras or the recordings, and the LuaLaTeX
+# export (its tests skip themselves without lualatex).
+
+name: tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "17 3 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  MPLBACKEND: Agg
+
+jobs:
+  python:
+    name: Python ${{ matrix.python }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.10", "3.13"]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: ${{ matrix.python }}
+          cache: pip
+          cache-dependency-path: software/*/pyproject.toml
+      - name: System packages (OpenCV libraries, video and HDF5 tools)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libgl1 libglib2.0-0 ffmpeg hdf5-tools
+      - name: Install the four packages
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e "software/jtsmm[analysis,viewer,optical,jts,dev]" -e "software/optical[dev]" \
+              -e "software/biomech[all,dev]" -e "software/ml[label,dev]"
+      - name: Documentation (links, anchors, commands, defaults)
+        run: python -m pytest -q docs/tests
+      - name: jtsmm (recorder)
+        if: ${{ !cancelled() }}
+        run: python -m pytest -q software/jtsmm/tests
+      - name: optical (tag tracking)
+        if: ${{ !cancelled() }}
+        run: python -m pytest -q software/optical/tests
+      - name: biomech (analysis, fast tests)
+        if: ${{ !cancelled() }}
+        run: python -m pytest -q software/biomech/tests
+      - name: ml (intent decoding, without the end-to-end runs)
+        if: ${{ !cancelled() }}
+        run: python -m pytest -q -m "ml and not slow" software/ml/tests
+
+  firmware:
+    name: Firmware build and host tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      PICO_SDK_PATH: ${{ github.workspace }}/pico-sdk
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - name: Toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends build-essential cmake \
+              gcc-arm-none-eabi libnewlib-arm-none-eabi libstdc++-arm-none-eabi-newlib
+      - name: pico-sdk 2.2.0
+        run: |
+          git clone --depth 1 --branch 2.2.0 https://github.com/raspberrypi/pico-sdk.git "$PICO_SDK_PATH"
+          git -C "$PICO_SDK_PATH" submodule update --init --depth 1
+      - name: Build the firmware
+        run: |
+          cmake -S firmware/jtsmm -B firmware/jtsmm/build -DPICO_PLATFORM=rp2350
+          cmake --build firmware/jtsmm/build -j"$(nproc)"
+          test -s firmware/jtsmm/build/jtsmm.uf2
+      - name: Host tests
+        run: |
+          cmake -S firmware/jtsmm/tests -B firmware/jtsmm/tests/build
+          cmake --build firmware/jtsmm/tests/build -j"$(nproc)"
+          ctest --test-dir firmware/jtsmm/tests/build --output-on-failure
+
+  licences:
+    name: Licences (REUSE)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.13"
+      - run: pip install "reuse==6.3.0"
+      - run: reuse lint
+
+  slow:
+    name: Slow and ML tests
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      matrix:
+        package: [biomech, ml]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: software/*/pyproject.toml
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libgl1 libglib2.0-0 ffmpeg hdf5-tools
+      - run: |
+          python -m pip install --upgrade pip
+          pip install -e "software/jtsmm[analysis,viewer,optical,jts,dev]" -e "software/optical[dev]" \
+              -e "software/biomech[all,dev]" -e "software/ml[label,dev]"
+      - run: python -m pytest -q -m "slow or ml" software/${{ matrix.package }}/tests

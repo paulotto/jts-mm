@@ -4,8 +4,6 @@ SPDX-FileCopyrightText: 2026 Paul-Otto Müller
 SPDX-License-Identifier: MIT
 -->
 
--->
-
 # runtime/
 
 Time base, ring buffers, the USB host link, the configuration apply and the bench command line.
@@ -20,4 +18,9 @@ Time base, ring buffers, the USB host link, the configuration apply and the benc
 | `capture_session.c` | start and stop of a capture |
 | `cmd_parser.c` | the CDC bench commands |
 
-Up: [`firmware/jtsmm/`](../../README.md).
+## See also
+
+Up: [`firmware/jtsmm/`](../../README.md). Build and tests: [Build](../../README.md#build),
+[Tests](../../README.md#tests), [`tests/`](../../tests/README.md).
+
+<!-- docs-reviewed: 2026-12-17 -->

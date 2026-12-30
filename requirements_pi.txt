@@ -20,9 +20,9 @@ flask
 # come from apt: python3-picamera2), writes ~/jtsmm/pip-constraints.txt
 # (numpy==<apt version>) and installs the analysis stack (--no-analysis skips it).
 # Manual equivalent:
-#   pip install -c ~/jtsmm/pip-constraints.txt -e "software/jtsmm[cameras,viewer,native,optical,analysis,jts]"
+#   pip install -c ~/jtsmm/pip-constraints.txt -e "software/jtsmm[cameras,viewer,native,optical,analysis]"
 #   pip install -c ~/jtsmm/pip-constraints.txt -e software/optical[cameras]
 #   pip install -c ~/jtsmm/pip-constraints.txt -e "software/biomech[plot,stats]"
 # biomech[stats] includes spm1d (statistical parametric mapping), so no separate `pip install spm1d`.
-# The `jts` extra installs JTS (jaw-tracking-system>=1.2.0, https://github.com/paulotto/jaw_tracking_system)
-# from PyPI.
+# Optional: jtsmm[jts] installs JTS (jaw-tracking-system>=1.2.0, https://github.com/paulotto/jaw_tracking_system)
+# from PyPI for the JTS tools in jtsmm/tools/ (licence CC BY-NC-SA 4.0). The analysis does not need it.

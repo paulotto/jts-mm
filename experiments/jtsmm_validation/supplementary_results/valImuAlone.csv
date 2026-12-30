@@ -1,4 +1,4 @@
-# val_imu_alone: IMU alone vs Qualisys: opening angle; source v22, run 20261211T142423Z_9c4308, exported 2026-12-12T10:11:18Z
+# val_imu_alone: IMU alone vs Qualisys: opening angle; source v23, run 20261218T114030Z_a27df6, exported 2026-12-30T08:53:44Z
 panel,panel_title,series,kind,label,role,point,x_label,x,y_label,y,y2,ylo,c,z
 0,T1,0,scatter,,estimator:imu,0,RMS difference (°),0.4612764639838781,,-0.18,,,,
 0,T1,0,scatter,,estimator:imu,1,RMS difference (°),0.9121126828233465,,0.8200000000000001,,,,

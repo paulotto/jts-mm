@@ -4,9 +4,12 @@ SPDX-FileCopyrightText: 2026 Paul-Otto Müller
 SPDX-License-Identifier: CC-BY-4.0
 -->
 
-# Remote viewer over LAN
+# op05 — Remote viewer over the network
 
 Operator guide for live EMG/IMU viewing from a laptop while the Pi owns the HAT USB connection.
+During a participant session the laptop reaches the Pi over Wi-Fi only
+([`op04`](op04_emg_study_safety_sop.md) E1). Ethernet is for installing and bench work without
+electrodes.
 
 ## Architecture
 
@@ -38,10 +41,7 @@ flowchart LR
 ## One-time Pi setup
 
 ```bash
-# Ethernet-only rig (viewer + SSH + hostname jtsmm; no Wi-Fi profile):
-./scripts/install_pi.sh --skip-wifi
-
-# Wi-Fi rig — prefer running WITHOUT sudo (privileged steps use sudo internally).
+# Wi-Fi rig (needed for participant sessions) — prefer running WITHOUT sudo (privileged steps use sudo internally).
 # sudo strips exported JTSMM_WIFI_* unless you use sudo -E or ~/.jtsmm/wifi.env
 export JTSMM_WIFI_SSID='LabNet'
 export JTSMM_WIFI_PSK='secret'
@@ -55,6 +55,9 @@ sudo ./scripts/install_pi.sh
 
 # Re-install on same network: SSID only (password optional)
 ./scripts/install_pi.sh --wifi-ssid 'LabNet'
+
+# Ethernet-only rig, for installing and bench work without electrodes (no Wi-Fi profile):
+./scripts/install_pi.sh --skip-wifi
 ```
 
 The installer sets hostname **`jtsmm`**, mDNS (`jtsmm.local`), `ufw` (SSH + port 8770), and Wi-Fi profiles when configured. Default: **dual profiles** per SSID (`jtsmm-wifi-<ssid>-5` and `-24`); **5 GHz autoconnect priority 100**, 2.4 GHz **50**.
@@ -81,11 +84,15 @@ Active profile is tracked in `/var/lib/jtsmm/wifi_active_profile` (used by `pi_w
 ```bash
 source ~/jtsmm/venv/bin/activate
 jtsmm doctor
-jtsmm record --config ~/jtsmm.yaml
+jtsmm record
 # stderr prints LAN viewer URLs when host.viewer.enabled is true
 ```
 
-**On the laptop (same LAN):**
+The commands load the configuration file of the recommended setup
+([`s08`](../software/s08_runtime_configuration.md#which-file-is-loaded)). The full checklist of a
+session is [`op01`](op01_setup_checklist.md).
+
+**On the laptop (on the Wi-Fi network of the Pi):**
 
 ```
 http://jtsmm.local:8770/
@@ -110,11 +117,22 @@ ssh -L 8770:127.0.0.1:8770 pi@jtsmm.local
 
 ## Operator notes
 
-Type into the note bar at the bottom and press Enter (or **mark**). During `jtsmm record` each note is written to the session file's `/events` (`kind = "note"`) with the master-clock time of its arrival on the Pi (network delay: milliseconds); the flash says "note saved to session file" and the end-of-take summary prints `viewer notes: N saved to /events`. In `jtsmm view` / `jtsmm replay` notes are kept in viewer memory only. Check them afterwards with `jtsmm integrity check` (row "viewer notes") or `Session.open(path).notes()`.
+Type into the note bar at the bottom and press Enter (or **mark**).
+
+During `jtsmm record` each note is written to `/events` of the session file (`kind = "note"`).
+It carries the master-clock time of its arrival on the Pi, a few milliseconds after it was typed.
+The viewer flashes "note saved to session file", and the summary at the end of the take prints
+`viewer notes: N saved to /events`.
+
+In `jtsmm view` and `jtsmm replay` the notes stay in the memory of the viewer only. Check the
+stored notes afterwards with `jtsmm integrity check` (row "viewer notes") or
+`Session.open(path).notes()`.
 
 ## Wi-Fi off during capture (RF quiet)
 
-When recording over Ethernet, disable Wi-Fi near the EMG rig:
+On the bench over Ethernet, without electrodes on a person, Wi-Fi can be switched off near the
+sEMG rig. During a participant session Wi-Fi stays on, because it is the only link to the Pi
+([`op04`](op04_emg_study_safety_sop.md) E1).
 
 ```bash
 pi_wifi disable --duration 3h
@@ -145,13 +163,10 @@ CLI flags (`--viewer`, `--no-viewer`, `--viewer-host`, `--viewer-port`) override
 | USB conflict / garbled capture | `jtsmm view` + `jtsmm record` together | Use in-recording tap only (`record`, not parallel `view`) |
 | Wi-Fi install fails / no `jtsmm-wifi-*` profile | AP not visible on scanned band, or script exited before Wi-Fi step | `git pull`; for 2.4-only SSID use `--wifi-band 2.4`; for lab 5 GHz use `--wifi-band 5 --wifi-channel 36` |
 | Script stops after first line | `set -e` exit (bad `wifi.env`, sudo, nmcli) | Re-run with `bash -x ./scripts/pi_network.sh ...`; check `~/.jtsmm/wifi.env` syntax |
-| Stale docs mentioning `:8443/viewer` | Old nginx plan | Use `http://jtsmm.local:8770/` (HTTPS is a future optional module) |
 
-## Future extensions (not implemented)
+## See also
 
-- HTTPS on `:8443` via nginx/Caddy proxy to `127.0.0.1:8770`
-- Path prefix `/viewer` behind a reverse proxy
-- Auth token / basic auth
-- Separate `jtsmm-viewer.service` for `jtsmm view` / replay only
+[`op01` setup checklist](op01_setup_checklist.md),
+[`s07` live view and storage](../software/s07_visualization_storage.md).
 
-See also: [`op01_setup_checklist.md`](op01_setup_checklist.md), [`s07_visualization_storage.md`](../software/s07_visualization_storage.md).
+<!-- docs-reviewed: 2026-12-17 -->

@@ -5,7 +5,7 @@ SPDX-FileCopyrightText: 2026 David Stebich
 SPDX-License-Identifier: CC-BY-4.0
 -->
 
-# cv03 — EMG Setup and MVC Calibration
+# cv03 — EMG setup and MVC calibration
 
 This document specifies the per-subject EMG setup procedure: skin preparation, electrode placement, signal-quality checks, and the Maximum Voluntary Contraction (MVC) protocol used to normalize EMG amplitudes across subjects and sessions.
 
@@ -15,60 +15,22 @@ Surface EMG amplitudes vary by 5–10× between subjects even for the same muscl
 
 ## 2. Skin preparation (operator-facing)
 
-For each electrode site:
-
-1. Identify the anatomical landmark (see [`../operations/op02_subject_preparation.md`](../operations/op02_subject_preparation.md) §3).
-2. **Clean** the skin with alcohol wipe; let it dry.
-3. **Abrade** lightly with Nuprep abrasive gel using a cotton swab in small circles; this removes the top layer of dead skin. Stop when the skin shows light redness.
-4. Wipe off the gel with a fresh alcohol pad; let dry.
-5. Apply the pre-gelled Ag/AgCl electrode firmly; press for 5 s to ensure good contact.
-6. Connect the lead wire to the electrode snap.
-7. Verify electrode-skin impedance via the firmware's lead-off detection (see §5).
-
-Repeat for all six EMG electrodes plus the DRL/bias electrode (forehead, as recorded).
+Skin preparation for the 13 electrode sites, as run in the recordings, is in
+[`op02` §2](../operations/op02_subject_preparation.md#2-skin-preparation-procedure). The
+contact of every electrode is then checked with `jtsmm emg check` (§5).
 
 ## 3. Electrode placement (per muscle)
 
-**Channel → muscle mapping:** see [an03 §1](../analysis/an03_emg_processing.md#1-montage), the
-one montage table of the project: CH1 masseter_r, CH2 temporalis_r, CH3 digastric_r,
-CH4 digastric_l, CH5 masseter_l, CH6 temporalis_l, as the cables are labelled (hardware check
-2026-11-03). Sessions recorded before stored CH3/CH4 as digastric_l/digastric_r; the readers
-correct that on read (an03 §1). The channel numbers formerly given in the headings below were an older plan and
-were not used in the recordings.
-
-### 3.1 Masseter (L/R)
-
-- Subject clenches; palpate the masseter belly (visibly bulges).
-- Place the active electrode in the **center of the muscle belly, ~2 cm above the mandibular angle**.
-- Place the reference electrode 1.5 cm anterior along the muscle fiber direction (the fibers run vertically with a slight anterior tilt).
-- Inter-electrode distance: about 20–30 mm centre to centre (the two snap electrodes of a channel placed next to each other; as recorded per the photographs; SENIAM recommends 20 mm).
-
-### 3.2 Anterior Temporalis (L/R)
-
-- Subject clenches; palpate the temporalis at the temple.
-- Place the active electrode **~2 cm posterior to the frontozygomatic suture, in the muscle belly**.
-- Place the reference electrode 1.5 cm superior along the fiber direction.
-- Fibers are roughly vertical; align the electrode pair accordingly.
-
-### 3.3 Anterior Digastric (L/R)
-
-- Subject opens against resistance to activate the digastric.
-- Locate the submandibular triangle. Place the active electrode **1 cm lateral to the midline, in the anterior belly**.
-- Reference electrode 1.5 cm anterior along the fiber direction.
-- This is the trickiest placement; cross-talk from platysma and mylohyoid is common.
-
-### 3.4 DRL/bias — separate jack
-
-- Place on the **forehead**, as in the recordings. The **mastoid process** (the bony bump behind the ear) or the earlobe are alternatives.
-- Bony locations minimize muscle artifact in the common-mode reference.
-
-A diagram with photographs lives in `docs/operations/op02_subject_preparation.md` §3 to keep this doc free of subject images.
+The placement per muscle and of the DRL / bias electrode (forehead, as recorded) is in
+[`op02` §3](../operations/op02_subject_preparation.md#3-electrode-placement-with-landmarks).
+Which channel records which muscle is in [an03 §1](../analysis/an03_emg_processing.md#1-montage),
+the one montage table of the project. The digastric is the hardest placement, because
+cross-talk from the platysma and the mylohyoid is common there.
 
 ## 4. Cable management
 
-- Run cables behind the subject; tape with hypoallergenic Micropore tape on the cheek and behind the ear.
-- Bundle electrode leads at the **collar** (production) or keep **short** for bench bring-up (Option 0). See [`h03`](../hardware/h03_emg_frontend.md) §10.2.
-- Provide enough slack at the electrode end (~5 cm "service loop") so head motion does not tug on the electrode.
+The cables of the recordings, how they were led and fixed, and the service loop at the
+electrodes are in [`op02` §6](../operations/op02_subject_preparation.md#6-cable-management).
 
 ## 5. Signal-quality checks before recording
 
@@ -88,53 +50,62 @@ Computes the 50 Hz amplitude in the spectrum. Acceptable: <50 µV peak at 50 Hz.
 
 If any check fails, the operator re-preps the offending channel and re-runs `jtsmm emg check`.
 
-For a quantitative skin impedance estimate (kΩ per channel, from the ADS1299 lead-off tone at `f_SPS/64`), run `jtsmm emg impedance` or toggle **|Z|** in the live viewer when `leadoff.during_recording=true` (bench profile).
+For a quantitative skin impedance estimate (kΩ per channel, from the ADS1299 lead-off tone at `f_SPS/64`), run `jtsmm emg impedance`. The |Z| panel of the live viewer needs the AC lead-off tone (`leadoff.ac_tone: true`), a bench setting that must stay off for recordings.
 
 ## 6. MVC protocol
 
-We elicit MVC for each muscle group separately:
+One MVC take per participant, `jtsmm record --mvc`, before the motion take and with the same
+electrodes. As run in the 2026 dataset:
 
-> **As run in the 2026 dataset:** the closers were clenched with the teeth in contact, **without cotton rolls**. The MVC take has one `mvc_closing` and one `mvc_opening` phase of about 10 s each, not three 3-s trials with 60 s rest. The DRL / bias electrode was on the **forehead**, not on the mastoid (§2). The steps below are the original plan.
+1. **`mvc_opening` (anterior digastric).** The participant opens the mouth as hard as possible
+   for about 10 s, without any resistance. Without resistance the digastric does not reach its
+   maximum, so its reference is submaximal.
+2. **`mvc_closing` (masseter and temporalis).** The participant clenches maximally with the teeth
+   in contact, without cotton rolls, for about 10 s. Masseter and temporalis activate together,
+   so their references come from the same phase.
+
+The operator presses SPACE at the start and the end of each phase. The prompt names the next
+phase. The DRL / bias electrode stays on the forehead (§3). After the take, `jtsmm emg check`
+runs the lead-off check again (§7). How the references enter the
+normalization, and why each channel is normalized to the largest activity recorded, is in
+[`an03` §2.6 and §2.7](../analysis/an03_emg_processing.md#26-reference-contractions-mvc-take).
 
 ### 6.1 Bilateral masseter / temporalis (bite)
 
-1. Subject sits upright with a sterile dental cotton roll between molars.
-2. Operator instructs: "Bite down as hard as you can for 3 seconds, then relax."
-3. Repeat 3 trials with 60 s rest between.
-4. Record the peak envelope per channel; the MVC is the 95th percentile of peak envelope across trials (more robust than max-of-max).
-
-The masseter and temporalis activate together during clench; their MVC values come from the same trial.
+Clench as in step 2 above. The instructions given to the participants were not recorded
+verbatim.
 
 ### 6.2 Bilateral anterior digastric (forced opening)
 
-1. Subject opens their mouth against a manual resistance (operator gently pushes upward on the chin with a tongue depressor wrapped in gauze).
-2. Operator instructs: "Try to open your mouth as hard as you can for 3 seconds against my resistance, then relax."
-3. Repeat 3 trials with 60 s rest.
-
-Care: the chin push must be firm but not painful; aim for ~10 N maximum.
+Open the mouth as hard as possible, without resistance, as in step 1 above.
 
 ### 6.3 Storage
 
-On **`jtsmm record --mvc`**, two SPACE intervals are stored on `/events` and `/phases` with `kind: mvc` (`mvc_opening`, `mvc_closing`). Cameras and ArUco stay off so the take is EMG-only (MCU IMU/triggers still stream). This is independent of `session.experiment`. Offline, slice `/emg` to those `t_master_us` bounds and compute per-channel MVC (e.g. 95th percentile of the envelope). A dedicated `/calibration/mvc/` group is not written by the recorder.
+On **`jtsmm record --mvc`**, two SPACE intervals are stored on `/events` and `/phases` with `kind: mvc` (`mvc_opening`, `mvc_closing`). Cameras and ArUco stay off so the take is EMG-only (MCU IMU/triggers still stream). This is independent of `session.experiment`. Offline, slice `/emg` to those `t_master_us` bounds. The analysis takes the largest masked envelope value of each channel there ([`an03` §2.6](../analysis/an03_emg_processing.md#26-reference-contractions-mvc-take)). A dedicated `/calibration/mvc/` group is not written by the recorder.
 
 ```
 /phases  name=mvc_opening|mvc_closing  kind=mvc  t_start_us .. t_end_us
 /emg/samples_uv   (full session; use phase bounds)
 ```
 
+**Original plan (not run).** Three 3-s trials per muscle group with 60 s rest, a dental cotton
+roll between the molars for the bite, a gauze-wrapped tongue depressor for the chin resistance,
+the DRL / bias electrode on the mastoid, and the MVC as the 95th percentile of the peak envelope
+across trials.
+
 ## 7. Validation acceptance criteria
 
 The MVC calibration is accepted when:
 
 - [ ] All 6 channels' MVC values are above the noise floor (clearly identifiable peaks vs. baseline).
-- [ ] The three MVC trials per muscle group agree within ±20 % (otherwise repeat).
-- [ ] Lead-off detection passes on all 6 channels at the start and end of the MVC session.
+- [ ] Lead-off detection passes on all 6 channels before the MVC take (the check of
+      `jtsmm record`) and after it (`jtsmm emg check`).
 
 ## 8. Operator notes
 
 - The MVC protocol is performed **before** the main motion-battery acquisitions, with the same electrodes in place; the electrodes are not removed and re-applied between MVC and recording.
 - If the electrode falls off mid-session, the operator stops the recording and re-preps; MVC may need to be re-done if a masseter, temporalis, or digastric electrode is replaced (the MVC scale is electrode-position-dependent).
-- The 95th percentile (rather than max) is used because brief motion artifacts at the peak of MVC can create spurious "peak" samples that misrepresent the true muscle activation.
+- The analysis normalizes each channel to the largest activity recorded, in the reference contraction or in any task, after the artifact mask has removed brief motion artifacts. The 95th percentile of the reference phase is kept only as an alternative ([`an03` §2.7](../analysis/an03_emg_processing.md#27-normalization-reference-the-largest-activity-recorded)).
 
 ## 9. References
 
@@ -142,3 +113,9 @@ The MVC calibration is accepted when:
 - Castroflorio T., Bracco P., Farina D. — *"Surface electromyography in the assessment of jaw elevator muscles"*, J Oral Rehabil 35(8) 2008.
 - Burnett D. R. — *"Electromyography of the digastric muscle during reflexive and voluntary movements"*, J Dent Res 56(8) 1977.
 - Halaki M., Gi K. — *"Normalization of EMG signals: to normalize or not to normalize and what to normalize to?"*, in *Computational Intelligence in Electromyography Analysis*, IntechOpen 2012.
+
+## See also
+
+[`op02` participant preparation](../operations/op02_subject_preparation.md), [`h03` sEMG front end](../hardware/h03_emg_frontend.md), [`an03` sEMG processing](../analysis/an03_emg_processing.md).
+
+<!-- docs-reviewed: 2026-12-17 -->

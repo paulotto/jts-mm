@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: 2026 Paul-Otto Müller
 # SPDX-License-Identifier: MIT
 
-"""Early fusion: per-block standardization and concatenation (ml06 §4).
+"""Early fusion: per-block standardization and concatenation (ml06 §3).
 
 Every model pipeline starts with :class:`BlockScaler`. It standardizes each
 column on the training data of the fold and, when the input concatenates several

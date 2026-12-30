@@ -5,9 +5,11 @@ SPDX-FileCopyrightText: 2026 David Stebich
 SPDX-License-Identifier: CC-BY-4.0
 -->
 
-# cv01 — Camera Calibration
+# cv01 — Camera calibration
 
-This document describes the camera-calibration procedure for both intrinsic (per-camera) and extrinsic (multi-camera) parameters. Calibration is repeated whenever the camera setup is moved, focus is changed, or every ~30 days as a routine refresh.
+How to calibrate the two cameras: the intrinsics of each camera and the extrinsics between them,
+with a printed ChArUco board and `optical calibrate`. The recordings recalibrated before each
+session but one. Recalibrate at least whenever a camera was moved or refocused.
 
 ## 1. Targets
 
@@ -17,7 +19,7 @@ This document describes the camera-calibration procedure for both intrinsic (per
 | Multi-camera extrinsic | Per-camera `T_world ← cam` | 3D triangulation |
 | Anatomical / world reference | World frame definition + maxillary anatomical frame | Coupling with the existing JTS pipeline |
 
-Successful calibration must produce a **single HDF5 calibration bundle** per camera profile that `optical calibrate` writes under `data/optical/calibrations/<rig_id>/` and that the tracker loads.
+Successful calibration must produce a **single HDF5 calibration bundle** per camera profile that `optical calibrate` writes to the path named in `optical.yaml` (§8) and that the tracker loads.
 
 ## 2. Calibration target
 
@@ -26,7 +28,7 @@ We use a **ChArUco board** (chess + ArUco hybrid) because:
 - Each detected corner has a unique ID, so missing or misordered corners do not corrupt the fit.
 - Standard OpenCV implementation, no custom code.
 
-The board is defined in `calibration.board` of [`optical.yaml`](../../software/optical/etc/optical.yaml) and the same board is used for intrinsics and extrinsics:
+The board is defined in `calibration.board` of [`optical.yaml`](../../software/optical/etc/optical.yaml) and the same board is used for intrinsics and extrinsics. Each camera profile (`profiles."1"` for one camera, `profiles."2"` for two) repeats the two measured sizes in its own `calibration.board`, and these override the shared block. Enter the sizes in the profile you use:
 
 | Field | Value |
 |-------|-------|
@@ -36,7 +38,7 @@ The board is defined in `calibration.board` of [`optical.yaml`](../../software/o
 | `dictionary` | `DICT_4X4_50` |
 | `min_corners` | 6 (fewer detected corners → view ignored) |
 
-Generate the board image with `optical markers --charuco --out board.png --square-mm 38 --marker-mm 28` (7 × 5 squares, `DICT_4X4_50`, 300 dpi; choose sizes that fit your paper), print it at 100 % scale and mount it on a rigid, flat backing (foamcore / aluminium composite) and **measure** the printed square length; enter the measured value, since it sets the metric scale of every extrinsic.
+Generate the board image with `optical markers --charuco --out board.png --square-mm 38 --marker-mm 28` (7 × 5 squares, `DICT_4X4_50`, 300 dpi; choose sizes that fit your paper), print it at 100 % scale and mount it on a rigid, flat backing (foamcore / aluminium composite) and **measure** the printed square length. Enter the measured value as `square_length_mm` in `profiles.<n>.calibration.board`, since it sets the metric scale of every extrinsic.
 
 Detections whose corners lie on one line (one row / one column / a diagonal) are rejected by the detector: PnP and `calibrateCamera` return garbage or assert on them.
 
@@ -46,6 +48,15 @@ Detections whose corners lie on one line (one row / one column / a diagonal) are
 
 ```bash
 optical calibrate --mode intrinsics      # per camera: SPACE capture, Q solve, ESC abort
+```
+
+The keys go to the terminal that runs the command. The live picture with the detected corners
+is a web page that `optical calibrate` serves on port 5000 (`--preview-port`). The installer's
+firewall lets in only SSH and the viewer port, so on a Pi without a screen open the page through
+an SSH tunnel from the laptop, and keep the firewall as it is:
+
+```bash
+ssh -L 5000:127.0.0.1:5000 pi@jtsmm.local   # on the laptop, then open http://localhost:5000/
 ```
 
 1. Capture at least `capture.min_images_intrinsics` (default 25) views per camera at the full sensor resolution (`calibration.cameras[].resolution`).
@@ -108,41 +119,37 @@ A single-camera rig skips `--mode extrinsics`; `--mode bundle` writes the identi
 
 ## 5. World coordinate convention
 
-The world frame is defined as the maxillary anatomical frame `CSAnatMax` from the IEEE SENSORS 2025 paper (§II.B). After the camera-only extrinsic calibration, the world frame is **cam0**; it is brought into alignment with `CSAnatMax` downstream (not by `optical calibrate`) by:
+`optical calibrate` puts the world frame at camera `cam0`. The anatomical frames are built
+later, in the analysis, from the digitized landmarks of each take. The maxillary frame has its
+origin at the upper incisor and its y axis along the upper second molars
+([`an02` §3](../analysis/an02_frames_and_kinematics.md#3-maxillary-frame-framesmaxillarypymaxillary_frame-check)).
+The cameras are never moved into that frame.
 
-1. Recording a digitization session with the existing DP (Digitizing Pointer): three maxillary tooth landmarks.
-2. Solving for `T_world_csanatmax` via Kabsch using the digitized points (in cam0 frame) and their known positions in `CSAnatMax`.
-3. Composing all camera extrinsics with this transform.
+## 6. Per-session calibration check
 
-After this step, all kinematic outputs are in `CSAnatMax`, exactly as the existing JTS pipeline expects.
-
-## 6. Per-session calibration check (planned, not implemented)
-
-Before each recording session:
-
-```bash
-jtsmm cam check-calibration --duration 5
-```
-
-This places the (stationary) A2 ChArUco board in the FOV for 5 seconds, triangulates its known corners, and reports the per-corner residual. If the residual exceeds 1 mm RMS, the operator is warned to re-run the extrinsic calibration.
-
-This is a cheap sanity check that catches the common failure mode of "the camera tripod got bumped".
+The recorder has no automatic check that the stored calibration still fits the cameras. A
+bumped camera holder is caught by recalibrating before each session (§7).
 
 ## 7. Calibration drift sources
 
 | Source | Effect | Mitigation |
 |--------|--------|-----------|
-| Tripod bumped | Translation drift | Per-session check (§6) |
+| Camera holder bumped | Extrinsics change | Recalibrate before each session |
 | Lens temperature change | Focus / focal length drift, especially with M12 lenses | Warm-up cameras 5 minutes before calibration; re-calibrate if room temperature changes >5 °C |
 | Lens loosened | Focus shift | Lock with thread-lock after focus adjustment |
 | Sensor packaging stress | Distortion shift | Avoid mounting cameras under high mechanical preload |
-| Time | Slow long-term drift | Quarterly re-calibration recommended |
+| Time | Slow long-term drift | Recalibrate before each session |
 
-## 8. Calibration file lifecycle
+## 8. Calibration files
 
-- One calibration file per build, named `calibration_<build>_<YYYY-MM-DD>.h5`.
-- The optical pipeline stores a **`calibration_ref`** (path + hash) in each tracking session HDF5 and in the multimodal session `/meta/calibration_ref` once unified capture lands, so it is impossible to lose track of which calibration produced a given session.
-- The `/meta/calibration_ref` attribute in each session HDF5 stores the SHA-256 of the calibration file at the moment of recording, so even if the file is later modified the original is uniquely identified.
+- One bundle per camera profile, at the path in `calibration_bundle` of the profile in
+  `optical.yaml`: `data/optical/calibrations/rig_pi5_lab_v1/calibration_bundle_2cams.h5` for two
+  cameras, `calibration_bundle.h5` in the same folder for one camera. The folder keeps the
+  one-camera rig name `rig_pi5_lab_v1` also for the two-camera profile, whose `rig_id` is
+  `rig_2cams_pi5_lab_v1`.
+- Each recorded `session.h5` with tag tracking also stores the camera model it used, in
+  `/optical/corners/calibration`. The tags can therefore be triangulated again offline without
+  the bundle file.
 
 ## 9. References
 
@@ -150,3 +157,10 @@ This is a cheap sanity check that catches the common failure mode of "the camera
 - OpenCV ChArUco tutorial: <https://docs.opencv.org/4.x/da/d13/tutorial_aruco_calibration.html>.
 - Zhang Z. — *"A flexible new technique for camera calibration"*, IEEE TPAMI 22(11) 2000.
 - Olson E. — *"AprilTag: a robust and flexible visual fiducial system"*, ICRA 2011.
+
+## See also
+
+[`opt02` calibration and frames](../optical/02_calibration_and_frames.md), [`h01` cameras](../hardware/h01_camera_subsystem.md),
+[`op01` setup checklist](../operations/op01_setup_checklist.md).
+
+<!-- docs-reviewed: 2026-12-17 -->

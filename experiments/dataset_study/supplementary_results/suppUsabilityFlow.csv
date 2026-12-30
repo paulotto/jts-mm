@@ -1,4 +1,4 @@
-# emg_usability_flow--rule-first: Timing usability flow; source r24a, run 20261211T130638Z_e57425, exported 2026-12-12T10:14:17Z
+# emg_usability_flow--rule-first: Timing usability flow; source r25a, run 20261218T102200Z_818c49, exported 2026-12-30T08:53:35Z
 panel,panel_title,series,kind,label,role,point,x_label,x,y_label,y,y2,ylo,c,z
 0,(a) Opening: openers,0,fill,,group:openers,0,,-0.16,Channel-cycles,0.0,,,,
 0,(a) Opening: openers,0,fill,,group:openers,1,,0.16,Channel-cycles,0.0,,,,

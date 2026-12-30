@@ -4,206 +4,205 @@ SPDX-FileCopyrightText: 2026 Paul-Otto Müller
 SPDX-License-Identifier: CC-BY-4.0
 -->
 
-# h05 — Microcontroller and Firmware
+# h05 — Microcontroller and firmware (design note)
 
-> **Building the schematic in KiCad?** See [`h05_mcu_schematic_build_guide.md`](h05_mcu_schematic_build_guide.md). SWD / flash footprint detail: [`h08_rp2350_flashing.md`](h08_rp2350_flashing.md).
->
-> **How a sample gets from electrode to disk** — the dual-core split, DMA engines, the two USB pipes, the
-> lock-free rings, and the back-pressure policy — is documented in
-> [`h05_sensor_pipeline_architecture.md`](h05_sensor_pipeline_architecture.md). Read that first for the data-flow
-> picture; this file is the reference for the pin map, PIO, register targets, protocol, and build/flash.
+The reference for the RP2350A on the HAT and its production firmware. It holds the pin map, the
+USB record format, the host commands, the PIO programs, the build and flash steps and the known
+timing issues of the IMU stamps. Read it before you change the firmware, the pin map or the host
+decoder. How a sample travels from the sensor to the file (cores, rings, USB pipes,
+back-pressure) is in the [sensor pipeline note](h05_sensor_pipeline_architecture.md). The
+schematic is walked through in [`h05_mcu_schematic_build_guide.md`](h05_mcu_schematic_build_guide.md),
+SWD flashing in [`h08`](h08_rp2350_flashing.md).
 
-The RP2350A is the heart of the timing architecture. Everything that needs to happen with predictable latency happens here; everything else happens on the Pi 5. This document specifies the firmware's task model, PIO programs, USB protocol, and the host commands.
+## At a glance
 
-> **Transport note (production):** the binary record stream is carried on a **dedicated USB vendor
-> bulk IN endpoint**, and **USB CDC** carries only text (commands, logs, replies). Sections below that say
-> "USB-CDC" for the binary stream describe the earlier single-pipe design; the framing is identical, only the
-> endpoint changed. See [`h05_sensor_pipeline_architecture.md`](h05_sensor_pipeline_architecture.md) §5.
+| Item | As built (board revision 0.0.1) |
+|------|---------------------------------|
+| Microcontroller | RP2350A (QFN-60) `U_MCU1`, 150 MHz, 12 MHz crystal `Y1`, 16 MiB QSPI flash `U_FLASH1` (W25Q128JVP) |
+| Firmware | [`firmware/jtsmm/`](../../firmware/jtsmm/README.md), version 1.2.0 in the source. The recordings of both studies used 1.0.0 (§12) |
+| Time base | `t_master_us`, the 64-bit hardware timer of the RP2350A with a 1 µs tick, microseconds since boot |
+| Cores | sensor core (physical core 1) reads sEMG and IMUs. Comms core (physical core 0) runs USB, commands, the panel and the trigger and LED-flash interrupts. No RTOS |
+| Link to the Pi | USB Full Speed on `J_USB1`. Binary records go over a vendor bulk endpoint (0x83), the CDC serial port carries text only |
+| sEMG | ADS1299 on SPI0 at 4 MHz, data-ready polled by the sensor core, 4 kHz |
+| IMUs | two BNO085. Jaw (MTA, mandibular tracking array) on I2C0, head (CRA, cranial reference array) on I2C1 through `U_MUX1` channel 0. 400 kHz, each read stamped at the interrupt edge |
+| Camera trigger | PIO program `trigger_gen` on GPIO13, 40 Hz with a 12 ms low time in the recordings |
 
-**Source trees:**
-
-| Tree | Path | Protocol | Status |
-|------|------|----------|--------|
-| **Production** | [`firmware/jtsmm/`](../../firmware/jtsmm/README.md) | `0x55 0xAA` framed USB + `config apply` JSON | Dual-core ISR/DMA — **use for science capture** |
-
-Canonical GPIO map: [`firmware/jtsmm/include/jtsmm/pins.h`](../../firmware/jtsmm/include/jtsmm/pins.h) (production) — must match §1.1 below.
+The canonical GPIO map in code is
+[`firmware/jtsmm/include/jtsmm/pins.h`](../../firmware/jtsmm/include/jtsmm/pins.h). It must match §1.1.
 
 ## 1. Why RP2350A
 
-| Feature | Why it matters |
-|---------|----------------|
-| Dual ARM Cortex-M33 at 150 MHz (or Hazard3 RISC-V) | One core is the time-critical sensor collector (producer); the other runs USB + housekeeping (consumer). No RTOS needed. FPU/DSP available on the M33 if we add on-MCU filtering. (Which physical core plays which role is fixed by the SDK — see §1.1.3.) |
-| 520 KB SRAM (10 banks) | Generous ring buffers for EMG (31 B payload per sample in compact 48 B slots; 2048 slots ≈ 0.5 s at the default 4 kHz, ≈ 1.0 s at 2 kHz) and IMU, with comfortable headroom (2× the legacy RP2040). |
-| 12 PIO state machines (4+4+4) | Deterministic microsecond-scale GPIO timing for the camera trigger and the WS2812 user LED, freeing CPU; one whole PIO block is spare. |
-| Hardware timer (64-bit, 1 µs tick) | Direct source of `t_master_us`. No software counter overhead. |
-| 30 GPIO + 2 SPI + 2 I2C + 2 UART | Plenty for ADS1299 + 2× IMU + trigger fan-out + UART debug + SWD. (Same 2-I2C limit as the RP2040 — the optional 3rd IMU still uses the PCA9546 mux, §1.1.2.) |
-| 8 KB OTP + secure boot, SHA-256, TRNG | Not required in v1; available for signed-firmware, device serial, or RNG if a later revision needs it. |
-| USB 1.1 device | USB-CDC at 12 Mbit/s; enough for ~1 MB/s of payload, against our ~220 kB/s budget (4 kHz EMG + dual IMU). |
-| Free, well-documented, mainline | TinyUSB, pico-sdk (`PICO_PLATFORM=rp2350`), picoprobe debug; large community of biopotential + IMU example projects. |
-| Cost | ~1 EUR / chip; the only cheaper MCUs are STM32G0/CH32V (less support, less PIO equivalent). |
+| Feature | Why it matters here |
+|---------|---------------------|
+| Two Cortex-M33 cores at 150 MHz | One core collects the sensor data, the other serves USB. No RTOS is needed |
+| 520 KB SRAM | The rings take about 144 KB (§5). The whole firmware uses about 222 KB of static RAM |
+| 12 PIO state machines | Exact GPIO timing for the camera trigger and the WS2812 LED without CPU load |
+| 64-bit hardware timer, 1 µs tick | Direct source of `t_master_us`, no software counter |
+| 2 SPI, 2 I2C | SPI0 for the ADS1299, one I2C controller per IMU. There is no third I2C controller, so a third IMU needs the mux (§1.1.2) |
+| USB 1.1 device (12 Mbit/s) | About 1 MB/s of payload against about 220 kB/s needed (§5) |
+| pico-sdk, TinyUSB, Raspberry Pi Debug Probe | Free, maintained and well documented |
+| Price | about 1.3 EUR ([catalog](../04_component_catalog.md) H-IC-05) |
 
-Unlike the RP2040 (which has an internal LDO core regulator), the RP2350 core supply (**DVDD 1.1 V**) is generated by an **on-chip SMPS buck** that needs one external **3.3 µH** inductor plus a few capacitors ([`h05_mcu_schematic_build_guide.md`](h05_mcu_schematic_build_guide.md) Step 1.1, [`h07_power_grounding_safety.md`](h07_power_grounding_safety.md) §1).
-
-We use the **chip directly** on the HAT, not a Pico 2 module. This is intentional: it lets us route the SPI to ADS1299 with minimum trace length and keeps the analog region cleaner. The Pico 2 (for which firmware is identical bit-for-bit) is used only as the development board during early firmware development.
+The RP2350 core supply (DVDD, 1.1 V) comes from an on-chip switching regulator with the external
+3.3 µH inductor `L2` ([`h05_mcu_schematic_build_guide.md`](h05_mcu_schematic_build_guide.md),
+[`h07`](h07_power_grounding_safety.md) §1). The chip sits directly on the HAT, not as a Pico 2
+module, so the SPI lines to the ADS1299 stay short. A Pico 2 runs the same firmware and served as
+the development board.
 
 ### 1.1 RP2350A pin map (canonical)
 
-This table is the **single source of truth** for RP2350A pin assignments. [`h03`](h03_emg_frontend.md) §8 and [`h04`](h04_imu_subsystem.md) §4 repeat the relevant subsets; if they ever disagree, this table wins. The **GPIO function map below is unchanged from the RP2040 design** (RP2350 keeps the same Bank-0 function layout for GPIO0–29); only the physical **package pin numbers** change for the **QFN-60** part. The firmware `pins.h` and the KiCad `mcu` sheet must match it exactly.
+This table is the single source of truth for the RP2350A pins. [`h03`](h03_emg_frontend.md) §8 and
+[`h04`](h04_imu_subsystem.md) §4 repeat subsets. If they disagree, this table wins. Package pin
+numbers are those of the QFN-60.
 
-| Function | Peripheral | RP2350A GPIO | Direction | Notes |
-|----------|-----------|-------------|-----------|-------|
-| EMG MISO | SPI0_RX | GPIO0 | in | ADS1299 DOUT |
-| EMG SCLK | SPI0_SCK | GPIO2 | out | ≤8 MHz |
-| EMG MOSI | SPI0_TX | GPIO3 | out | ADS1299 DIN |
-| EMG /CS | GPIO | GPIO5 | out | active low; 10 kΩ → +3V3D on HAT |
-| EMG /DRDY | GPIO (polled) | GPIO6 | in | data-ready (timing-critical); level-polled by the sensor core, no IRQ |
-| EMG /RESET | GPIO | GPIO7 | out | active low; 10 kΩ → +3V3D; held high in normal operation |
-| EMG /PWDN | GPIO | GPIO8 | out | active low; 10 kΩ → +3V3D; held high in normal operation |
-| EMG START | GPIO | GPIO9 | out | active high |
-| IMU MTA SDA | I2C0_SDA | GPIO20 | bidir | 2.2 kΩ pull-up on HAT |
-| IMU MTA SCL | I2C0_SCL | GPIO21 | out | 400 kHz |
-| IMU CRA SDA | I2C1_SDA | GPIO18 | bidir | 2.2 kΩ pull-up on HAT |
-| IMU CRA SCL | I2C1_SCL | GPIO19 | out | 400 kHz |
-| IMU MTA INT | GPIO IRQ | GPIO16 | in | data-ready |
-| IMU CRA INT | GPIO IRQ | GPIO17 | in | data-ready |
-| IMU nRST (shared) | GPIO | GPIO22 | out | active low hard reset |
-| Camera trigger | PIO (`trigger_gen`) | GPIO13 | out | → **2×** 74LVC2G241 + opto + BNC ([`h02`](h02_custom_hat_shield.md) §7) |
-| Sync LED | GPIO (timer) | GPIO14 | out | → N-FET → visible LED *(HAT hardware optional — Track A)* |
-| Status LED (heartbeat) | GPIO | GPIO15 | out | firmware alive — **LED_HB** / **D_HB** |
-| Status LED (fault) | GPIO | GPIO25 | out | SOS on hard fault — **LED_FAULT** / **D_FAULT** (as-built **rev 0.0.1**: **R24** → red 0603) |
-| Status LED (capture) | GPIO | GPIO24 | out | solid while streaming (EMG+IMU) — **LED_CAP** / **D_CAP**; blue **0603** on **`+5V_IN`** via **Q1** + **R56** ([`h05_mcu_schematic_build_guide.md`](h05_mcu_schematic_build_guide.md) §6.0.2) |
-| Status LED (EMG lead-off) | GPIO | GPIO29 | out | any channel lead-off (`EMG_BLOCK` status) — **D_EMG_LO** on `mcu` |
-| Status LED (IMU MTA) | GPIO | GPIO26 | out | **D_MTA** — hierarchical `LED_IMU_MTA_ACT` → `imu` sheet |
-| Status LED (IMU CRA) | GPIO | GPIO27 | out | **D_CRA** — hierarchical `LED_IMU_CRA_ACT` → `imu` sheet |
-| Status LED (DP IMU) *(DNP)* | GPIO | GPIO28 | out | **D_DP** — hierarchical `LED_IMU_DP_ACT` → `imu` (Topology B only) |
-| User RGB LED *(programmable)* | GPIO | GPIO4 | out | **LED_USER** — **WS2812B-2020** addressable RGB; firmware sets colour/brightness ([§4.4](#44-user-rgb-led-led_user)) |
-| USER button 1 | GPIO | GPIO10 | in | active low; **internal PU in firmware** — **SW_USER1** |
-| USER button 2 | GPIO | GPIO11 | in | active low; **internal PU in firmware** — **SW_USER2** |
-| USB D+ / D− | **USB_DP** / **USB_DM** | pins **52** / **51** | dedicated | **Not GPIO** — USB-CDC to Pi via **J_USB1** + **USBLC6** ([`h05_mcu_schematic_build_guide.md`](h05_mcu_schematic_build_guide.md) §1.5) |
-| USB + OTP supply | **USB_OTP_VDD** | pin **53** | power in | **`+3V3D`** + 100 nF — **not** USB-C **VBUS** (connector **5 V** is ESD-only on **U6**). Single 3.3 V pin powers both the USB PHY and OTP on RP2350. |
-| SWD | **SWCLK** / **SWDIO** | pins **24** / **25** | dedicated | **Not GPIO** — Debug Probe ([`h08`](h08_rp2350_flashing.md)) |
-| GNSS PPS capture *(future, not v1)* | PIO (not implemented) | *TBD* | in | **Not wired in v1.** If a lab adds a GNSS **1 PPS** wire later, assign a free GPIO (e.g. a spare not used in §1.1); firmware support would still have to be written. |
-| QSPI flash | QSPI | dedicated | — | **W25Q128JVP** (16 MiB program store); **QSPI_IOVDD** (pin 54) = **`+3V3D`** + 100 nF |
-| 12 MHz crystal | XIN/XOUT | dedicated | — | master time base |
-| BOOTSEL | QSPI_CS | dedicated | in | UF2 update |
-| IMU DP INT *(optional)* | GPIO IRQ | GPIO12 | in | **DNP** — DP BNO085; I2C via mux on **same** I2C1 as CRA (GPIO18/19) |
-| I2C mux RESET *(optional)* | GPIO | GPIO23 | out | **DNP** — `PCA9546A` RESET; may use 10 kΩ to +3V3D only |
+| Function | Peripheral | GPIO | Dir. | On the board |
+|----------|-----------|------|------|--------------|
+| sEMG MISO | SPI0 RX | 0 | in | ADS1299 DOUT via `R18` (22 Ω) |
+| sEMG SCLK | SPI0 SCK | 2 | out | via `R19` (22 Ω), 4 MHz (`mcu.platform.spi0.hz`), at most 8 MHz |
+| sEMG MOSI | SPI0 TX | 3 | out | ADS1299 DIN via `R20` (22 Ω) |
+| sEMG /CS | GPIO | 5 | out | via `R61` (22 Ω), pulled up by `R21` (10 kΩ to +3V3D) |
+| sEMG /DRDY | GPIO, polled | 6 | in | data-ready, no pull, no interrupt (§2) |
+| sEMG /RESET | GPIO | 7 | out | pulled up by `R22` (10 kΩ) |
+| sEMG /PWDN | GPIO | 8 | out | pulled up by `R23` (10 kΩ) |
+| sEMG START | GPIO | 9 | out | no pull |
+| IMU MTA SDA / SCL | I2C0 | 20 / 21 | bidir / out | `J_IMU_MTA1` pins 3 / 4, pull-ups `R42` / `R46` (2.2 kΩ), 400 kHz |
+| IMU CRA SDA / SCL | I2C1 | 18 / 19 | bidir / out | to `U_MUX1` upstream side, pull-ups `R48` / `R49` (2.2 kΩ). Channel 0 goes to `J_IMU_CRA1`, channel 1 to `J_IMU_DP1` |
+| IMU MTA INT | GPIO IRQ | 16 | in | `J_IMU_MTA1` pin 5 |
+| IMU CRA INT | GPIO IRQ | 17 | in | `J_IMU_CRA1` pin 5 |
+| IMU nRST (shared) | GPIO | 22 | out | pin 6 of all three IMU connectors, pulled up by `R50` (10 kΩ) |
+| IMU DP INT | GPIO | 12 | in | `J_IMU_DP1` pin 5. Wired, not used by the firmware (§1.1.2) |
+| I2C mux RESET | GPIO | 23 | out | `U_MUX1` RESET, pulled up by `R47` (10 kΩ). Wired, not driven by the firmware |
+| Camera trigger `TRIG_PIO` | PIO `trigger_gen` | 13 | out | to `U_CSI_1` (cameras, `J_TRIG_CSI1/2` via `R57`–`R60`), `U_TP_1` (`TP_TRIG1` via `R55`), `LED_TRIG1` via `R52`, `TP_TRIG_PIO1` ([trigger I/O walkthrough](h06_trigger_io_schematic_build_guide.md)) |
+| Sync LED `SYNC_LED_PIO` | GPIO, timer | 14 | out | not connected on the board. The firmware still toggles it (§4.3) |
+| Heartbeat LED | GPIO | 15 | out | `LED_HB1` (green) via `R41` (470 Ω) |
+| Capture LED | GPIO | 24 | out | `LED_CAP1` (blue) from +5V_IN via `R27` (470 Ω), switched by `Q1` (AO3400A, gate resistor `R56` 100 Ω). Lit while sEMG streams |
+| Fault LED | GPIO | 25 | out | `LED_FAULT1` (red) via `R24` (470 Ω). SOS on a hard fault |
+| IMU activity LEDs | GPIO | 26 / 27 / 28 | out | `LED_MTA1`, `LED_CRA1`, `LED_DP1` (green) via `R43`–`R45` (470 Ω) |
+| sEMG lead-off LED | GPIO | 29 | out | `LED_EMG_LO1` (yellow) via `R28` (470 Ω), lit on any lead-off bit |
+| User RGB LED | PIO `ws2812` | 4 | out | `LED_USER1` (WS2812B-2020) via `R25` (220 Ω), §4.4 |
+| USER button 1 / 2 | GPIO | 10 / 11 | in | `SW_USER1` / `SW_USER2` via `R26` / `R40` (1 kΩ), internal pull-up, active low |
+| unused | | 1 | | not connected |
+| USB D+ / D− | USB_DP / USB_DM | pins 52 / 51 | | `J_USB1` via `R36` / `R35` (27 Ω) and the ESD array `U_USB_ESD1` (USBLC6-2SC6) |
+| USB and OTP supply | USB_OTP_VDD | pin 53 | power | +3V3D. USB VBUS only reaches `U_USB_ESD1` and `C49` and powers nothing |
+| SWD | SWCLK / SWDIO | pins 24 / 25 | | `J_SWD1` pin 2 / 3, pin 1 DGND ([`h08`](h08_rp2350_flashing.md) §2) |
+| QSPI flash | QSPI | dedicated | | `U_FLASH1`, BOOTSEL button `SW_BOOTSEL1` on QSPI_SS |
+| Reset | RUN | pin 26 | | `SW_RESET1` |
+| Crystal | XIN / XOUT | dedicated | | `Y1` 12 MHz, `R53` (1 kΩ) on XOUT |
+
+There is no GPS pulse-per-second input. Time sync between the Pi and the microcontroller uses the
+USB `pps` command (§3.3, [`s06`](../software/s06_time_synchronization.md)).
 
 ### 1.1.1 Pin mux rationale (SPI0 EMG and GPIO budget)
 
-The RP2350A maps each peripheral function to a **subset** of GPIOs (RP2350 datasheet, GPIO Bank 0 “Function Select” table — the same Bank-0 layout the RP2040 used, so this map carries over unchanged). The v1 map is **not** “use GPIO0–3 because lower numbers are special”; it is the intersection of valid alternate functions, HAT+ EEPROM pins, and leaving headroom for IMU/trigger/PIO.
+Each RP2350 peripheral function is available only on some GPIOs (datasheet, GPIO bank 0 function
+table). SPI0 can use MISO on GPIO0/4/16/20, SCK on GPIO2/6/18/22, MOSI on GPIO3/7/19/23 and CS on
+GPIO1/5/17/21. The map takes GPIO0, 2, 3 and 5 because they sit next to the sEMG sheet. The
+firmware drives /CS as a plain GPIO. DRDY, RESET, PWDN and START need no alternate function and
+are grouped on GPIO6 to 9. GPIO4 then carries the RGB LED.
 
-**SPI0 (ADS1299).** Valid SPI0 pin sets include MISO on GPIO0/4/16/20, SCK on GPIO2/6/18/22, MOSI on GPIO3/7/19/23, and CS on GPIO1/5/17/21. We chose:
+The HAT+ ID pins (ID_SD and ID_SC) are GPIO0 and GPIO1 of the Raspberry Pi, on header pins 27 and
+28. They go to the HAT EEPROM ([`h02_hat_plus_schematic_build_guide.md`](h02_hat_plus_schematic_build_guide.md))
+and have nothing to do with the GPIO numbers of the RP2350A.
 
-| Signal | GPIO | Why |
-|--------|------|-----|
-| MISO | **0** | SPI0_RX; short run to `emg` sheet. **GPIO0** is also HAT+ **`ID_SDA`** on the Pi side — only relevant if the HAT+ EEPROM is populated on this board ([`h02_hat_plus_schematic_build_guide.md`](h02_hat_plus_schematic_build_guide.md)); the custom HAT does not use GPIO0 for EEPROM in v1. |
-| SCK | **2** | SPI0_SCK; avoids **GPIO1** (`ID_SCL` on HAT+). |
-| MOSI | **3** | SPI0_TX. |
-| /CS | **5** | SPI0 CS function; keeps **GPIO1** free (HAT+ ID / future strap). **GPIO4** is a valid SPI0 MISO but would duplicate a second RX pin — unused here. |
-| DRDY / RESET / PWDN / START | **6–9** | Plain GPIO outputs/inputs; no SPI alternate required; grouped for layout next to the SPI cluster. |
+The 22 Ω series resistors `R18`, `R19`, `R20` and `R61` damp ringing on the SPI lines
+([`h05_mcu_schematic_build_guide.md`](h05_mcu_schematic_build_guide.md) Step 4).
 
-Optional **22 Ω** series resistors on SCK/MOSI/MISO/**/CS** at the RP2350A damp ringing on the ADS1299 digital inputs ([`h05_mcu_schematic_build_guide.md`](h05_mcu_schematic_build_guide.md) Step 4 — **R18/R19/R20/R61**); they do not change the mux choice.
+The RP2350A has two I2C controllers. Each IMU gets its own bus at 400 kHz (about 40 kB/s usable),
+which is ample for one BNO085. A third IMU has to share I2C1 through `U_MUX1` (§1.1.2).
 
-**I2C (BNO085).** The chip has **two** I2C controllers only. MTA on **I2C0** (GPIO20/21) and CRA on **I2C1** (GPIO18/19) gives each IMU a full **400 kHz** bus (~40 kB/s usable) for the ~26 kB/s SH2 budget ([`h04`](h04_imu_subsystem.md) §6). A third IMU (digitizing pointer, §1.1.2) shares **I2C1** through an optional **PCA9546** mux — not a third I2C peripheral.
-
-**Panel I/O (v1):** GPIO4 (**LED_USER** addressable RGB), GPIO10 (**USER1**), GPIO11 (**USER2**), GPIO15 (**LED_HB**), GPIO24/25/29 (capture / fault / EMG lead-off 0603 LEDs) — see [`h05_mcu_schematic_build_guide.md`](h05_mcu_schematic_build_guide.md) §1.4 / Step 6. **Pi link** is **USB_DM/USB_DP** (dedicated), not I2C/SPI on the 40-pin header. **Still reserved:** GPIO1 (HAT+ `ID_SCL`); GPIO12/23 when optional DP IMU + mux are populated. **Pi↔MCU time sync** uses the USB **`pps`** command ([`s06`](../software/s06_time_synchronization.md)) — not a GPIO wire.
+The Pi link is the dedicated USB pins, not I2C or SPI on the 40-pin header.
 
 ### 1.1.2 Optional digitizing-pointer (DP) IMU
 
-The IEEE SENSORS 2025 jaw tracking system includes a **digitizing pointer (DP)** — a marker-equipped rigid pointer with known geometry, used during **landmark digitization** to register six dental points that define `CS_Mand^Anat` and `CS_Max^Anat` (paper §II.A, component (3)). That step is **optical** in the published system; OMoCap tracks DP markers, not an IMU.
+The digitizing pointer (DP) is the marker-carrying pointer used to digitize dental landmarks. It is
+tracked optically. A third BNO085 on its handle would log the pointer attitude on the same time
+base as a cross-check. This is not implemented.
 
-For JTS-MM, an **optional third BNO085** on the DP handle is a reasonable extension:
+On the board:
 
-- Records **pointer rigid-body attitude** on the same **`t_master_us`** time base as MTA/CRA IMU and EMG during the short digitization phase.
-- Supports cross-checking optical DP pose (marker rigid-body fit / ArUco tag cluster) vs. fused orientation.
-- Does **not** replace optical landmark positions (tip contact still defines `P_Mand,i`, `P_Max,i`); it adds redundant attitude logging for calibration QA and future DP-only sessions.
+- `U_MUX1` (PCA9546APW, symbol value TCA9546APW) is fitted on I2C1 at address 0x70. Channel 0 goes
+  to `J_IMU_CRA1`, channel 1 to `J_IMU_DP1`, channels 2 and 3 are not connected. Its RESET is on
+  GPIO23 with the pull-up `R47`. There is no bypass, so the head IMU always runs through the mux.
+- `J_IMU_DP1` and `LED_DP1` are fitted. `J_IMU_DP1` pin 5 goes to GPIO12. Its pin 7 carries the
+  sEMG cable shields to AGND ([`h04`](h04_imu_subsystem.md)).
 
-**Default v1:** **DNP** — two IMUs (MTA + CRA) only; firmware and USB budget unchanged.
-
-**When populated:** Mount a third Adafruit/SparkFun BNO085 breakout on a **12 × 10 mm pad** on the DP shaft (same mechanical pattern as MTA/CRA, [`h04`](h04_imu_subsystem.md) §3.4). Route a third **JST-SH 7-pin** cable (`J_IMU_DP`, pin 7 = shield → AGND) to the HAT. On the PCB, place **PCA9546A** (**H-IC-13**, DNP) on **I2C1**: **SC0 → CRA**, **SC1 → DP** (both devices may use address **0x4A** on separate mux channels). **GPIO18/19** remain the only I2C1 pins to the MCU; firmware selects the mux channel before CRA vs. DP transactions and handles **GPIO17** (CRA INT) and **GPIO12** (DP INT) separately. Shared **GPIO22** `IMU_NRST` resets all BNO085s. Mux performance notes: [`h04_imu_schematic_build_guide.md`](h04_imu_schematic_build_guide.md).
-
-Report types **`0x17`–`0x19`** (`IMU_DP_QUAT`, `IMU_DP_RAW`, `IMU_DP_LIN_ACCEL`) mirror the MTA/CRA shapes; DP support is planned (not implemented in firmware or `jtsmm`); the record types are reserved.
+In the firmware the head IMU selects mux channel 0 once at start-up and at each stream start. The
+channel latches, so no read writes the mux. The firmware never selects channel 1 and does not use
+GPIO12 or GPIO23. The record types `0x17` to `0x19` (`IMU_DP_QUAT`, `IMU_DP_RAW`,
+`IMU_DP_LIN_ACCEL`) exist only in the host decoder and are reserved (§3.2).
 
 ### 1.1.3 Production DMA hot path (`firmware/jtsmm`)
 
-Production firmware (`firmware/jtsmm`) implements the ISR/DMA model below on **dual cores** (no RTOS). Terminology:
-
 | Term | Meaning |
 |------|---------|
-| **System master clock** | RP2350 `t_master_us` — every USB record carries this ([`01_architecture.md`](../01_architecture.md) §4) |
-| **EMG sample epoch** | ADS1299 internal clock → `/DRDY` falling edge — hardware timing reference for EMG |
-| **IMU sample epoch** | BNO085 internal scheduler → `/INT` falling edge per report — hardware timing reference for IMU |
+| Master clock | `t_master_us`, carried by every USB record ([`01_architecture.md`](../01_architecture.md) §4) |
+| sEMG sample epoch | falling edge of the ADS1299 /DRDY, paced by the ADS1299's own oscillator |
+| IMU sample epoch | falling edge of the BNO085 /INT for each report |
 
-**EMG (default):** `/DRDY` on **GPIO6**, polled by the sensor core (falling edge) → latch `t_master_us` → **SPI0 DMA** read of the RDATA command + **27 B** (3 status + 8×24-bit) via `spi_dma.c` → completion callback pushes `EMG_BLOCK` to the EMG ring buffer. No manual byte shifting on the CPU. At **4 MHz** SPI (`mcu.platform.spi0.hz`), the 28-byte transfer takes ≈ **56 µs** — well inside the 250 µs period @ **4 kHz** acquisition.
+- **sEMG.** The sensor core polls /DRDY on GPIO6, takes `t_master_us` at the falling edge and starts
+  an SPI0 DMA read of the RDATA command and 27 bytes (3 status bytes, 8 channels of 24 bit) in
+  `spi_dma.c`. On completion it pushes an `EMG_BLOCK` into the sEMG ring. At 4 MHz the 28-byte
+  transfer takes about 56 µs, inside the 250 µs period at 4 kHz.
+- **IMU, default (`sync.mode: int_driven`).** /INT on GPIO16 (MTA) or GPIO17 (CRA) latches the edge
+  time. The sensor core then starts an I2C DMA read of the SHTP packet (SHTP is the packet format
+  of the BNO085) on that IMU's bus in `i2c_dma.c`. Both I2C buses run in parallel with the SPI0
+  DMA.
+- **IMU, option (`sync.mode: emg_drdy_divisor`).** When the IMU rate divides the sEMG rate (for
+  example 1000 Hz sEMG and 250 Hz IMU, divisor 4), every Nth data-ready edge starts the I2C read.
+  The host rejects a non-integer divisor. Not used in the recordings
+  ([`s08`](../software/s08_runtime_configuration.md)).
+- **PIO.** `trigger_gen` on GPIO13 and the WS2812 driver on GPIO4. The BNO085 stays on hardware
+  I2C with DMA.
 
-**IMU (default — `sync.mode: int_driven`):** `/INT` on **GPIO16** (MTA) / **GPIO17** (CRA) → separate ISRs → **I2C0/I2C1 DMA** SHTP read (`i2c_dma.c`) on each IMU's dedicated bus. Buses run **in parallel** with SPI0 EMG DMA.
+The firmware polls DMA transfers in two super-loops. It does not run an interrupt handler per
+sample. The Pico SDK fixes the physical cores. `main()` always runs on core 0 and
+`multicore_launch_core1()` starts core 1:
 
-**IMU (optional — `sync.mode: emg_drdy_divisor`):** When IMU rate evenly divides EMG rate (e.g. 1000 Hz EMG + 250 Hz IMU → divisor 4), the polled DRDY service in the sensor loop counts edges and kicks I2C DMA on every *N*th one. Host `validate.py` rejects non-integer divisors. See [`h04_imu_subsystem.md`](h04_imu_subsystem.md) §6 and [`s08_runtime_configuration.md`](../software/s08_runtime_configuration.md) §`mcu.imu_*`.
+| Role | File | Physical core | Work |
+|------|------|---------------|------|
+| Sensor core (producer) | `sensor_core.c` | core 1 | polls /DRDY, starts and services the SPI and I2C DMA, polls lead-off. Only writer of the sEMG and IMU rings |
+| Comms core (consumer) | `comms_core.c` | core 0 | drains the rings to the USB vendor bulk endpoint, parses CDC commands and `config apply`, runs the panel, sends `HEARTBEAT` and `STATS` once per second, runs the sensor watchdog. Its trigger and LED-flash interrupts and the panel buttons are the only writers of the event ring |
 
-**PIO (not I2C):** `trigger_gen` on **GPIO13**, WS2812 on **GPIO4** (the Track A sync LED on **GPIO14** is timer-driven) — deterministic GPIO timing; BNO085 stays on hardware I2C + DMA in v1.
-
-**Core assignment** (implemented in `src/app/sensor_core.c` + `comms_core.c`). The production firmware uses a
-**polled DMA** model, not an ISR-per-sample model: each core runs a tight super-loop that kicks and services
-DMA transfers. The file names track the **logical roles**; the **physical** RP2350 core is fixed by the Pico
-SDK (`main()` is always physical core 0; `multicore_launch_core1()` starts physical core 1):
-
-| Logical role | File | Physical core | Work |
-|--------------|------|---------------|------|
-| **Sensor core** (sole producer) | `sensor_core.c` | **core 1** | Poll DRDY → kick/service **SPI DMA** (EMG 27 B); kick/service **I2C DMA** (IMU SHTP); PIO `TRIGGER_EVENT`; lead-off poll; **only** writer of the EMG/IMU/event rings |
-| **Comms core** (sole consumer) | `comms_core.c` | **core 0** | Drain SPSC rings → `host_link` **USB vendor bulk** TX; `cmd_parser`/`config_apply` on **CDC**; panel; 1 Hz heartbeat + `REC_STATS` + sensor-health watchdog |
-
-Inter-core communication uses DMA-backed SPSC ring buffers — **no mutex** on the hot path (one producer on the
-sensor core, one consumer on the comms core; `__dmb()` barriers only). Full detail and the physical-vs-logical
-naming table: [`h05_sensor_pipeline_architecture.md`](h05_sensor_pipeline_architecture.md) §3–§4.
+The sEMG and IMU rings are single-producer, single-consumer queues with memory barriers (`__dmb()`)
+and no mutex. The event ring masks interrupts while it copies an event in. The CPU copies records into and out of them. Details are in the
+[pipeline note](h05_sensor_pipeline_architecture.md) §3 and §4.
 
 ## 2. Task model
 
-Two cores, no RTOS. The production firmware uses a **polled DMA** super-loop on each core (not an ISR per
-sample): the sensor core kicks DMA transfers and services their completion in a tight loop, which gives the
-same low latency as ISRs while keeping the buses collision-free and the code easy to reason about. The work is
-partitioned for determinism. (Terminology reminder: the sensor core lives in `sensor_core.c` but runs on
-**physical core 1**; the comms core lives in `comms_core.c` on **physical core 0** — see §1.1.3.)
+Two cores, no RTOS, one super-loop per core (§1.1.3).
 
-### Sensor core (`sensor_core.c`, physical core 1) — sole producer
+**Sensor core** (`sensor_core_poll()`, physical core 1). Each pass:
 
-A tight loop (`sensor_core_poll()`) that, each iteration:
-
-- Services EMG first (twelve times per loop): poll `/DRDY`, and when a sample is ready kick a **SPI0 DMA** read
-  of the RDATA command + 27 bytes (3 status + 8 × 24-bit). The DMA moves the bytes; the CPU only stamps
-  `t_master_us` and pushes the `EMG_BLOCK` into the EMG ring on completion. At 4 MHz SPI the 28-byte transfer
-  is ~56 µs — well inside the 250 µs period at the default 4 kHz. A wedge watchdog (~2 ms) aborts and re-arms a stuck transfer.
-- Services both IMUs: kick/complete non-blocking **I2C0/I2C1 DMA** SHTP reads on each IMU's dedicated bus,
-  pushing quaternion reports into the per-slot IMU rings. An **8 ms I2C DMA wedge watchdog** (`i2c_dma_service`)
-  aborts stuck transfers so a hung bus cannot block the other slot.
-- Polls ADS1299 lead-off status once per second, and **only when the SPI DMA is idle**, so a register read
-  never collides with an in-flight EMG frame.
+- Serves the sEMG twelve times (`spi_dma_service()` and `ads1299_drdy_service()`). A pending SPI
+  transfer that does not finish within 2 ms is aborted and re-armed.
+- Starts and completes the non-blocking I2C DMA reads of both IMUs and pushes the reports into the
+  per-slot IMU rings. A stuck transfer is aborted after max(8 ms, 2 × wire time + 2 ms), so one
+  hung bus cannot block the other IMU.
+- Polls the ADS1299 lead-off status once per second, only while the SPI DMA is idle, so a register
+  read never collides with an sEMG frame.
 
 This core never touches USB and never blocks on I/O.
 
-### Comms core (`comms_core.c`, physical core 0) — sole consumer
+**Comms core** (`comms_core.c`, physical core 0). Each pass pumps USB (`tud_task()`), drains the
+rings twice to the vendor bulk endpoint (IMU and events before sEMG, see the back-pressure policy in
+the [pipeline note](h05_sensor_pipeline_architecture.md) §6) and handles one CDC command or one
+`config apply` step. Once per second it sends `HEARTBEAT` and `STATS` and runs the sensor watchdog.
+If an IMU slot's ring push count stays flat for 3 s while it streams, the comms core calls
+`imu_slot_recover()` (I2C DMA abort, SHTP soft reset, reports re-enabled). It retries every 10 s,
+at most 6 times.
 
-A loop that each iteration pumps USB (`tud_task()`), drains the SPSC rings to the **USB vendor bulk IN**
-endpoint via `host_link` (IMU/events before EMG — see the back-pressure policy in
-[`h05_sensor_pipeline_architecture.md`](h05_sensor_pipeline_architecture.md) §6), and handles one CDC
-command / `config apply` step. Once per second it emits `HEARTBEAT` and a `REC_STATS` record (drop counters,
-loop rates) and runs the sensor-health watchdog. If an IMU slot's ring push count is flat for **3 s** while
-streaming, the comms core calls **`imu_slot_recover()`** (SHTP soft-reset + re-enable reports). Lead-off/PPS
-handling is folded into this cadence.
-
-Inter-core communication uses DMA-backed SPSC ring buffers; no locks are needed because each ring has exactly
-one producer (sensor core) and one consumer (comms core).
+The sEMG and IMU rings need no lock because each has exactly one producer and one consumer. The
+event ring is written and read on the comms core ([pipeline note](h05_sensor_pipeline_architecture.md) §3).
 
 ## 3. USB protocol
 
-Binary records travel on the **USB vendor bulk IN** endpoint; text commands, log lines, and replies travel on
-**USB CDC**. The frame format below is identical on both (only the endpoint differs from the earlier
-single-CDC design). See [`h05_sensor_pipeline_architecture.md`](h05_sensor_pipeline_architecture.md) §5 for why
-the two pipes are separated.
+The firmware enumerates as a composite device. Binary records go to the vendor bulk IN endpoint
+0x83. The CDC serial port carries text only (commands, replies, log lines). Why the two pipes are
+separate is in the [pipeline note](h05_sensor_pipeline_architecture.md) §5.
 
 ### 3.1 Frame format
 
-```
+```text
 +--------+--------+--------+--------+
 | 0x55   | 0xAA   | TYPE   | LEN    |
 +--------+--------+--------+--------+
@@ -215,116 +214,156 @@ the two pipes are separated.
 +--------+--------+--------+--------+
 ```
 
-- `0x55 0xAA` — sync word. Receivers resync to the next occurrence after any framing error.
-- `TYPE` — record type (table §3.2).
-- `LEN` — payload length in bytes (`0..240`).
-- `T_MASTER_US` — 64-bit `uint64_t`, microseconds since MCU boot, little-endian.
-- `PAYLOAD` — TYPE-specific.
-- `CRC16` — CCITT, polynomial `0x1021`, init `0xFFFF`, computed over `TYPE..PAYLOAD` (does **not** include the sync word).
+- `0x55 0xAA` is the sync word. The host resyncs at the next occurrence after a framing error.
+- `TYPE` is the record type (§3.2), `LEN` the payload length (0 to 240 bytes).
+- `T_MASTER_US` is a little-endian `uint64`, microseconds since boot. `CMD_ACK` and `LOG` send 0.
+- `CRC16` is CRC-16/CCITT (polynomial 0x1021, initial value 0xFFFF) over `TYPE`, `LEN`,
+  `T_MASTER_US` and the payload, not over the sync word.
 
-Maximum frame size: 4 + 8 + 240 + 2 = 254 bytes — fits in a single USB Full-Speed bulk transfer.
+The largest frame is 4 + 8 + 240 + 2 = 254 bytes. The firmware writes a frame only when the whole
+frame fits into the TX FIFO, so the host never sees a partial frame.
 
 ### 3.2 Record types
 
+Firmware: [`records.h`](../../firmware/jtsmm/include/jtsmm/records.h). Host:
+[`protocol/types.py`](../../software/jtsmm/jtsmm/protocol/types.py) and
+[`protocol/records.py`](../../software/jtsmm/jtsmm/protocol/records.py).
+
 | Code | Name | LEN | Payload |
 |------|------|-----|---------|
-| 0x10 | `EMG_BLOCK` | 31 | ADS1299 status (3 B) + 8× 24-bit channel data (24 B) + `uint32` LE `seq`: acquisition sequence number, +1 per conversion; conversions the firmware knows it lost advance it too, so a seq gap on the host is the total loss after the ADC (wraps at 2³²). Firmware before 2026-09 sends 27 B without `seq`. |
-| 0x11 | `IMU_MTA_QUAT` | 17/18 | `uint8` report_id + 4× `float32` `w,x,y,z` + optional `uint8` accuracy. |
-| 0x12 | `IMU_MTA_RAW` | 7/8 | `uint8` sensor_id (accel/gyro/mag) + 3× `int16` + optional `uint8` accuracy. |
-| 0x13 | `IMU_MTA_LIN_ACCEL` | 12/13 | 3× `float32` linear accel m/s² + optional `uint8` accuracy. |
-| 0x14 | `IMU_CRA_QUAT` | 17/18 | same shape as IMU_MTA_QUAT |
-| 0x15 | `IMU_CRA_RAW` | 7/8 | same shape as IMU_MTA_RAW |
-| 0x16 | `IMU_CRA_LIN_ACCEL` | 12/13 | same shape as IMU_MTA_LIN_ACCEL |
-| 0x17–0x19 | `IMU_DP_*` | — | Reserved for the optional digitizing-pointer IMU ([§1.1.2](#112-optional-digitizing-pointer-dp-imu)); not implemented in firmware. |
-| 0x20 | `TRIGGER_EVENT` | 12 | 4× `uint8` flags (4 B) + 1× `uint64` `trigger_id` (8 B). `flags[0]` = stamp source (`1` PIO IRQ at the exposure-start edge, `2` software timer, `0` firmware before 2026-09), `flags[1]` = timer-watchdog fallback engaged. The frame header `t_master_us` is the exposure-start edge for `imx296_fast` polarity (exposure-end for the other polarity) — see [`h06`](h06_synchronization.md) §3.1. |
-| 0x21 | `LED_FLASH_EVENT` | 4 | 1× `uint32` `flash_id`. The frame header `t_master_us` is the LED-on edge time; the Pi pairs it with the camera frame that observed the flash (see [`h06_synchronization.md`](h06_synchronization.md) §4.2). |
-| 0x30 | `HEARTBEAT` | 16 | `uint32` TX bytes, `uint32` missed_drdy, `uint64` applied-config fingerprint. |
-| 0x40 | `PPS_REPLY` | 8 | 1× `uint64` echoed host PPS request id. |
-| 0x50 | `ADS_STATUS` | — | Reserved, not emitted (lead-off bits travel in the `EMG_BLOCK` status bytes). |
-| 0x51 | `STATS` | 144 | 36× `uint32` LE counters, once per second and on `stats` (hosts decode by count; older firmware sends 28). See the field list below. |
-| 0x70 | `LOG` | 0–240 | ASCII log message. |
-| 0xE0 | `CMD_ACK` | 1 | 1 = success, 0 = failure. |
+| 0x10 | `EMG_BLOCK` | 31 | ADS1299 status (3 B), 8 channels of 24 bit (24 B), `uint32` `seq`. `seq` counts conversions, +1 each, and also advances for conversions the firmware knows it lost. A gap on the host is therefore the total loss after the ADC. Wraps at 2³². Firmware before 2026-09 sent 27 B without `seq` |
+| 0x11 | `IMU_MTA_QUAT` | 17/18 | `uint8` report id, 4 × `float32` w, x, y, z, optional `uint8` accuracy (0 unreliable to 3 high) |
+| 0x12 | `IMU_MTA_RAW` | 7/8 | `uint8` sensor id (1 accel, 2 gyro, 3 mag), 3 × `int16`, optional `uint8` accuracy |
+| 0x13 | `IMU_MTA_LIN_ACCEL` | 12/13 | 3 × `float32` linear acceleration in m/s², optional `uint8` accuracy. Not recorded in the studies |
+| 0x14–0x16 | `IMU_CRA_*` | as 0x11–0x13 | head IMU, same shapes |
+| 0x17–0x19 | `IMU_DP_*` | | reserved for the pointer IMU (§1.1.2), host decoder only, not sent |
+| 0x20 | `TRIGGER_EVENT` | 12 | 4 × `uint8` flags, `uint64` `trigger_id`. `flags[0]` is the stamp source (1 PIO interrupt at the exposure-start edge, 2 software timer, 0 firmware before 2026-09). `flags[1]` is set when the timer fallback is engaged. The header time is the exposure-start edge for `imx296_fast` (the exposure end for the other polarity, [`h06`](h06_synchronization.md) §3.1) |
+| 0x21 | `LED_FLASH_EVENT` | 4 | `uint32` `flash_id`. The header time is the LED-on edge (§4.3) |
+| 0x22 | `BUTTON_EVENT` | 5 | `uint8` button id, `uint8` pressed, 3 reserved bytes. Only `SW_USER1` (id 1) sends it, on the press edge |
+| 0x30 | `HEARTBEAT` | 16 | `uint32` TX bytes, `uint32` `missed_drdy`, `uint64` fingerprint of the applied configuration. Once per second |
+| 0x40 | `PPS_REPLY` | 8 | `uint64` echoed id of the host's `pps` request |
+| 0x50 | `ADS_STATUS` | | reserved, not sent. Lead-off bits travel in the `EMG_BLOCK` status bytes |
+| 0x51 | `STATS` | 240 | 60 × `uint32` counters, once per second and on `stats`. The host decodes by count (firmware 1.0.0 sends 36, older firmware 28). Field list below |
+| 0x70 | `LOG` | 0–240 | ASCII log line (also printed on the CDC port) |
+| 0xE0 | `CMD_ACK` | 1 | 1 success, 0 failure |
 
-**`STATS` fields** (index: name; append-only, mirrored by `STATS_FIELDS` in `protocol/records.py` and the native module):
-0 `drdy_count`, 1 `missed_drdy`, 2–9 ring `push`/`drops` for EMG, IMU MTA, IMU CRA, events, 10 `usb_tx_bytes`
-(since boot), 11 `sensor_loop_hz`, 12 `comms_loop_hz`, 13 `tx_drops`, 14 `max_drdy_gap_us`, 15 `imu_svc_max_us`,
-16 `leadoff_max_us`, 17 `leadoff_count`, 18 `poll_max_us`, 19 `frame_misalign`, 20 `emg_misalign_drops`,
-21 `misalign_max_streak`, 22 `emg_resyncs`, 23 `spi_wedges`, 24 `trig_pio_events`, 25 `trig_timer_events`,
-26 `imu_i2c_aborts`, 27 `imu_cra_i2c_aborts`, 28 `tx_drops_emg`, 29 `tx_drops_imu`, 30 `tx_drops_other`,
-31 `imu_mta_seq_gaps`, 32 `imu_cra_seq_gaps`, 33 `imu_mta_resets`, 34 `imu_cra_resets`, 35 `stats_seq`
-(1 = first record after boot). Ring `*_drops` are losses inside the MCU (ring full); `tx_drops*` are frames
-lost at the USB boundary (reset at each EMG stream start).
+`STATS` fields by index. The list is append-only and mirrored by `STATS_FIELDS` in
+`protocol/records.py` and in the native host module.
+
+| Index | Fields |
+|-------|--------|
+| 0–1 | `drdy_count`, `missed_drdy` |
+| 2–9 | ring `push` and `drops` for sEMG, IMU MTA, IMU CRA and events |
+| 10–13 | `usb_tx_bytes` (since boot), `sensor_loop_hz`, `comms_loop_hz`, `tx_drops` |
+| 14–18 | `max_drdy_gap_us`, `imu_svc_max_us`, `leadoff_max_us`, `leadoff_count`, `poll_max_us` |
+| 19–23 | `frame_misalign`, `emg_misalign_drops`, `misalign_max_streak`, `emg_resyncs`, `spi_wedges` |
+| 24–27 | `trig_pio_events`, `trig_timer_events`, `imu_i2c_aborts`, `imu_cra_i2c_aborts` |
+| 28–35 | `tx_drops_emg`, `tx_drops_imu`, `tx_drops_other`, `imu_mta_seq_gaps`, `imu_cra_seq_gaps`, `imu_mta_resets`, `imu_cra_resets`, `stats_seq` (1 for the first record after boot). Added 2026-09 |
+| 36–47 | IMU MTA time stamp counters, added in 1.2.0: `ts_edge`, `ts_no_edge`, `ts_stale`, `ts_spurious`, `ts_hdr_drops`, `ts_rescued`, `ts_base_mean_us`, `ts_base_min_us`, `ts_base_max_us` (these three signed), `ts_clamp_late`, `ts_clamp_early`, `ts_lat_max_us`, each prefixed `imu_mta_` |
+| 48–59 | the same 12 counters for IMU CRA, prefixed `imu_cra_` |
+
+Ring `*_drops` are losses inside the microcontroller (ring full). `tx_drops*` are frames lost at
+the USB boundary. They are reset when an sEMG stream starts from idle.
 
 ### 3.3 Host → MCU commands
 
-**Production** (`firmware/jtsmm`, `cmd_parser.c`): text lines terminated with `\n`. Session start uses **`config apply`** (one JSON line); bench/debug uses the commands below.
+Commands are text lines ending in `\n` on the CDC port ([`cmd_parser.c`](../../firmware/jtsmm/src/runtime/cmd_parser.c)).
+A session starts with `config apply` (one JSON line). The other commands are for bench work and
+debugging. An unknown line answers `unknown: <line>`.
 
 | Command | Effect |
 |---------|--------|
-| `info` | Firmware version string `jtsmm <version>-prod (RP2350 production)` and the last reset reason (`<version>` from `include/jtsmm/version.h`, firmware README "Version"). The current source is 1.2.0 (2026-11-20), host-tested and bench-tested on the HAT (2026-12-04, §12.1). The recordings of both studies used 1.0.0 (§12) |
-| **`config apply <json>`** | **Primary** — the whole JSON is parsed and validated first; only then are running streams (EMG, IMU, trigger — logged) stopped, the sensor core parked and the config applied (`platform` → `emg` → `imu_mta` → `imu_cra` → `trigger`). Replies `CMD_ACK` + `config apply OK`, or `config apply FAIL (<reason>)`; a config that fails validation leaves the running one untouched. While an apply runs, any `config apply/init/load` replies exactly `config apply BUSY` |
-| `config init` | Same path with factory defaults; replies `config init OK\|FAIL` |
-| `config dump` | Print resolved MCU config JSON. Every parsed key is written back, so it round-trips through `config save`/`config load` (flash) and a saved config re-applies identically after a power-cycle. |
-| `config save` / `config load` / `config erase` | Persist / re-apply / delete the dumped config in the last flash sector. Save and erase are **refused while EMG, IMU or the trigger run** (`FAIL (<reason>)`); core 1 is locked out of flash during the write. At boot a saved config that fails is replaced by factory defaults (logged). |
-| `platform_status` | RP2350 clocks, buses, buffer fill, drops |
-| `ads_status` | ADS1299 registers + active SPI speeds. **Refused while EMG is streaming** (see note below); `ads_status force` overrides |
-| `ads_regs` | ID, CONFIG1–3, CH1/CH7/CH8SET and BIAS_SENSP/N with their expected values — confirms `--bias-drive` / `--bias-channels` / `--active-channels` reached the chip. Same streaming rule as `ads_status` |
-| `ads_start` / `ads_stop` | Start/stop EMG streaming to USB; `ads_start` is refused when `emg.enabled` is false (`ads_start` calls `host_link_reset_tx_stats()` when EMG was idle, so per-session `tx_drops` start at zero) |
-| `imu_stream mta\|cra on\|off` | Enable/disable IMU reports for a slot |
-| `imu_status` | Per-slot IMU state: enable/stream/int flags, achieved I²C rate + read timing, and BNO085 on-chip **calibration accuracy** (`cal quat=… accel=… gyro=… mag=…`, `0=unreliable..3=high`). **Refused while EMG is streaming**; `imu_status force` overrides |
-| `imu_savecal` | Persist each idle slot's BNO085 dynamic calibration to flash (SH-2 *Save DCD*) so it survives a power-cycle; stream must be **off** ([`cv02` §7.1](../calibration_validation/cv02_imu_calibration.md#71-on-chip-bno085-dynamic-calibration)). Whether the dynamic calibration keeps running during a take is the per-slot config `dynamic_calibration` (default on; [`cv02` §7.2](../calibration_validation/cv02_imu_calibration.md)) |
-| `trig_start [rate_hz] [pulse_width_us]` / `trig_stop` | Arm/disarm PIO trigger. Bare `trig_start` uses **resolved** `mcu.trigger` settings; optional args override rate and/or pulse width for this start only (polarity still from config). Refused (`trig_start FAIL (<reason>)`) unless rate is 1–200 Hz and 0 < width < period (a too-long width used to be halved silently), and when `trigger.enabled` is false. Host wrapper: `jtsmm trigger` (trigger-only — does **not** apply config or start EMG/IMU) |
-| `trig_status` | Running flag, `trigger_id`, stamp mode (configured/active/fallback), compensation state, `period_us` vs `pin_period_us`, which edge is stamped, and counters `pio_pulses` / `timer_events` / `spurious_irq` |
-| `trig_stamp [pio\|timer]` | Select how `TRIGGER_EVENT` is timed: `pio` (default) latches in the PIO IRQ at the pulse edge; `timer` is the legacy software timer. Applies at the next `trig_start`; resets to `pio` on power-cycle |
-| `trig_comp [on\|off]` | PIO cycle-overhead compensation (default **on**; pin period == `period_us`). `off` reproduces the pre-2026-09 pin period (`period_us + 5`) for a scope A/B. Applies at the next `trig_start` |
-| `selftest` | Bench self-test gate ([`h03`](h03_emg_frontend.md) §13). Calls `ads1299_init()`, probes both IMUs and re-inits the trigger PIO, so it is **refused while EMG or an IMU streams (or recovers) or the trigger runs**; `selftest force` overrides |
-| `emg_guard [drop on\|off] [resync on\|off]` | Show or toggle the EMG framing guard, and print its counters (`misaligned`, `dropped`, `worst_streak`, `resyncs`, `spi_wedges`). Both knobs default **on**: misaligned frames are dropped, and a sustained slip triggers an SPI/DMA + `SDATAC` resync |
-| `led rgb <r> <g> <b>` | WS2812 **LED_USER** bench colour |
-| `pps <id>` | Host↔MCU clock handshake: replies `PPS_REPLY{id}` stamped with `t_master_us` at parse time. `jtsmm record` sends `host.capture.pps_samples` (default 8) at the start and end of a take and fits Pi `CLOCK_MONOTONIC` → master (`sync/report_json.pi_to_master`), which is what lets it cross-check each camera frame's `SensorTimestamp` against the trigger it was paired with |
+| `info` | Version string `jtsmm <version>-prod (RP2350 production)` and the last reset reason. `<version>` comes from `include/jtsmm/version.h` (§11) |
+| `config apply <json>` | The main command. Parses and validates the whole JSON first. Only then are running streams (sEMG, IMU, trigger) stopped (logged), the sensor core parked and the configuration applied in the order platform, emg, imu_mta, imu_cra, trigger. Replies `CMD_ACK` and `config apply OK`, or `config apply FAIL (<reason>)`. A configuration that fails validation leaves the running one untouched. During an apply, `config apply`, `config init` and `config load` reply `config apply BUSY` |
+| `config init` | The same path with factory defaults |
+| `config dump` | Prints the resolved configuration as JSON. Every parsed key is written back, so it round-trips through `config save` and `config load` |
+| `config save` / `config load` / `config erase` | Store, re-apply or delete the configuration in the last flash sector. Save and erase are refused while sEMG, IMU or trigger run. At boot a stored configuration that fails is replaced by the factory defaults (logged) |
+| `stats` | Sends one `STATS` record now |
+| `platform_status` | Clocks, buses, buffer fill, drops |
+| `ads_status` | ADS1299 registers and SPI speeds. Refused while sEMG streams, `ads_status force` overrides |
+| `ads_regs` | ID, CONFIG1 to 3, CH1SET, CH7SET, CH8SET, BIAS_SENSP/N with their expected values. Same rule as `ads_status` |
+| `ads_drdy_watch` | Counts /DRDY edges for 500 ms in a busy loop. Refused while any stream runs, `force` overrides |
+| `ads_start` / `ads_stop` | Start or stop the sEMG stream. `ads_start` is refused when `emg.enabled` is false. When sEMG was idle it resets the `tx_drops` counters |
+| `emg_guard [drop on\|off] [resync on\|off]` | Shows or switches the sEMG framing guard and prints its counters. Both default on. Misaligned frames are dropped, and a lasting slip triggers an SPI/DMA and SDATAC resync |
+| `imu_stream mta\|cra on\|off` | Start or stop the reports of one IMU |
+| `imu_status` | Per-slot state, achieved I2C rate, read timing and the BNO085 calibration accuracy (`cal quat=… accel=… gyro=… mag=…`, 0 to 3). Refused while sEMG streams, `force` overrides |
+| `imu_int_watch [ms]` | Counts IMU INT edges for 1 s (at most 10 s) in a busy loop, for a bench check without an IMU. Refused while any stream runs |
+| `imu_savecal` | Stores the BNO085 dynamic calibration of each idle slot in its flash (SH-2 Save DCD) ([`cv02` §7.1](../calibration_validation/cv02_imu_calibration.md#71-on-chip-bno085-dynamic-calibration)). Whether the dynamic calibration runs during a take is the per-slot key `dynamic_calibration` (default on, [`cv02`](../calibration_validation/cv02_imu_calibration.md) §7.2) |
+| `trig_start [rate_hz] [width_us]` / `trig_stop` | Start or stop the PIO trigger. Without arguments it uses the applied `mcu.trigger` settings (40 Hz with the template). Arguments override rate and pulse width for this start only, the polarity stays. Refused unless the rate is 1 to 200 Hz and 0 < width < period, and when `trigger.enabled` is false. Host wrapper `jtsmm trigger` (trigger only, no config apply, no sEMG or IMU) |
+| `trig_status` | Running flag, `trigger_id`, stamp mode, compensation, `period_us` and `pin_period_us`, the stamped edge, and the counters `pio_pulses`, `timer_events`, `spurious_irq` |
+| `trig_stamp [pio\|timer]` | How `TRIGGER_EVENT` is timed. `pio` (default) stamps in the PIO interrupt at the edge, `timer` is the legacy software timer. Applies at the next `trig_start`, back to `pio` after a power cycle |
+| `trig_comp [on\|off]` | PIO overhead compensation, default on (pin period equals `period_us`). `off` gives the pre-2026-09 period `period_us + 5` for a scope comparison |
+| `flash on [hz] [width_us]` / `flash off` / `flash once` | Sync LED pulse train on GPIO14 (default 1 Hz, 200 µs), stop, or a single pulse (§4.3) |
+| `selftest` | Bench self-test ([`h03`](h03_emg_frontend.md) §13). Re-initializes the ADS1299, probes both IMUs and re-initializes the trigger PIO, so it is refused while sEMG, an IMU or the trigger run. `selftest force` overrides. Passes only with both IMUs connected |
+| `led rgb <r> <g> <b>` | Bench colour of `LED_USER1` |
+| `led panel` | Lights the panel LEDs in turn for about 4 s |
+| `pps <id>` | Replies `PPS_REPLY{id}` stamped with `t_master_us` when the line is parsed. `jtsmm record` sends `host.capture.pps_samples` (default 8) at the start and the end of a take and fits Pi `CLOCK_MONOTONIC` to the master clock (`sync/report_json.pi_to_master`) |
 
-**Bus ownership:** while EMG is streaming, SPI0 (ADS1299) and the IMU I²C buses belong to the **sensor core**, with no mutex against the comms core. `ads_status`, `imu_status`, `selftest` and `ads_drdy_watch` therefore refuse by default — running them mid-stream retimes SPI0 to the config baud and toggles CS during an in-flight DMA transfer, which slips the RDATA byte stream and fills the EMG trace with full-scale hash (counted as `frame_misalign`). Append `force` only on the bench; it logs a warning to both CDC and the record stream. `config apply` is safe because it calls `sensor_core_stop()` first.
+**Bus ownership.** While sEMG streams, SPI0 and the IMU buses belong to the sensor core, with no
+mutex. Commands that touch them (`ads_status`, `ads_regs`, `ads_drdy_watch`, `imu_status`,
+`imu_int_watch`, `selftest`) refuse by default. Run mid-stream, they retime SPI0 and toggle /CS
+during a DMA transfer, which slips the RDATA byte stream and fills the sEMG trace with full-scale
+noise (counted as `frame_misalign`). Use `force` only on the bench. It logs a warning on the CDC
+port and in the record stream. `config apply` is safe because it stops the sensor core first.
 
-**Host session sequence** (`jtsmm record`, since 2026-09): `config apply` → `ads_start` → `imu_stream mta on` + `imu_stream cra on` → settle → `pps` ×8 → **cameras start** → `trig_start` (so pulse 1 is the cameras' first frame; `host.capture.trigger_after_cameras: false` restores the old trigger-first order) → record → `pps` ×8 → `trig_stop` → `imu_stream … off` → `ads_stop`.
+**Session sequence of `jtsmm record`** (since 2026-09). `config apply`, `ads_start`,
+`imu_stream mta on`, `imu_stream cra on`, settle, `pps` × 8, cameras start, `trig_start` (so pulse 1
+is the first camera frame, `host.capture.trigger_after_cameras: false` restores the old order),
+record, `pps` × 8, `trig_stop`, `imu_stream … off`, `ads_stop`.
 
-Panel LEDs are updated in the heartbeat task and ISRs (capture / IMU activity / lead-off); see [`h05_mcu_schematic_build_guide.md`](h05_mcu_schematic_build_guide.md) Step 6.
+**Panel.** `SW_USER1` sends a `BUTTON_EVENT` and toggles a capture started from the panel (logged,
+because a host recording cannot see it). `SW_USER2` starts a 15 s LED test when nothing streams. The
+LEDs are updated by the comms core ([`h05_mcu_schematic_build_guide.md`](h05_mcu_schematic_build_guide.md) Step 6).
 
 ### 3.4 ADS1299 power-up sequence (per SBAS499 §11.1)
 
-`ads1299_init()` must honor the datasheet power-up timing, which is gated by the **100 µF on VCAP1** ([`h03`](h03_emg_frontend.md) §9):
+As built, /CS, /RESET and /PWDN are pulled up by `R21` to `R23`, so they are high from power-up and
+the ADS1299 leaves power-down as soon as its supplies are up. START has no pull. The ADS1299 `CLK`
+pin is not connected and `CLKSEL` is pulled high by `R10`, so the chip runs on its internal
+2.048 MHz oscillator. The microcontroller supplies no clock.
 
-1. On HAT power-up, keep all digital/analog inputs (incl. `CS`, `START`, `RESET`, `PWDN`) low until the 3.3 V rails are stable.
-2. Start the master clock (`CLK`); the RP2350A supplies it once supplies have settled.
-3. Hold off issuing `RESET` until **tPOR (2¹⁸ × tCLK ≈ 128 ms) _or_ VCAP1 > 1.1 V, whichever is longer**. The firmware waits **≥ 150 ms after `PWDN` goes high** (SBAS499C typ. "power-up to DRDY low" 150 ms) before the first reset pulse, then holds `RESET` low ≥ `tRST`.
-4. Release `RESET`, then program the configuration registers (gain, `fs`, bias/DRL — see table below).
-5. `/PWDN` is held high for normal operation (GPIO8).
+`ads1299_init()` then:
 
-**ADS1299 bias / DRL register targets (as-built hardware, [`h03`](h03_emg_frontend.md) §5):**
+1. Drives /CS, /RESET and /PWDN high and START low, and notes the time /PWDN went high.
+2. Waits until at least 150 ms have passed since then before the first reset. The data sheet asks
+   for tPOR (2¹⁸ tCLK, about 128 ms) and VCAP1 above 1.1 V. 150 ms is the typical time from
+   power-up to /DRDY low (SBAS499C). VCAP1 carries 100 µF ([`h03`](h03_emg_frontend.md) §9).
+3. Pulls /RESET low for 2 ms, releases it and waits 10 ms.
+4. Sends SDATAC, enables the internal reference (CONFIG3) and waits 150 ms.
+5. Programs the registers (gain, rate, bias and lead-off, table below).
+
+ADS1299 bias and DRL targets (DRL is the driven right leg, the bias electrode,
+[`h03`](h03_emg_frontend.md) §5):
 
 | Register / field | Value | Reason |
 |------------------|-------|--------|
-| `CONFIG3.PD_REFBUF` | **1** | Enable internal **4.5 V** reference buffer (SBAS499 Table 15) |
-| `CONFIG3.PD_BIAS` | **1** | Bias amplifier powered → `CONFIG3 = 0xEC` with bias on, `0xE0` off |
-| `CONFIG3.BIASREF_INT` | **1** | Internal (AVDD+AVSS)/2 = 2.5 V bias reference. The `BIASREF` pin is tied to AGND, so `0` (`0xE4`) would drive the body to the 0 V rail (SBAS499C §10.1.3) |
-| `CONFIG3.BIAS_STAT` | read-only | Masked in every CONFIG3 readback check |
-| `CONFIG4.PD_LOFF_COMP` | **1** when lead-off is on | `1` = comparators **enabled** (`CONFIG4 = 0x02`, SBAS499C §10.1.2.1); `0x00` when lead-off is off |
-| `LOFF_STATP/N` (0x12/0x13) | CH1–CH6 only | Firmware publishes only bits also set in `LOFF_SENSP/N` and never CH7/CH8 (no patient pin / DRL) |
-| `CONFIG3.BIAS_MEAS` | **0** (normal) / **1** (bench) | **0** for acquisition; **1** only when routing BIAS to CH7 for debug |
-| `BIAS_SENSP` / `BIAS_SENSN` | CH1–CH6 enabled | CH7/CH8 excluded from bias derivation |
-| `CH7SET` | **0x81** (PD=1, input shorted) | No patient pin — powered down; optional BIAS readback (`MUX = 010`) is bench-only |
-| `CH8SET.MUX` | **111** | Route internal **BIASIN** to **IN8N** (DRL patient path, Fig. 33) |
-| `CH8SET` | **0x67** bias on / **0x60** DRL probe / **0x81** otherwise | Powered only when it carries the DRL (or the `emg check` probe) |
+| `CONFIG3.PD_REFBUF` | 1 | internal 4.5 V reference buffer on |
+| `CONFIG3.PD_BIAS` | 1 | bias amplifier on. `CONFIG3 = 0xEC` with bias, `0xE0` without |
+| `CONFIG3.BIASREF_INT` | 1 | internal (AVDD + AVSS)/2 = 2.5 V bias reference. The `BIASREF` pin is tied to AGND, so 0 (`0xE4`) would drive the body to 0 V (SBAS499C §10.1.3) |
+| `CONFIG3.BIAS_MEAS` | 0 | 1 only to route BIAS to CH7 on the bench |
+| `CONFIG3.BIAS_STAT` | read only | masked in every readback check |
+| `CONFIG4.PD_LOFF_COMP` | 1 with lead-off | comparators on (`CONFIG4 = 0x02`), `0x00` with lead-off off |
+| `LOFF_STATP/N` (0x12/0x13) | CH1–CH6 | only bits also set in `LOFF_SENSP/N` are published, never CH7 or CH8 |
+| `BIAS_SENSP` / `BIAS_SENSN` | CH1–CH6 | CH7 and CH8 do not feed the bias |
+| `CH7SET` | `0x81` | powered down, input shorted. No patient pin |
+| `CH8SET.MUX` | 111 | routes the internal BIASIN to IN8N (DRL path, SBAS499 Fig. 33) |
+| `CH8SET` | `0x67` bias on, `0x60` DRL probe, `0x81` otherwise | powered only when it carries the DRL or the `emg check` probe |
 
-After programming, the firmware reads back **every** register it wrote (read-only bits masked) and fails `config apply` with `ads init FAIL: reg 0x.. wrote 0x.. read 0x..` on any mismatch; `ads_start` is refused until an init succeeds.
-
-> The fixed startup delay is intentionally generous; trimming it requires measuring the actual VCAP1 ramp on the bench (covered by the [`h03`](h03_emg_frontend.md) §13 self-test).
+After programming, the firmware reads back every register it wrote (read-only bits masked). A
+mismatch fails `config apply` with `ads init FAIL: reg 0x.. wrote 0x.. read 0x..`, and `ads_start`
+stays refused until an init succeeds.
 
 ## 4. PIO programs
 
-PIO drives the camera trigger (§4.1) and the WS2812 user LED (§4.4); the sync LED is timer-driven (§4.3).
+PIO drives the camera trigger (§4.1) and the RGB LED (§4.4). The sync LED is driven by a timer
+(§4.3).
 
 ### 4.1 `trigger_gen`
 
-Generates the camera trigger ([`pio/trigger_gen.pio`](../../firmware/jtsmm/pio/trigger_gen.pio)). The PIO clock is 1 MHz; the CPU loads two templates once per `trig_start`: the **low phase = `pulse.width_us`** (IMX296 exposure) and the **high phase = period − width**. The fixed per-phase instruction overhead is subtracted in `trigger_timing.c`, so the pin period equals `period_us`.
+Makes the camera trigger ([`pio/trigger_gen.pio`](../../firmware/jtsmm/pio/trigger_gen.pio)). The
+PIO clock is 1 MHz. At each `trig_start` the CPU loads two templates, the low phase
+(`pulse.width_us`, the IMX296 exposure) and the high phase (period minus width).
+`trigger_timing.c` subtracts the fixed instruction overhead, so the pin period equals `period_us`.
 
 ```asm
 .wrap_target
@@ -338,180 +377,166 @@ delay_low:
 .wrap
 ```
 
-`irq set 0` fires on the exposure-start edge. `trigger_pio.c` stamps `t_master_us` and increments `trigger_id` in that IRQ (edges lost to a late IRQ still advance the id), then emits `TRIGGER_EVENT`.
+`irq set 0` fires on the exposure-start edge. In that interrupt `trigger_pio.c` takes
+`t_master_us`, increments `trigger_id` (an edge lost to a late interrupt still advances it) and
+sends `TRIGGER_EVENT`. The line goes from `U_CSI_1` to both cameras and from `U_TP_1` to the scope
+pad `TP_TRIG1` ([trigger I/O walkthrough](h06_trigger_io_schematic_build_guide.md)). Timing and
+camera reaction are in [`h06`](h06_synchronization.md) §3.
 
 ### 4.2 `pps_capture`
 
-Not implemented: there is no GNSS 1 PPS PIO program (no GNSS wire on the v1 HAT). **Do not confuse** with the Pi **`pps <id>`** USB command — that is a software timestamp handshake.
+Not implemented. There is no GPS pulse-per-second PIO program and no such input on the board. Do
+not confuse it with the USB `pps <id>` command, which is a software time stamp handshake.
 
 ### 4.3 `led_flash`
 
-Drives the sync LED (GPIO14) for the Track-A LED-flash synchronization protocol from a `repeating_timer` plus a one-shot alarm for the LED-off edge; `pio/led_flash.pio` exists but is unused. `flash on` starts a **repeating** flash train (default **1 Hz**, 200 µs pulse width — both configurable); `flash off` stops it. On **each** pulse the firmware latches the LED-on edge time and emits a `LED_FLASH_EVENT` (TYPE 0x21) record carrying a monotonic `flash_id`, with the edge `t_master_us` in the frame header. The Pi pairs each `LED_FLASH_EVENT` with the camera frame that observed that flash (see [`h06_synchronization.md`](h06_synchronization.md) §4). A one-shot mode (`flash once`) emits a single pulse for manual checks.
+Firmware for the sync LED of the webcam design (Track A, [`h06`](h06_synchronization.md) §4), which
+is not built. GPIO14 (`SYNC_LED_PIO`) is not connected on revision 0.0.1, so the pulses go nowhere.
+A `repeating_timer` sets the pin and a one-shot alarm clears it. `pio/led_flash.pio` exists but is
+not used. `flash on [hz] [width_us]` starts a pulse train (default 1 Hz, 200 µs), `flash off` stops
+it and `flash once` sends one pulse. Each pulse sends a `LED_FLASH_EVENT` with a running `flash_id`
+and the LED-on edge time in the header.
 
-### 4.4 User RGB LED (`LED_USER`)
+### 4.4 User RGB LED (`LED_USER1`)
 
-**Hardware:** one **WS2812B-2020** addressable RGB LED (**H-PAS-09**, catalog) on **GPIO4** — schematic ref **LED_USER**, footprint **`LED_SMD:LED_WS2812B-2020_PLCC4_2.0x2.0mm`**. **VDD** on **`+5V_IN`** (Pi header **5 V**); **DATA** from **GPIO4** (~3.3 V) via **R25** (220 Ω) — see [`h05_mcu_schematic_build_guide.md`](h05_mcu_schematic_build_guide.md) Step 6 §6.1). Same idea as the single RGB indicator on many **ESP32-S3** dev boards (NeoPixel-style, one-wire serial colour).
+`LED_USER1` is a WS2812B-2020 addressable RGB LED ([catalog](../04_component_catalog.md) H-PAS-09)
+on the top side. VDD is +5V_IN, DATA comes from GPIO4 through `R25` (220 Ω). One data pin gives
+any colour, where discrete LEDs would need three PWM pins.
 
-**Why not a 0603 LED + resistor?** The other panel indicators (**LED_HB**, **LED_FAULT**, etc.) are ordinary **0603** LEDs: one GPIO, one fixed colour, **470 Ω–1 kΩ** series resistor. A **programmable** colour needs either **three PWM channels** (RGB discrete LEDs) or a **smart LED** with an integrated controller. We use the latter so **GPIO4** stays a **single** data pin.
+Firmware (`src/drivers/panel.c`, `pio/ws2812.pio`):
 
-**Firmware** (`src/drivers/panel.c`, `pio/ws2812.pio`):
-
-- The LED is driven by a **PIO WS2812** bitstream (800 kHz) and shows the firmware state: green = idle, amber = armed, red = fault (same condition as **LED_FAULT**); while streaming, a colour mixed from the active streams (EMG, IMU, trigger).
-- Host command `led rgb <r> <g> <b>` for arbitrary bench colours during bring-up.
-- **USER2** (**GPIO11**): when **not streaming** (no EMG/IMU/trigger active), a press starts **LED disco mode** — all panel LEDs + RGB cycle for **~15 s** (`panel_disco_tick()` on the comms core). Ignored while streaming.
-- All colours are scaled to about 25 % of full brightness, and dimmed further when several streams are active; a dim LED limits EMI near the EMG front-end.
-- **Colour order:** **GRB** (WS2812B default).
-
-**Layout:** **top-mount** **2020** on the **panel side** of the PCB (bottom **L4** in this HAT); lens points toward the user. Keep the **DATA** trace short. **LED_HB** is a separate **0603** on **GPIO15**. See Step 6.
+- PIO bitstream at 800 kHz, colour order GRB.
+- Green while idle, amber while armed, red on a fault (as `LED_FAULT1`). While streaming, a colour
+  mixed from the active streams (sEMG, IMU, trigger).
+- All colours at about 25 % brightness, dimmer when several streams run. A dim LED keeps EMI away
+  from the sEMG front end.
+- `led rgb <r> <g> <b>` sets a bench colour.
 
 ## 5. Buffer sizing
 
-Worst-case data rates and 1-second buffer requirements:
+Data rates with the recording template (`emg.profile: acquisition`, IMU profile `kinematics_accel`,
+trigger 40 Hz). A frame is 14 bytes plus the payload.
 
-| Stream | Rate (acquisition default) | Bytes/record | Bytes/s | Ring buffer (production default) |
-|--------|----------------------------|--------------|---------|----------------------------------|
-| EMG | **4 kHz** (`emg.profile: acquisition`) | 45 (header + 31 B payload + CRC) | 180 kB/s | `mcu.platform.buffers.emg_ring` byte budget (98304 B = 2048 compact slots ≈ 0.5 s) |
-| IMU MTA quat | **390 Hz** (`kinematics_accel`, ~350 with a 250 Hz vector active) | 32 | 12.5 kB/s | `imu_ring` per slot |
-| IMU MTA lin accel | 250 Hz (~220 measured) | 27 | ~7 kB/s | same |
-| IMU CRA × 2 reports | same as MTA | — | ~19 kB/s | same |
-| Triggers | 30 Hz (`imx296_dual_csi`) | 26 | 0.8 kB/s | `event_ring` |
-| Heartbeat | 1 Hz | 30 | 0.03 kB/s | 1 kB |
-| Total @ acquisition | | | **~220 kB/s** | configurable via `mcu.platform` |
+| Stream | Rate | Bytes per frame | Bytes/s | Ring (default) |
+|--------|------|-----------------|---------|----------------|
+| sEMG | 4 kHz | 45 | 180 kB/s | `emg_ring` 98304 B = 2048 slots, about 0.5 s at 4 kHz |
+| IMU orientation, per IMU | 390 Hz requested, about 355 Hz delivered (§12.1) | 32 | about 11 kB/s | `imu_ring` 16384 B = 64 slots per IMU |
+| IMU accelerometer, per IMU | 250 Hz requested, 232–244 Hz delivered | 22 | about 5.5 kB/s | same |
+| Trigger events | 40 Hz | 26 | about 1 kB/s | `event_ring` 8192 B = 32 slots |
+| Heartbeat and stats | 1 Hz each | 30 and 254 | < 0.3 kB/s | sent directly |
+| Total | | | about 220 kB/s | `mcu.platform.buffers` |
 
-**`high_rate`** is also 4 kHz EMG, so the budget stays ~220 kB/s — well under the USB Full-Speed ~1 MB/s (2 kHz: ~130 kB/s).
-
-The RP2350A has **520 KB SRAM**; the ring buffers take ≈144 KB (2048 compact EMG slots, 3 × 64 full slots; the whole firmware uses ≈222 KB of static RAM), leaving ample room for stack, USB descriptors, and firmware globals. (The legacy RP2040 had only 264 KB, which made the same allocation tight; the extra SRAM is one of the reasons for the RP2350A.)
+USB Full Speed carries about 1 MB/s, so the load is about a quarter. The rings take about 144 KB of
+the 520 KB SRAM (2048 sEMG slots of 48 B, 3 × 64 slots of 256 B). Slot sizes and the
+back-pressure policy are in the [pipeline note](h05_sensor_pipeline_architecture.md) §4 and §6.
 
 ## 6. MCU alternatives
 
 | MCU | When to use it |
 |-----|----------------|
-| **RP2350B** | Same die as the RP2350A but in the QFN-80 package with 48 GPIO. Use only if a future revision needs more than the 30 GPIO of the QFN-60; it does **not** add a third I2C controller. |
-| **RP2354A** | RP2350A with 2 MB stacked QSPI flash in-package — lets you delete the external W25Q flash (H-IC-06). Drop-in for the firmware (same `rp2350` platform). |
-| **RP2040** (legacy) | The prior MCU: dual M0+ @133 MHz, 264 KB SRAM, internal-LDO core (no inductor). Use only as a stock fallback; firmware is identical except the pico-sdk platform (`rp2040`) and it halves the SRAM headroom. |
-| **STM32F4 / F7** | Use if a labs's policy demands ST tools, or if there's an existing STM32 firmware base to reuse. Firmware would need a partial rewrite; the task model is portable. |
-| **Teensy 4.x (NXP i.MX RT)** | Excellent performance and Arduino ecosystem; downside is the Teensy is a module, harder to integrate into a custom PCB economically. |
-| **ESP32-S3** | Rejected: RF noise on the analog board is unacceptable for a sub-µVrms front-end. |
+| RP2350B | Same die in QFN-80 with 48 GPIO. Only if a revision needs more than 30 GPIO. No third I2C controller |
+| RP2354A | RP2350A with 2 MB flash in the package, drops `U_FLASH1`. Same firmware |
+| RP2040 | The earlier MCU. Two M0+ cores at 133 MHz, 264 KB SRAM, no core inductor. Same firmware with the `rp2040` platform, half the SRAM headroom |
+| STM32F4 / F7 | If a lab requires ST tools or has STM32 code. Needs a partial rewrite |
+| Teensy 4.x | Fast, but a module that is hard to place on a custom board |
+| ESP32-S3 | Rejected. Its radio is too noisy next to a sub-µV sEMG front end |
 
 ## 7. Build and flash
 
-**Production firmware:** [`firmware/jtsmm/README.md`](../../firmware/jtsmm/README.md).
+Production firmware: [`firmware/jtsmm/README.md`](../../firmware/jtsmm/README.md). SWD wiring and
+OpenOCD pitfalls: [`h08`](h08_rp2350_flashing.md) §6.
 
-**Also:** flash wiring and OpenOCD pitfalls — [`h08_rp2350_flashing.md`](h08_rp2350_flashing.md) §6.
-
-Build on a **Linux PC**, **WSL**, or a **bench Raspberry Pi** (cross-compile for RP2350A; you do not compile on the MCU). The HAT only needs **5 V** and a USB/serial link for testing after flash.
+Build on a Linux PC, WSL or a Raspberry Pi. The firmware is cross-compiled for the RP2350A.
 
 ### 7.1 Prerequisites
 
-```bash
-sudo apt update
-sudo apt install cmake gcc-arm-none-eabi libnewlib-arm-none-eabi \
-  libstdc++-arm-none-eabi-newlib build-essential git
-```
+The packages (Arm GNU toolchain, CMake) and the pico-sdk 2.2.0 with its submodules are
+installed with the commands of the [firmware README](../../firmware/jtsmm/README.md#build).
+`arm-none-eabi-gcc --version` should give 12.x or newer for the Cortex-M33. If CMake reports
+*Compiler 'arm-none-eabi-gcc' not found*, install those packages or set `PICO_TOOLCHAIN_PATH`
+to the `bin/` folder of an
+[ARM GNU toolchain](https://developer.arm.com/downloads/-/arm-gnu-toolchain-downloads).
 
-Verify the toolchain:
-
-```bash
-which arm-none-eabi-gcc
-arm-none-eabi-gcc --version   # need 12.x+ for RP2350 / Cortex-M33
-```
-
-If `arm-none-eabi-gcc` is missing, CMake fails with *Compiler 'arm-none-eabi-gcc' not found* — install the packages above or set `PICO_TOOLCHAIN_PATH` to an [ARM GNU toolchain](https://developer.arm.com/downloads/-/arm-gnu-toolchain-downloads) `bin/` directory.
-
-Clone **pico-sdk** once (submodules required):
-
-```bash
-git clone https://github.com/raspberrypi/pico-sdk.git ~/pico/pico-sdk
-cd ~/pico/pico-sdk && git checkout 2.2.0 && git submodule update --init
-```
-
-Firmware 1.2.0 was built with pico-sdk 2.2.0 and `arm-none-eabi-gcc` 13.2.1. Other versions of the SDK 2 series were not tested.
-
-Optional: **Raspberry Pi Debug Probe** ([`D-03`](../04_component_catalog.md)) for SWD flash during bring-up.
+Firmware 1.2.0 was built with pico-sdk 2.2.0 and `arm-none-eabi-gcc` 13.2.1. Other versions of the
+SDK 2 series were not tested.
 
 ### 7.2 Configure and build
 
-**Production** (science firmware):
-
-```bash
-export PICO_SDK_PATH=~/pico/pico-sdk
-cd firmware/jtsmm
-rm -rf build && mkdir build && cd build
-cmake .. -DPICO_PLATFORM=rp2350
-cmake --build . -j"$(nproc)"
-```
-
-`CMakeLists.txt` sets `PICO_BOARD=pico2`; the important flag is **`PICO_PLATFORM=rp2350`** for Cortex-M33.
-
-**Outputs:**
-
-| Tree | Artifact | Use |
-|------|----------|-----|
-| Production | `firmware/jtsmm/build/jtsmm.uf2` | BOOTSEL drag-and-drop |
-| Production | `firmware/jtsmm/build/jtsmm.elf` | SWD flash |
+The build commands are in the [firmware README](../../firmware/jtsmm/README.md#build).
+`CMakeLists.txt` sets `PICO_BOARD=pico2`. The important flag is `PICO_PLATFORM=rp2350`. The
+outputs are `build/jtsmm.uf2` (BOOTSEL copy) and `build/jtsmm.elf` (SWD).
 
 ### 7.3 Flash to the HAT
 
-Power the board first (**5 V** on the Pi header or bench supply). The Debug Probe **does not** supply **+3V3D**.
+The HAT takes 5 V from the Pi header (the Pi, or a bench supply on pins 2 and 4,
+[`h08`](h08_rp2350_flashing.md) §3). The Debug Probe does not supply +3V3D.
 
-| Method | When | Details |
-|--------|------|---------|
-| **SWD** (Debug Probe) | First bring-up, broken USB, debug | [`h08`](h08_rp2350_flashing.md) §3–§6; `scripts/flash_swd.sh` |
-| **UF2 / BOOTSEL** | Quick update once USB works | Hold BOOTSEL, plug HAT USB-C, copy `jtsmm.uf2` to the **RP2350** volume |
+| Method | When | How |
+|--------|------|-----|
+| SWD (Debug Probe) | first flash, broken USB, debugging | `scripts/flash_swd.sh` ([`h08`](h08_rp2350_flashing.md) §3 to §6). The pin order of `J_SWD1` differs from the Debug Probe cable ([`h08`](h08_rp2350_flashing.md) §2) |
+| UF2 (BOOTSEL) | updates once USB works | hold `SW_BOOTSEL1`, press and release `SW_RESET1` (or power-cycle the Pi), release `SW_BOOTSEL1`, copy `jtsmm.uf2` to the RP2350 drive |
 
-Stock Debian/Ubuntu **`apt install openocd` is too old for RP2350** — use the Raspberry Pi OpenOCD build ([`h08`](h08_rp2350_flashing.md) §6.2) or the OpenOCD bundled with the VS Code **Raspberry Pi Pico** extension.
+The `openocd` of Debian and Ubuntu is too old for the RP2350. Use the Raspberry Pi build
+([`h08`](h08_rp2350_flashing.md) §6.2).
 
-On the PCB, expose **GND / SWCLK / SWDIO** on **`J_SWD1`** (3-pin JST-SH). An optional **2×5 ARM** header is **not** required — see [`h08`](h08_rp2350_flashing.md) §2–§4.
+### 7.4 Verify over USB
 
-### 7.4 Verify over USB-CDC
-
-After flash, connect **USB-C** on the HAT (`J_USB1`) to the host. Open a serial terminal at **115200 8N1** (`/dev/ttyACM0` on Linux) and run `info`, then `selftest`. See [`firmware/jtsmm/README.md`](../../firmware/jtsmm/README.md) (Bench verification).
-
-**OTA:** not in v1. UF2 or SWD only.
+Connect `J_USB1` to the Pi, open the CDC port (`/dev/jtsmm_hat` or `/dev/ttyACM0`) in a serial
+terminal and send `info`, then `selftest` with both IMUs connected. More checks are under
+"Bench verification" in the [firmware README](../../firmware/jtsmm/README.md). There is no
+over-the-air update.
 
 ## 8. Logging and diagnostics
 
-The firmware emits `LOG` records (TYPE 0x70) at startup, on configuration changes, and on error. These show up on the Pi side as Python `logging` messages. There is no on-MCU file system; persistent logging is the Pi's job.
-
-A `--debug` build adds verbose logging (e.g. SPI byte dumps for the first 100 ADS1299 transactions). The debug build does not fit in the production buffer budget; it is for bring-up only.
+The firmware sends `LOG` records at start-up, on configuration changes and on errors, and prints
+the same lines on the CDC port. The Pi turns them into Python `logging` messages. The
+microcontroller has no file system. Persistent logs are the Pi's job.
 
 ## 9. Failure handling
 
-The firmware is designed to **fail safely**, not silently:
+- **USB stall or disconnect.** The firmware keeps running. A full ring drops the newest record
+  (`*_drops`), and without a host records are discarded at the USB boundary (`tx_drops*`). Both
+  counters are in `STATS`.
+- **Missed /DRDY.** Counted in `missed_drdy`. If it lasts, the fault LED latches and a `LOG`
+  (`watchdog: sustained missed_drdy`) is sent. The ADS1299 is not restarted.
+- **IMU error.** A CRC mismatch or an unexpected SHTP packet resets the SHTP transport. A stall of
+  3 s starts `imu_slot_recover()` (§2).
+- **Bad command.** An unknown line answers `unknown: <line>`. A refused or failed command answers
+  `<cmd> FAIL` or `<cmd> REFUSED` and `CMD_ACK` 0.
+- **Hard fault on either core.** `isr_hardfault` blinks SOS on `LED_FAULT1` until reset (RAM
+  resident, no interrupts). No fault frame is saved.
 
-- USB stall / disconnect → continue running locally; a full ring drops the **newest** record (`*_drops`), and with no host mounted records are discarded at the USB boundary (`tx_drops*`). Both counters are in `REC_STATS`.
-- ADS1299 DRDY missed → counted in `missed_drdy`; if sustained, the FAULT LED latches and a `REC_LOG` (`watchdog: sustained missed_drdy`) is emitted (advisory; the ADS1299 is not restarted).
-- IMU SHTP error (CRC mismatch or unexpected packet) → reset the SHTP transport. Sustained stall (no ring pushes for 3 s) → **`imu_slot_recover()`** on the comms core (I2C DMA abort + BNO085 soft-reset).
-- Bad command → CDC commands are text: an unknown line answers `unknown: <line>`; a refused or failed command answers `<cmd> FAIL` / `<cmd> REFUSED` (+ `CMD_ACK` 0).
-- Hard fault (either core) → `isr_hardfault` blinks SOS on **LED_FAULT** forever (RAM-resident, no IRQs). No fault frame is saved yet.
-
-**Hardware watchdog — off by default** (not yet validated on the PCB). Build with `-DJTSMM_WATCHDOG_MS=4000` to enable it: the comms loop kicks it only while core 1 also makes progress (or is parked on purpose), config apply / flash writes / `selftest` / `imu_savecal` stretch it to 15 s, and a hang or hard fault resets the MCU. Every boot prints `boot: last reset = …` (also in `info`); after a watchdog reset it is logged as a `REC_LOG` and the FAULT LED is latched.
+The hardware watchdog is off by default because it is not validated on the board. Build with
+`-DJTSMM_WATCHDOG_MS=4000` to enable it. The comms loop then feeds it only while core 1 also makes
+progress (or is parked on purpose). `config apply`, flash writes, `selftest` and `imu_savecal`
+stretch it to 15 s. Every boot prints `boot: last reset = …` (also in `info`). After a watchdog
+reset this is sent as a `LOG` and the fault LED latches.
 
 ## 10. Source tree
 
-**Production** firmware: **`firmware/jtsmm/`** — see [`firmware/jtsmm/README.md`](../../firmware/jtsmm/README.md).
-
-**Production layout** (`firmware/jtsmm/`):
-
-```
+```text
 firmware/jtsmm/
-├── CMakeLists.txt          → target `jtsmm`
+├── CMakeLists.txt          target `jtsmm`
 ├── README.md
-├── include/jtsmm/          pins.h, config.h
+├── include/jtsmm/          pins.h, records.h, version.h, config.h, headers per layer
 ├── src/
 │   ├── app/                main.c, sensor_core.c, comms_core.c, fault.c, selftest.c
-│   ├── runtime/            timebase, ringbuf, host_link, config_apply, cmd_parser
-│   ├── platform/           platform_config, spi_dma, i2c_dma
-│   ├── drivers/            ads1299, bno085, imu_bus, trigger_pio, panel
-│   └── domain/             emg_config, imu_config, trigger_config, bno085_reports
-└── pio/                    trigger_gen, led_flash, ws2812
+│   ├── runtime/            timebase, ringbuf, host_link, config_apply, config_json, cmd_parser
+│   ├── platform/           platform_config, spi_dma, i2c_dma, usb/
+│   ├── drivers/            ads1299, bno085, imu_bus, trigger_pio, led_flash_pio, panel
+│   └── domain/             emg_config, imu_config, imu_timing, trigger_config, bno085_reports
+└── pio/                    trigger_gen, led_flash (unused), ws2812
 ```
 
-Config contract: [`schema/v1/`](../../schema/v1/jtsmm.schema.json).
+Configuration contract: [`schema/v1/`](../../schema/v1/jtsmm.schema.json).
 
 ## 11. Versioning
 
-Firmware version follows semantic versioning (`MAJOR.MINOR.PATCH` in `include/jtsmm/version.h`). `info` returns `<version>-prod` (§3.3); the string carries no git hash. The host preflight of `jtsmm record` compares the firmware version against its expected range (`hat.firmware_version`, `>=1.0.0,<2.0.0` in `software/jtsmm/etc/jtsmm.yaml`) at session start and reports a version outside it as a preflight error, which stops the recording unless the quality gate is switched off (helps catch the operator-grade mistake of running an old firmware after pulling the latest software).
+The version is `MAJOR.MINOR.PATCH` in `include/jtsmm/version.h`. `info` returns `<version>-prod`
+without a git hash. At session start the preflight of `jtsmm record` compares it with
+`hat.firmware_version` (`>=1.0.0,<2.0.0` in `software/jtsmm/etc/jtsmm.yaml`). A version outside the
+range is a preflight error and stops the recording unless the quality gate is switched off. This
+catches an old firmware after a software update.
 
 ## 12. Known issues
 
@@ -533,33 +558,34 @@ edge is kept and the next packet gets the earlier edge.
 **How often.** A trace-level and logic-analyzer investigation of two high-rate recordings without
 trace gaps found this edge mismatch in 6 of 22,857 reads (0.026 %). The chosen edge was about
 0.7 ms early. Other findings of that investigation:
+
 - 0.6–1.0 % of the reads fall back to a polled time (`no_edge`). The poll time was a median of
   0.61 µs (at most 2.27 µs) later than the physical edge, so this is negligible.
 - The interrupt latency from the physical INT edge is a median of 0.25 µs (P99 7.9 µs). All 25
   reversals of a single-IMU capture remain when the stamps are recomputed from the physical
   edges.
 
-**Backward stamps in the recordings.** In the orientation streams of the dataset sessions, up
-to 0.63 % of the intervals step backwards, by up to 2.2 ms, and in the two comparison takes of
-the systems paper 0.54–0.62 %, by up to 0.76 ms. In the accelerometer streams it is up to
-0.26 % and 0.20–0.23 %, with a few repeated stamps (values of the pinned analyses, rows
-`acqImuStamp*` and `imuStamp*` of the exported numbers). The typical pattern around a
-backward step is about 5.0 ms, −0.05 ms, 2.6 ms: one sample is stamped about one period late,
+**Backward stamps in the recordings.** The share of backward intervals per study and stream is
+in [h04 §6.2](h04_imu_subsystem.md#backward-imu-stamps). A step goes back by up to
+2.2 ms in the dataset sessions and by up to 0.76 ms in the two comparison takes of the systems
+paper. The accelerometer streams also hold a few repeated stamps. The typical pattern around a
+backward step is about 5.0 ms, −0.05 ms, 2.6 ms. One sample is stamped about one period late,
 next to its successor. Stamps that are wrong without crossing their neighbour cannot be counted
 from the files. Given the rare edge mismatch, most backward stamps come from the BNO085's own
 report timing (the SH-2 delays used for back-dating, or its notification timing), not from the
-edge latch. The underlying sample times cannot be verified independently. EMG is not affected:
+edge latch. The underlying sample times cannot be verified independently. sEMG is not affected.
 DRDY is polled with one pending stamp per conversion, and its stamps increase strictly with
 ±30 µs jitter.
 
-**Requested orientation rate.** A sweep with both IMUs, EMG on and the accelerometer at 250 Hz
+**Requested orientation rate.** A sweep with both IMUs, sEMG on and the accelerometer at 250 Hz
 (about 10 s per setting) gave:
+
 - 100 Hz requested: 100 Hz delivered.
 - 150 and 200 Hz: about 200 Hz delivered, 5.00 ms median interval, strictly increasing stamps.
 - 250–400 Hz: 352–359 Hz delivered, with two interval clusters (about 70 % of the intervals at
   2–3 ms, about 12 % at 4.5–5.5 ms) and 29–38 non-increasing intervals per setting.
 
-The dataset requested 390 Hz. For uniform orientation updates in new recordings with EMG,
+The dataset requested 390 Hz. For uniform orientation updates in new recordings with sEMG,
 request 200 Hz.
 
 **Effect on the analysis.** `jtsmm.imu.batch.sanitize_stream` sorts every IMU stream and drops
@@ -567,11 +593,10 @@ repeated stamps ([`an04`](../analysis/an04_imu_processing.md) §2), so no consum
 time. Sorting does not correct a wrong stamp. Against a version with every affected sample
 removed, the jaw orientation on the 200 Hz analysis grid differs by at most 0.02° at the 99.9th
 percentile of a session, and at a single sample by at most 0.3° in the dataset and 0.2° in the
-comparison takes. The error scales with angular
-speed × about 2.5 ms, so it is smallest at movement onsets. It does not explain the IMU lag of
-§12.2. Excluding the backward samples per stream instead of sorting them changes the jaw
-orientation by at most 0.02° (P99.9) in the two comparison takes of the systems paper. The data
-set needs no re-recording and no re-run.
+comparison takes. The error scales with angular speed × about 2.5 ms, so it is smallest at
+movement onsets. It does not explain the IMU lag of §12.2. Excluding the backward samples per
+stream instead of sorting them changes the jaw orientation by at most 0.02° (P99.9) in the two
+comparison takes of the systems paper. The dataset needs no re-recording and no re-run.
 
 **Warnings in place.** The firmware build prints a `#pragma message` note (`imu_config.c`), and
 the comment above `imu_dma_body_start()` describes the race. The session integrity check
@@ -579,23 +604,25 @@ the comment above `imu_dma_body_start()` describes the race. The session integri
 step per IMU stream and names this section. A share far above 0.5 % points to a new fault.
 
 **Fixed in firmware 1.2.0.**
+
 - When a read completes with INT asserted, a later edge seen while one was pending replaces it
   (`imu_edge_latch_settle_after_read`, counted as `rescued`).
-- REC_STATS carries 24 timestamp counters per IMU slot, so every session stores them at start
-  and end (`mcu_stats_start/end`): read sources, spurious, header-dropped and rescued edges,
-  SH-2 base delta (window mean, min, max), clamped reports and the largest edge latency.
+- `STATS` carries 12 time stamp counters per IMU slot (24 in all, §3.2), so every session stores
+  them at start and end (`mcu_stats_start/end`). They count read sources, spurious,
+  header-dropped and rescued edges, the SH-2 base delta (window mean, min, max), clamped reports
+  and the largest edge latency.
 - The fix is small in effect and does not remove the backward stamps that come from the BNO085.
 - **Bench test on the HAT (2026-12-04).** Two 60-s takes at 390 Hz with both IMUs, the second
   with the jaw-IMU cable bent and its plug wiggled by hand the whole time (cameras off, cable
-  shields not connected): every 1.2.0 stats field decoded; no sequence gaps, IMU resets, I2C
-  aborts or ring drops, no gap above 10 ms; 351–357 Hz delivered with about 70 % of the
-  intervals at 2.5 ms and 12 % at 5 ms, as in the rate sweep above; 0.39–0.59 % backward stamps
-  (study sessions 0.46–0.70 %). Of the reads, 0.2–0.3 % were stamped by polling (`no_edge`,
-  normal, see above) and 0.25–0.28 % took the rescued edge. That is about ten times the wrong
-  edges of the trace study (0.026 %), so not every rescue may be a correction. A rescued stamp
-  moves by less than the largest edge latency (0.85 ms). The per-take counters cannot tell which
-  reads were right; a trace-level check (per-read log plus a logic-analyzer capture of INT)
-  would.
+  shields not connected). Every 1.2.0 stats field decoded. There were no sequence gaps, IMU
+  resets, I2C aborts or ring drops, and no gap above 10 ms. 351–357 Hz were delivered, with about
+  70 % of the intervals at 2.5 ms and 12 % at 5 ms, as in the rate sweep above, and 0.39–0.59 %
+  backward stamps (recordings in [h04 §6.2](h04_imu_subsystem.md#backward-imu-stamps)). Of the reads, 0.2–0.3 % were stamped by polling
+  (`no_edge`, normal, see above) and 0.25–0.28 % took the rescued edge. That is about ten times
+  the wrong edges of the trace study (0.026 %), so not every rescue may be a correction. A rescued
+  stamp moves by less than the largest edge latency (0.85 ms). The per-take counters cannot tell
+  which reads were right. A trace-level check (per-read log plus a logic-analyzer capture of INT)
+  would ([`IMPROVEMENTS.md`](../../IMPROVEMENTS.md#firmware)).
 
 **Scope.** The report timing and the rate sweep describe the BNO085 (SH-2 sensor hub) in this
 configuration, not the time base. The firmware stamps every report at its INT edge for any
@@ -609,11 +636,14 @@ sweep before a rate is fixed. Only the BNO085 was tested.
 the SH-2 base delta and the per-report delay (`imu_timing.h`, in every recording of both
 studies). Even so, the jaw IMU's orientation lags the camera exposure centre. The
 cross-correlation of the angular speeds of the IMU and the optics shows:
-- dataset takes: median 3.9 ms, quartiles 3.5–5.1 ms, constant within a take;
-- three takes of one recording day: 12.7–13.4 ms, about 9 ms more, while another take of the
-  same day is regular. Firmware, configuration (`int_driven`, 390 Hz game rotation vector) and
-  the stored MCU counters are identical. The cause has not been found;
-- the two comparison takes of the systems paper: 3.4 and 4.9 ms.
+
+- dataset takes: a lag of a few milliseconds, constant within a take, and three takes of one
+  recording day with a much larger lag while another take of the same day is regular. The
+  values are in [`an20`](../analysis/an20_acquisition_quality.md#3-imu-to-camera-lag-per-take-feeds-the-latency-chain-of-an05-2)
+  §3. Firmware, configuration (`int_driven`, 390 Hz game rotation vector) and the stored MCU
+  counters are identical. The cause has not been found.
+- the two comparison takes of the systems paper: `\numImuCamLagPOne` (3.4 ms) and
+  `\numImuCamLagPTwo` (4.9 ms).
 
 **Likely cause of the regular part.** The BNO085's own fusion latency (the game rotation
 vector filter), which the per-report delay does not include. The outliers stay unexplained,
@@ -621,7 +651,7 @@ because the sessions recorded with firmware 1.0.0 store neither the base delta, 
 delays, nor the per-read timestamp source.
 
 **Effect on the analysis.** The primary dataset analysis does not correct it. A mechanical onset
-from the jaw IMU is late by the lag, so a measured EMG lead is too long by the same amount. A
+from the jaw IMU is late by the lag, so a measured sEMG lead is too long by the same amount. A
 robustness analysis of the dataset paper removes the per-take lag. The camera-free analysis
 (ICORR) uses only the IMUs and is not affected by a constant lag.
 
@@ -631,12 +661,25 @@ the header of `imu_timing.h` describes the issue. The session integrity check
 this section.
 
 **Options (not decided).**
-1. Firmware: store the base delta, the report delays and the timestamp source in the session
+
+1. Firmware. Store the base delta, the report delays and the timestamp source in the session
    file, to explain the outliers. Firmware 1.2.0 stores per-slot counters, including the SH-2
    base delta of a window, at the start and the end of a session, but not per read.
-2. Analysis: estimate the lag per take from the optics and shift the IMU stream before the
+2. Analysis. Estimate the lag per take from the optics and shift the IMU stream before the
    timing analyses. This changes hashed code (a re-run). Primary use only in a new study, and
    for the existing papers as a sensitivity analysis.
-3. Camera-free use: a fixed latency per IMU from a bench measurement with the cameras, applied
+3. Camera-free use. A fixed latency per IMU from a bench measurement with the cameras, applied
    at recording or in processing.
 
+## See also
+
+[sensor pipeline note](h05_sensor_pipeline_architecture.md),
+[`h05_mcu_schematic_build_guide.md`](h05_mcu_schematic_build_guide.md),
+[`h08` flashing](h08_rp2350_flashing.md),
+[`h06` synchronization](h06_synchronization.md),
+[trigger I/O walkthrough](h06_trigger_io_schematic_build_guide.md),
+[`h04` IMU subsystem](h04_imu_subsystem.md),
+[`s08` runtime configuration](../software/s08_runtime_configuration.md),
+[firmware README](../../firmware/jtsmm/README.md).
+
+<!-- docs-reviewed: 2026-12-17 -->

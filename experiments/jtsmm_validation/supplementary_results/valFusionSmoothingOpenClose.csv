@@ -1,4 +1,4 @@
-# val_fusion_smoothing--pid-T1--phase-open_close: Fusion: smoothing the optical trajectory; source v22, run 20261211T142423Z_9c4308, exported 2026-12-12T10:11:18Z
+# val_fusion_smoothing--pid-T1--phase-open_close: Fusion: smoothing the optical trajectory; source v23, run 20261218T114030Z_a27df6, exported 2026-12-30T08:53:44Z
 panel,panel_title,series,kind,label,role,point,x_label,x,y_label,y,y2,ylo,c,z
 0,(a) Anterior incisor position,0,line,,estimator:optics,0,Time in take (s),181.04999599999996,Anterior incisor (mm),,,,,
 0,(a) Anterior incisor position,0,line,,estimator:optics,1,Time in take (s),181.07499400000006,Anterior incisor (mm),,,,,

@@ -26,7 +26,7 @@ def test_ct_calibration_recording_dir_default_includes_experiment(tmp_path: Path
     monkeypatch.setenv("HOME", str(tmp_path))
     out = session_layout.ct_calibration_recording_dir(
         None,
-        experiment_name="s02_f_28",
+        experiment_name="example_participant",
         stamp="20260914T120000Z",
     )
     assert out == (
@@ -34,7 +34,7 @@ def test_ct_calibration_recording_dir_default_includes_experiment(tmp_path: Path
         / "experiments"
         / "5_2_1_pivot_calibration_repeatability"
         / "recordings"
-        / "s02_f_28_20260914T120000Z"
+        / "example_participant_20260914T120000Z"
     )
 
 
@@ -91,14 +91,14 @@ def test_write_ct_calibration_recording(tmp_path: Path):
         result,
         poses,
         frames,
-        experiment_name="s02_f_28",
+        experiment_name="example_participant",
         calibration_bundle_path=src_bundle,
         optical_config_path=src_cfg,
     )
     assert (root / "ct_tip_calibration.json").is_file()
     poses_doc = json.loads((root / "poses.json").read_text(encoding="utf-8"))
     assert poses_doc["n_poses"] == 3
-    assert poses_doc["experiment_name"] == "s02_f_28"
+    assert poses_doc["experiment_name"] == "example_participant"
     assert len(poses_doc["poses_world_body"]) == 3
     assert poses_doc["calibration_bundle"] == "calibration_bundle.h5"
     assert (root / "calibration_bundle.h5").read_bytes() == b"calib-bytes"

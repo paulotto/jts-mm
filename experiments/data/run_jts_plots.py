@@ -20,7 +20,7 @@ installed in it.
 
 Examples
 --------
-  ./run_jts_plots.py ~/jtsmm_data/session_s01_f_31_20250302T101000Z_00000002
+  ./run_jts_plots.py ~/jtsmm_data/session_s01_f_99_20250302T101000Z_00000002
   ./run_jts_plots.py /path/to/session.h5 --out /tmp/s01_jts
 """
 
@@ -46,7 +46,7 @@ def default_out(session: Path, subject: str | None) -> Path:
     sid = subject or subject_id(session)
     if not sid:
         raise SystemExit(
-            "could not read a subject id (s01_f_31) from the session name; pass --out"
+            "could not read a subject id (s01_f_99) from the session name; pass --out"
         )
     return results_root() / "data" / sid / "jts"
 

@@ -360,7 +360,7 @@ def test_cdc_stop_failure_falls_back_to_robust_stop(env, monkeypatch):
 
 @pytest.mark.parametrize("python_writer", [False, True])
 def test_records_queued_during_camera_start_are_not_lost(env, monkeypatch, python_writer):
-    """Regression for the 40 ms + 0.8 s start hole seen in s01_f_30.
+    """Regression for the 40 ms + 0.8 s start hole seen in s01.
 
     picamera2 start blocks ~0.8 s while EMG/IMU pile up in the native queue.
     The first pump used to pop the whole backlog and keep only 128 records

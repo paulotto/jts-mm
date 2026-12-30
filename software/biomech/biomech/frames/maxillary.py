@@ -29,7 +29,7 @@ def _unit(v: np.ndarray) -> np.ndarray:
 
 def maxillary_frame(upper_left: np.ndarray, upper_right: np.ndarray, upper_incisor: np.ndarray
                     ) -> np.ndarray:
-    """``T_hp<-max`` (4x4): the maxillary frame expressed in HP coordinates."""
+    """``T_hp_max`` (4x4): the maxillary frame expressed in HP coordinates."""
     o = np.asarray(upper_incisor, dtype=np.float64)
     y = _unit(np.asarray(upper_left, float) - np.asarray(upper_right, float))
     x0 = o - 0.5 * (np.asarray(upper_left, float) + np.asarray(upper_right, float))

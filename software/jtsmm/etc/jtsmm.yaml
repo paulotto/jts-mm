@@ -31,7 +31,7 @@ mcu:
       trigger:
         clock_hz: 1000000
     buffers:
-      emg_ring: 98304   # bytes: 2048 compact EMG slots ≈ 1.0 s at 2 kHz
+      emg_ring: 98304   # bytes: 2048 compact EMG slots, about 0.5 s at 4 kHz
       imu_ring: 16384
       event_ring: 8192
     irq:
@@ -75,7 +75,7 @@ mcu:
       # amplitude_mv: 0        # fixed; any other value is rejected
 
   # kinematics_accel = fusion quaternion (390 Hz) + accelerometer (250 Hz, gravity
-  # included; remove gravity offline with the optical orientation, s05 §3.1).
+  # included; the analysis removes it offline with each IMU's orientation, s05 §3.1).
   # The reports map below is what the MCU runs: it wins over `profile`.
   # kinematics_default = the same with linear_acceleration instead of accelerometer.
   imu_mta:
@@ -430,7 +430,7 @@ session:
   #         duration does not stop the take unless --duration / duration_s is set.
   use_experiment_plan: true
   experiment:
-    name: s03_m_33
+    name: example_participant
     description: Jaw motion analysis experiment
     phases:
       # Motion battery. EMG MVC is a separate take: jtsmm record --mvc

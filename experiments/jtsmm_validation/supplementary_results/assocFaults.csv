@@ -1,4 +1,4 @@
-# val_assoc_faults: Frame-trigger association under injected faults; source v22, run 20261211T142423Z_9c4308, exported 2026-12-12T10:11:18Z
+# val_assoc_faults: Frame-trigger association under injected faults; source v23, run 20261218T114030Z_a27df6, exported 2026-12-30T08:53:44Z
 panel,panel_title,series,kind,label,role,point,x_label,x,y_label,y,y2,ylo,c,z
 0,Extra camera drops,0,band,,accent,0,Dropped frames (%),0.0,Frames (%),0.0,0.0,,,
 0,Extra camera drops,0,band,,accent,1,Dropped frames (%),5.0,Frames (%),0.0,0.0,,,

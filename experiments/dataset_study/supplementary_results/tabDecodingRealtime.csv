@@ -1,4 +1,4 @@
-# jnl_table_decoding--form-realtime_protocols; source r24a, run 20261211T130638Z_e57425, exported 2026-12-12T10:14:17Z
+# jnl_table_decoding--form-realtime_protocols; source r25a, run 20261218T102200Z_818c49, exported 2026-12-30T08:53:35Z
 "Protocol, features",Balanced accuracy,Lat. (ms),FA (/min),> IMU
 "Unseen, simulated real time, exploratory (post hoc)",,,,
 "EMG + IMU, no calibration",0.61 (IQR 0.53–0.69),145,0.0,4/13

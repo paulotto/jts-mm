@@ -1,4 +1,4 @@
-# val_table_methods; source v22, run 20261211T142423Z_9c4308, exported 2026-12-12T10:11:18Z
+# val_table_methods; source v23, run 20261218T114030Z_a27df6, exported 2026-12-30T08:53:44Z
 Participant,JTS-MM optics (Hz),Qualisys (Hz),Delsys sEMG (Hz),sEMG grid (Hz),jaw / head array position (mm),jaw in head (mm / °)
 T1,40.0,200,"2148, 4370",4000,2.44 / 2.39,4.08 / 2.33
 T2,40.0,200,4370,4000,0.58 / 0.73,16.67 / 2.17

@@ -6,8 +6,9 @@
 
 """IMU-only motion quality: naive double integration vs orientation.
 
-Most pilot takes only recorded the cranial IMU. When both slots exist, relative
-mandible kinematics are used; otherwise CRA vs optical HP (pose_cra).
+When both IMU slots exist (every session of the dataset study), relative mandible
+kinematics are used. A take with only the cranial IMU (early test recordings) is
+scored as CRA against the optical head-array pose (pose_cra).
 
 Position: trapezoidal double integration of linear acceleration with **no**
 ZUPT / periodic reset. Drift is compared to optical translation on 0.5/1/2 s
@@ -18,7 +19,7 @@ invariant). Orientation: geodesic of IMU vs optical *attitude change from t0*
 ``R_mount`` per slot comes from the newest ``imu_mounting.json`` of
 ``5_2_2_imu_optical_handeye`` under
 ``--mounting-dir`` (default: ``session.imu_calibration_recordings_dir`` of the
-operator config, i.e. ``~/experiments/5_2_2_imu_optical_handeye/recordings``),
+operator config, else ``~/experiments/5_2_2_imu_optical_handeye/recordings``),
 found with ``jtsmm.imu.persist.discover_runs`` / ``load_run``.
 
 Usage
@@ -75,8 +76,8 @@ def load_latest_mounting(slot: str, recordings_dir: Path) -> tuple[np.ndarray | 
     """``(R_mount, source path)`` of ``slot`` from the newest ``imu_mounting.json``.
 
     The newest file is the last one by path (leaf names carry the UTC stamp). A
-    run that missed the 2° acceptance is still used: it is the calibration the
-    rig had.
+    run that missed the 3° acceptance (``jtsmm.imu.mounting.MAX_RMS_DEG``) is
+    still used, because it is the calibration the rig had.
     """
     from jtsmm.imu.persist import discover_runs, load_run
 
@@ -507,7 +508,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--data-dir", type=Path, default=None,
                     help="session root (default: $JTSMM_DATA_DIR, repo pilot data, ~/jtsmm_data)")
     ap.add_argument("--subject", default=None,
-                    help="exact participant id(s): s03 or s03_m_33, comma-separated")
+                    help="exact participant id(s): s03 or s03_m_95, comma-separated")
     ap.add_argument("--out-dir", "--out", dest="out_dir", type=Path, default=None,
                     help=f"default: $BIOMECH_RESULTS_DIR or ~/experiments, then /{STUDY}/results")
     ap.add_argument("--mounting-dir", type=Path, default=None,

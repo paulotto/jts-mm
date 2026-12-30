@@ -4,202 +4,143 @@ SPDX-FileCopyrightText: 2026 Paul-Otto Müller
 SPDX-License-Identifier: CC-BY-4.0
 -->
 
-# h02 — HAT+ / Top-Level Schematic Build Guide (KiCad capture walkthrough)
+# h02 — HAT+ sheet and root sheet (schematic walkthrough)
 
-Companion to [`h02_custom_hat_shield.md`](h02_custom_hat_shield.md) §8 for **`hat_plus.kicad_sch`** (Pi 40-pin + HAT ID EEPROM) and **root bus wiring** on `jtsmm_hat.kicad_sch`.
+How the Pi socket, the HAT ID EEPROM and the root sheet of the KiCad project are built on board
+revision 0.0.1 (`hardware/jtsmm_hat/sheets/hat_plus.kicad_sch` and
+`hardware/jtsmm_hat/jtsmm_hat.kicad_sch`). Read it to check or change how the sheets connect.
+The board as a whole is described in [`h02`](h02_custom_hat_shield.md), the programming of the
+EEPROM in the [EEPROM page](h02_hat_plus_eeprom_flashing.md).
 
-> **Subsystem sheets:** use the per-sheet build guides listed in [`_schematic_build_guide_conventions.md`](_schematic_build_guide_conventions.md).
+## At a glance
 
-## How to read the diagrams
-
-Same legend as [`_schematic_build_guide_conventions.md`](_schematic_build_guide_conventions.md).
-
----
+- **Pi socket:** `J1`, Samtec HLE-120-02-L-DV-BE-A, 2×20 bottom-entry. Pins 2/4 feed `+5V_IN`,
+  the ground pins `DGND`, pins 1/17 (3.3 V) only the EEPROM, pins 27/28 the EEPROM bus. All other
+  Pi GPIOs are not connected.
+- **HAT ID EEPROM:** `U1` (AT24CS64-SSHM-B, SOIC-8) at I2C address 0x50, supplied from the Pi's
+  3.3 V (`HAT_3V3`), not from the HAT's own `+3V3D`.
+- **Root sheet:** six sheet symbols and wires, no parts. The power rails are global power
+  symbols and need no root wires.
 
 ## Part A — `hat_plus.kicad_sch`
 
+The sheet comes from the Raspberry Pi HAT+ KiCad template.
+
 ### Step 0 — Parts
 
-> **Footprint audit:** [`h09_footprint_master_table.md`](h09_footprint_master_table.md)
+| Ref | Part / value | Role |
+|-----|--------------|------|
+| `J1` | Samtec HLE-120-02-L-DV-BE-A (LCSC C6207203), footprint `Samtec_HLE-120-02-xxx-DV-BE-A_2x20_P2.54mm_Horizontal_Reverse` | Pi socket, soldered by hand ([`h02`](h02_custom_hat_shield.md) §11.5.1) |
+| `U1` | AT24CS64-SSHM-B, SOIC-8 | HAT ID EEPROM, 64 kbit |
+| `U2` | AT24CS64-MAHM-T, DFN-8 | same EEPROM in another package, footprint only (DNP) |
+| `R2`, `R3` | 3.9 kΩ (RC0603FR-073K9L) | pull-ups of `ID_SCL` and `ID_SDA` to `HAT_3V3` |
+| `R4` | 3.9 kΩ | pull-up of the EEPROM's WP pin to `HAT_3V3` |
+| `R1` | 3.9 kΩ | pull-down of the EEPROM's A0 pin to `DGND` |
+| `A1` | solder jumper, open | bridges A0 to `HAT_3V3` |
+| `C1` | 100 nF | decoupling of `HAT_3V3` at the EEPROM |
+| `WP1`, `GND1` | test pads, bottom side | WP pin and `DGND`, shorted while the EEPROM is written |
+| `H1` to `H4` | M3 mounting holes, 3.2 mm | HAT+ positions |
 
-| ID | Item | Notes |
-|------|------|--------|
-| H-CON-07 | 2×20 **Samtec HLE** socket **HLE-120-02-L-DV-BE-A** (SMD bottom-entry; LCSC **C6207203**; hand-install) | HAT+ pass-through for M.2 HAT+ |
-| — | **AT24CS64** (HAT ID EEPROM) | HAT ID / vendor EEPROM on I2C ID pins; MPN **AT24CS64-SSHM-T** (SOIC **U1**) or **AT24CS64-MAHM-T** (DFN **U2**, ALT) |
-| — | **R1–R4** 3.9 kΩ (ID pull-ups) | **RC0603FR-073K9L** when populated per HAT+ template |
-| — | 2.2 kΩ on `ID_SDA` / `ID_SCL` if not on Pi side | Per HAT+ spec |
 
-Project template may already include `Connector:Conn_02x20_Odd_Even` and EEPROM symbols.
+### Step 1 — Pi 40-pin socket
 
-### Step 1 — Pi 40-pin header
+| `J1` pins | Net | Goes to |
+|-----------|-----|---------|
+| 2, 4 | `+5V_IN` (sheet pin `HAT_5V0`) | `power` sheet, the only supply of the HAT |
+| 6, 9, 14, 20, 25, 30, 34, 39 | `DGND` (sheet pin `HAT_GND`) | `power` sheet (`GND_IN`) |
+| 1, 17 | `HAT_3V3` | `U1`, `C1` and `R2` to `R4` only |
+| 27, 28 | `GPIO0_ID_SDA0`, `GPIO1_ID_SCL0` | `U1` |
+| all others | `GPIOxx` sheet pins | not connected on the root sheet |
 
-- Place **2×20 stacking header** per HAT+ mechanical spec ([`h02`](h02_custom_hat_shield.md) §2).
-- Route **pin 2 / pin 4** (5 V) to hierarchical **`HAT_5V0`** (output toward root).
-- Route **GND** pins to hierarchical **`HAT_GND`**.
-- **Do not** tap 3.3 V from the header for the analog front-end — system 3.3 V is **`+3V3D`** from the on-board LDO ([`h07`](h07_power_grounding_safety.md)).
+The digital part of the HAT gets 3.3 V from its own LDO (`+3V3D`), not from the Pi
+([`h07`](h07_power_grounding_safety.md)). The NPN trigger cables of the InnoMaker cameras take
+3.3 V from Pi header pins 1 and 17 ([`h06` cables](h06_trigger_cable_assembly.md)).
 
-### Step 2 — HAT ID EEPROM (if populated)
+### Step 2 — HAT ID EEPROM
 
 ```text
-GPIO0 / GPIO1 (ID_SDA / ID_SCL) ──► AT24CS64
-                                    VCC ── +3V3 (from Pi 3V3 or local)
-                                    GND ── GND
+J1 pin 27 ID_SDA ──┬── U1 pin 5 SDA        HAT_3V3 ──┬── U1 pin 8 VCC, C1 to DGND
+                   └── R3 3.9k ── HAT_3V3            ├── R4 3.9k ── U1 pin 7 WP ── WP1
+J1 pin 28 ID_SCL ──┬── U1 pin 6 SCL                  └── A1 (open) ──┐
+                   └── R2 3.9k ── HAT_3V3                            │
+U1 pin 1 A0 ─────────────────────────────────────────────────────────┴── R1 3.9k ── DGND
+U1 pins 2 A1, 3 A2, 4 GND ── DGND                              GND1 ── DGND
 ```
 
-Verify against the Raspberry Pi **HAT+ ID EEPROM** application note and your template schematic. WP / address pins per datasheet.
+- **Address:** A2 and A1 are on `DGND`, A0 is pulled to `DGND` by `R1`. That gives 0x50. Closing
+  the jumper `A1` sets A0 high and the address to 0x51.
+- **Write protection:** `R4` holds WP high, so the EEPROM ignores writes. Shorting `WP1` to
+  `GND1` enables writing.
+- `U2` sits on the same nets as `U1` and is not fitted.
 
-**Programming U1 after assembly:** [`h02_hat_plus_eeprom_flashing.md`](h02_hat_plus_eeprom_flashing.md) — `eepmake` settings in [`hardware/jtsmm_hat/eeprom/`](../../hardware/jtsmm_hat/eeprom/) (`jtsmm_hat_eeprom_vert.txt` / `jtsmm_hat_eeprom_hori.txt`: PCB with vertical / horizontal EMG pins, each with its prebuilt `.eep`).
+Programming `U1` after assembly, with the settings in
+[`hardware/jtsmm_hat/eeprom/`](../../hardware/jtsmm_hat/eeprom/), is described on the
+[EEPROM page](h02_hat_plus_eeprom_flashing.md).
 
-### Step 3 — hat_plus hierarchical labels
+### Step 3 — Sheet pins of `hat_plus`
 
-Export at minimum:
-
-| Label | Role |
-|-------|------|
-| `HAT_5V0` | 5 V to power sheet |
-| `HAT_GND` | Return to power sheet |
-| `HAT_3V3` | Pi 3.3 V (logic reference only if needed) |
-| `GPIO0_ID_SDA0` / `GPIO1_ID_SCL0` | EEPROM (if used) |
-
-Other `GPIOxx` labels on the template are for future HAT features — leave unconnected on root unless used.
-
----
+The sheet symbol on the root has `HAT_5V0`, `HAT_GND`, `HAT_3V3`, `GPIO0_ID_SDA0`,
+`GPIO1_ID_SCL0` and one pin for every other Pi GPIO of the template. Only `HAT_5V0` and `HAT_GND`
+are wired on the root. The others end at the sheet symbol.
 
 ## Part B — Root sheet `jtsmm_hat.kicad_sch`
 
-### Rule
+The root sheet holds the six sheet symbols (`hat_plus`, `power`, `emg`, `mcu`, `trigger_io`,
+`imu_connectors`) and the wires between their sheet pins. It has no parts. Rails (`+5VA`,
+`+3V3D`, `AGND`, `DGND`) are global power symbols on the sheets and connect without root wires.
 
-**No ICs on the root page** — only **sheet symbols** and **wires** (or global labels) that connect hierarchical pins ([`h02`](h02_custom_hat_shield.md) §8).
+### Root nets
 
-### Suggested sheet order on root
+| Net | From | To | Note |
+|-----|------|----|------|
+| `HAT_5V0` → `+5V_IN` | `hat_plus` | `power` | 5 V from the Pi |
+| `HAT_GND` → `GND_IN` | `hat_plus` | `power` | joins `DGND` on the `power` sheet |
+| `ALDO1_SENSE` | `power` | `emg` | sense input of `U_ALDO1`, joins `+5VA` on the `emg` sheet (remote sense) |
+| `ADS_SPI_CLK`, `ADS_SPI_MOSI`, `ADS_SPI_CS`, `ADS_RESET`, `ADS_PWDN`, `ADS_START` | `mcu` | `emg` | SPI and control of the ADS1299 |
+| `ADS_SPI_MISO`, `ADS_DRDY` | `emg` | `mcu` | |
+| `TRIG_PIO` | `mcu` (GPIO13) | `trigger_io` | camera trigger |
+| `IMU_MTA_SDA`, `IMU_MTA_SCL` | `mcu` (I2C0) | `imu_connectors` | jaw IMU, direct |
+| `IMU_CRA_SDA`, `IMU_CRA_SCL` | `mcu` (I2C1) | `imu_connectors` | to `U_MUX1`, which serves `J_IMU_CRA1` and `J_IMU_DP1` |
+| `IMU_MTA_INT`, `IMU_CRA_INT`, `IMU_DP_INT` | `imu_connectors` | `mcu` | `IMU_DP_INT` on GPIO12 |
+| `IMU_NRST` | `mcu` (GPIO22) | `imu_connectors` | shared IMU reset, `R50` 10 kΩ pull-up |
+| `I2C_MUX_RST` | `mcu` (GPIO23) | `imu_connectors` | reset of `U_MUX1`, `R47` 10 kΩ pull-up |
+| `LED_IMU_MTA_ACT`, `LED_IMU_CRA_ACT`, `LED_IMU_DP_ACT` | `mcu` (GPIO26 to GPIO28) | `imu_connectors` | `LED_MTA1`, `LED_CRA1`, `LED_DP1` |
 
-| Page | Sheet | File |
-|------|-------|------|
-| 2 | hat_plus | `sheets/hat_plus.kicad_sch` |
-| 3 | power | `sheets/power.kicad_sch` |
-| 4 | emg | `sheets/emg.kicad_sch` |
-| 5 | mcu | `sheets/mcu.kicad_sch` |
-| 6 | trigger_io | `sheets/trigger_io.kicad_sch` |
-| 7 | imu_connectors | `sheets/imu_connectors.kicad_sch` |
-
-### Root integration — wire these hierarchical nets
-
-Use **wires** on the root sheet so each row is one electrical net (all pins with the same name on different sheets connect only when wired on the parent).
-
-#### Power (from `hat_plus` → `power` → consumers)
-
-| Net | Connect |
-|-----|---------|
-| `HAT_5V0` | `hat_plus` → `power` `+5V_IN` |
-| `HAT_GND` | `hat_plus` → `power` `GND_IN` |
-| `+5VA` | `power` out → `emg` in |
-| `+3V3D` | `power` out → `mcu`, `emg`, `trigger_io`, `imu_connectors` in |
-| `AGND` | `power` out → `emg` in (and `imu_connectors` for shield) |
-| `DGND` | `power` out → `mcu`, `emg`, `trigger_io`, `imu_connectors` in |
+`SYNC_LED_PIO` (GPIO14) is a sheet pin of `mcu` only and is not wired
+([trigger walkthrough](h06_trigger_io_schematic_build_guide.md) Step 1). The DP connector adds no
+MCU pins. It shares the CRA bus through `U_MUX1` ([`h04` walkthrough](h04_imu_schematic_build_guide.md)).
+The other panel LEDs and buttons are local to the `mcu`, `trigger_io` and `power` sheets.
 
 ```text
-hat_plus: HAT_5V0 ──────────────► power: +5V_IN
-hat_plus: HAT_GND ──────────────► power: GND_IN
+   Pi ── J1 ──► hat_plus ── HAT_5V0, HAT_GND ──► power ── ALDO1_SENSE ──► emg
+                                                  (+5VA, +3V3D, AGND, DGND as global symbols)
 
-power: +5VA ────────────────────► emg: +5VA
-power: +3V3D ──┬───────────────► mcu: +3V3D
-               ├───────────────► emg: +3V3D
-               ├───────────────► trigger_io: +3V3D
-               └───────────────► imu_connectors: +3V3D
-
-power: AGND ──┬────────────────► emg: AGND
-              └────────────────► imu_connectors: AGND
-
-power: DGND ──┬────────────────► mcu: DGND
-              ├────────────────► emg: DGND
-              ├────────────────► trigger_io: DGND
-              └────────────────► imu_connectors: DGND
+   mcu ◄── ADS_SPI_*, ADS_* ──► emg
+   mcu ─── TRIG_PIO ──────────► trigger_io
+   mcu ◄── IMU_*, I2C_MUX_RST, LED_IMU_* ──► imu_connectors
 ```
 
-#### SPI / ADS1299 control (`mcu` ↔ `emg`)
+### Checks
 
-| Net | `mcu` | `emg` |
-|-----|-------|-------|
-| `ADS_SPI_CLK` | out | in |
-| `ADS_SPI_MOSI` | out | in |
-| `ADS_SPI_MISO` | in | out |
-| `ADS_SPI_CS` | out | in |
-| `ADS_DRDY` | in | out |
-| `ADS_RESET` | out | in |
-| `ADS_PWDN` | out | in |
-| `ADS_START` | out | in |
-
-#### Trigger (`mcu` ↔ `trigger_io`)
-
-| Net | `mcu` | `trigger_io` |
-|-----|-------|----------------|
-| `TRIG_PIO` | out | in |
-| `SYNC_LED_PIO` | out | in |
-
-#### IMU (`mcu` ↔ `imu_connectors`)
-
-| Net | `mcu` | `imu_connectors` | Notes |
-|-----|-------|------------------|-------|
-| `IMU_MTA_SDA` | ↔ | ↔ |
-| `IMU_MTA_SCL` | ↔ | ↔ |
-| `IMU_MTA_INT` | ↔ | ↔ |
-| `IMU_CRA_SDA` | ↔ | ↔ |
-| `IMU_CRA_SCL` | ↔ | ↔ |
-| `IMU_CRA_INT` | ↔ | ↔ |
-| `IMU_NRST` | out | in | MCU GPIO22 drives shared IMU reset |
-| `IMU_DP_INT` | in | out | Optional DP kit |
-| `I2C_MUX_RST` | out | in | Optional GPIO23 → PCA9546 RESET; or tie RESET to +3V3D on `imu` only |
-| `LED_IMU_MTA_ACT` | out | in | **D_MTA** on `imu_connectors` |
-| `LED_IMU_CRA_ACT` | out | in | **D_CRA** on `imu_connectors` |
-| `LED_IMU_DP_ACT` | out | in | **D_DP** on `imu_connectors` (Topology B, DNP default) |
-
-Direction on child sheets is arbitrary for bidirectional I2C/GPIO; root wires define connectivity. **DP I2C does not add MCU pins** — it shares `IMU_CRA_SDA` / `IMU_CRA_SCL` (I2C1) through `U_MUX`.
-
-**Panel LEDs / buttons** are local to `mcu`, `trigger_io`, and `power` sheets (no extra root hierarchicals except the three IMU LED nets above).
-
-### ASCII bus diagram (root)
-
-```text
-                    ┌─────────────┐
-   Pi ─────────────►│  hat_plus   │ HAT_5V0, HAT_GND
-                    └──────┬──────┘
-                           │
-                    ┌──────▼──────┐
-                    │   power     │ +5VA, +3V3D, AGND, DGND
-                    └──┬───┬───┬──┘
-           +5VA/AGND   │   │   └────────── +3V3D / DGND fan-out
-                  ┌────▼───┐    ┌────────┐ ┌────────────┐ ┌────────────┐
-                  │  emg   │    │  mcu   │ │ trigger_io │ │ imu_conn.  │
-                  └───┬────┘    └───┬────┘ └────────────┘ └────────────┘
-                      │             │
-                      │    ADS_SPI*, ADS_*
-                      └─────────────┘
-                            mcu ◄──► emg
-
-                      mcu ◄── TRIG/SYNC ──► trigger_io
-                      mcu ◄── IMU_* ──────► imu_connectors
-```
-
----
-
-## Pre-capture checklist (root + hat_plus)
-
-| Check | Pass criteria |
-|-------|----------------|
-| Stacking header | Clears M.2 HAT+ below ([`h02`](h02_custom_hat_shield.md) §11.5) |
+| Check | Pass |
+|-------|------|
+| Socket | `J1` clears the M.2 HAT+ below, with square pins ([`h02`](h02_custom_hat_shield.md) §11.5) |
 | 5 V path | `HAT_5V0` → `+5V_IN` → regulators |
-| No ICs on root | Only sheets + wires |
-| All subsystem guides | emg, power, mcu, imu, trigger captured per guides |
-| ERC on root | No dangling hierarchical pins |
+| Root sheet | sheet symbols and wires only |
+| ERC | no dangling sheet pins except the unused Pi GPIOs of `hat_plus` and `SYNC_LED_PIO` |
 
----
+Order in which the sheets are best drawn: `hat_plus`, `power`
+([`h07` walkthrough](h07_power_schematic_build_guide.md)), `mcu` and `imu_connectors`
+([`h05`](h05_mcu_schematic_build_guide.md), [`h04`](h04_imu_schematic_build_guide.md)), `emg`
+([`h03`](h03_emg_schematic_build_guide.md)), `trigger_io`
+([`h06`](h06_trigger_io_schematic_build_guide.md)), then the root wires and ERC of the whole
+project.
 
-## Suggested project capture order
+## See also
 
-1. `hat_plus` (5 V in)  
-2. `power` ([`h07_power_schematic_build_guide.md`](h07_power_schematic_build_guide.md))  
-3. `mcu` + `imu_connectors` ([`h05`](h05_mcu_schematic_build_guide.md), [`h04`](h04_imu_schematic_build_guide.md))  
-4. `emg` ([`h03`](h03_emg_schematic_build_guide.md))  
-5. `trigger_io` ([`h06`](h06_trigger_io_schematic_build_guide.md))  
-6. **Root wires** (this document § Part B)  
-7. ERC entire project
+[`h02` HAT design](h02_custom_hat_shield.md), [EEPROM page](h02_hat_plus_eeprom_flashing.md),
+[`h00` connector map](h00_build_guide.md#2-hat),
+[schematic conventions](_schematic_build_guide_conventions.md),
+[`h10` schematic review](h10_schematic_logical_review.md).
+
+<!-- docs-reviewed: 2026-12-17 -->

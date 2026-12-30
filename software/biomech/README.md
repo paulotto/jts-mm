@@ -14,12 +14,12 @@ lists every pipeline stage with its method doc). The studies using it are the da
 [`experiments/jtsmm_validation`](../../experiments/jtsmm_validation/README.md).
 
 ```bash
-pip install -e "software/jtsmm[analysis,jts,dev]" -e "software/biomech[all,dev]" -e "software/ml[dev]" \
+pip install -e "software/jtsmm[analysis,dev]" -e "software/biomech[all,dev]" -e "software/ml[dev]" \
     -e "software/optical[dev]"
 biomech stages
 biomech run --config experiments/dataset_study/study.yaml -j 6
 biomech status --config experiments/dataset_study/study.yaml
-pytest software/biomech
+pytest software/biomech        # fast tests; -m "slow or ml or not slow" runs all
 ```
 
 The code hash of the analysis (`biomech.pipeline.code_hash()`) covers all four packages: the
@@ -42,7 +42,7 @@ Without one of them the pinned snapshots are refused as stale.
 | `labels` | intent labels from kinematics. Their validity check against a second rule (stage `labels_check`, `labels/kappa.py`) |
 | `uncertainty` | Monte Carlo noise floor for the hinge residual |
 | `stats` | bootstrap, effect sizes, linear mixed models (LMM), reliability (ICC, SEM, MDC), Bland–Altman, statistical parametric mapping (SPM), variability, requirements, cohort stages (docs/analysis/an07) |
-| `viz` | figure/table specs, one layout engine for TikZ/pgfplots + booktabs, matplotlib and Plotly. View registry with paper views, dashboards and the data atlas (`views/data.py`). `report.py` writes per-participant reports |
+| `viz` | figure/table specs, one layout engine for TikZ/pgfplots + booktabs, matplotlib and Plotly. View registry with paper views, dashboards and the data atlas (`views/data.py`). Per-participant reports come from `biomech/report.py` |
 | `anim` | synchronized videos (ffmpeg), Plotly previews and LaTeX filmstrips from the same specs |
 | `check` | `biomech check-outputs`: coverage, numbers, ranges, figure layout/size, reader text, participant counts, export integrity, videos, privacy |
 | `validation` | the system-validation study (`ref_*` stages, [`docs/analysis/an14`](../../docs/analysis/an14_system_validation.md)) |

@@ -640,7 +640,7 @@ EFFECTS: dict[tuple[str, str], Effect] = {
     ("record", "mvc"): Effect("meta", ("--mvc",), changed(META("recording_mode"), "mvc")),
     ("record", "use_experiment_plan"): Effect(
         "call_arg", ("--use-experiment-plan",),
-        changed(lambda o: getattr(SESS("experiment_plan")(o), "name", None), "s03_m_33"),
+        changed(lambda o: getattr(SESS("experiment_plan")(o), "name", None), "example_participant"),
     ),
     ("record", "experiment_plan"): Effect(
         "call_arg", ("--experiment-plan", P_PLAN),

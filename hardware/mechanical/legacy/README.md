@@ -41,3 +41,5 @@ make serve      # 3D viewer at http://127.0.0.1:8072/hardware/mechanical/viewer/
 
 Up: [`hardware/mechanical/`](../README.md). Next: [parts table](../README.md#parts-and-versions),
 [mechanical parts design note](../../../docs/hardware/h11_mechanical_parts.md).
+
+<!-- docs-reviewed: 2026-12-17 -->

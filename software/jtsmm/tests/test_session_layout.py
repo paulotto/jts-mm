@@ -24,12 +24,14 @@ def test_resolve_storage_base_uses_config_when_writable(
     assert session_layout.resolve_storage_base(resolved) == base
 
 
-def test_resolve_storage_base_falls_back_when_opt_not_writable(monkeypatch: pytest.MonkeyPatch, tmp_path: Path):
+def test_resolve_storage_base_falls_back_when_not_usable(monkeypatch: pytest.MonkeyPatch, tmp_path: Path):
     monkeypatch.delenv("JTSMM_DATA_DIR", raising=False)
     session_layout._FALLBACK_WARNED = False
     fallback = tmp_path / "fallback"
     monkeypatch.setattr(session_layout, "_dev_data_dir", lambda: fallback)
-    resolved = {"host": {"storage": {"base_dir": "/opt/jtsmm/data"}}}
+    taken = tmp_path / "data"
+    taken.write_text("a file, so not usable as a folder for any user, root included")
+    resolved = {"host": {"storage": {"base_dir": str(taken)}}}
     assert session_layout.resolve_storage_base(resolved) == fallback
 
 

@@ -6,7 +6,7 @@
 Read/write jaw-tracker pose trajectories (JTS offline contract).
 
 Output schema follows ``docs/optical/03_pose_estimation_and_output.md`` §3 and
-``docs/optical/04_migration_from_qualisys.md`` §3.
+``docs/optical/04_migration_from_qualisys.md`` §4.
 """
 
 from __future__ import annotations

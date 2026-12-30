@@ -1,4 +1,4 @@
-# val_emg_side: EMG: side check of the montage against Delsys; source v22, run 20261211T142423Z_9c4308, exported 2026-12-12T10:11:18Z
+# val_emg_side: EMG: side check of the montage against Delsys; source v23, run 20261218T114030Z_a27df6, exported 2026-12-30T08:53:44Z
 panel,panel_title,series,kind,label,role,point,x_label,x,y_label,y,y2,ylo,c,z
 0,(a) Masseter,0,vline,,reference,0,Side index,-2.0,,,,,,
 0,(a) Masseter,0,vline,,reference,1,Side index,0.0,,,,,,

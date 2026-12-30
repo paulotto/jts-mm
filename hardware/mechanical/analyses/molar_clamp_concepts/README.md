@@ -7,50 +7,59 @@ SPDX-License-Identifier: CC-BY-4.0
 # Molar clamp concepts for the JTS-MM teeth attachment
 
 Concept study (2026-09-23) for a teeth attachment that clamps the lower molars from the lingual
-and buccal side instead of being fixed to the incisors. **None of the five concepts was built as
-drawn**. The study (undercut survey, molar arc, stop-and-pad reasoning) informed the V5 teeth
-attachment in [`../../parts.yaml`](../../parts.yaml) (`inspired_by: molar_clamp_concepts`).
-Overview of all parts and analyses: [`../../README.md`](../../README.md).
+and buccal side instead of being fixed to the incisors. None of the five concepts was built as
+drawn. The study (undercut survey, molar arc, stop-and-pad reasoning) informed Version 5 of the
+teeth attachment (`inspired_by: molar_clamp_concepts` in [`../../parts.yaml`](../../parts.yaml)).
 
-* `latex/molar_clamp_concepts.pdf` – the report (rationale, five concepts, spring sizing,
-  build instructions, sources). Built from `latex/` (`cd latex && latexmk -pdf`, needs
-  `cleveref`, `siunitx`, `tcolorbox`, `tabularx`).
-* `latex/` – sections in `content/`, generated tables in `generated/`, figures in
-  `figures/{svg,pdf,png}`: 2D figures as SVG (editable), PDF (used by LaTeX) and PNG (200 dpi
-  preview). 3D renders as PNG at their native 1600 × 1230 px, stored as 256-colour palette images
-  (`make concepts` runs `tools/downscale.py … --quantize 'render_*'`, no visible loss, ~6× smaller).
-* `scripts/` – regenerate every figure, table and STL from the shared teeth scan
-  [`../../scan/teeth_02.stl`](../../scan/teeth_02.stl), ~3 min (3D renders use VTK off-screen):
-  `make concepts` in `hardware/mechanical` (scripts, renders shrunk, report built), or
-  `bash scripts/run_all.sh` with `../../.venv/bin` first on `PATH` (`SKIP_LATEX=1` skips the
-  report).
-* `scripts/params.py` – every dimension of every concept in one place. Change a value, re-run, and
-  the STLs, renders, drawings, parameter tables and CAD reference geometry follow.
-* `cad/` – reference geometry for rebuilding the parts in FreeCAD (written by `s10_export_cad.py`):
-  sweep paths (`path_*.csv/.dxf`), tooth section outlines at 13 stations (`section_*.csv`),
-  `stations.csv`, `all_reference_geometry.dxf` and `import_reference_geometry.FCMacro` (a copy of
-  `scripts/cad_macro_template.FCMacro`, written by `s10`). Run the macro in FreeCAD
-  (Macro → Macros…) with the teeth model open (`../../parts/teeth_attachment/teeth_attachment.FCStd`
-  contains `Teeth_02`). It creates `REF_curves` (B-spline paths), `REF_sections` (one sketch per
-  station, sketch x = n toward the tongue, y = h occlusal height) and `REF_path_starts`. Long parts
-  (bars, jaws): Part → Sweep a profile along a path, Frenet off. Short parts (loop, pads): Pad a
-  sketch drawn on `SEC_M1_mid_R`. See Section 6 of the PDF.
-* `stl/` – concept geometry in the frame of `Teeth_02` (voxel-based, not print files). Regenerated
-  by `s04` and git-ignored (45 MB). Decimated copies (5000 faces each) for the 3D viewer are in
-  [`../../viewer/models/`](../../viewer/models/) (`make viewer`).
-* `build/` – caches written by the scripts (git-ignored, regenerable).
+## Contents
 
-## Scripts
-`s00` export the teeth from a FreeCAD file (optional:
-`freecad.cmd scripts/s00_export_teeth_freecad.py -- ../../parts/teeth_attachment/teeth_attachment.FCStd`,
-writes `../../scan/teeth_02.stl`) · `s01` arch frame ·
-`s02` voxel model and distance field · `s03` undercut survey · `s04` concept geometry (voxel masks
-→ STL) · `s05` 3D renders · `s06` mechanics figures · `s07` section figures · `s08` spring sizing ·
-`s09` dimensioned drawings and parameter tables · `s10` CAD reference geometry and macro.
+| Path | What it is |
+|---|---|
+| `latex/molar_clamp_concepts.pdf` | The report: rationale, five concepts, spring sizing, build instructions, sources. |
+| `latex/` | Sections in `content/`, generated tables in `generated/`, figures in `figures/{svg,pdf,png}`. 2D figures are SVG (editable), PDF (used by LaTeX) and PNG (200 dpi preview). 3D renders are PNG at 1600 × 1230 px, stored as 256-colour palette images. |
+| `scripts/` | `s00` to `s10` and `run_all.sh`. They regenerate every figure, table and STL from the teeth scan [`../../scan/teeth_02.stl`](../../scan/teeth_02.stl) in about 3 min (3D renders with VTK off-screen). |
+| `scripts/params.py` | Every dimension of every concept in one place. Change a value and re-run, and the STLs, renders, drawings, parameter tables and CAD reference geometry follow. |
+| `cad/` | Reference geometry for rebuilding the parts in FreeCAD, written by `s10`. Sweep paths (`*.csv`, `*.dxf`), tooth section outlines at 13 stations (`section_*.csv`), `stations.csv`, `all_reference_geometry.dxf` and the macro `import_reference_geometry.FCMacro`. |
+| `stl/` | Concept geometry in the frame of `Teeth_02` (voxel-based, not print files). Written by `s04`, git-ignored (45 MB). Decimated copies for the 3D viewer are in [`../../viewer/models/`](../../viewer/models/) (`make viewer`). |
+| `build/` | Caches of the scripts (git-ignored). |
 
-## Editing figures
-2D figures are saved as SVG with text kept as text (edit labels in Inkscape), plus PDF (used by
-LaTeX) and PNG. If you edit an SVG by hand, save a PDF copy under the same name in
-`latex/figures/pdf/`. Re-running the scripts overwrites hand edits. Dimensioned drawings (`drw_*`)
-are drawn from `params.py`. Change dimensions there, not in the SVG. 3D renders are PNG. Change
-their content in `s04_concepts.py` (design masks) or the camera in `s05_render3d.py`.
+The scripts are `s00` export of the teeth from a FreeCAD file (optional), `s01` arch frame,
+`s02` voxel model and distance field, `s03` undercut survey, `s04` concept geometry (voxel masks
+to STL), `s05` 3D renders, `s06` mechanics figures, `s07` section figures, `s08` spring sizing,
+`s09` dimensioned drawings and parameter tables, `s10` CAD reference geometry and macro.
+
+## How to use
+
+From `hardware/mechanical/`:
+
+```bash
+make concepts                                                        # scripts, renders shrunk, report
+PATH=$PWD/.venv/bin:$PATH bash analyses/molar_clamp_concepts/scripts/run_all.sh   # scripts and report
+SKIP_LATEX=1 PATH=$PWD/.venv/bin:$PATH bash analyses/molar_clamp_concepts/scripts/run_all.sh  # scripts only
+(cd analyses/molar_clamp_concepts/latex && latexmk -pdf)             # report only
+freecad.cmd analyses/molar_clamp_concepts/scripts/s00_export_teeth_freecad.py --pass \
+    parts/teeth_attachment/teeth_attachment.FCStd                    # re-export scan/teeth_02.stl
+```
+
+The report needs `cleveref`, `siunitx`, `tcolorbox` and `tabularx`. Without a path, `s00` reads
+the combined CAD file in `source/`, which is not in the repository.
+
+**Rebuild in FreeCAD.** Open the teeth model (`parts/teeth_attachment/teeth_attachment.FCStd`
+contains `Teeth_02`) and run `cad/import_reference_geometry.FCMacro` (Macro, Macros…). It
+creates `REF_curves` (B-spline paths), `REF_sections` (one sketch per station, sketch x = n
+toward the tongue, y = h occlusal height) and `REF_path_starts`. Long parts (bars, jaws) are a
+Part Sweep of a profile along a path with Frenet off. Short parts (loop, pads) are a Pad of a
+sketch drawn on `SEC_M1_mid_R`. Section 6 of the report has the details.
+
+**Edit figures.** 2D figures keep their text as text, so labels can be edited in Inkscape. After
+a hand edit of an SVG, save a PDF copy under the same name in `latex/figures/pdf/`. Re-running
+the scripts overwrites hand edits. Dimensioned drawings (`drw_*`) come from `params.py`, so
+change dimensions there. The content of the 3D renders is in `s04_concepts.py` (design masks),
+the camera in `s05_render3d.py`.
+
+## See also
+
+Up: [`hardware/mechanical/`](../../README.md). Next: [incisor analysis](../incisor_attachment/README.md),
+[mechanical parts design note](../../../../docs/hardware/h11_mechanical_parts.md).
+
+<!-- docs-reviewed: 2026-12-17 -->

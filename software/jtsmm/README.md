@@ -9,10 +9,11 @@ SPDX-License-Identifier: MIT
 
 The production host package of JTS-MM. It reads the HAT over USB, runs the two triggered
 cameras, writes one HDF5 session per take and checks the configuration from
-[`schema/v1/`](../../schema/v1/).
+[`schema/v1/`](../../schema/v1/). The names of the arrays (`MP`, `HP`, `CT`) and terms such as
+PnP, Kabsch or ZUPT are explained in the [docs index](../../docs/README.md#naming-and-the-hardware-stack).
 
 ```bash
-jtsmm config validate                  # strict check of ~/jtsmm.yaml before a session
+jtsmm config validate                  # strict check of the loaded configuration
 jtsmm doctor                           # host pre-flight checks
 jtsmm record --optical-track --optical-config software/optical/etc/optical.yaml
 jtsmm integrity check --strict session.h5
@@ -35,7 +36,14 @@ jtsmm integrity check --strict session.h5
 `jtsmm view` (live), `jtsmm replay <session.h5>`, or the mock source serve a web
 UI with EMG traces, per-IMU orientation (fusion quaternion) and
 accelerometer / gyroscope / magnetometer / linear-acceleration strips, and a
-shared 3D dual-body (cranium + mandible) scene.
+shared 3D dual-body (cranium + mandible) scene. [`op05`](../../docs/operations/op05_remote_viewer.md)
+explains how to open it from a laptop.
+
+> **The 3D "estimated translation" trail is a drift-prone IMU estimate, not
+> optical ground truth.** IMUs give orientation directly but not position.
+> The relative translation is a short-term ZUPT-bounded double-integration of
+> linear acceleration (auto-resets, labeled "est."). Use the optical/camera
+> pipeline for measured position.
 
 ## Camera trigger only
 
@@ -48,12 +56,6 @@ jtsmm trigger --rate 100 --width-us 2000
 jtsmm trigger --status
 jtsmm trigger --stop
 ```
-
-> **The 3D "estimated translation" trail is a drift-prone IMU estimate, not
-> optical ground truth.** IMUs give orientation directly but not position.
-> The relative translation is a short-term ZUPT-bounded double-integration of
-> linear acceleration (auto-resets, labeled "est."). Use the optical/camera
-> pipeline for measured position.
 
 ## IMU sample-rate validation
 
@@ -85,7 +87,11 @@ pip install -e software/jtsmm -e software/optical
 python -c "import jtsmm; print(jtsmm.__version__)"
 ```
 
-Operator config: edit **`~/jtsmm.yaml`**, one file with every tunable parameter. Template: [`etc/jtsmm.yaml`](etc/jtsmm.yaml), installed via [`scripts/install_pi.sh`](../../scripts/install_pi.sh) / `build_install.sh --config`.
+Operator config: one file with every tunable parameter, the template
+[`etc/jtsmm.yaml`](etc/jtsmm.yaml). [`scripts/install_pi.sh`](../../scripts/install_pi.sh) (or
+`build_install.sh --config`) writes a copy to `~/jtsmm.yaml`.
+[`s08`](../../docs/software/s08_runtime_configuration.md#which-file-is-loaded) says which file
+a command loads and gives the recommended setup with that copy.
 
 ```bash
 jtsmm config validate          # strict check before sessions
@@ -113,7 +119,7 @@ only selects the Python writer. `JTSMM_NATIVE=0` works for `--mock` only. A real
 
 ```bash
 # system build deps (Debian/Ubuntu/Pi OS)
-sudo apt install build-essential cmake ninja-build libusb-1.0-0-dev libhdf5-dev
+sudo apt install build-essential cmake ninja-build pkg-config python3-dev libusb-1.0-0-dev libhdf5-dev
 
 # build the extension into software/jtsmm/jtsmm/native/ (start at the repository root)
 cd software/jtsmm
@@ -130,10 +136,8 @@ jtsmm record --optical-track \
   --optical-config software/optical/etc/optical.yaml
 ```
 
-Or set under `session:` in `jtsmm.yaml`: `optical_track`, `optical_config`
-(path to `optical.yaml`), `use_experiment_plan`, `experiment` (inline plan),
-optional `experiment_plan` path override, `write_jts_config`, `ct_calibration`,
-`ct_calibration_n_poses`, `ct_tip_calibration`.
+Or set `optical_track` and `optical_config` under `session:`
+([`s08`](../../docs/software/s08_runtime_configuration.md#session) lists every `session` key).
 
 ArUco runs on a half-res picamera2 **lores** stream so camera metadata and `/optical/` stay near trigger rate.
 Poses that fail PnP RMS / Kabsch / SE(3) are stored as NaN. Per-row `n_tags` / RMS live under `/optical/quality/`.
@@ -141,28 +145,26 @@ See [`docs/software/s03_camera_pipeline.md`](../../docs/software/s03_camera_pipe
 
 ## CT tip pivot calibration
 
-The calibration tool tip is removable, so its body-frame offset varies. With the
-pivot cup (`hardware/mechanical/parts/ct_calibrater/`):
+The tip of the pointer (calibration tool, CT) is removable, so its offset in the pointer's body
+frame changes whenever the tip is refitted. Calibrate it after the camera calibration, with the
+tip in the pivot cup (`hardware/mechanical/parts/ct_calibrater/`):
 
-```yaml
-session:
-  ct_calibration: true          # run pivot cup + SPACE×N once (writes tip JSON)
-  ct_calibration_n_poses: 20
-  ct_tip_calibration: software/optical/etc/ct_tip_calibration.json
-  persist_ct_calibration: false
-  ct_calibration_recordings_dir: ~/experiments/5_2_1_pivot_calibration_repeatability/recordings
-  persist_imu_calibration: false
-  imu_calibration_recordings_dir: ~/experiments/5_2_2_imu_optical_handeye/recordings
-  optical_config: software/optical/etc/optical.yaml
-  optical_track: true
-```
+1. Run `jtsmm ct-calibrate` on the Pi. It serves the live picture with the detected tags on
+   port 5000. Open it on the laptop through `ssh -L 5000:127.0.0.1:5000 pi@jtsmm.local` at
+   `http://localhost:5000/`. The status bar shows `CT=OK` while the pointer is tracked.
+2. Seat the tip in the cup. Tilt the pointer to a new orientation, hold still and press SPACE
+   in the terminal. The terminal prints the pose (at most 3 s later) or `CT not visible`, then
+   SPACE again. Tilt in two directions. The terminal warns when the poses are too similar.
+   Q or ESC aborts.
+3. After `ct_calibration_n_poses` poses (20 by default, at least 3) the tip is fitted by least
+   squares. The worst pose is dropped while its residual exceeds 4 mm, keeping at least half of
+   the poses. With an RMS of at most 5 mm the tip goes to the reusable file
+   `ct_tip_calibration`. A larger RMS keeps it only in this session folder, so repeat the
+   calibration.
 
-Or calibrate without a motion take:
-
-```bash
-jtsmm ct-calibrate
-jtsmm ct-calibrate --persist-ct-calibration
-```
+`jtsmm ct-calibrate --persist-ct-calibration` also keeps the poses and frames. In a recording,
+`session.ct_calibration: true` (or `--ct-calibration`) runs the same steps before the take
+(keys in [`s08`](../../docs/software/s08_runtime_configuration.md#session)).
 
 Later takes (no re-calib): set `ct_calibration: false` and keep the same
 `ct_tip_calibration` path. The tip offset is loaded and applied to
@@ -184,7 +186,7 @@ so recordings outside the repository stay where they were before the folders mov
 ## IMU mounting calibration (hand-eye)
 
 `jtsmm imu calibrate --mode record` captures optical + IMU figure-eights (EMG
-off) and fits `R_mount`. With `persist_imu_calibration: true` (or
+off) and fits `R_mount`. With `persist_imu_calibration: true` (the template default, or
 `--persist-imu-calibration`), the session plus `imu_mounting.json` (`R_mount`,
 `n_pairs`, RMS, `run`) are copied under `imu_calibration_recordings_dir`
 (default `~/experiments/5_2_2_imu_optical_handeye/recordings`). Extra takes of
@@ -194,21 +196,10 @@ cal after each remount is enough. Eval:
 
 ## Experiment phases (interactive SPACE)
 
-In `jtsmm.yaml`:
-
-```yaml
-session:
-  use_experiment_plan: true    # false → duration-only capture, no /phases
-  mvc: false                   # true → EMG MVC take (or pass --mvc)
-  experiment:
-    name: subject01_session1
-    description: Jaw motion analysis experiment
-    phases:
-      - open_close
-      - left_right
-      - protrusion_retrusion
-      - chewing
-```
+`session.use_experiment_plan: true` walks the phases of `session.experiment.phases` in the
+loaded configuration (the template lists rest, open_close, protrusion_retrusion, left_right,
+chewing and free_motion). `session.mvc: true` (or `--mvc`) records the sEMG MVC take instead.
+Keys: [`s08`](../../docs/software/s08_runtime_configuration.md#session).
 
 ```bash
 # Motion battery + landmark calibration

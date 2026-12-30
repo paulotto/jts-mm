@@ -133,7 +133,7 @@ def filter_emg(
     recorded file, but it needs no convergence time and takes the line frequency
     from the data. Pass ``t_us`` with it: recorded streams are packed around
     dropped samples, so row index is not proportional to time and the line
-    frequency smears (0.2 Hz on s01_f_30) unless the gaps are accounted for.
+    frequency smears (0.2 Hz on s01) unless the gaps are accounted for.
     """
     uv = np.asarray(uv, dtype=np.float32)
     if uv.ndim == 1:

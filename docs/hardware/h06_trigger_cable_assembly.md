@@ -4,7 +4,7 @@ SPDX-FileCopyrightText: 2026 Paul-Otto Müller
 SPDX-License-Identifier: CC-BY-4.0
 -->
 
-# h06 — Camera trigger cables
+# h06 — Camera trigger cables (assembly)
 
 The HAT starts every camera exposure with a pulse on a trigger line, so all camera frames get a
 time stamp on the HAT's master clock ([`h06_synchronization.md`](h06_synchronization.md)). Each
@@ -17,7 +17,7 @@ cables.
 | Camera trigger input | HAT trigger output | Cable |
 |---|---|---|
 | 1.8 V logic (Raspberry Pi Global Shutter Camera) | as built, about 1.8 V | plain twisted pair (first sketch) |
-| 3.3 to 5 V (InnoMaker IMX296, optocoupler input) | as built, about 1.8 V | **twisted pair with NPN switch** (second sketch; used in the recordings) |
+| 3.3 to 5 V (InnoMaker IMX296, optocoupler input) | as built, about 1.8 V | twisted pair with NPN switch (second sketch; used in the recordings) |
 | 3.3 to 5 V | reworked to 3.3 V (`R57` / `R59` bridged, `R58` / `R60` removed) | plain twisted pair (first sketch) |
 
 So either rework the HAT before you build the cables, or build the cables with the NPN switch.
@@ -53,8 +53,8 @@ as its manual draws it (right, not part of the cable). KiCad source and PDF:
 
 Any global-shutter camera module with the Sony IMX296 sensor (1456 × 1088 pixels) and an
 external trigger input works; the recorder uses the `imx296` driver of Raspberry Pi OS. The
-recordings used two **InnoMaker IMX296** modules (about 88 EUR the pair) with 6 mm CS-mount
-lenses. This module has the trigger input on two header pins (`J3`) labelled **Trig+** and
+recordings used two InnoMaker IMX296 modules (about 88 EUR the pair) with 6 mm CS-mount
+lenses. This module has the trigger input on two header pins (`J3`) labelled Trig+ and
 **Trig−**, so the Dupont sockets below plug straight on. Its manual (CAM-IMX296 user manual, version 2.0.2)
 gives Trig+ as a "3.3V-5.0V External Trigger Input" and Trig− as the external ground. The input
 is isolated: Trig+ feeds the LED of an optocoupler through 200 Ω on the camera board, and the
@@ -66,7 +66,7 @@ trigger. With the LED dark the sensor exposes, so the camera does not invert the
 
 Other modules name the pins XTR+ / XTR−; check their trigger level before building the
 cables. On the Raspberry Pi Global Shutter Camera the trigger input is a pair of solder pads
-(**XTR** and **GND**) instead of pins, takes 1.8 V logic directly at the sensor, and that board
+(XTR and GND) instead of pins, takes 1.8 V logic directly at the sensor, and that board
 needs a resistor removed before it accepts an external trigger (the "Preparation" section of the
 Raspberry Pi documentation of that camera).
 [`h01_camera_subsystem.md`](h01_camera_subsystem.md) §3.1 compares the modules.
@@ -78,7 +78,7 @@ For two cameras. Make each cable long enough to reach the camera from the HAT wi
 | Part | Product | Count |
 |---|---|---|
 | Wire | stranded, 28 AWG, two colours (one for the trigger, one for ground) | 2 pieces per cable |
-| HAT plug | JST **SHR-02V-S-B** housing (2 positions, 1.0 mm pitch) with two **SSH-003T-P0.2-H** crimp contacts | 1 per cable |
+| HAT plug | JST SHR-02V-S-B housing (2 positions, 1.0 mm pitch) with two SSH-003T-P0.2-H crimp contacts | 1 per cable |
 | Camera plug | 2.54 mm Dupont female crimp contacts, each in a 1-pin housing | 2 per cable |
 | Heat-shrink tube and labels | | |
 
@@ -86,9 +86,9 @@ The cable with the NPN switch needs in addition, per cable:
 
 | Part | Product | Count |
 |---|---|---|
-| NPN transistor `Q1` | any small-signal NPN, for example **2N3904** or **BC547B** (TO-92) or **MMBT3904** (SOT-23). The pin order differs between them (2N3904 E-B-C, BC547B C-B-E, flat side facing you, leads down): check the data sheet | 1 |
-| Base resistor `R1` | **470 Ω**, 1/4 W (330 Ω to 1 kΩ work) | 1 |
-| 3.3 V lead | 28 AWG wire with a 2.54 mm Dupont female crimp contact in a 1-pin housing for the Raspberry Pi header: **pin 1** (3V3) for cable 1, **pin 17** (3V3) for cable 2 | 1 |
+| NPN transistor `Q1` | any small-signal NPN, for example 2N3904 or BC547B (TO-92) or MMBT3904 (SOT-23). The pin order differs between them (2N3904 E-B-C, BC547B C-B-E, flat side facing you, leads down): check the data sheet | 1 |
+| Base resistor `R1` | 470 Ω, 1/4 W (330 Ω to 1 kΩ work) | 1 |
+| 3.3 V lead | 28 AWG wire with a 2.54 mm Dupont female crimp contact in a 1-pin housing for the Raspberry Pi header: pin 1 (3V3) for cable 1, pin 17 (3V3) for cable 2, reached on the stacking extension below the HAT (see Connecting) | 1 |
 | Heat-shrink sleeve | over `Q1` and `R1` | 1 |
 
 The values: the HAT's divider behaves like a 1.8 V source behind about 820 Ω, so `R1` = 470 Ω
@@ -128,8 +128,8 @@ after them.
    for moving the camera stand.
 2. **Twist** each pair of a trigger and a ground wire together, about two to three turns per
    centimetre, leaving 2 to 3 cm untwisted at both ends.
-3. **HAT end.** Crimp an SSH contact on each wire and push the trigger wire into **position 1**
-   and the ground wire into **position 2** of the SHR-02V-S-B housing. Pin 1 of `J_TRIG_CSI1` / `J_TRIG_CSI2` is the end
+3. **HAT end.** Crimp an SSH contact on each wire and push the trigger wire into position 1
+   and the ground wire into position 2 of the SHR-02V-S-B housing. Pin 1 of `J_TRIG_CSI1` / `J_TRIG_CSI2` is the end
    marked on the board's silkscreen; compare before plugging in.
 4. **Camera end.** Crimp a Dupont contact on each wire and push each into a 1-pin housing.
    Label the trigger socket `T+` and the ground socket `T−`.
@@ -158,8 +158,13 @@ With the Raspberry Pi switched off:
 
 1. Plug the JST housings into `J_TRIG_CSI1` and `J_TRIG_CSI2` on the HAT (keyed, one way round
    only). With the NPN switch, also push the 3.3 V sockets onto pin 1 (cable 1) and pin 17
-   (cable 2) of the Raspberry Pi header (3V3), beside the HAT.
-2. Push `T+` onto the camera's **Trig+** pin and `T−` onto **Trig−**. Swapped, the camera never
+   (cable 2) of the Raspberry Pi header (3V3). The HAT's socket `J1` covers the header, so
+   these pins are reachable only on a stacking extension below the HAT. The recordings reached
+   them through the 13.3 mm stacking extension that lifts the HAT above the M.2 HAT+
+   ([`h00`](h00_build_guide.md) §3). Without an extension, take 3.3 V from the HAT's test pad
+   `TP_3V3D1` with a soldered wire (not tried), or change the HAT outputs to 3.3 V and use plain
+   cables ([trigger I/O walkthrough](h06_trigger_io_schematic_build_guide.md) Step 2b).
+2. Push `T+` onto the camera's Trig+ pin and `T−` onto Trig−. Swapped, the camera never
    sees a pulse and delivers no frames in trigger mode; nothing is damaged.
 3. Switch on and follow the [IMX296 trigger checklist](../../firmware/jtsmm/README.md#imx296-trigger-checklist):
    enable the trigger mode of the camera driver, set the same rate on the HAT and in the camera
@@ -167,8 +172,11 @@ With the Raspberry Pi switched off:
    oscilloscope if frames are missing. With the NPN switch plugged in, `TP_CSI1` / `TP_CSI2`
    show about 1.1 V high instead of 1.8 V, because the base of `Q1` loads the divider. That is
    normal.
-4. `jtsmm doctor` and a short test recording then show one camera frame per trigger pulse on
-   both cameras ([`op01_setup_checklist.md`](../operations/op01_setup_checklist.md)).
+4. Run `jtsmm doctor` and a short test recording, then `jtsmm integrity check <session_dir>`.
+   It compares the frames of each camera with the trigger pulses and fails when frames are
+   missing, so both cameras show one frame per pulse
+   ([`h00`](h00_build_guide.md#6-cameras) §6,
+   [`op01_setup_checklist.md`](../operations/op01_setup_checklist.md)).
 
 ## See also
 
@@ -181,3 +189,5 @@ With the Raspberry Pi switched off:
 - [`h01_camera_subsystem.md`](h01_camera_subsystem.md) §3.1.1: the trigger pins of the IMX296
   modules.
 - [`hardware/README.md`](../../hardware/README.md#how-to-build): the order of all build steps.
+
+<!-- docs-reviewed: 2026-12-17 -->

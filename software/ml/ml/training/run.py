@@ -6,7 +6,7 @@
 
 The folds, inner search, fitting and scoring are :mod:`ml.protocols.evaluate` --
 the same code the biomech ``ml_eval`` stage runs. This module only writes the
-artifacts (ml05 §4): per fold ``metrics.json``, ``predictions.npz`` (row indices
+artifacts (ml05 §3): per fold ``metrics.json``, ``predictions.npz`` (row indices
 into the dataset) and ``model.joblib``; the aggregate ``metrics.json`` with the
 fold mean and the sample SD (ddof = 1); confusion matrix and per-class F1 plots;
 ``summary.json``; and the effective config, seeds, dataset reference, environment

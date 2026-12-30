@@ -79,7 +79,6 @@ allow:
   - {match: 'lasted \\SIrange\{10\}\{31\}\{s\}', file: additional_files/af1_methods_body.tex, why: "recorded phase durations (observation of the takes)"}
   - {match: '\\SI\{60\}\{\\percent\} of a hold of \$2\$ to \\SI\{5\}\{s\}', file: additional_files/af1_methods_body.tex, why: "central share = 1 - 2 x config signals.kinematics.hold_trim (0.2), no single source; hold duration of the protocol"}
   - {match: 'free-motion phase \(about \\SI\{15\}\{s\}', file: additional_files/af1_methods_body.tex, why: "protocol: free-motion duration"}
-  - {match: 'about \\SI\{10\}\{N\} \(digastric', file: additional_files/af1_methods_body.tex, why: "protocol: manual resistance of the opening reference contraction"}
   - {match: '\\SIrange\{9\}\{20\}\{s\}', file: additional_files/af1_methods_body.tex, why: "recorded phase durations of the reference contractions (observation)"}
   - {match: 'A pause of \\SI\{10\}\{s\}', file: additional_files/af1_methods_body.tex, why: "protocol: pause before each movement type"}
   - {match: '^\\SI\{3\}\{s\}, but we did not time', file: additional_files/af1_methods_body.tex, why: "protocol: prescribed hold of the reference contractions"}

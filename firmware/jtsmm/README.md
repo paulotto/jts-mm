@@ -9,7 +9,8 @@ SPDX-License-Identifier: MIT
 The production firmware of the HAT. It owns the master clock, samples the sEMG (4 kHz by
 default, profile `acquisition`) and the two BNO085 IMUs, drives the camera trigger with PIO,
 and sends `0x55 0xAA` framed records to the Pi over a USB vendor bulk endpoint, with USB CDC
-for text commands.
+for text commands. Terms such as DRDY, PIO, SHTP and `pps` are explained in the
+[docs index](../../docs/README.md#technical-terms).
 
 | Resource | Where |
 |---|---|
@@ -65,11 +66,11 @@ The recordings of both studies were made with firmware 1.0.0 (`/meta` `firmware_
 
 Prerequisites are the Arm GNU toolchain (`arm-none-eabi-gcc` 12 or newer), CMake 3.13 or newer
 and the pico-sdk with its submodules
-([`h05` §7.1](../../docs/hardware/h05_microcontroller_firmware.md)). Version 1.2.0 was built
+([`h05` §7.1](../../docs/hardware/h05_microcontroller_firmware.md#71-prerequisites) for a missing compiler). Version 1.2.0 was built
 with pico-sdk 2.2.0 and `arm-none-eabi-gcc` 13.2.1. On Raspberry Pi OS or Debian, once:
 
 ```bash
-sudo apt install -y cmake build-essential gcc-arm-none-eabi libnewlib-arm-none-eabi libstdc++-arm-none-eabi-newlib
+sudo apt update && sudo apt install -y git cmake build-essential gcc-arm-none-eabi libnewlib-arm-none-eabi libstdc++-arm-none-eabi-newlib
 git clone --branch 2.2.0 https://github.com/raspberrypi/pico-sdk.git ~/pico/pico-sdk
 git -C ~/pico/pico-sdk submodule update --init
 ```
@@ -87,14 +88,13 @@ cmake --build . -j"$(nproc)"             # writes build/jtsmm.uf2 (BOOTSEL) and 
 ## Flash
 
 The HAT takes its power from the Raspberry Pi header and has no power input of its own, so
-mount it on the Pi and switch the Pi on. The wiring is in
-[`h08_rp2350_flashing.md`](../../docs/hardware/h08_rp2350_flashing.md).
+mount it on the Pi and switch the Pi on, or give it 5 V from a bench supply on header pins 2
+and 4 ([`h02`](../../docs/hardware/h02_custom_hat_shield.md#12-bring-up-bench-script) §12). The
+wiring is in [`h08_rp2350_flashing.md`](../../docs/hardware/h08_rp2350_flashing.md).
 
-**SWD pin order.** The HAT's 3-pin JST-SH socket `J_SWD1` has pin 1 = ground, pin 2 = SWCLK,
-pin 3 = SWDIO. The JST cable of the Raspberry Pi Debug Probe has SWCLK on pin 1 and ground on
-pin 2. Swap the first two contacts in one housing of that cable (lift the latch, pull, swap),
-or use the probe's cable to 0.1″ sockets with three jumper wires to a JST-SH lead. The next
-board revision swaps the pins ([`IMPROVEMENTS.md`](../../IMPROVEMENTS.md)).
+**SWD pin order.** The pin order of `J_SWD1` differs from the Debug Probe cable, so two
+contacts of the cable are swapped
+([`h08` §2](../../docs/hardware/h08_rp2350_flashing.md#2-three-pins-vs-ten-pins-do-not-confuse-them)).
 
 **Which version.** A build of this checkout gives the current version (table above). The
 recordings used 1.0.0. Version 1.2.0 is host-tested and bench-tested on the HAT with both IMUs
@@ -103,12 +103,20 @@ recordings used 1.0.0. Version 1.2.0 is host-tested and bench-tested on the HAT 
 
 | Method | How |
 |--------|------|
-| UF2 | hold BOOTSEL, plug in USB-C, copy `jtsmm.uf2` to the RP2350 volume |
+| UF2 | hold BOOTSEL, press and release the reset button `SW_RESET1` (or power-cycle the Pi), release BOOTSEL. The RP2350 appears as a USB drive labelled `RP2350`. Copy `jtsmm.uf2` to it (commands for Raspberry Pi OS Lite, which does not mount it by itself, in [`h08`](../../docs/hardware/h08_rp2350_flashing.md#62-flash-to-the-hat) §6.2). Plugging in USB-C alone does not reset the RP2350, because the HAT is powered from the Pi header |
 | SWD | Debug Probe and `./scripts/flash_swd.sh` from the repository root. It needs the RP2350-aware OpenOCD ([`h08`](../../docs/hardware/h08_rp2350_flashing.md) §6.2, [`scripts/install_openocd.sh`](../../scripts/install_openocd.sh)) |
 
 ## Bench verification
 
-Connect the USB of the HAT (`/dev/jtsmm_hat` or `/dev/ttyACM0`, serial 115200) and send
+Open the USB serial port of the HAT (`/dev/jtsmm_hat` or `/dev/ttyACM0`, 115200 baud) in a
+terminal program, for example picocom (the installer does not install it,
+`sudo apt install -y picocom`):
+
+```bash
+picocom -b 115200 --echo /dev/jtsmm_hat   # --echo, as the firmware does not echo. Quit with Ctrl-A Ctrl-X
+```
+
+Then send
 
 ```text
 info
@@ -118,27 +126,31 @@ ads_status
 trig_status
 ```
 
-After `selftest` passes, start the streams, check them on the host, then stop them (the USER
-LED returns to green, the CAPTURE LED goes off).
+`selftest` passes when the IMUs are connected. The streams can be started and stopped by hand
+in the same terminal (after the stop the USER LED returns to green and the CAPTURE LED goes
+off).
 
 ```text
 ads_start
 imu_stream mta on
 imu_stream cra on
 trig_start                  # or: trig_start 30 / trig_start 30 12000
-```
-
-```bash
-cd software/jtsmm && pip install -e .
-jtsmm record --duration 5 --port /dev/jtsmm_hat
-```
-
-```text
 trig_stop
 imu_stream cra off
 imu_stream mta off
 ads_stop
 ```
+
+For the check on the host, close the terminal program first. `jtsmm record` opens the port
+itself, applies the configuration, starts the streams and stops them at the end.
+
+```bash
+source ~/jtsmm/venv/bin/activate   # the recorder installed by scripts/install_pi.sh
+jtsmm record --duration 5 --port /dev/jtsmm_hat --no-optical-track --no-use-experiment-plan --no-emg-check
+```
+
+`--no-emg-check` skips the sEMG contact check, which stops a recording without electrodes on
+the skin.
 
 The trigger alone (no sEMG, no IMU) runs from the host with `jtsmm trigger [--rate 30]
 [--width-us 12000]`, `--stop` and `--status`, or with the raw commands `trig_start`,
@@ -170,8 +182,12 @@ because that clears the SHTP state of the BNO085.
 ### Configuration and panel
 
 ```bash
-jtsmm config apply          # resolved ~/jtsmm.yaml, --config PATH for another file
+jtsmm config apply          # the loaded configuration, --config PATH for another file
 ```
+
+In a checkout the loaded configuration is `software/jtsmm/etc/jtsmm.yaml` unless
+`$JTSMM_CONFIG` names another file
+([`s08`](../../docs/software/s08_runtime_configuration.md#which-file-is-loaded)).
 
 ```text
 config apply {"schema_version":1,"platform":{"profile":"default"},"emg":{"profile":"acquisition"},"imu_mta":{"profile":"kinematics_accel"},"imu_cra":{"profile":"kinematics_accel"},"trigger":{"profile":"imx296_dual_csi"}}
@@ -188,7 +204,9 @@ pps 1                   # replies PPS_REPLY{1} on the bulk stream (host clock ha
 
 Before the first camera capture ([`h06` §3.5](../../docs/hardware/h06_synchronization.md)):
 
-1. Scope the test pad **`TP_TRIG1`** (or `TP_TRIG_PIO1`, the pin before the buffer) and confirm that rate and polarity match the IMX296 fast trigger.
+1. Start the pulses with `jtsmm trigger` (stop with `jtsmm trigger --stop`). Optional, with an
+   oscilloscope: on the test pad `TP_TRIG1` (or `TP_TRIG_PIO1`, the pin before the buffer)
+   rate and polarity match the IMX296 fast trigger.
 2. On the Pi, `echo 1 | sudo tee /sys/module/imx296/parameters/trigger_mode`. The setting is
    lost at reboot, so set it again after every boot. `jtsmm doctor` reports when it is missing.
 3. Match `mcu.trigger.rate_hz` and `host.cameras.list[].trigger.expect_rate_hz` in the YAML.
@@ -205,9 +223,10 @@ teardown). The Debug Probe on J_SWD1 only flashes.
 
 ```bash
 export JTSMM_HW_REQUIRED=1
-export JTSMM_DATA_DIR=/tmp/jtsmm_bench
 ./scripts/hil/run_bench_hw.sh
 ```
+
+The script writes its takes to `/tmp/jtsmm_bench`.
 
 One EMG_BLOCK carries one ADS1299 sample of all eight channels, so a 10 s capture at the
 4 kHz default gives about 40k blocks (a dataset session recorded at 4 kHz holds 3999.8 blocks
@@ -217,7 +236,8 @@ template, 10 s). The script itself only fails below 100 blocks. Older bench numb
 2 kHz override: a 10 s capture with both IMUs requested at 390 Hz passed `integrity --strict` with
 the native host backend, with about 19k sEMG blocks (`missed_drdy` about 0.2 %) and about 3.8k
 quaternions per IMU slot. At a 1 kHz override expect about 9.5k blocks with `missed_drdy=0`. The template requests 390 Hz for the game rotation vector, the setting of the dataset. Above
-200 Hz the BNO085 delivers about 355 Hz (`docs/hardware/h05_microcontroller_firmware.md` §12.1).
+200 Hz the BNO085 delivers fewer reports ([`h05`](../../docs/hardware/h05_microcontroller_firmware.md) §12.1,
+delivered rate of the recordings in [`an04`](../../docs/analysis/an04_imu_processing.md#1-what-was-recorded) §1).
 
 ## See also
 

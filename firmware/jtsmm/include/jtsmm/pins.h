@@ -29,7 +29,7 @@
 
 #define PIN_LED_USER   4  /**< User RGB WS2812B-2020 (GRB order). */
 #define PIN_TRIG       13 /**< Camera XTRIG out, idles at the inactive level of pulse.polarity (HIGH for imx296_fast); the TRIG LED on the same pin (active high) is lit while idle for imx296_fast. */
-#define PIN_LED_FLASH  14 /**< Track A sync LED (optional / DNP on default GS HAT). */
+#define PIN_LED_FLASH  14 /**< Track A sync LED output; not connected on HAT revision 0.0.1. */
 
 /** @{ @name Status LEDs (0603, active high unless noted) */
 #define PIN_LED_HB     15 /**< Heartbeat. */
@@ -37,7 +37,7 @@
 #define PIN_LED_CAP    24 /**< Capture / streaming active. */
 #define PIN_LED_MTA    26 /**< MTA IMU activity. */
 #define PIN_LED_CRA    27 /**< CRA IMU activity. */
-#define PIN_LED_DP     28 /**< DP IMU (unpopulated on v1). */
+#define PIN_LED_DP     28 /**< Panel LED of the third IMU connector (LED_DP1, fitted). */
 #define PIN_LED_EMG_LO 29 /**< EMG lead-off / fault hint. */
 /** @} */
 

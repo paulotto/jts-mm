@@ -5,59 +5,60 @@ SPDX-FileCopyrightText: 2026 David Stebich
 SPDX-License-Identifier: MIT
 -->
 
-# IMU–Optical Hand-Eye Calibration Repeatability
+# IMU–optical hand-eye calibration repeatability
 
-**Goal:** Stability and repeatability of the mounting rotation $R_{\mathrm{mount}}$
-over independent repetitions of the same rigid IMU–array pair (analogous to the
-tip-offset scatter + OLS residuals of `pivot_calibration_repeatability`).
+Stability and repeatability of the IMU mounting rotation $R_{\mathrm{mount}}$ over independent
+repetitions with the same rigid pair of IMU and marker array. It mirrors the tip scatter and fit
+residuals of [`pivot_calibration_repeatability`](../pivot_calibration_repeatability/README.md).
+In operation one calibration after every remount (IMU glued again or array exchanged) is
+enough. The takes here are a repetition study, not one calibration per participant.
 
-In operation, **one** calibration after every remount (glued again / array exchanged) is enough.
-The takes here are the repetition study, not one calibration per participant.
+The validation study refits ten such runs with the current fit code (calibration
+repeatability, VD27,
+[an14 §11f](../../../docs/analysis/an14_system_validation.md#11f-calibration-repeatability)).
 
 ## Data
 
-Persisted runs (default of `session.imu_calibration_recordings_dir`):
+`jtsmm imu calibrate --mode record` stores each run under
+`session.imu_calibration_recordings_dir` (`session.persist_imu_calibration` is on by default).
+The run index is `--run N`, else the number of stored runs plus one.
 
 ```text
-~/experiments/5_2_2_imu_optical_handeye/recordings/imu_mounting_{N}_{timestamp}/
+~/experiments/5_2_2_imu_optical_handeye/recordings/imu_mounting_<N>_<timestamp>/
   imu_mounting.json       # R_mount, n_pairs, rms_deg, run
-  session.h5              # optical poses + IMU quats (for --from-session)
+  session.h5              # optical poses and IMU quaternions (for --from-session)
   meta.json
-  calibration_bundle.h5   # optional snapshot of the optical calibration
-  optical.yaml            # optional snapshot of the optical config
+  calibration_bundle.h5   # snapshot of the optical calibration, when available
+  optical.yaml            # snapshot of the optical configuration, when available
 ```
 
-Created with:
+## How to use
+
+The scripts run from any directory. `eval_repeatability.py` is an alias of `eval_handeye.py`,
+named as in the pivot folder. The path is relative to the repository root.
 
 ```bash
-jtsmm imu calibrate --mode record --persist-imu-calibration
-# optional: --run N   (otherwise existing leaves + 1)
+python experiments/system_checks/imu_optical_handeye/eval_handeye.py                 # stored imu_mounting.json
+python experiments/system_checks/imu_optical_handeye/eval_handeye.py --from-session  # Park–Martin fit again on session.h5
 ```
 
-## Analysis / Eval
+Options: `--input` (default `~/experiments/5_2_2_imu_optical_handeye/recordings`), `--out`,
+`--no-plot`, `--from-session`, `--max-rms-deg` (default `jtsmm.imu.mounting.MAX_RMS_DEG`, 3°).
 
-From any directory (`eval_repeatability.py` imports `eval_handeye.py` next to itself). The path
-of the `cd` is relative to the repository root:
-
-```bash
-cd experiments/system_checks/imu_optical_handeye   # optional
-python eval_handeye.py                 # stored imu_mounting.json
-python eval_handeye.py --from-session  # Park–Martin again on session.h5
-```
-
-(`eval_repeatability.py` is the same script.)
-
-Output in `~/experiments/5_2_2_imu_optical_handeye/results/`:
+Outputs in `~/experiments/5_2_2_imu_optical_handeye/results/`:
 
 | File | Contents |
-|-------|--------|
-| `repeatability_report.txt` | $R_{\mathrm{mount}}$ scatter + fit residuals |
-| `repeatability_summary.json` | Machine-readable metrics |
-| `repeatability_runs.csv` | One row per slot × run |
-| `repeatability.png` | Rotvec scatter + grouped MTA/CRA bars (Δmean, RMS) |
-
-Options: `--input`, `--out`, `--no-plot`, `--from-session`.
+|---|---|
+| `repeatability_report.txt` | scatter of $R_{\mathrm{mount}}$ and fit residuals |
+| `repeatability_summary.json` | the same metrics, machine-readable |
+| `repeatability_runs.csv` | one row per IMU slot and run |
+| `repeatability.png` | rotation-vector scatter and bars per slot (deviation from the mean, RMS) |
 
 ## See also
 
-Up: [`experiments/`](../../README.md).
+Up: [`experiments/`](../../README.md). Mounting calibration:
+[`cv02 §6`](../../../docs/calibration_validation/cv02_imu_calibration.md#6-mounting-transform-rotation-now-translation-later).
+Use of the stored mountings:
+[`imu_only_motion_quality`](../imu_only_motion_quality/README.md).
+
+<!-- docs-reviewed: 2026-12-17 -->

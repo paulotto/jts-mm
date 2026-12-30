@@ -71,7 +71,7 @@ markers:
     MP: { tag_ids: [13, 17] }
     CT: { tag_ids: [20, 22] }
     eval_array: { tag_ids: [35, 41] }
-  # T_body←tag (mm). Identity placeholders — replace with CAD / measurement.
+  # T_body←tag (mm), from the CAD of the arrays (checked against the STLs, h11 §4).
   mounts_T_body_tag:
     "1":
       [

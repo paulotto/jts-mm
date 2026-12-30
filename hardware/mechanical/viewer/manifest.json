@@ -375,7 +375,7 @@
      "id": "qualisys_aruco",
      "mass_printed_g": 13.8,
      "mass_solid_g": 15.9,
-     "note": "With the reflective markers (systems study). CAD: the reflective-marker model (saved 2026-11-04), split to its own project.",
+     "note": "With the reflective markers (systems study). CAD: the reflective-marker model (saved 2026-11-04), split to its own project. Known issue (needs a change before the next print): the three reflective-marker sockets lie close to a line, so the Qualisys body fixes the rotation about its long axis poorly (smallest triangle height about 22 mm over a 67 mm long axis in both comparison participants). See README, Known issues.",
      "overlay": {
       "angles": [
        0.0,
@@ -477,7 +477,7 @@
      "id": "qualisys_aruco",
      "mass_printed_g": 29.5,
      "mass_solid_g": 62.2,
-     "note": "With the reflective markers (systems study). CAD: the reflective-marker model (saved 2026-11-04), split to its own project.",
+     "note": "With the reflective markers (systems study). CAD: the reflective-marker model (saved 2026-11-04), split to its own project. Known issue (needs a change before the next print): the three reflective-marker sockets lie almost on a line (smallest triangle height 6.4 mm in T2, against 37.5 mm for the markers stuck onto the dataset head marker by T1), so the Qualisys body fixes the rotation about its long axis poorly. See README, Known issues.",
      "overlay": {
       "angles": [
        0.0,
@@ -567,7 +567,7 @@
       232.0,
       10.01
      ],
-     "status": "superseded",
+     "status": "used",
      "title": "ArUco (CAD state 2026-10-09)",
      "triangles": 3262,
      "url": "/hardware/mechanical/parts/calibration_tool/aruco.stl",
@@ -666,7 +666,7 @@
    "seat_on_scan": null,
    "title": "CT calibrater",
    "used": {
-    "icorr2027": null,
+    "icorr2027": "cad_2026-10-09",
     "jtsmm_validation": "v1"
    },
    "variants": [
@@ -683,7 +683,7 @@
       10.0,
       20.0
      ],
-     "status": "superseded",
+     "status": "used",
      "title": "CAD state 2026-10-09",
      "triangles": 1022,
      "url": "/hardware/mechanical/parts/ct_calibrater/cad_2026-10-09.stl",

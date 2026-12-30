@@ -36,17 +36,22 @@ Number macros keep the older form (`...POne` for T1, `...PTwo` for T2).
 
 Every item was computed from one frozen snapshot of the processed data.
 
-- snapshot `v22` (system validation study, two participants)
-- analysis code hash `0ed82593e1617ec0`
-- bundle file `bundle_v22.h5`
+- snapshot `v23` (system validation study, two participants)
+- analysis code hash `c3f48cd492fe27e4`
+- bundle file `bundle_v23.h5`
 - checksum of the content (sha256 over the bundle's manifest, which lists the sha256 of
-  every table, and its provenance) `87f462f3a0f539e3fa158fdd9b58d87af22bec6ea9f3b3ff506dbe3151c70bb9`
-- checksum of the bundle file (sha256) `6df963da3ff5b780c679c90c49e8b04bc0bf8e4a37efff45e0cadadf2edb7d3f`
+  every table, and its provenance) `20049fb77d40e7a36dcdc331306c5066132f3939e21a4a4689d43a12b0dbd0d2`
+- checksum of the bundle file (sha256) `dee390eae30a77d3986deefdcf984385f2610b16cbee4eee9bda373146ed241f`
 
-The recordings are not part of this release. The bundle comes with the data, which are
-available from the authors on request (see the top README). A copy of the bundle can be checked
-against these values with
+The recordings are not part of this release
+([data availability](../../../docs/analysis/README.md#data-availability)). A copy of the bundle
+can be checked against these values with
 `biomech bundle --config experiments/jtsmm_validation/study.yaml --verify <file>` (from the
 repository root). The analysis plan is
 [`../analysis_plan.md`](../analysis_plan.md), later changes are in
 [`../change_log.md`](../change_log.md).
+
+## See also
+
+Up: [`jtsmm_validation/`](../README.md). The results of the requirements paper:
+[`dataset_study/supplementary_results/`](../../dataset_study/supplementary_results/README.md).

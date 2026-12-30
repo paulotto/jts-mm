@@ -5,85 +5,144 @@ SPDX-FileCopyrightText: 2026 David Stebich
 SPDX-License-Identifier: CC-BY-4.0
 -->
 
-# op01 — Per-Session Setup Checklist
+# op01 — Setup checklist for a session
 
-This is the **operator-facing checklist** for running a full multimodal recording session. Print it, laminate it, and keep it on the bench. The operator goes through it top-to-bottom every session. The whole procedure takes ~30 minutes for a trained operator (~45 minutes for the first few sessions).
+The checklist the operator follows for each recording, top to bottom. It assumes the system is
+built ([`h00`](../hardware/h00_build_guide.md)), the cameras are calibrated, and the participant
+has consented under an ethics approval (the recordings of this project: TU Darmstadt EK 73/2026;
+your study needs its own). A trained operator needs about 30 minutes, the first sessions about
+45. Print it and keep it on the bench.
 
-The checklist assumes the hardware is fully built, calibrated, and the subject has consented under an ethics approval (for the recordings of this project, TU Darmstadt EK 73/2026; your study needs its own). The arrays are the jaw array (MTA, mandibular tracking array) and the head array (CRA, cranial reference array); see the [naming table](../README.md#naming-and-the-hardware-stack). Electrical safety rules: [`op04_emg_study_safety_sop.md`](op04_emg_study_safety_sop.md).
+## At a glance
 
-## 1. T-30 — Pre-arrival
+- **Battery only** while electrodes are on the participant. No mains-powered device on the Pi
+  ([`op04`](op04_emg_study_safety_sop.md)).
+- **Order of the takes:** one sEMG-only MVC take (`jtsmm record --mvc`), then the motion take
+  with landmark digitizing and the movement protocol (`jtsmm record`).
+- **Phases advance with SPACE** in the terminal that runs `jtsmm record` (over SSH). The browser
+  viewer shows the signals and takes notes.
+- **Configuration.** Every `jtsmm` command reads one configuration file. The recommended setup
+  keeps the settings of your study in `~/jtsmm.yaml` and loads it through `JTSMM_CONFIG`
+  ([`s08`](../software/s08_runtime_configuration.md#which-file-is-loaded)). The checks below
+  mean the file in effect, which `jtsmm config validate` names.
+- Names: jaw array (MTA), head array (CRA), pointer (CT), see the
+  [naming table](../README.md#naming-and-the-hardware-stack).
 
-Done *before* the subject arrives:
+## 1. Before the participant arrives (30 min before)
 
-- [ ] Lab temperature stable (within 2 °C of last calibration).
-- [ ] Pi 5 powered from the USB-C power bank through the 5 V / 5 A power module (recordings; no mains with a participant connected, [`h07`](../hardware/h07_power_grounding_safety.md) §3). On the bench a **27 W (5 V / 5 A)** Raspberry Pi supply is fine; `vcgencmd get_throttled` → `0x0` (see [`s01` §5](../software/s01_pi5_software_stack.md#5-pi-5-power-and-cpu-scaling)).
-- [ ] Pi 5 on, the data drive (the NVMe drive where fitted) has >100 GB free: `df -h ~/jtsmm_data`.
-- [ ] No mains-powered device (laptop, monitor, hub) connected to the Pi 5 while electrodes are on the participant; view the recording over the network ([`op05`](op05_remote_viewer.md)).
-- [ ] Cameras in their holders at the calibrated positions; do not move them during the session.
-- [ ] **Printed ArUco tags** (`DICT_4X4_50`, 30 mm, two per array, configured in `software/optical/etc/optical.yaml`): diffuse scene lighting on (room lights; an extra diffuse light helps if the faces are dark); exposure/gain locked in `jtsmm.yaml`; **no IR rings** on the Pi cameras (those belong to the optional Qualisys retroreflective kit).
-- [ ] *(Only with USB webcams instead of the triggered cameras, or if the optional sync LED is populated)* Visible **sync LED** (`SYNC_LED` JST) in all camera fields of view.
-- [ ] HAT installed on Pi 5, USB connected, `/dev/jtsmm_hat` present: `ls -l /dev/jtsmm_hat`.
-- [ ] `jtsmm config audit --strict` — parameter coverage OK on `~/jtsmm.yaml` ([`op06`](op06_config_hardware_validation.md)).
-- [ ] Camera trigger rate: `mcu.trigger.rate_hz: 40` and `host.cameras.list[].trigger.expect_rate_hz: 40` on both cameras (the rate of the dataset). Do not change it between participants ([`h01`](../hardware/h01_camera_subsystem.md) §3.3).
-- [ ] Run `jtsmm doctor` — all subsystems should report green.
-- [ ] Latest firmware loaded on the HAT: `jtsmm info | grep firmware`.
-- [ ] IMU breakouts mounted on MTA and CRA; cables routed to the HAT.
-- [ ] sEMG cables on the HAT, ready to receive electrodes: twelve signal sockets on `J_EMG_P1` / `J_EMG_N1` as labelled, the DRL lead on `J_EMG_DRL1`, the shield wire on `J_IMU_DP1` ([`h03_emg_cable_assembly.md`](../hardware/h03_emg_cable_assembly.md)).
-- [ ] Disposable electrodes (×13: two per sEMG channel and one DRL, plus a few spares), skin-prep kit, hypoallergenic tape, gloves prepared on the bench.
-- [ ] Camera calibration not stale (>30 days): verify `data/optical/calibrations/<rig_id>/calibration_bundle.h5` exists and matches [`optical.yaml`](../../software/optical/etc/optical.yaml) (see [`docs/optical/02_calibration_and_frames.md`](../optical/02_calibration_and_frames.md)).
-- [ ] For **multimodal** sessions with ArUco: `jtsmm record --optical-track --optical-config software/optical/etc/optical.yaml` (half-res lores; poses in `session.h5` `/optical/`). Add `--use-experiment-plan` (or set `session.use_experiment_plan: true`) to walk SPACE phases from `session.experiment`.
-- [ ] For **optical-only** kinematics: `optical track` (default `optical.yaml`); writes MCU `t_master_us` in the standalone tracking HDF5.
+Once for a study, and again after each change of the configuration:
 
-## 2. T-15 — Subject arrival and consent
+- [ ] Settings of your study in the file in effect
+      ([`s08`](../software/s08_runtime_configuration.md#which-file-is-loaded)). The template holds
+      the settings of the recordings. A new study requests the orientation report at 200 Hz
+      ([`s08`](../software/s08_runtime_configuration.md#mcuimu_mta--mcuimu_cra)) and switches the
+      IMU dynamic calibration off after saving it
+      ([`cv02` §7.2](../calibration_validation/cv02_imu_calibration.md)). Additions to the
+      dataset keep the template values.
+- [ ] Pointer tip calibrated with `jtsmm ct-calibrate` on first use (after the camera
+      calibration) and whenever the tip was refitted ([pointer tip calibration](../../software/jtsmm/README.md#ct-tip-pivot-calibration)).
+      The tip file in the repository holds the offset of the authors' pointer, and every take
+      with `session.ct_calibration: false` uses the file it finds.
 
-- [ ] Greet subject; review the consent form they signed at enrollment.
-- [ ] Verify subject is not wearing dental appliances that would interfere with the MTA.
-- [ ] Confirm subject does not have a pacemaker, defibrillator, or other active implant (EMG is non-invasive and very low current but caution is policy).
-- [ ] Subject sits in the recording chair, head positioned roughly in the cameras' shared FOV.
+Before each session:
 
-## 3. T-10 — Hardware on subject
+- [ ] Pi powered from the USB-C power bank through the 5 V / 5 A power module. On the bench
+      alone, the 27 W Raspberry Pi supply is fine. `vcgencmd get_throttled` gives `0x0`
+      ([`s01` §5](../software/s01_pi5_software_stack.md#5-pi-5-power-and-cpu-scaling)).
+- [ ] No mains-powered device (laptop, monitor, hub) and no Ethernet cable connected to the Pi.
+      The laptop reaches the Pi over Wi-Fi only ([`op04`](op04_emg_study_safety_sop.md) E1),
+      and the viewer runs in its browser ([`op05`](op05_remote_viewer.md)).
+- [ ] Some GB free on the data drive (`df -h ~/jtsmm_data`). A 5-minute motion take is about
+      130 MB. `jtsmm record` refuses to start when the disk is too full for the take.
+- [ ] Cameras in their holders at the calibrated positions. Do not move them during the session.
+- [ ] Diffuse room light on the face, no infrared lighting. Exposure and gain are fixed in the
+      configuration.
+- [ ] HAT on the Pi, its USB cable plugged in, `ls -l /dev/jtsmm_hat` shows the device.
+- [ ] `jtsmm config audit --strict` passes ([`op06`](op06_config_hardware_validation.md)).
+- [ ] Trigger rate 40 Hz in both places, `mcu.trigger.rate_hz` and
+      `host.cameras.list[].trigger.expect_rate_hz`, as in the dataset. Do not change it between
+      participants ([`h01`](../hardware/h01_camera_subsystem.md)).
+- [ ] After every boot of the Pi, the cameras on external trigger:
+      `echo 1 | sudo tee /sys/module/imx296/parameters/trigger_mode`. The setting is lost at
+      reboot ([`h01`](../hardware/h01_camera_subsystem.md)).
+- [ ] `jtsmm config validate` prints `OK` and the file you expect.
+- [ ] `jtsmm info` shows the expected firmware version, and `jtsmm doctor` reports no errors.
+- [ ] Camera calibration of this session or day exists:
+      `data/optical/calibrations/rig_pi5_lab_v1/calibration_bundle_2cams.h5` (the path in
+      `optical.yaml`)
+      ([`cv01`](../calibration_validation/cv01_camera_calibration.md)). The recordings
+      recalibrated before each session but one.
+- [ ] IMU breakouts on the jaw and head arrays, their cables on `J_IMU_MTA1` and `J_IMU_CRA1`.
+- [ ] sEMG cables on the HAT: twelve signal sockets on `J_EMG_P1` / `J_EMG_N1` as labelled, the
+      DRL lead on `J_EMG_DRL1`, the shield wire on pin 7 of `J_IMU_DP1`
+      ([`h03` cables](../hardware/h03_emg_cable_assembly.md)).
+- [ ] On the bench: 13 disposable electrodes and spares, skin preparation, tape, gloves, the
+      bite-registration material.
+- [ ] Mounting calibration of the IMUs on first use of a device and after an IMU was re-mounted
+      on its array: `jtsmm imu calibrate --mode record`. No mounting file ships with the
+      repository, and without one the takes carry no mounting. The jaw array is turned in the
+      hand. The head array is worn on a head and moved with it, on the operator's head when the
+      calibration runs before the participant arrives
+      ([`cv02`](../calibration_validation/cv02_imu_calibration.md) §6).
+      Stop `jtsmm view` first, because only one program can own the HAT's USB link.
 
-Follow [`op02_subject_preparation.md`](op02_subject_preparation.md) in detail; the high-level steps:
+## 2. Arrival and consent (15 min before)
 
-- [ ] Skin-prep + electrode placement on the six EMG sites + DRL on the forehead (as recorded).
-- [ ] Verify electrode contact: `jtsmm emg check` — all 6 channels pass lead-off.
-- [ ] Attach the CRA (forehead band, with IMU breakout) and verify it does not slip.
-- [ ] Attach the teeth attachment with the jaw array (MTA, with its IMU) using the dental bite-registration material ([`op02`](op02_subject_preparation.md) §5).
-- [ ] Run a quick optical check: `jtsmm view` (camera previews) and verify that both ArUco tags of each array (MTA + CRA) are detected in both cameras.
+- [ ] Welcome the participant and go through the signed consent form.
+- [ ] Ask about dental appliances that would get in the way of the teeth attachment, and go
+      through the exclusion criteria ([`op04` §3](op04_emg_study_safety_sop.md#3-subject-exclusion-criteria-verify-before-each-session)),
+      among them active implants such as a pacemaker. The sEMG uses tiny currents, but the
+      policy excludes active implants.
+- [ ] Electrical checks of [`op04` §4](op04_emg_study_safety_sop.md#4-pre-session-electrical-and-hardware-checks-operator)
+      done. The operator signs off the session as in
+      [`op04` §10](op04_emg_study_safety_sop.md#10-operator-sign-off-per-session).
+- [ ] Seat the participant with the head in the shared field of view of the cameras.
 
-## 4. T-5 — IMU and calibration check
+## 3. Sensors on the participant (10 min before)
 
-- [ ] If this IMU–array pair has never been mount-calibrated (or was re-glued): `jtsmm imu calibrate --mode record --persist-imu-calibration` (optical + IMU figure-eights, EMG off), then confirm `/calibration/imu_*/mounting_transform` and the persist leaf in the folder that the command prints (`persisted IMU mounting cal → …`) (see [`cv02`](../calibration_validation/cv02_imu_calibration.md) §6). Once per rigid pair, not per subject. Do **not** use a plain `jtsmm record --experiment-plan` for this — ArUco stays off unless `session.optical_track` is true.
-- [ ] Subject sits still for 5 s; BNO fusion accuracy reaches `high` (CDC `imu_status`). Gyro bias / rate checks are on-chip / session hygiene, not a new `R_mount`.
-- [ ] Subject moves head slowly through a small figure-eight; verify both IMU quaternions update smoothly. After a valid mounting cal, optical vs mounted IMU attitude should agree within ~3° RMS on a similar tumble.
-- [ ] Subject opens / closes mouth a few times; verify all 6 EMG channels show activation pattern.
-- [ ] DC lead-off stays on during recording (`leadoff.during_recording: true`); set it to `false` or pass `--no-leadoff` only if you need it off.
+Details in [`op02`](op02_subject_preparation.md).
 
-## 5. T-2 — Sync check and final sanity
+- [ ] Skin preparation and electrodes on the six sEMG sites, the DRL electrode on the forehead.
+- [ ] `jtsmm emg check`: all six channels pass the lead-off check.
+- [ ] Head array on the forehead band. It must not slip.
+- [ ] Teeth attachment with the jaw array, fixed with the bite-registration material
+      ([`op02`](op02_subject_preparation.md) §5).
+- [ ] `jtsmm view`: both tags of each array are found in both cameras, both IMUs update
+      smoothly when the participant moves the head, all six sEMG channels respond to opening
+      and clenching. Stop `jtsmm view` before recording.
+- [ ] DC lead-off detection stays on during the takes (`mcu.emg.leadoff.during_recording: true`,
+      as in the recordings).
+- [ ] Before each take, `jtsmm record` runs the sEMG contact check again and stops when a
+      contact fails. Fix the electrode, then start the take again.
 
-- [ ] `jtsmm doctor` is green (it also reports a missing external-trigger mode of the cameras, which is lost at reboot); `jtsmm doctor imu-rates` if IMU rates are in doubt. Sync residuals and stream rates are checked after the take by `jtsmm integrity check <session_dir>`.
-- [ ] Storage doctor: confirm >50 GB free on NVMe (for ~30 min of recording with the two triggered cameras).
-- [ ] Operator's laptop has the live viewer open at `http://jtsmm.local:8770/`.
+## 4. MVC take
 
-## 6. T=0 — MVC trials (if first session of the day)
+One per participant, before the motion take.
 
-If MVC trials have not been recorded today:
+- [ ] Experiment name of the participant set in the file in effect,
+      `session.experiment.name: s01_f_99` for example. The session folders are named after it
+      ([`s07` §2](../software/s07_visualization_storage.md#2-storage-layout-on-disk)), and no
+      command-line option sets it. `--mvc` appends `_mvc` to the name of the MVC take. The
+      analysis reads id, sex and age from the folder name
+      ([your own recordings](../analysis/README.md#12-your-own-recordings)).
+- [ ] `jtsmm record --mvc --subject <code>`. sEMG only, two phases of about 10 s each.
+      `--subject` writes the code into `/meta` only.
+- [ ] `mvc_opening` (first): the participant opens the mouth as hard as possible, without
+      resistance. Without resistance the digastric reference is submaximal.
+- [ ] `mvc_closing` (second): the participant clenches maximally with the teeth in contact.
+- [ ] The envelopes in the viewer rise clearly above rest and do not clip.
+- [ ] `jtsmm emg check` after the take: all six channels still pass the lead-off check
+      ([`cv03` §7](../calibration_validation/cv03_emg_setup_mvc.md#7-validation-acceptance-criteria)).
 
-- [ ] Record MVC with `jtsmm record --mvc` (not as names in `session.experiment.phases`). Two **EMG-only** SPACE phases (`mvc_opening`, `mvc_closing`; cameras/ArUco off).
-- [ ] Opening MVC (`mvc_opening`): digastric against resistance — 3 trials, 3 s each, 60 s rest (or one long SPACE interval covering the set).
-- [ ] Closing MVC (`mvc_closing`): masseter/temporalis bite — 3 trials, 3 s each, 60 s rest.
-- [ ] Confirm EMG envelopes look like MVC (not noise floor, not rail).
+## 5. Motion take
 
-If MVC intervals are already in today's session `/phases`, skip this block and continue with landmark + motion phases (or a new take).
+- [ ] `jtsmm record --subject <code>`. With the template, the take tracks the tags and walks
+      through the protocol phases of `session.experiment`. Each SPACE press starts or ends a
+      phase. The prompt shows what comes next.
+- [ ] Landmarks (eight phases): hold the pointer tip still for 2 to 5 s between the two SPACE
+      presses. Left and right are the participant's.
 
-## 7. Main recording
-
-- [ ] `jtsmm record --subject SUBJ_ID --protocol motion_battery_v1`.
-- [ ] `jtsmm record` prints readiness once all streams are healthy (or use the web viewer URL on stderr).
-- [ ] Operator starts recording; capture runs.
-- [ ] Landmark digitizing (the eight calibration phases before the first motion phase: six teeth, then `tmj_left` / `tmj_right` on the skin-palpated condyles). Hold the CT tip still for 2–5 s between the two SPACE presses. The prompt shows what comes next. Left/right are the **participant's**:
-
-  | Phase | Tooth |
+  | Phase | Landmark |
   |---|---|
   | `mand_point_1` | lower central incisor (incisal edge, midline) |
   | `mand_point_2` | lower left second molar |
@@ -91,43 +150,55 @@ If MVC intervals are already in today's session `/phases`, skip this block and c
   | `max_point_1` | upper central incisor (incisal edge, midline) |
   | `max_point_2` | upper left second molar |
   | `max_point_3` | upper right second molar |
+  | `tmj_left`, `tmj_right` | condyles, palpated on the skin |
 
-  The incisor comes first because JTS puts the landmark origin at the first point (`coordinate_origin_index: 0`). Keep the same molar on every participant; if one cannot be reached, use a note event to record the tooth used.
-- [ ] Operator drives the motion protocol from the laptop's web UI:
-  - rest,
-  - opening and closing,
-  - protrusion and retrusion,
-  - left-right lateral excursion,
-  - cyclic chewing (no food; mime),
-  - free motion.
+  The incisor comes first, because JTS puts the origin of the landmark frame at the first point.
+  Use the same molar in every participant. If one cannot be reached, write the tooth used into
+  the note bar.
+- [ ] Movements, in the order of the template and the dataset:
+  1. rest, 10 s;
+  2. opening and closing, 10 times;
+  3. protrusion and retrusion, 10 times;
+  4. left and right laterotrusion, 10 times;
+  5. chewing without food, 5 times on each side;
+  6. free motion, 15 s (also used to calibrate the IMUs in the analysis).
 
-  This is the order of `session.experiment.phases` in the template [`jtsmm.yaml`](../../software/jtsmm/etc/jtsmm.yaml) and of the dataset.
-- [ ] At any moment, use the note bar to inject events ("subject reports jaw click", "left motion harder than right", etc.).
-- [ ] If something goes wrong, stop capture (Ctrl-C or viewer Stop); `jtsmm record` flushes the partial HDF5 and exits cleanly. Restart with a new session ID.
+  Ask for a comfortable range and speed. Do not prescribe a pace.
+- [ ] Notes at any time in the note bar of the viewer ("reports a jaw click"). They are stored
+      in `/events` of the session.
+- [ ] To abort, press Ctrl-C. `jtsmm record` closes the file with what was recorded. Start a new
+      take.
 
-## 8. T+session — Wrap-up
+## 6. After the takes
 
-- [ ] Stop the recording (Ctrl-C in the SSH session or Stop in the UI).
-- [ ] `jtsmm integrity check <session_dir>` — verify all expected modalities are present in the HDF5.
-- [ ] Optical take: `jtsmm integrity check --strict <session_dir>` (or `python -m jtsmm.tools.eval_optical_session <session.h5> --strict`) — lock / SE(3) / phase floors ([`s02` §8.5](../software/s02_data_pipeline.md), [`op03`](op03_troubleshooting.md) §5b).
-- [ ] Carefully remove the MTA (use the dental-adhesive release agent if applicable).
-- [ ] Remove the CRA.
-- [ ] Remove the EMG electrodes (gentle peel; warn the subject of the slight pull on facial hair).
-- [ ] Dispose of single-use electrodes in the regulated-waste bin.
-- [ ] Subject debriefing: ask about discomfort, jaw fatigue, electrode irritation.
-- [ ] Back up the session directory to your lab storage, e.g. `rsync -av ~/jtsmm_data/<session_dir>/ <backup-host>:<path>/<session_dir>/`.
+- [ ] A plan take (MVC and motion) stops by itself after its last phase. `jtsmm record` then
+      runs the integrity check and writes `integrity.json` and `integrity.txt` into the session
+      folder `~/jtsmm_data/<session_dir>/` ([`s07` §2](../software/s07_visualization_storage.md#2-storage-layout-on-disk)).
+- [ ] `jtsmm integrity check --strict ~/jtsmm_data/<session_dir>` as the stricter re-check: all
+      streams present, tracking quality within limits
+      ([`s02` §8.5](../software/s02_data_pipeline.md), [`op03`](op03_troubleshooting.md) §5b).
+- [ ] Remove the teeth attachment, the head array, then the electrodes (peel gently).
+- [ ] Electrodes into the waste. Ask the participant about discomfort or skin irritation.
+- [ ] Copy the session folder to the lab storage, for example
+      `rsync -av ~/jtsmm_data/<session_dir>/ <backup-host>:<path>/<session_dir>/`.
 
-## 9. End of day
+## 7. End of the day
 
 - [ ] All sessions passed `jtsmm integrity check`.
-- [ ] Note the free disk space in your lab log.
-- [ ] Power down the Pi 5: `sudo shutdown -h now`.
-- [ ] Cameras power down with the Pi.
+- [ ] Shut down the Pi with `sudo shutdown -h now`. The cameras go off with it.
 
-## 10. Things to remember
+## Things to remember
 
-- The HAT-to-electrode patient cable should **never** be left dangling near floor-standing equipment. A pulled cable can pull on an electrode and irritate the subject's skin.
-- The bite-registration material that holds the teeth attachment sets within minutes. Plan electrode placement before applying it, and follow the working and setting times of the material.
-- Keep food / drink off the bench; spilled coffee into a Pi 5 HAT is an immediate session-ender.
-- Take a 5-minute break between subjects for the operator's own sake; rushing causes errors.
-- If anything feels off (a strange smell, an unexpected reset, a marker not detected after a known fix), stop and run `jtsmm doctor`. The 5 minutes you save by skipping the check are not worth losing a session.
+- Never leave the sEMG cables hanging near equipment on the floor. A pulled cable pulls on an
+  electrode.
+- The bite-registration material sets within minutes. Place the electrodes before you mix it.
+- If something seems off (a smell, a reset, a tag not found after a known fix), stop and run
+  `jtsmm doctor`.
+
+## See also
+
+[`op02` participant preparation](op02_subject_preparation.md),
+[`op03` troubleshooting](op03_troubleshooting.md), [`op04` safety](op04_emg_study_safety_sop.md),
+[`op05` remote viewer](op05_remote_viewer.md), [`cv03` sEMG setup and MVC](../calibration_validation/cv03_emg_setup_mvc.md).
+
+<!-- docs-reviewed: 2026-12-17 -->

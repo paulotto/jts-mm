@@ -49,9 +49,11 @@ recorder's venv.
 |---|---|
 | [`bench/emg_noise_bench.py`](bench/emg_noise_bench.py) | sEMG noise with shorted inputs per channel, against the pre-take check limits |
 | [`bench/emg_impedance_bench.py`](bench/emg_impedance_bench.py) | scale of the electrode-impedance measurement against known resistors |
-| [`bench/fw120_imu_bench.py`](bench/fw120_imu_bench.py) | bench test of HAT firmware 1.2.0 with both IMUs: takes, integrity check, timestamp counters |
+| [`bench/fw120_imu_bench.py`](bench/fw120_imu_bench.py) | bench test of HAT firmware 1.2.0 with both IMUs (takes, integrity check, timestamp counters) |
+| [`bench/pivot_simultaneous_bench.py`](bench/pivot_simultaneous_bench.py) | the pivot calibration of the pointer recorded by JTS-MM and Qualisys at once, residuals per system (VD46) |
 
-The noise and impedance benches write the tables in [`hardware/bench/tables/`](../hardware/bench/tables/) that the papers cite.
+The noise, impedance and pivot benches write the tables in
+[`hardware/bench/tables/`](../hardware/bench/tables/) that the papers cite.
 
 ### Papers and documentation
 
@@ -80,9 +82,8 @@ Their default snapshots are the pins of the paper sets (`_pins.py`).
 
 [`media/`](media/README.md) makes the figures, GIFs and videos of the READMEs in
 [`docs/media/`](../docs/media/) (`make -C scripts/media all`). Some of them need the pinned
-result stores and paper exports, which come with the data. Without the data,
-`make -C scripts/media architecture hat parts parts3d timebase` rebuilds the media that depend
-only on the repository.
+result stores and paper exports, which come with the data. Its README names the targets that
+rebuild from the repository alone.
 
 ## See also
 

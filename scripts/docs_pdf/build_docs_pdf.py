@@ -158,6 +158,29 @@ def part_of(path: str) -> str:
 LINK_RE = re.compile(r"(?<!!)\[(?:[^\]\[]|\[[^\]]*\])*\]\(([^)\s]+)(?:\s+\"[^\"]*\")?\)")
 IMG_RE = re.compile(r"!\[[^\]]*\]\(([^)\s]+)\)")
 FENCE_RE = re.compile(r"^\s*(```|~~~)")
+BACKTICK_LINK_RE = re.compile(r"`\[[^\]`]+\]\([^)`]+\)`")
+# Style findings of the writing rules (docs/README_TEMPLATE.md) are warnings.
+STYLE_LEVEL = "warn"
+BOLD_PER_KWORD = 30
+# Pages the writing rules do not apply to: landing and list pages, generated files, records
+# (change logs, analysis plans), separately shipped packages.
+STYLE_EXEMPT = re.compile(
+    r"^(README\.md|IMPROVEMENTS\.md|docs/MOVED\.md|docs/LICENSING\.md"
+    r"|experiments/[^/]+/(change_log|analysis_plan(_frozen)?)\.md"
+    r"|experiments/[^/]+/supplementary_results/README\.md"
+    r")")
+
+def style_issues(text: str) -> list[str]:
+    """Writing-rule findings of one page: bold density and the closing 'See also' section."""
+    plain = _strip_code(text)
+    words = len(re.findall(r"[A-Za-z0-9]+", plain))
+    out = []
+    bold = len(re.findall(r"\*\*[^*\n]+\*\*", plain))
+    if words >= 200 and 1000 * bold / words > BOLD_PER_KWORD:
+        out.append(f"{bold} bold phrases in {words} words (more than {BOLD_PER_KWORD} per 1000)")
+    if words >= 200 and not re.search(r"^#{2,3}\s+See also\b", text, re.M):
+        out.append("no 'See also' section")
+    return out
 
 def index_order(files: list[str]) -> dict[str, int]:
     """Reading order: the order in which docs/README.md and the folder READMEs link the docs
@@ -251,6 +274,10 @@ def _cells(row: str) -> int:
 def check_sources(files: list[str], iss: Issues) -> None:
     texts = {f: (ROOT / f).read_text(encoding="utf-8", errors="replace") for f in files}
     anchors = {f: anchors_of(t) for f, t in texts.items()}
+    overlay = ROOT / "publish" / "overlay" / "README.md"      # the released README.md
+    if "README.md" in anchors and overlay.is_file():
+        anchors["README.md"] = set(anchors["README.md"]) | set(
+            anchors_of(overlay.read_text(encoding="utf-8")))
     tracked = set(subprocess.run(["git", "-C", str(ROOT), "ls-files", "-co",
                                   "--exclude-standard"], capture_output=True,
                                  text=True).stdout.splitlines())
@@ -311,6 +338,15 @@ def check_sources(files: list[str], iss: Issues) -> None:
         n_todo = len(re.findall(r"\bTODO\b|\bFIXME\b", _strip_code(text)))
         if n_todo:
             iss.add("up-to-date", "info", f"{f}: {n_todo} TODO / FIXME marker(s)")
+        # a link inside an inline code span renders as code, not as a link
+        for no, ln in enumerate(lines, 1):
+            if BACKTICK_LINK_RE.search(ln) and not FENCE_RE.match(ln):
+                iss.add("sources", "error", f"{f}:{no}: link inside backticks (renders as code, "
+                                            "write [`name`](target))")
+        # style of the docs (docs/README_TEMPLATE.md, writing rules)
+        if part_of(f) != "records" and not STYLE_EXEMPT.match(f):
+            for msg in style_issues(text):
+                iss.add("style", STYLE_LEVEL, f"{f}: {msg}")
 
 def check_consistency(files: list[str], iss: Issues) -> None:
     """biomech.check.docs on every doc (macros, references, stale snapshot names) and the
@@ -326,6 +362,10 @@ def check_consistency(files: list[str], iss: Issues) -> None:
     if not macros:
         iss.add("consistency", "info", "no paper exports (numbers.json under data/): the \\num "
                                        "macros of the docs are not checked")
+    # files that docs/MOVED.md lists as removed: the list itself and the records may name them
+    moved = ROOT / "docs/MOVED.md"
+    gone = set(re.findall(r"^\| `([^`]+)` \|", moved.read_text(encoding="utf-8"), re.M)
+               if moved.is_file() else [])
     for f in files:
         if not f.startswith(("docs/", "experiments/")):
             continue
@@ -334,6 +374,9 @@ def check_consistency(files: list[str], iss: Issues) -> None:
         for kind, level in (("undefined", "error"), ("mismatched", "error"),
                             ("bad_refs", "warn"), ("stale_snapshots", "warn")):
             for hit in getattr(rep, kind, []):
+                if kind == "bad_refs" and hit.split(": ", 1)[-1].removesuffix(" not found") in gone \
+                        and f.endswith(("docs/MOVED.md", "/change_log.md")):
+                    continue
                 iss.add("consistency", level, f"{f}: {kind.replace('_', ' ')}: "
                                               f"{hit.split(': ', 1)[-1]}")
     # every doc of a docs folder is linked from docs/README.md or its folder README
@@ -707,7 +750,7 @@ def write_report(out: Path, iss: Issues, built: dict[str, dict], stamp: str) -> 
         lines.append("")
     lines += [f"Errors: {iss.count('error')}, warnings: {iss.count('warn')}, "
               f"notes: {iss.count('info')}.", ""]
-    for cat in ("sources", "links", "consistency", "up-to-date", "build", "format"):
+    for cat in ("sources", "links", "consistency", "style", "up-to-date", "build", "format"):
         items = iss.items.get(cat, [])
         lines += [f"## {cat} ({len(items)})", ""]
         for level in ("error", "warn", "info"):

@@ -210,3 +210,6 @@ value equals `v14`; the paper reads `v15`.
 - **v22 (2026-12-11, code hash `0ed82593e1617ec0`, J50, release v1.1.1):** package
   versions 1.1.1 only (no analysis code changed), run in full. Every unit equals v21
   (`logs/r24/cmp_v21_v22.csv`, no difference). The Sensors paper reads v22 from 2026-12-12.
+- **v23 (2026-12-18, code hash `c3f48cd492fe27e4`, J51):** comments and docstrings of
+  hashed files only (documentation revision), run in full. Every unit equals v22
+  (`logs/r25/cmp_v22_v23.csv`, no difference). The paper sets read v23 from 2026-12-30.

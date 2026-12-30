@@ -639,7 +639,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--cycles-dir", type=Path, default=None,
                     help="5_4_2_motion_trajectory_analysis derived/ folder (default: <results root>/5_4_2_.../results/derived)")
     ap.add_argument("--subject", default=None,
-                    help="exact participant id(s): s03 or s03_m_33, comma-separated")
+                    help="exact participant id(s): s03 or s03_m_95, comma-separated")
     ap.add_argument("--out-dir", "--out", dest="out_dir", type=Path, default=None,
                     help=f"default: $BIOMECH_RESULTS_DIR or ~/experiments, then /{STUDY}/results")
     ap.add_argument("--alpha", type=float, default=0.05)

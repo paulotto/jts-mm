@@ -3,77 +3,77 @@
   "url": "https://github.com/paulotto/jts-mm",
   "version": "1.1.1",
   "release_date": "2026-12-12",
-  "source_commit": "c15eb1f4a88a30cf3eb2bd17f9f445bfdedce6c7",
+  "source_commit": "4038ddb24902d0bbfc99cc528f42768f7fa4c08e",
   "paper_export_commits": [
-    "799532ac6e532ab81b495006c09f24af8da91896"
+    "d00c7900603f086613f915b73a229eed98caf460"
   ],
-  "snapshots": "dataset `r24a`, analysis of record `r24`, validation `v22`",
+  "snapshots": "dataset `r25a`, analysis of record `r25`, validation `v23`",
   "paper_sets": [
     {
       "path": "experiments/dataset_study/paper_dataset.yaml",
       "variant": "reporting_population",
-      "record_snapshot": "r24",
-      "snapshot": "r24a",
+      "record_snapshot": "r25",
+      "snapshot": "r25a",
       "exports": [
         {
-          "snapshot": "r24a",
-          "commit": "799532ac6e532ab81b495006c09f24af8da91896",
-          "code_hash": "0ed82593e1617ec0"
+          "snapshot": "r25a",
+          "commit": "d00c7900603f086613f915b73a229eed98caf460",
+          "code_hash": "c3f48cd492fe27e4"
         }
       ]
     },
     {
       "path": "experiments/dataset_study/paper_camerafree.yaml",
       "variant": "reporting_population",
-      "record_snapshot": "r24",
-      "snapshot": "r24a",
+      "record_snapshot": "r25",
+      "snapshot": "r25a",
       "exports": [
         {
-          "snapshot": "r24a",
-          "commit": "799532ac6e532ab81b495006c09f24af8da91896",
-          "code_hash": "0ed82593e1617ec0"
+          "snapshot": "r25a",
+          "commit": "d00c7900603f086613f915b73a229eed98caf460",
+          "code_hash": "c3f48cd492fe27e4"
         }
       ]
     },
     {
       "path": "experiments/dataset_study/paper_sensors_ga.yaml",
       "variant": "reporting_population",
-      "snapshot": "r24a",
+      "snapshot": "r25a",
       "exports": [
         {
-          "snapshot": "r24a",
-          "commit": "799532ac6e532ab81b495006c09f24af8da91896",
-          "code_hash": "0ed82593e1617ec0"
+          "snapshot": "r25a",
+          "commit": "d00c7900603f086613f915b73a229eed98caf460",
+          "code_hash": "c3f48cd492fe27e4"
         }
       ]
     },
     {
       "path": "experiments/jtsmm_validation/paper_systems.yaml",
       "variant": null,
-      "snapshot": "v22",
+      "snapshot": "v23",
       "exports": [
         {
-          "snapshot": "v22",
-          "commit": "799532ac6e532ab81b495006c09f24af8da91896",
-          "code_hash": "0ed82593e1617ec0"
+          "snapshot": "v23",
+          "commit": "d00c7900603f086613f915b73a229eed98caf460",
+          "code_hash": "c3f48cd492fe27e4"
         }
       ]
     },
     {
       "path": "experiments/jtsmm_validation/paper_sensors_ga.yaml",
       "variant": null,
-      "snapshot": "v22",
+      "snapshot": "v23",
       "exports": [
         {
-          "snapshot": "v22",
-          "commit": "799532ac6e532ab81b495006c09f24af8da91896",
-          "code_hash": "0ed82593e1617ec0"
+          "snapshot": "v23",
+          "commit": "d00c7900603f086613f915b73a229eed98caf460",
+          "code_hash": "c3f48cd492fe27e4"
         }
       ]
     }
   ],
-  "code_hash": "0ed82593e1617ec0",
-  "public_code_hash": "0ed82593e1617ec0",
+  "code_hash": "c3f48cd492fe27e4",
+  "public_code_hash": "c3f48cd492fe27e4",
   "code_hash_command": "python -c \"from biomech import pipeline; print(pipeline.code_hash())\"",
   "hashed_files": [
     {
@@ -156,8 +156,8 @@
     },
     {
       "path": "software/biomech/biomech/frames/maxillary.py",
-      "sha256_source": "fece04e98b38b68984c1d53fcd1de61da0372b84c7de412bf51761150fdeaa76",
-      "sha256_public": "fece04e98b38b68984c1d53fcd1de61da0372b84c7de412bf51761150fdeaa76",
+      "sha256_source": "94eae95f70fc13893ff48af7e6c1f9f8575e364c5a78a4c219c7938b05e6fce2",
+      "sha256_public": "94eae95f70fc13893ff48af7e6c1f9f8575e364c5a78a4c219c7938b05e6fce2",
       "difference": "identical"
     },
     {
@@ -222,8 +222,8 @@
     },
     {
       "path": "software/biomech/biomech/io/inventory.py",
-      "sha256_source": "03d686798de1e2a46a20b657b2077e28dbbdaab344ada24320571629ec9b0fb9",
-      "sha256_public": "03d686798de1e2a46a20b657b2077e28dbbdaab344ada24320571629ec9b0fb9",
+      "sha256_source": "5e03616b63ac8e34443e0edeec4c7367d9ae4a3b23a7af1a6f61fc20a8f8648b",
+      "sha256_public": "5e03616b63ac8e34443e0edeec4c7367d9ae4a3b23a7af1a6f61fc20a8f8648b",
       "difference": "identical"
     },
     {
@@ -300,8 +300,8 @@
     },
     {
       "path": "software/biomech/biomech/kinematics/pose_chain.py",
-      "sha256_source": "d9b7c6c826af8adf5201c82fe53d2f0203bb33c47e0fff9824318f907c78f437",
-      "sha256_public": "d9b7c6c826af8adf5201c82fe53d2f0203bb33c47e0fff9824318f907c78f437",
+      "sha256_source": "4ca13417038d6b7bb08a8a3d3d9ddb4d86b6c9eabc11e13d79e3427eca06a6ca",
+      "sha256_public": "4ca13417038d6b7bb08a8a3d3d9ddb4d86b6c9eabc11e13d79e3427eca06a6ca",
       "difference": "identical"
     },
     {
@@ -750,8 +750,8 @@
     },
     {
       "path": "software/jtsmm/jtsmm/config/catalog.py",
-      "sha256_source": "e55ff62b35f6b4e3625f45eadb5a9a686ed39a36f45aff4ac35c48167fedbe01",
-      "sha256_public": "e55ff62b35f6b4e3625f45eadb5a9a686ed39a36f45aff4ac35c48167fedbe01",
+      "sha256_source": "12819589cad397cd8ac809573503f60f4cbdfb78d7f6c6a7cdfa27e78a7d5eb7",
+      "sha256_public": "12819589cad397cd8ac809573503f60f4cbdfb78d7f6c6a7cdfa27e78a7d5eb7",
       "difference": "identical"
     },
     {
@@ -828,8 +828,8 @@
     },
     {
       "path": "software/jtsmm/jtsmm/emg/check.py",
-      "sha256_source": "8d1482a7a2c21dcd10e738ad2153b8d9ed3b7711c7a72c13b9786aa5299d367a",
-      "sha256_public": "8d1482a7a2c21dcd10e738ad2153b8d9ed3b7711c7a72c13b9786aa5299d367a",
+      "sha256_source": "f14718dbe51b7f48ec03c478980af7a6da3a0b664354b956224779b4ab998db9",
+      "sha256_public": "f14718dbe51b7f48ec03c478980af7a6da3a0b664354b956224779b4ab998db9",
       "difference": "identical"
     },
     {
@@ -840,8 +840,8 @@
     },
     {
       "path": "software/jtsmm/jtsmm/emg/mains.py",
-      "sha256_source": "9891f2c899afb09279f289d50dba350171492b88bae198294ca65c5e14587347",
-      "sha256_public": "9891f2c899afb09279f289d50dba350171492b88bae198294ca65c5e14587347",
+      "sha256_source": "2b71f55214f40b666dc117f67fe1bc3579c0f89679ebea39b4f17cda93270146",
+      "sha256_public": "2b71f55214f40b666dc117f67fe1bc3579c0f89679ebea39b4f17cda93270146",
       "difference": "identical"
     },
     {
@@ -978,8 +978,8 @@
     },
     {
       "path": "software/jtsmm/jtsmm/tools/mock_session.py",
-      "sha256_source": "06b7d8bc204b5966d801a120c6a577daebe782fd78047602220dbf7e4d3789d4",
-      "sha256_public": "06b7d8bc204b5966d801a120c6a577daebe782fd78047602220dbf7e4d3789d4",
+      "sha256_source": "435e7ec66f5f8d213ed9edc59692aaab5661f727729361ec2b0e825189d51430",
+      "sha256_public": "435e7ec66f5f8d213ed9edc59692aaab5661f727729361ec2b0e825189d51430",
       "difference": "identical"
     },
     {
@@ -1002,8 +1002,8 @@
     },
     {
       "path": "software/jtsmm/jtsmm/viewer/processing.py",
-      "sha256_source": "15209e85c684b741e68695e0bff6691674d6d1b4d635e01a64e792adac805c97",
-      "sha256_public": "15209e85c684b741e68695e0bff6691674d6d1b4d635e01a64e792adac805c97",
+      "sha256_source": "2ba20c549ed75c12e9d456c84558e1fdf63ed9953f7f8fdf4e1801bbc7f9668b",
+      "sha256_public": "2ba20c549ed75c12e9d456c84558e1fdf63ed9953f7f8fdf4e1801bbc7f9668b",
       "difference": "identical"
     },
     {
@@ -1026,8 +1026,8 @@
     },
     {
       "path": "software/ml/ml/config/classes.py",
-      "sha256_source": "c29dc8e4242e2ac552054c72bfa66b929b59866b240d51a22cc462c215a0a611",
-      "sha256_public": "c29dc8e4242e2ac552054c72bfa66b929b59866b240d51a22cc462c215a0a611",
+      "sha256_source": "ab19d578990665708e751de25660d71a27e7bd80a3d5236644d48ad1646fdfbc",
+      "sha256_public": "ab19d578990665708e751de25660d71a27e7bd80a3d5236644d48ad1646fdfbc",
       "difference": "identical"
     },
     {
@@ -1152,8 +1152,8 @@
     },
     {
       "path": "software/ml/ml/fusion/early.py",
-      "sha256_source": "e6f6e5374910fab9cb55fc806c9f1854637de74d6be2848db3ed5bb8345dfd25",
-      "sha256_public": "e6f6e5374910fab9cb55fc806c9f1854637de74d6be2848db3ed5bb8345dfd25",
+      "sha256_source": "a8c5f9d63e2226da86ef29c1d86844a4a639d353fd5ba81915182ae6636d3d36",
+      "sha256_public": "a8c5f9d63e2226da86ef29c1d86844a4a639d353fd5ba81915182ae6636d3d36",
       "difference": "identical"
     },
     {
@@ -1296,8 +1296,8 @@
     },
     {
       "path": "software/optical/etc/optical.yaml",
-      "sha256_source": "0a1b6fb97d88fb2edea512537a8b2edf1a68bdd7bb6dccfa8ce02d448441b52a",
-      "sha256_public": "0a1b6fb97d88fb2edea512537a8b2edf1a68bdd7bb6dccfa8ce02d448441b52a",
+      "sha256_source": "4dd5359ff9f0e02e0a99962ea4d3338c84f8e59b8bb781791a1eb03afd1f9049",
+      "sha256_public": "4dd5359ff9f0e02e0a99962ea4d3338c84f8e59b8bb781791a1eb03afd1f9049",
       "difference": "identical"
     },
     {
@@ -1482,8 +1482,8 @@
     },
     {
       "path": "software/optical/optical/tracking/io.py",
-      "sha256_source": "699b5241efaf961d0b9d25dfa6c92dc3c7afb717f12cc2a0553331ff076c0b44",
-      "sha256_public": "699b5241efaf961d0b9d25dfa6c92dc3c7afb717f12cc2a0553331ff076c0b44",
+      "sha256_source": "cdb8487a4cf7ad4bcdecd62976c7f58109b541b2794a37a1ab704efb8453b590",
+      "sha256_public": "cdb8487a4cf7ad4bcdecd62976c7f58109b541b2794a37a1ab704efb8453b590",
       "difference": "identical"
     },
     {
@@ -1542,7 +1542,7 @@
     }
   ],
   "change_logs": {
-    "experiments/dataset_study/change_log.md": 207,
+    "experiments/dataset_study/change_log.md": 208,
     "experiments/jtsmm_validation/change_log.md": 92
   },
   "note": "Each hashed file of the analysis code is the source file of the working repository, byte for byte ('identical'). 'code_hash' is the hash of those source files, which the snapshots and paper exports carry; 'public_code_hash' is what code_hash_command computes in this repository. The build fails unless they are equal."

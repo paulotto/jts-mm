@@ -4,140 +4,120 @@ SPDX-FileCopyrightText: 2026 Paul-Otto Müller
 SPDX-License-Identifier: CC-BY-4.0
 -->
 
-# 01 — Marker setup (ArUco) for jaw tracking
+# opt01 — ArUco tags and marker arrays
 
-This document defines what you must decide and encode **before** writing the tracker:
+Which ArUco tags the system uses, where they sit on the head array, the jaw array and the
+pointer, and how a detected tag becomes the pose of its array. Read it before you print or
+redesign an array or change the `markers:` section of
+[`optical.yaml`](../../software/optical/etc/optical.yaml).
 
-- which fiducial dictionary and IDs you use
-- how the tags are mounted on the CRA and MTA
-- how detections map to rigid-body poses
+## At a glance
 
-> **As built (both studies).** Dictionary `DICT_4X4_50`, tag side **30 mm** (the outer black
-> square, `markers.detector.tag_size_mm` in [`optical.yaml`](../../software/optical/etc/optical.yaml)).
-> Two tags per body: head array `HP` IDs **1 and 8**, jaw array `MP` IDs **13 and 17**, pointer
-> `CT` IDs **20 and 22** (`markers.rigid_bodies`). The tags were printed into the arrays in two
-> colours (black and white filament) as part of the 3-D print; paper tags made with
-> `optical markers --ids 1 --ids 8 …` and glued on work as well. The sections below are the
-> design notes written before the build; where they give other values (25 mm, IDs 0-2 and
-> 10-12), the values above apply.
+| Item | As built (both studies) | Key in `optical.yaml` |
+|------|-------------------------|-----------------------|
+| Dictionary | ArUco `DICT_4X4_50` | `markers.detector.dictionary` |
+| Tag size | 30 mm, the outer black square | `markers.detector.tag_size_mm` |
+| Corner refinement | sub-pixel, half window 3 px | `markers.detector.corner_refinement`, `corner_refine_win_px` |
+| Head array (`HP`) | IDs 1 and 8, centres 81.0 mm apart | `markers.mounts_T_body_tag` |
+| Jaw array (`MP`) | IDs 13 and 17, centres 40.0 mm apart | same |
+| Pointer (`CT`) | IDs 20 and 22, centres 84.23 mm apart, each turned 66.8° in its plane | same |
+| Trueness array (`eval_array`, bench only) | IDs 35 and 41, centres 59.90 mm apart (measured) | same |
+| Making the tags | printed into the arrays in black and white filament as part of the 3-D print | none |
 
-## 1. Pick a dictionary and tag size
+The names `HP`, `MP` and `CT` come from the first-generation JTS and are the head array, the
+jaw array and the pointer of the [naming table](../README.md#naming-and-the-hardware-stack).
+The print geometry of the arrays is checked against these values in
+[`h11` §4](../hardware/h11_mechanical_parts.md#4-print-geometry-against-the-configuration).
 
-### Decision (for this integration)
+## 1. Dictionary and tag size
 
-- **Dictionary**: `cv2.aruco.DICT_4X4_50`
-- **Tag side length**: **25.0 mm** (physical printed edge length)
+`DICT_4X4_50` has 4 × 4 data cells and 50 IDs. With its black border a tag is six cells wide.
+On the half-resolution `lores` stream (728 × 544 pixels) that the tracker sees, a 30 mm tag
+spans about 30 pixels at the working distance of about 600 mm (§4), so one cell is about
+5 pixels. The sub-pixel corner search keeps its
+half window below one cell. The design notes started from 25 mm tags. The arrays were drawn
+for 30 mm.
 
-Rationale:
+The tag size is the edge of the outer black square. It sets the metric scale of the pose
+from one camera (PnP) and the model points of the triangulation fit, so it must match the
+print. `optical calibrate` copies dictionary and size into the calibration bundle
+(`fiducials/`, [`opt02` §1.3](02_calibration_and_frames.md#13-versioned-bundle-file)).
 
-- `DICT_4X4_50` is already used by `software/optical/optical/tracking/aruco.py`.
-- 25 mm is a practical size for stable detection at typical lab camera distances without making the arrays bulky.
+Paper tags work as well. Print them with `optical markers --ids 13 --ids 17` (all IDs of the
+configured ranges without `--ids`) at exactly 30 mm on matte stock, and glue them flat into the
+tag seats ([`h00`](../hardware/h00_build_guide.md)). Glare, reflective parts next to a tag and
+bent tags break the detection. The code has one `tag_size_mm` for all tags.
 
-You must standardize (and encode in config + calibration bundle metadata):
+To weigh tag size against image resolution, `optical eval` measures live and
+`optical eval-quality` degrades recorded frames step by step (`eval:` and `eval_quality:` in
+`optical.yaml`). Lab measurements with 30 mm tags remained reliable down to about VGA or half
+resolution. Quarter resolution is marginal.
 
-- **dictionary**: e.g. `DICT_4X4_50` (classic ArUco) or an AprilTag dictionary if you prefer robustness
-- **physical tag side length** $mm$: required for PnP pose estimation
+## 2. Assign IDs to the bodies
 
-Store both in a config (YAML/JSON) and inside the calibration bundle as metadata.
-
-For choosing size vs tracking resolution (e.g. half-res lores in `jtsmm record`), run `optical eval-quality` (see `eval_quality:` in [`optical.yaml`](../../software/optical/etc/optical.yaml)). Lab measurements with 30 mm tags remained reliable down to ~VGA/half; quarter-res is marginal.
-
-## 2. Assign IDs to CRA vs MTA vs CT (and to individual tags)
-
-For integration with [JTS](https://github.com/paulotto/jaw_tracking_system) (package `jts`), you must track three rigid bodies:
-
-- `HP` (headpiece / CRA)
-- `MP` (mouthpiece / MTA)
-- `CT` (calibration tool / digitizing pointer)
-
-### Decision (for this integration)
-
-- **HP tag IDs**: **0–9**
-- **MP tag IDs**: **10–19**
-- **CT tag IDs**: **20–29**
-
-Recommended minimum set (start here):
-
-- `HP`: IDs **0, 1, 2**
-- `MP`: IDs **10, 11, 12**
-- `CT`: IDs **20** (single tag is acceptable for the pointer MVP)
-
-Then the runtime logic becomes deterministic:
-
-- detected `id ∈ HP_RANGE` → contributes to `HP` pose
-- detected `id ∈ MP_RANGE` → contributes to `MP` pose
-- detected `id ∈ CT_RANGE` → contributes to `CT` pose
-
-Keep the mapping in one place (`markers:` in `optical.yaml`) so it’s not hardcoded across files.
+A detected ID belongs to the body whose range in `markers.id_ranges` contains it, `HP` 0 to 9,
+`MP` 10 to 19, `CT` 20 to 29 and `eval_array` 35 to 41. A tag counts only if it also has a
+mount in `markers.mounts_T_body_tag`. Other IDs in a range
+are ignored, and so is a second detection of the same ID in one image. The loader rejects
+overlapping ranges and a mount outside every range (`validate_marker_config` in
+`optical/markers/config.py`). `markers.rigid_bodies` lists the IDs for the reader. The code
+does not read it.
 
 ## 3. Define the rigid-body frames
 
-You need a frame hierarchy to avoid ambiguity:
+- **Tag frame.** Corners at $(-\frac{s}{2}, +\frac{s}{2}, 0)$, $(+\frac{s}{2}, +\frac{s}{2}, 0)$,
+  $(+\frac{s}{2}, -\frac{s}{2}, 0)$, $(-\frac{s}{2}, -\frac{s}{2}, 0)$ for the OpenCV corner
+  order 0 to 3 (top left, top right, bottom right, bottom left). $s$ is the tag size. $x$
+  points right, $y$ up, $z$ out of the tag towards the viewer (`tag_object_points` in
+  `optical/tracking/pose.py`).
+- **Body frame** (`HP`, `MP`, `CT`). Set by the mounts. On the head and jaw arrays both tags
+  lie in the plane $z = 0$ with unrotated axes, and the origin is the midpoint between the two
+  tag centres, $x$ along the line through them. The pointer's two tags are turned by ±66.8°
+  and the origin lies 8.38 mm off the line through their centres. With a tip calibration the
+  stored pointer pose is the tip ([`opt03` §3.1](03_pose_estimation_and_output.md#31-tracking-session-hdf5-layout)).
+- **Camera frame.** OpenCV convention, $z$ forward, $x$ right, $y$ down in the image.
+- **World frame.** Camera `cam0` ([`opt02`](02_calibration_and_frames.md)).
 
-- **Tag frame**: defined from the ArUco corner ordering. For this integration use:
-  - tag corners in tag frame (z=0 plane): $(-\frac{s}{2}, +\frac{s}{2}, 0), (+\frac{s}{2}, +\frac{s}{2}, 0), (+\frac{s}{2}, -\frac{s}{2}, 0), (-\frac{s}{2}, -\frac{s}{2}, 0)$ corresponding to OpenCV’s corner order `[0,1,2,3]` returned by `detectMarkers`.
-  - tag +Z points out of the tag plane (right-hand rule); consistent with `solvePnP` object points definition.
-- **Rigid-body frame** (`HP`, `MP`, `CT`): a rigid coordinate system attached to the physical object (what JTS consumes as “rigid body pose”).
-- **World frame**: a global reference for the session (often “CRA at t=0” or “board frame” during calibration).
-- **Camera frame**: OpenCV uses +Z forward from camera, +X right, +Y down (image coordinates).
-
-You must define and document:
-
-- $T_{\text{cam}\leftarrow\text{tag}}$ from `solvePnP` / `estimatePoseSingleMarkers`
-- $T_{\text{array}\leftarrow\text{tag}}$ from your CAD / measurement (fixed per tag mount)
-- $T_{\text{world}\leftarrow\text{cam}}$ from extrinsics calibration
-
-Then per-frame array pose is:
+The pose of a body follows from
 
 $$
-T_{\text{world}\leftarrow\text{array}} =
-T_{\text{world}\leftarrow\text{cam}}
-\; T_{\text{cam}\leftarrow\text{tag}}
-\; T_{\text{tag}\leftarrow\text{array}}
+{}^{\text{world}}T_{\text{body}} =
+{}^{\text{world}}T_{\text{cam}}
+\; {}^{\text{cam}}T_{\text{tag}}
+\; {}^{\text{tag}}T_{\text{body}},
+\qquad {}^{\text{tag}}T_{\text{body}} = ({}^{\text{body}}T_{\text{tag}})^{-1},
 $$
 
-where $T_{\text{tag}\leftarrow\text{array}} = (T_{\text{array}\leftarrow\text{tag}})^{-1}$.
+with ${}^{\text{body}}T_{\text{tag}}$ from `mounts_T_body_tag` (mm). How the tracker
+evaluates it is in [`opt03`](03_pose_estimation_and_output.md).
 
 ## 4. How many tags per array?
 
-Minimum viable:
+Two per body. A single 30 mm tag at about 600 mm has two PnP solutions with nearly the same
+error, the planar flip ([`opt03` §1.4](03_pose_estimation_and_output.md#14-fuse-multiple-tags-robustness)).
+Two tags in one solve remove most of that ambiguity, and with two cameras they give eight
+triangulated corners for the rigid fit. The design notes recommended three tags per array.
 
-- `HP`: 1 tag
-- `MP`: 1 tag
-- `CT`: 1 tag
+## 5. How to get the tag-to-body transforms
 
-Recommended for robustness to occlusion:
+The mounts come from the CAD of the arrays. [`h11` §4](../hardware/h11_mechanical_parts.md#4-print-geometry-against-the-configuration)
+compares them with the STLs. They agree to 0.01 mm and 0.1°.
 
-- `HP`: **≥2 tags** (3 is better)
-- `MP`: **≥2 tags** (3 is better)
-- `CT`: 1 tag is fine (pointer is usually held in view during calibration)
+A square tag fits its seat in eight ways (four turns about its normal, normal in or out). CAD
+fixes the seat, not which of the eight the tag ended up in. A wrong choice keeps the tag size
+right but raises the rigid-fit residual to about one tag edge. The library function
+`fit_body_mount_corrections` in `optical.tracking.mount_fit` tries all eight per tag on the
+triangulated corners of one body and returns the corrected transforms. Their `yaml_snippet()`
+is ready to paste into `optical.yaml`. It has no command of its own. `jtsmm ct-calibrate` runs
+it for the pointer and prints the result. For the head and jaw arrays it has to be called from
+Python on triangulated corners (`triangulate_tag_corners` in `optical.tracking.triangulation`).
 
-With multiple tags, you fuse them (see `03_pose_estimation_and_output.md`).
+## See also
 
-## 5. How to get $T_{\text{array}\leftarrow\text{tag}}$
+[`opt02` calibration and frames](02_calibration_and_frames.md),
+[`opt03` pose estimation and output](03_pose_estimation_and_output.md),
+[`h11` mechanical parts](../hardware/h11_mechanical_parts.md),
+[`h01` cameras](../hardware/h01_camera_subsystem.md),
+[`hardware/markers/`](../../hardware/markers/).
 
-You need a fixed transform from each tag to the rigid-body frame (`HP`/`MP`/`CT`).
-Options:
-
-- **From CAD** (best if the tag pads are designed into the array): export the tag pose(s) relative to the array origin.
-- **From measurement** (acceptable for prototypes): measure tag corner coordinates in the array frame (3D) and solve a rigid transform.
-- **From one-time calibration jig**: place the array in a known fixture and solve the transforms by observing it with the calibrated cameras.
-
-Deliverable of this step:
-
-- a small file (JSON/YAML) listing, per tag ID:
-  - which rigid body (`HP`, `MP`, or `CT`)
-  - tag size (mm) if not global
-  - $T_{\text{body}\leftarrow\text{tag}}$ as a 4×4 matrix
-
-Template file to fill in:
-
-- `software/optical/etc/optical.yaml` (`markers:` section) — edit mounts / IDs / tag size in place (auto 1/2-cam profile at runtime)
-
-## 6. Print + mounting guidelines (practical)
-
-- Print on matte stock to avoid glare.
-- Ensure the tag is planar and rigidly mounted (no bending).
-- Keep tags away from reflective surfaces; specular highlights break detection.
-- Use consistent tag size across the system (don’t mix sizes unless your config supports it).
-
+<!-- docs-reviewed: 2026-12-17 -->

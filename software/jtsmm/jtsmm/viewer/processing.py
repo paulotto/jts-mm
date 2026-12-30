@@ -284,7 +284,7 @@ class HarmonicCanceller:
         dropped-sample gap breaks that: real time (and the mains) moves on while
         the oscillator does not, so after an 11 ms gap the reference is 198
         degrees out and the I/Q estimate -- 0.3 s of memory at 0.5 Hz -- is
-        wrong until it re-converges. On s01_f_30 take1 gaps arrived 2.2x a
+        wrong until it re-converges. On a pilot take1 gaps arrived 2.2x a
         second, the tracker was never converged, and it cancelled nothing while
         the old notch bank still managed 2.5x. Advancing the phase over the gap
         keeps the reference on the grid; the I/Q estimates are still valid.

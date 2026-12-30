@@ -3,7 +3,7 @@
 # SPDX-FileCopyrightText: 2026 David Stebich
 # SPDX-License-Identifier: MIT
 
-"""Process supervisor for multi-process capture (s02 §1.1)."""
+"""Process supervisor of the capture processes (s02 §1, process layout)."""
 
 from __future__ import annotations
 

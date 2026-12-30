@@ -247,7 +247,7 @@ def _bandpass_rms_no_mains(
     The 10 uV noise limit is about the *electrode and amplifier*: is this
     contact quiet enough to see 5-20 uV of resting EMG. Mains lives in the same
     band, so with hum present the plain band RMS measures the room instead --
-    s01_f_30 reported "noise 232259.6 uV > 10" on a channel whose impedance was
+    An early pilot session reported "noise 232259.6 uV > 10" on a channel whose impedance was
     a perfectly good 24.8 kOhm, which reads as a dead electrode and sends the
     operator off to re-prep something that was fine.
 

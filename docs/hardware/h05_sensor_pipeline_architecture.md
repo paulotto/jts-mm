@@ -5,42 +5,46 @@ SPDX-FileCopyrightText: 2026 David Stebich
 SPDX-License-Identifier: CC-BY-4.0
 -->
 
-# h05 — Sensor Pipeline Architecture (dual-core, DMA, USB)
+# h05 — Sensor pipeline: dual core, DMA and USB (design note)
 
-> **Companion to** [`h05_microcontroller_firmware.md`](h05_microcontroller_firmware.md) (pin map, PIO, register
-> targets, build/flash). This document explains **how a sample gets from an electrode to `session.h5`**:
-> the dual-core split, the DMA engines, the two USB pipes, the lock-free rings, and the back-pressure
-> policy that keeps EMG and both IMUs streaming at the same time without corrupting either.
+How a sample gets from an electrode or an IMU to `session.h5`. The page covers the split between
+the two cores, the DMA engines, the lock-free rings, the two USB pipes and the back-pressure policy
+that keeps sEMG and both IMUs streaming together. Read it before you change the firmware loops,
+the rings or the host capture. Pin map, record format and commands are in
+[`h05_microcontroller_firmware.md`](h05_microcontroller_firmware.md).
 
-**Audience:** an engineer new to this codebase. It assumes you can read C and a block diagram, but not that
-you know this firmware. Every acronym is in the glossary (§1); every number in §7 is measured on the bench.
+## At a glance
 
----
+| Item | As built |
+|------|----------|
+| Cores | sensor core (physical core 1) writes the sEMG and IMU records. Comms core (physical core 0) writes the trigger, LED-flash and button events and is the only reader of the rings. No RTOS |
+| sEMG read | /DRDY polled 12 times per sensor-loop pass, SPI0 DMA of 28 bytes (about 56 µs at 4 MHz) |
+| IMU read | INT edge latched, I2C DMA on I2C0 (jaw) and I2C1 through `U_MUX1` channel 0 (head) |
+| Rings | four rings with one reader each. sEMG 2048 slots (about 0.5 s at 4 kHz), IMU 64 each, events 32 |
+| USB | binary records on vendor bulk IN 0x83, text on CDC. About 220 kB/s of the about 1 MB/s of USB Full Speed |
+| Back-pressure | IMU and events are drained before sEMG, and the last 8192 B of the TX FIFO are closed to sEMG |
+| Host | native C++/libusb bulk capture for every real recording |
 
 ## 1. Glossary
 
 | Term | Meaning in this system |
 |------|------------------------|
-| **`t_master_us`** | The one clock that matters: RP2350 64-bit hardware timer, microseconds since MCU boot. Every record in every stream carries it. Multimodal fusion is only tractable because of this single rule. |
-| **DRDY** | *Data-ready.* The ADS1299 (EMG front-end) pulls its `/DRDY` line low each time a fresh 8-channel sample is latched. It is the EMG sample clock. |
-| **SHTP** | *Sensor Hub Transport Protocol.* The packet format the BNO085 IMU speaks over I2C. A quaternion "report" arrives as an SHTP packet. |
-| **INT** | The BNO085 `/INT` line, asserted when an SHTP packet is ready to read. It is the IMU sample clock. |
-| **SPI / I2C** | The two serial buses. EMG uses **SPI0** (fast, ~4 MHz); each IMU uses its own **I2C** bus (400 kHz). |
-| **DMA** | *Direct Memory Access.* A hardware engine that copies bytes between a peripheral and RAM **without the CPU**. We use it so a sample read costs almost no CPU time. |
-| **DREQ** | *Data request.* The peripheral-to-DMA handshake line that paces a DMA transfer (e.g. "SPI RX FIFO has a byte, take it"). |
-| **SPSC ring** | *Single-producer / single-consumer ring buffer.* A queue with exactly one writer and one reader, so it needs **no lock** — just memory barriers. This is the backbone of the core-to-core hand-off. |
-| **CDC** | *USB Communications Device Class.* A virtual serial port (`/dev/ttyACM0`). We use it for **text**: commands and log lines. |
-| **Vendor bulk** | A raw USB bulk endpoint on a vendor-specific interface. We use it for the **binary** record stream. Keeping binary off the CDC port means the parser never has to resync around log text. |
-| **`missed_drdy`** | Counter: DRDY fired but the sensor core could not service it (SPI DMA still busy, or EMG ring full). Real EMG sample loss. Healthy = ~0/s. |
-| **ring drop** | Counter (`emg_drops`, `imu_*_drops`): the producer tried to push a record but the SPSC ring was full. The consumer is not draining fast enough. |
-| **`tx_drop`** | Counter: a whole frame was dropped because the USB vendor TX FIFO could not hold it. The host is not reading the bulk pipe fast enough. |
-| **physical vs logical core** | "Sensor core" / "comms core" are **roles**. Which physical RP2350 core runs each is a separate question — see §3. |
+| `t_master_us` | The master clock. The 64-bit hardware timer of the RP2350A in microseconds since boot. Every record carries it |
+| DRDY | Data-ready. The ADS1299 (sEMG front end) pulls /DRDY low when a new 8-channel sample is ready. It paces the sEMG |
+| SHTP | Sensor Hub Transport Protocol, the packet format of the BNO085 on I2C. Each report arrives as one SHTP packet |
+| INT | The BNO085 /INT line, low when a packet is ready. It paces the IMU reads |
+| DMA | Direct memory access. A hardware engine that moves bytes between a peripheral and RAM without the CPU |
+| DREQ | Data request, the handshake that paces a DMA transfer from the peripheral side |
+| SPSC ring | Single-producer, single-consumer ring buffer. One writer and one reader, so it needs memory barriers but no lock |
+| CDC | USB Communications Device Class, a virtual serial port (`/dev/ttyACM0`). Carries text |
+| Vendor bulk | A raw USB bulk endpoint on a vendor-specific interface. Carries the binary records |
+| `missed_drdy` | Counter of sEMG conversions the sensor core could not read. Real sample loss. Healthy is about 0 per second |
+| ring drop | Counter (`emg_drops`, `imu_*_drops`) of records refused because a ring was full. The comms core did not drain fast enough |
+| `tx_drop` | Counter of frames lost at the USB boundary. The host did not read the bulk pipe fast enough, or no host was attached |
 
-The three drop counters answer three different questions: **`missed_drdy`** = sensor couldn't read the chip;
-**ring drop** = the other core wasn't draining; **`tx_drop`** = the host wasn't reading. Diagnosing a bad
-bench run starts with "which counter moved?"
-
----
+The three loss counters answer three questions. `missed_drdy` means the sensor core could not read
+the chip, a ring drop means the comms core did not drain, and `tx_drop` means the host did not
+read. A bad bench run is diagnosed by asking which counter moved.
 
 ## 2. End-to-end data flow
 
@@ -50,289 +54,275 @@ flowchart LR
     direction LR
     ads[ADS1299 EMG] -- DRDY + SPI0 --> sdma[SPI DMA 27 B]
     bno1[BNO085 MTA] -- INT + I2C0 --> idma[I2C DMA SHTP]
-    bno2[BNO085 CRA] -- INT + I2C1 --> idma
+    bno2[BNO085 CRA] -- INT + I2C1 via U_MUX1 --> idma
     pio[PIO trigger_gen] --> ev[TRIGGER_EVENT]
     sdma --> sc[[sensor core - producer]]
     idma --> sc
-    ev --> sc
+    ev -- push on comms core --> rings
     sc -- push --> rings[("SPSC rings<br/>EMG / IMU_MTA / IMU_CRA / EVENTS")]
     rings -- pop --> cc[[comms core - consumer]]
     cc -- framed records --> bulkep[USB vendor bulk IN 0x83]
     cdcep[USB CDC] -. text + commands .- cc
   end
-  bulkep -- 0x55AA frames --> host[Host: BulkReader -> FrameParser -> HDF5]
+  bulkep -- 0x55AA frames --> host[Host: native bulk capture -> parser -> HDF5]
   cdcep -. pyserial .- host
   host --> disk[(session.h5)]
 ```
 
-A single EMG sample's journey:
+One sEMG sample on its way:
 
-1. The ADS1299 finishes a conversion and drops **`/DRDY`**.
-2. The **sensor core** notices (it polls the DRDY line) and kicks an **SPI DMA** read of 27 bytes
-   (3 status + 8×24-bit channels). The CPU does not shift bytes; the DMA does.
-3. On DMA completion the sensor core stamps `t_master_us`, wraps the bytes in an `EMG_BLOCK` record, and
-   **pushes it into the EMG SPSC ring**.
-4. The **comms core** pops the record, frames it (`0x55 0xAA … CRC16`), and writes it to the **USB vendor
-   bulk IN** endpoint.
-5. On the host, `BulkReader` drains the bulk pipe, `FrameParser` validates the CRC and decodes the payload,
-   and the writer appends it to `/emg` in `session.h5`.
+1. The ADS1299 finishes a conversion and pulls /DRDY low.
+2. The sensor core sees the edge, takes `t_master_us` and starts an SPI DMA read of the RDATA
+   command and 27 bytes (3 status bytes, 8 channels of 24 bit).
+3. When the DMA is done, the sensor core wraps the bytes in an `EMG_BLOCK` record and pushes it
+   into the sEMG ring.
+4. The comms core pops the record, frames it (`0x55 0xAA … CRC16`) and writes it to the vendor
+   bulk IN endpoint.
+5. On the Pi the native capture drains the bulk pipe, checks the CRC, decodes the payload and the
+   writer appends it to `/emg` in `session.h5`.
 
-IMU quaternions follow the same shape but over I2C/SHTP; triggers originate in a PIO state machine. All three
-share the rings and the bulk pipe.
-
----
+IMU reports take the same path over I2C. Trigger events start in a PIO state machine, and the
+comms core pushes them into the event ring from the PIO interrupt. All share the rings and the
+bulk pipe.
 
 ## 3. Dual-core model (and the core-naming trap)
 
-The firmware runs two independent super-loops, one per physical core, with **no RTOS**. The split is strict:
+The firmware runs one super-loop per physical core and no RTOS:
 
-| Role | Source file | Runs on (physical) | Does | Never does |
-|------|-------------|--------------------|------|------------|
-| **Sensor core** (producer) | [`src/app/sensor_core.c`](../../firmware/jtsmm/src/app/sensor_core.c) | **physical core 1** | ADS SPI, IMU I2C, PIO events; **only** writer of the rings | touch USB; block on I/O |
-| **Comms core** (consumer) | [`src/app/comms_core.c`](../../firmware/jtsmm/src/app/comms_core.c) | **physical core 0** | USB (bulk + CDC), commands, config, panel, heartbeat; **only** reader of the rings | touch ADS/IMU buses |
+| Role | Source file | Physical core | Does | Never does |
+|------|-------------|---------------|------|------------|
+| Sensor core (producer) | [`src/app/sensor_core.c`](../../firmware/jtsmm/src/app/sensor_core.c) | core 1 | ADS1299 SPI, IMU I2C. Only writer of the sEMG and IMU rings | touch USB, block on I/O |
+| Comms core (consumer) | [`src/app/comms_core.c`](../../firmware/jtsmm/src/app/comms_core.c) | core 0 | USB (bulk and CDC), commands, configuration, panel, heartbeat, trigger and LED-flash interrupts. Only writer of the event ring, only reader of all rings | touch the sensor buses while they stream |
 
 ### Physical-core mapping
 
-The file names describe the **logical role**, not the Pico physical core number. The mapping is fixed by the
-SDK, so keep this table handy:
+The file names give the role, not the core number. The Pico SDK fixes the mapping:
 
-| Logical role | Source file | Entry symbol | `get_core_num()` | Pico SDK name |
-|--------------|-------------|--------------|------------------|---------------|
-| Sensor producer | `sensor_core.c` / `sensor_core.h` | `sensor_core_entry` (via `multicore_launch_core1`) | `1` | "core 1" (launched core) |
-| Comms consumer | `comms_core.c` / `comms_core.h` | `comms_core_main` (from `main()`) | `0` | "core 0" (boot core) |
+| Role | Entry | `get_core_num()` | SDK name |
+|------|-------|------------------|----------|
+| Sensor producer | `sensor_core_entry`, started by `multicore_launch_core1()` | 1 | core 1 (launched core) |
+| Comms consumer | `comms_core_main`, called from `main()` | 0 | core 0 (boot core) |
 
-The Pico SDK **requires** `main()` to run on physical core 0, and `multicore_launch_core1()` necessarily
-launches physical core 1. So the sensor core (launched) always lands on physical core 1 and the comms core
-(boot) on physical core 0 — there is no hardware reason to choose otherwise. The files were renamed from the
-original `core0.c` / `core1.c` to `sensor_core.c` / `comms_core.c` precisely so the name matches the role;
-the SDK calls (`multicore_launch_core1`, `get_core_num()`) keep their original numbers.
+`main()` always runs on core 0 and `multicore_launch_core1()` always starts core 1. The files were
+renamed from `core0.c` and `core1.c` so that the name matches the role. The SDK calls keep their
+numbers.
 
 ### Sensor core loop
 
 ```c
-// firmware/jtsmm/src/app/sensor_core.c — sensor_core_entry(), simplified
+// firmware/jtsmm/src/app/sensor_core.c, simplified
 void sensor_core_poll(void) {
-    for (unsigned i = 0; i < 6; i++) { spi_dma_service(); ads1299_drdy_service(); }  // EMG first
-    imu_stream_poll_service(); i2c_dma_service();                                     // then IMU
-    /* lead-off status once/second, only when the SPI DMA is idle */
+    for (unsigned i = 0; i < 12u; i++) { spi_dma_service(); ads1299_drdy_service(); }  // sEMG first
+    imu_stream_poll_service(); i2c_dma_service();                                       // then IMU
+    /* lead-off status once per second, only when the SPI DMA is idle */
 }
 ```
 
-EMG is serviced six times per loop before IMU, reflecting its higher rate. Nothing here blocks: `*_service()`
-functions either advance a DMA state machine or return immediately.
+sEMG is served twelve times per pass before the IMUs because of its higher rate. Nothing blocks.
+Each `*_service()` call either advances a DMA state machine or returns.
 
 ### Comms core loop
 
-Per iteration it pumps USB (`tud_task()`), drains the rings **twice**, and handles one CDC command / config
-step. Once per second it emits `HEARTBEAT` + `REC_STATS` and runs the sensor-health watchdog (§6).
+Each pass pumps USB (`tud_task()`), drains the rings twice and handles one CDC command or one
+configuration step. Once per second it sends `HEARTBEAT` and `STATS` and runs the sensor watchdog
+(§6).
 
 ### Inter-core hand-off
 
-The rings are the **only** shared mutable state on the hot path. Because each ring has exactly one producer
-(sensor core) and one consumer (comms core), no mutex is needed — a data-memory-barrier (`__dmb()`) around the
-head/tail updates is sufficient (§4).
-
----
+The rings are the only shared mutable state on the hot path. Each sEMG and IMU ring has one
+producer on the sensor core and one consumer on the comms core, so a data memory barrier
+(`__dmb()`) around the head and tail updates replaces a mutex (§4). The event ring stays on the
+comms core. The trigger and LED-flash interrupts and the panel button write it, and the drain
+reads it. `ringbuf_push()` masks interrupts around the slot copy of an event, so an interrupt
+cannot overwrite a slot that the main loop is still writing.
 
 ## 4. SPSC rings
 
-Defined in [`src/runtime/ringbuf.c`](../../firmware/jtsmm/src/runtime/ringbuf.c). Four rings, each with its
-own backing array sized to its real need:
+The rings are in [`src/runtime/ringbuf.c`](../../firmware/jtsmm/src/runtime/ringbuf.c). Each has
+its own backing store. The depth is set by `mcu.platform.buffers` in bytes and divided by the slot
+size. The CPU copies records into and out of the slots (`memcpy`), no DMA is involved.
 
-| Ring | Depth (slots) | Producer | Consumer | Why this depth |
-|------|---------------|----------|----------|----------------|
-| `RING_EMG` | **2048** | sensor core | comms core | High volume (up to 4 kHz); ≈0.5 s at the default 4 kHz (≈1.0 s at 2 kHz) absorbs host stalls; open USB before `ads_start` (the ~1.5 s libusb start would overflow it) |
-| `RING_IMU_MTA` | 64 | sensor core | comms core | ~390 Hz; drains quickly |
-| `RING_IMU_CRA` | 64 | sensor core | comms core | ~390 Hz |
-| `RING_EVENTS` | 32 (max 64) | sensor core | comms core | Triggers (40 Hz template; 30 Hz preset), LED-flash and button events |
+| Ring | Slots (template) | Slot size | Why this depth |
+|------|------------------|-----------|----------------|
+| `RING_EMG` | 2048 | 48 B | High volume (4 kHz). About 0.5 s at 4 kHz absorbs host stalls. Open USB before `ads_start`, because a libusb start of about 1.5 s would overflow it |
+| `RING_IMU_MTA` | 64 | 256 B | about 355 Hz, drains quickly |
+| `RING_IMU_CRA` | 64 | 256 B | the same |
+| `RING_EVENTS` | 32 (store for 64) | 256 B | triggers (40 Hz in the recordings), LED-flash and button events |
 
-Slots are sized per ring: a 16 B header (`t_master_us`, len, type) plus that ring's largest payload. EMG frames
-are 31 B, so `RING_EMG` uses compact **48 B** slots (payload ≤ 32 B; a longer record is refused and counted as a
-drop); the IMU and event rings keep **256 B** slots (≤ 240 B payload). The consumer reads a slot through
-`ringbuf_peek()`'s view, not a `jtsmm_record_t` pointer. Backing arrays: 2048 × 48 B + 3 × 64 × 256 B ≈ 144 KB of
-the RP2350's 520 KB SRAM. (With full 264 B slots the EMG ring held only 248 records, 124 ms; measured on the HAT
-2026-09-25: the new ring overflows only after ≈1.2 s without a USB reader at 2 kHz.)
+A slot holds an 11-byte header (`t_master_us`, length, type) and the payload, rounded up to a
+multiple of 8 bytes. sEMG records have 31-byte payloads, so the sEMG ring uses 48-byte slots for
+payloads up to 32 bytes. A longer record is refused and counted as a drop. The other rings keep
+256-byte slots for payloads up to 240 bytes. The backing stores take 2048 × 48 B + 3 × 64 × 256 B,
+about 144 KB of the 520 KB SRAM. The consumer reads a slot through the view of `ringbuf_peek()`.
 
-**Why a per-ring backing store?** Earlier the code used one uniform `MAX_SLOTS = 64` array for every ring,
-which silently capped `RING_EMG` at 64 even when the config asked for 128 — losing exactly the back-pressure
-headroom EMG needs most. Sizing each ring independently honors a deep EMG ring without paying 2048 full slots of
-RAM for the shallow IMU/event rings.
+Earlier versions used one array of full 264-byte slots for every ring. The sEMG ring then held only
+248 records (124 ms at 2 kHz). With compact slots it overflows only after about 1.2 s without a USB
+reader at 2 kHz (measured on the HAT, 2026-09-25).
 
-**Lock-free correctness.** `push` writes the slot, issues `__dmb()`, then advances `head`; `pop` reads the
-slot, issues `__dmb()`, then advances `tail`. The barrier guarantees the consumer never sees an advanced
-`head` before the slot data it points to is committed. A ring holds `capacity − 1` usable entries (one slot is
-always left empty to distinguish full from empty).
-
----
+**Lock-free correctness.** `push` writes the slot, issues `__dmb()`, then advances `head`. `pop`
+reads the slot, issues `__dmb()`, then advances `tail`. The consumer therefore never sees a new
+`head` before the slot data behind it is written. A ring of N slots holds N − 1 records, because one
+slot stays empty to tell full from empty.
 
 ## 5. USB composite device: two pipes, one cable
 
-The firmware enumerates as a **composite** device with both a CDC interface and a vendor interface
+The firmware enumerates as a composite device with a CDC and a vendor interface
 ([`src/platform/usb/`](../../firmware/jtsmm/src/platform/usb/)):
 
-| Pipe | USB interface | Endpoint | Carries | Host side |
-|------|---------------|----------|---------|-----------|
-| **CDC** (serial) | 0 + 1 | ACM | **Text**: `config apply`, `info`, `LOG` lines, command replies | `pyserial` (`/dev/ttyACM0`) |
-| **Vendor bulk** | 2 | bulk IN `0x83` | **Binary**: every framed `0x55 0xAA` record | `pyusb`/libusb (`BulkReader`) |
+| Pipe | Interface | Endpoints | Carries | Host side |
+|------|-----------|-----------|---------|-----------|
+| CDC (serial) | 0 and 1 | 0x81 notify, 0x02 out, 0x82 in | text: `config apply`, `info`, log lines, replies | `pyserial` (`/dev/ttyACM0`, udev name `/dev/jtsmm_hat`) |
+| Vendor bulk | 2 | bulk IN 0x83 (OUT 0x03 unused by the host) | every framed `0x55 0xAA` record | native libusb capture |
 
-**Why split text and binary?** In the bring-up firmware everything shared one CDC pipe, so a stray log line in
-the middle of the binary stream forced the parser to resync (and usually to drop a frame). Putting binary on a
-dedicated bulk endpoint means the record stream is **never** contaminated by text, and the host can pull large
-batches (16 KB reads) in one USB transaction, keeping the pipe saturated.
+**Why text and binary are split.** In the bring-up firmware both shared one CDC pipe. A log line in
+the middle of the binary stream forced the parser to resync and usually cost a frame. On its own
+bulk endpoint the record stream never contains text, and the host can pull large batches (16 KB
+reads) per transfer.
 
-The RP2350 USB is **Full-Speed only** (12 Mbit/s, ~1 MB/s practical). The default 4 kHz EMG +
-dual IMU uses ≈220 kB/s of it; the ceiling is one of the limits on higher EMG rates over this transport (§8).
+The RP2350 USB is Full Speed only (12 Mbit/s, about 1 MB/s in practice). 4 kHz sEMG and two IMUs
+use about 220 kB/s. The ceiling is one of the limits on higher sEMG rates (§8).
 
-### Frame format
-
-```
-+------+------+------+------+
-| 0x55 | 0xAA | TYPE | LEN  |
-+------+------+------+------+
-|   t_master_us (8 B, LE)   |
-+---------------------------+
-|   PAYLOAD (LEN bytes)     |
-+---------------------------+
-|   CRC16-CCITT (2 B, LE)   |   over TYPE..PAYLOAD (not the sync word)
-+---------------------------+
-```
-
-Record types (`EMG_BLOCK = 0x10`, `IMU_*_QUAT = 0x11/0x14`, `TRIGGER_EVENT = 0x20`, `REC_STATS = 0x51`, …) are
-enumerated in [`records.h`](../../firmware/jtsmm/include/jtsmm/records.h) and mirrored on the host in
-[`records.py`](../../software/jtsmm/jtsmm/protocol/records.py). The CRC and framing constants are shared with
-the firmware ctest so the two implementations cannot drift.
-
----
+The frame is `0x55 0xAA`, `TYPE`, `LEN`, 8-byte `t_master_us`, up to 240 bytes of payload and a
+CRC-16/CCITT (0x1021, initial 0xFFFF) over everything after the sync word. The full format and the
+record types are in [`h05_microcontroller_firmware.md` §3](h05_microcontroller_firmware.md#3-usb-protocol),
+the code in [`records.h`](../../firmware/jtsmm/include/jtsmm/records.h) and
+[`records.py`](../../software/jtsmm/jtsmm/protocol/records.py). The firmware tests share the CRC and
+framing constants with the host so the two cannot drift.
 
 ## 6. Concurrency, DMA, and back-pressure
 
 ### What runs where
 
-| Work | Mechanism | Core / engine |
-|------|-----------|---------------|
-| EMG sample read | **true async SPI DMA** (TX dummy bytes + RX 27 B paced by DREQ) | SPI0 DMA, kicked by sensor core |
-| IMU SHTP read | **I2C DMA**, non-blocking | I2C0/I2C1 DMA, kicked by sensor core |
-| Camera trigger | PIO state machine | PIO, autonomous |
-| Ring drain + USB TX | polled loop | comms core |
-| Command / config | polled loop | comms core |
+| Work | Mechanism | Engine |
+|------|-----------|--------|
+| sEMG sample read | asynchronous SPI DMA (dummy TX bytes, 27 B RX paced by DREQ) | SPI0 DMA, started by the sensor core |
+| IMU SHTP read | non-blocking I2C DMA | I2C0 / I2C1 DMA, started by the sensor core |
+| Camera trigger | PIO state machine | PIO, runs on its own |
+| Ring drain and USB TX | polled loop | comms core |
+| Commands and configuration | polled loop | comms core |
 
-EMG SPI and both IMU I2C transfers overlap because they run on **independent DMA channels and buses**; the
-sensor core only kicks and polls them. Wedge watchdogs abort stuck transfers: **SPI** (`SPI_DMA_WEDGE_US ≈ 2000 µs`)
-and **I2C** (~8 ms per slot in `i2c_dma_service`) so one bad read cannot stall a stream forever.
+The sEMG and both IMU transfers overlap because they run on separate DMA channels and buses. The
+sensor core only starts and polls them. Watchdogs abort stuck transfers so one bad read cannot
+stall a stream. The SPI limit is 2 ms (`SPI_DMA_WEDGE_US`). The I2C limit is max(8 ms, 2 × wire
+time + 2 ms) per transfer (`i2c_xfer_timeout_us`). At 400 kHz the 8 ms floor applies to
+reads of up to about 130 bytes.
 
 ### The back-pressure policy (the important part)
 
-When the host cannot read the bulk pipe fast enough (Python/libusb jitter), the vendor TX FIFO fills. Something
-must be dropped. The rule: **EMG yields first; IMU and triggers are protected.** Two mechanisms enforce it,
-both in [`host_link.c`](../../firmware/jtsmm/src/runtime/host_link.c):
+When the host does not read the bulk pipe fast enough, the vendor TX FIFO fills and something has
+to give. The rule is that sEMG yields first and IMU and triggers are protected. Two mechanisms in
+[`host_link.c`](../../firmware/jtsmm/src/runtime/host_link.c) enforce it:
 
-1. **Drain order** — `host_link_drain()` services the rings in the order `IMU_MTA → IMU_CRA → EVENTS → EMG`.
-   Whichever ring is drained first wins FIFO space under pressure.
-2. **FIFO reserve** — `HOST_LINK_CRITICAL_RESERVE = 8192 B` at the tail of the TX FIFO is refused to
-   `EMG_BLOCK` frames. Low-volume IMU/trigger/stat frames may use the whole FIFO; EMG may only use
-   `FIFO − 8192`. So EMG backs off while there is still guaranteed room for the ~390 Hz IMU streams.
+1. **Drain order.** `host_link_drain()` serves the rings in the order IMU MTA, IMU CRA, events,
+   sEMG. The ring drained first gets FIFO space under pressure.
+2. **FIFO reserve.** `HOST_LINK_CRITICAL_RESERVE` keeps the last 8192 B of the TX FIFO closed to
+   `EMG_BLOCK` frames. IMU, trigger and stats frames may use the whole FIFO. So sEMG backs off while
+   there is still room for the IMU streams.
 
-A ring record is only taken once the FIFO can hold it; otherwise it stays queued and the deep ring absorbs the
-stall. Loss happens only when a ring itself overflows (`*_drops` in `REC_STATS`, counted by the producer).
-`tx_drops` (split into `tx_drops_emg` / `tx_drops_imu` / `tx_drops_other`) counts frames lost at the USB
-boundary: direct sends (logs, acks, stats) with no FIFO space, and ring records discarded while no host is
-mounted.
-
-This is deliberate: EMG runs at up to 4 kHz with a **deep ring and a generous rate budget (≥99%)**, so it absorbs
-the occasional dropped frame without failing continuity. The IMU streams run near their native rate with a
-tight **0.5% drop budget**, so they must not lose frames in proportion to EMG volume.
+A ring record is taken only when the FIFO can hold it. Otherwise it stays in the ring, and the deep
+sEMG ring absorbs the stall. Loss happens only when a ring overflows (`*_drops` in `STATS`, counted
+by the producer). `tx_drops` (split into `tx_drops_emg`, `tx_drops_imu`, `tx_drops_other`) counts
+frames lost at the USB boundary. These are direct sends (logs, acks, stats) without FIFO space and
+ring records discarded while no host is attached.
 
 ### Host read path (native)
 
-Real recording **always** uses the C++/libusb async bulk capture
-([`software/jtsmm/native/`](../../software/jtsmm/native/)) and errors without the build; the Python
-`BulkReader` path is for `--mock`/tests only. HDF5 goes through the native libhdf5 writer unless
-`--optical-track`, CT calibration or an experiment plan is active (then the Python `Hdf5Writer`). This keeps the vendor FIFO clear at the default **4 kHz** `acquisition` rate.
+Every real recording uses the C++/libusb asynchronous bulk capture
+([`software/jtsmm/native/`](../../software/jtsmm/native/)) and fails without that build. The Python
+`BulkReader` is for `--mock` and tests only. The file is written by the native HDF5 writer, except
+when optical tracking, a CT calibration or an experiment plan is active. Then the Python
+`Hdf5Writer` writes the same layout. With the template (optical tracking and the experiment plan
+on), that is the Python writer.
 
-### Integrity budgets (host `integrity --strict`)
+### Integrity limits (`jtsmm integrity check --strict`)
 
-| Stream | Budget | Rationale |
-|--------|--------|-----------|
-| EMG rate / continuity | ≤1% | Deep ring + reserve policy protect continuity; small rate slack tolerated |
-| IMU MTA / CRA drop rate | ≤0.5% | Orientation must be dense; declared rate (390 Hz) sits below the BNO085 native ~398 Hz so the sensor over-delivers |
-| Optical `/optical` (when tracking) | lock / SE(3) / drops | Host-only; see [`s02` §8.5](../software/s02_data_pipeline.md) |
+Thresholds from `integrity.thresholds` in [`jtsmm.yaml`](../../software/jtsmm/etc/jtsmm.yaml) and
+the fixed tolerances in [`integrity/checker.py`](../../software/jtsmm/jtsmm/integrity/checker.py):
+
+| Stream | Limit | Note |
+|--------|-------|------|
+| sEMG loss | warning above 0.05 %, error above 0.5 % | exact from `/emg/seq` |
+| sEMG gaps | warning above 2.5 periods, error above 4 periods | |
+| sEMG `missed_drdy` | warning above 0.1 %, error above 2 % | |
+| IMU loss (ring drops and sequence gaps) | error above 0.5 % | per IMU |
+| IMU orientation rate | warning when more than 12 % off the requested rate | the BNO085 delivers about 355 Hz at 390 Hz requested ([firmware §12.1](h05_microcontroller_firmware.md#121-backward-imu-stamps-known-limitation-edge-latch-fixed-in-firmware-120)) |
+| Optical `/optical` (when tracking) | lock, SE(3), drops | host only, [`s02` §8.5](../software/s02_data_pipeline.md) |
 
 ### Sensor-health watchdog
 
-Once per second the comms core computes the per-second `missed_drdy` delta. If it stays above a threshold for
-several consecutive seconds, the firmware latches the **panel FAULT LED** and emits one `REC_LOG`
-(`watchdog: sustained missed_drdy`); when the rate recovers it clears the fault and logs recovery. Separately,
-if an IMU slot's ring push count is unchanged for **3 s** while that slot is streaming, the comms core calls
-**`imu_slot_recover()`** (I2C DMA abort, BNO085 SHTP soft-reset, re-enable reports). On **`ads_start`** when
-EMG was not already streaming, **`host_link_reset_tx_stats()`** zeroes `tx_drops` and its per-stream split so
-each session's drop counters are per-capture, not cumulative since boot (`usb_tx_bytes` keeps counting). These are advisory — the stream keeps running and EMG keeps
-absorbing back-pressure first — but they turn silent degradation into visible, logged events.
-
----
+Once per second the comms core computes the change of `missed_drdy`. If it stays above a threshold
+for several seconds, the firmware latches the fault LED and sends one `LOG`
+(`watchdog: sustained missed_drdy`). When the rate recovers it clears the fault and logs that too.
+If an IMU slot's push count stays unchanged for 3 s while it streams, the comms core calls
+`imu_slot_recover()` (I2C DMA abort, SHTP soft reset, reports re-enabled). An `ads_start` from idle
+calls `host_link_reset_tx_stats()`, so the `tx_drops` counters belong to one capture
+(`usb_tx_bytes` keeps counting since boot). These watchdogs only report and recover. The streams
+keep running.
 
 ## 7. Bench expectations (measured at sign-off)
 
-Populated HAT (MTA + CRA, no electrodes), J_USB1 CDC + vendor bulk, `scripts/hil/run_bench_hw.sh`:
+Populated HAT (both IMUs, no electrodes), CDC and vendor bulk on `J_USB1`,
+`scripts/hil/run_bench_hw.sh`, at the former default of 2 kHz sEMG:
 
-| Metric | 2 kHz EMG + dual IMU (former default `acquisition`) | Notes |
-|--------|----------------------------------------------------|-------|
-| EMG blocks / 10 s | ~19 k (**~1900 Hz**) | `missed_drdy` ≈ 0.2% |
-| Quaternions / slot / 10 s | ~3.8 k | Both MTA and CRA |
-| BNO085 native quat rate | **~398 Hz** | We declare **390 Hz** to keep the 0.5% budget robust |
-| `integrity --strict` | **clean** (native backend) | Also clean over a 60 s soak with native path |
-| Sensor loop rate | ~200 kHz | `sensor_loop_hz` in `REC_STATS` |
-| Comms loop rate | ~156 kHz | `comms_loop_hz` |
+| Metric | 2 kHz sEMG and two IMUs | Notes |
+|--------|-------------------------|-------|
+| sEMG blocks per 10 s | about 19 k (about 1900 Hz) | `missed_drdy` about 0.2 % |
+| Quaternions per IMU per 10 s | about 3.8 k | both IMUs |
+| `integrity --strict` | clean (native backend) | also clean over a 60 s soak |
+| Sensor loop rate | about 200 kHz | `sensor_loop_hz` in `STATS` |
+| Comms loop rate | about 156 kHz | `comms_loop_hz` |
 
-At **4 kHz** (default; Pi with both IMUs and both cameras): a 274 s take lost **8 samples
-(0.0007 %)**, each after one read ~1.7 periods late (IMU work on the sensor core); worst sample step 430 µs
-(period 250 µs). The same rig at 2 kHz lost 1 sample (start-up), worst step 657 µs.
+The orientation rate the BNO085 delivers depends on the requested rate and on the other reports.
+The later rate sweep found 352–359 Hz delivered for 250–400 Hz requested with the accelerometer on
+([firmware §12.1](h05_microcontroller_firmware.md#121-backward-imu-stamps-known-limitation-edge-latch-fixed-in-firmware-120)).
 
-At **1 kHz** (override `sample_rate_sps` or `bench` profile): ~9.5 k EMG blocks / 10 s, `missed_drdy = 0`.
+At 4 kHz (the default, on the Pi with both IMUs and both cameras) a 274 s take lost 8 samples
+(0.0007 %), each after one read about 1.7 periods late (IMU work on the sensor core). The worst
+sample step was 430 µs (period 250 µs). The same rig at 2 kHz lost 1 sample (at start-up), worst
+step 657 µs.
 
-**`high_rate`** (`EMG_PROFILE_HIGH_RATE`): same rate and silicon path as `acquisition` (4 kHz) today. With the
-**native** host pipeline the bulk FIFO stays drained; the pure-Python path already showed occasional EMG
-continuity gaps at 2 kHz.
+At 1 kHz (override `sample_rate_sps` or the `bench` profile): about 9.5 k sEMG blocks per 10 s,
+`missed_drdy` = 0.
 
----
+`high_rate` uses the same rate and path as `acquisition` (4 kHz). The pure-Python host path showed
+occasional sEMG gaps already at 2 kHz, which is why recordings require the native path.
 
 ## 8. Rate-selection guide
 
-| EMG rate | Profile | Use it for | Status |
-|----------|---------|------------|--------|
-| 250–500 Hz | `bench` / override | Low-power / smoke tests | supported |
-| 1000 Hz | override | Legacy / comparison | supported |
-| 2 kHz | override | Former default; 2× DRDY timing margin | validated, strict-clean (native host) |
-| **4 kHz** | **`acquisition`** | **Default masticatory capture** | default since 2026-09-25; 8 samples lost in 274 s with IMUs + cameras (§7) |
-| **4 kHz** | `high_rate` | Alias of acquisition rate today | same silicon path |
-| **4 kHz** | `noise_characterization` | Amplifier noise characterization (lead-off off) | supported; 8/16 kSPS are rejected by the firmware (would need RDATAC / higher SPI clock) |
+| sEMG rate | Profile | Use | Status |
+|-----------|---------|-----|--------|
+| 250–500 Hz | `bench` or override | low power, smoke tests | supported |
+| 1000 Hz | override | comparison with older data | supported |
+| 2 kHz | override | former default, twice the read margin | validated, strict-clean with the native host |
+| 4 kHz | `acquisition` | default for masticatory recordings | default since 2026-09-25. 8 samples lost in 274 s with IMUs and cameras (§7) |
+| 4 kHz | `high_rate` | same as `acquisition` today | same path |
+| 4 kHz | `noise_characterization` | amplifier noise (lead-off off) | supported. The firmware rejects 8 and 16 kSPS |
 
 ### Why 4 kHz, and does more help?
 
-**4 kHz instead of 2 kHz** is about the ADS1299's sinc³ decimation filter, not the EMG band: at 4 kSPS it is
-−0.7 dB at 500 Hz (−2.7 dB at 2 kSPS) and rejects the first alias by 51 dB (31 dB), at unchanged in-band noise
-density (gain 6: 0.93 µVrms over 1048 Hz vs 0.66 µVrms over 524 Hz). The cost: 2× USB and file volume
-(≈180 kB/s EMG, ≈18 MB/min HDF5), half the ring time (≈0.5 s) and a 250 µs DRDY read deadline.
+4 kHz instead of 2 kHz is about the sinc³ decimation filter of the ADS1299, not the sEMG band. At
+4 kSPS it is −0.7 dB at 500 Hz (−2.7 dB at 2 kSPS) and rejects the first alias by 51 dB (31 dB), at
+the same in-band noise density (gain 6: 0.93 µVrms over 1048 Hz against 0.66 µVrms over 524 Hz).
+The cost is twice the USB and file volume (about 180 kB/s sEMG, about 18 MB/min HDF5), half the
+ring time (about 0.5 s) and a 250 µs read deadline.
 
-**More than 4 kHz:** for masticatory intent recognition, **generally no.** Surface-EMG energy lives in **20–450 Hz**
-([`s04_emg_signal_processing.md`](../software/s04_emg_signal_processing.md)), so Nyquist is satisfied well
-below 1 kHz. Envelope, MAV/RMS, and onset (TKEO) features saturate in benefit above 1–2 kHz because muscle
-activation dynamics are slow (tens of ms). At 2 kHz there are already 40 samples per 50 Hz line cycle, which is
-plenty for notch/comb filtering. **16 kHz is valuable only for amplifier noise characterization**, not for the
-production acquisition profile.
+More than 4 kHz does not help masticatory recordings. Surface sEMG energy lies in 20–450 Hz
+([`s04`](../software/s04_emg_signal_processing.md)), so 1 kHz already satisfies Nyquist. Envelope,
+MAV, RMS and onset (TKEO) features gain little above 1–2 kHz because muscle activation is slow
+(tens of ms). At 2 kHz there are already 40 samples per 50 Hz mains cycle, enough for notch and
+comb filters. Rates up to 16 kSPS help only for amplifier noise characterization.
 
 ### Theoretical ceilings by layer
 
-| Layer | Practical max | Limiter |
-|-------|---------------|---------|
-| Physiology / DSP | 1–2 kHz | Useful band 20–450 Hz; SENIAM convention |
-| ADS1299 silicon | 16 kSPS | Rejected by the firmware today (max 4 kSPS) |
-| SPI + RDATA framing @ 4 MHz | ~4–8 kHz | 28-byte frame ≈ 56 µs vs 62.5 µs sample period at 16 kHz |
-| MCU sensor core | 4 kHz proven | `missed_drdy` ~0 @ 1 kHz, ~0.2% @ 2 kHz (former default); 8 samples in 274 s @ 4 kHz (default, IMUs + cameras) |
-| USB Full-Speed | ~8–12 kHz EMG solo | ~45 B/frame × rate approaches ~1 MB/s ceiling |
-| **Host (native, when built)** | **4 kHz default** | **Production path** — async libusb + C++ parse |
-| **Host Python** | **~2 kHz** | `--mock` / tests only; real recording requires the native build |
-
----
+| Layer | Practical maximum | Limit |
+|-------|-------------------|-------|
+| Physiology and DSP | 1–2 kHz | useful band 20–450 Hz |
+| ADS1299 | 16 kSPS | rejected by the firmware (at most 4 kSPS) |
+| SPI and RDATA framing at 4 MHz | about 4–8 kHz | a 28-byte frame takes about 56 µs, the period at 16 kHz is 62.5 µs |
+| Sensor core | 4 kHz shown | `missed_drdy` about 0 at 1 kHz, about 0.2 % at 2 kHz, 8 samples in 274 s at 4 kHz with IMUs and cameras |
+| USB Full Speed | about 8–12 kHz sEMG alone | about 45 B per frame times the rate approaches 1 MB/s |
+| Host, native | 4 kHz default | production path, asynchronous libusb and C++ parser |
+| Host, Python | about 2 kHz | `--mock` and tests only |
 
 ## 9. Where to look in the code
 
@@ -342,11 +332,15 @@ production acquisition profile.
 | Comms core loop, heartbeat, watchdog | [`src/app/comms_core.c`](../../firmware/jtsmm/src/app/comms_core.c) |
 | SPSC rings | [`src/runtime/ringbuf.c`](../../firmware/jtsmm/src/runtime/ringbuf.c) |
 | Framing, drain order, FIFO reserve | [`src/runtime/host_link.c`](../../firmware/jtsmm/src/runtime/host_link.c) |
-| True async SPI DMA | [`src/platform/spi_dma.c`](../../firmware/jtsmm/src/platform/spi_dma.c) |
+| Asynchronous SPI DMA | [`src/platform/spi_dma.c`](../../firmware/jtsmm/src/platform/spi_dma.c) |
 | I2C DMA | [`src/platform/i2c_dma.c`](../../firmware/jtsmm/src/platform/i2c_dma.c) |
-| USB descriptors / TinyUSB config | [`src/platform/usb/`](../../firmware/jtsmm/src/platform/usb/) (descriptors); [`include/tusb_config.h`](../../firmware/jtsmm/include/tusb_config.h) |
-| Host bulk reader / parser | [`capture/usb_bulk.py`](../../software/jtsmm/jtsmm/capture/usb_bulk.py), [`protocol/frame.py`](../../software/jtsmm/jtsmm/protocol/frame.py) |
+| USB descriptors and TinyUSB setup | [`src/platform/usb/`](../../firmware/jtsmm/src/platform/usb/), [`include/tusb_config.h`](../../firmware/jtsmm/include/tusb_config.h) |
+| Host bulk reader and parser | [`software/jtsmm/native/`](../../software/jtsmm/native/), [`capture/usb_bulk.py`](../../software/jtsmm/jtsmm/capture/usb_bulk.py), [`protocol/frame.py`](../../software/jtsmm/jtsmm/protocol/frame.py) |
 
-See also: [`h05_microcontroller_firmware.md`](h05_microcontroller_firmware.md) (task model, PIO, registers),
-[`s02_data_pipeline.md`](../software/s02_data_pipeline.md) (host capture + HDF5 schema),
-[`01_architecture.md`](../01_architecture.md) (system block diagram).
+## See also
+
+[`h05_microcontroller_firmware.md`](h05_microcontroller_firmware.md) (pin map, records, commands,
+known issues), [`s02_data_pipeline.md`](../software/s02_data_pipeline.md) (host capture and HDF5
+layout), [`01_architecture.md`](../01_architecture.md) (system block diagram).
+
+<!-- docs-reviewed: 2026-12-17 -->

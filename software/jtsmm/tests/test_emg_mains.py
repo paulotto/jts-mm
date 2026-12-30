@@ -4,7 +4,7 @@
 
 """Mains removal: the offline fit and the viewer's causal canceller.
 
-Calibrated on s01_f_30, where ~90% of in-band power sat at the line frequency
+Calibrated on s01, where ~90% of in-band power sat at the line frequency
 and chewing was indistinguishable from rest (SNR 0.97-1.05) until the
 interference was removed.
 """
@@ -93,7 +93,7 @@ def test_dropped_samples_smear_the_line_frequency_unless_timestamps_are_used():
     """The failure that made filtering look useless on a real recording.
 
     A recorded stream is packed around dropped samples, so row index stops being
-    proportional to time. On s01_f_30 take1 (2.92% missing) that put the
+    proportional to time. On s01 take1 (2.92% missing) that put the
     apparent line frequency at 50.224 Hz against a true 50.020 -- far enough off
     that neither a notch nor a tracker helps.
     """
@@ -258,7 +258,7 @@ def test_dc_offset_cannot_leak_into_the_fit_through_dropouts():
     cycles of a sinusoid are orthogonal to a constant; at real timestamps with
     dropped samples they are not, and ~2% of a 25 mV offset leaked into the
     fitted 50 Hz amplitude -- ~500 uV of tone subtracted that was never there.
-    On s01_f_30 that RAISED resting in-band RMS (132 -> 288 uV) and was read as
+    On s01 that RAISED resting in-band RMS (132 -> 288 uV) and was read as
     modulated interference no filter could remove. The zero-mean ground-truth
     test above never saw it, which is why this one exists.
     """
@@ -303,7 +303,7 @@ def _tail_rms(y, seconds=10.0):
 
 
 def test_causal_tracker_is_defeated_by_dropouts_fed_as_contiguous():
-    """What happened on s01_f_30 take1: 3% missing samples in short bursts, the
+    """What happened on s01 take1: 3% missing samples in short bursts, the
     tracker never converged, and the viewer showed the hum untouched (rest RMS
     402 vs 403 uV raw) while the old notch bank still halved it."""
     t_us, xg, x = _gapped_tone()

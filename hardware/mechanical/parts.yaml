@@ -6,7 +6,7 @@
 # each study used. Single source of truth for hardware/mechanical (README.md) and for the paper
 # figures (software/biomech/biomech/hwparts.py). Paths are relative to this folder.
 #
-# Field reference: README.md "parts.yaml fields". In short:
+# Field reference: docs/hardware/h11_mechanical_parts.md §7. In short:
 # part: title, role, fcstd, fcstd_extra (reference objects kept in the FCStd), material
 #   {name, density_g_cm3}, legacy_render (original JTS render), candidate (variant shown, marked
 #   "candidate", while usage is null), inspired_by, seat_on_scan, variants.
@@ -15,7 +15,9 @@
 #   regenerates the STL and checks it against the committed one), params ({<sheet label>.<alias>:
 #   value} set before the export), cad_pending (STL only, model added later), print (slicer
 #   record), date, note.
-# status: used | variant (candidate version) | printed (slicer record) | superseded | concept
+# status: used (a study recorded with it, although a later design exists) | variant (candidate
+#   version) | printed (slicer record) | superseded (replaced by a later design, used by no
+#   study) | concept. Which variant each study used is in `usage`.
 #
 # To state what a study used, fill `usage` below (null = not yet specified; the setup figures then
 # keep the original JTS renders). Per participant: `usage.overrides.<study>.<pid>.<part>`.
@@ -188,7 +190,7 @@ parts:
         stl: legacy/models/JTS_Calibration_Tool.stl
       aruco:
         title: ArUco (CAD state 2026-10-09)
-        status: superseded
+        status: used
         stl: parts/calibration_tool/aruco.stl
         fcstd_body: Body003
       qualisys_aruco:
@@ -209,7 +211,7 @@ parts:
     fcstd: parts/ct_calibrater/ct_calibrater.FCStd
     material: {name: PLA, density_g_cm3: 1.24}
     variants:
-      cad_2026-10-09: {title: CAD state 2026-10-09, status: superseded, stl: parts/ct_calibrater/cad_2026-10-09.stl, fcstd_body: Body006}
+      cad_2026-10-09: {title: CAD state 2026-10-09, status: used, stl: parts/ct_calibrater/cad_2026-10-09.stl, fcstd_body: Body006}
       v1:
         title: Version 1
         status: variant

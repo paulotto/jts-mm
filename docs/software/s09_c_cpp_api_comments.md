@@ -4,39 +4,40 @@ SPDX-FileCopyrightText: 2026 Paul-Otto Müller
 SPDX-License-Identifier: CC-BY-4.0
 -->
 
-# s09 — C/C++ API comments and layout
+# s09 — C/C++ API comments (coding conventions)
 
-Conventions for first-party C and C++ in this repository: where headers live, and how APIs are documented so IDEs and Doxygen render them consistently.
+Rules for the first-party C and C++ code of this repository. They say where headers live and how
+an API is documented, so that IDEs, clangd and Doxygen show the same text. Follow them when you
+add or change firmware or the native host module.
 
-**Trees covered**
+## At a glance
 
-| Tree | Headers | Sources |
-|------|---------|---------|
-| Production firmware | [`firmware/jtsmm/include/`](../../firmware/jtsmm/include/) | [`firmware/jtsmm/src/`](../../firmware/jtsmm/src/) |
-| Host native (C++) | [`software/jtsmm/native/include/`](../../software/jtsmm/native/include/) | [`software/jtsmm/native/src/`](../../software/jtsmm/native/src/) |
+| Tree | Headers | Sources | Doxygen output |
+|------|---------|---------|----------------|
+| Firmware (RP2350A, C) | [`firmware/jtsmm/include/`](../../firmware/jtsmm/include/) | [`firmware/jtsmm/src/`](../../firmware/jtsmm/src/) | `firmware/jtsmm/doxygen/html/` |
+| Native host module (C++) | [`software/jtsmm/native/include/`](../../software/jtsmm/native/include/) | [`software/jtsmm/native/src/`](../../software/jtsmm/native/src/) | `software/jtsmm/native/doxygen/html/` |
 
-**Out of scope:** `firmware/jtsmm/third_party/`, `firmware/jtsmm/tests/stubs/`.
-
----
+Not covered are `firmware/jtsmm/third_party/` and `firmware/jtsmm/tests/`. The firmware
+`Doxyfile` excludes both.
 
 ## 1. Layout rule (`include/` vs `src/`)
 
 | Kind | Location |
 |------|----------|
-| Module / public API headers | `include/jtsmm/<layer>/…` (firmware) or `include/jtsmm_native/…` (native) |
-| Implementations (`.c` / `.cpp`) | `src/<layer>/…` |
-| TinyUSB board config | `firmware/jtsmm/include/tusb_config.h` (bare name required by TinyUSB) |
-| Generated PIO headers | build tree via `pico_generate_pio_header` — not hand-edited |
+| Firmware module headers | `include/jtsmm/<layer>/<name>.h`, included as `"jtsmm/<layer>/<name>.h"` |
+| Firmware headers shared by all layers | `include/jtsmm/` (`config.h`, `pins.h`, `records.h`, `version.h`) |
+| Firmware sources | `src/<layer>/<name>.c` |
+| Native headers | `include/jtsmm_native/<name>.hpp`, included as `"jtsmm_native/<name>.hpp"` |
+| Native sources | `src/<name>.cpp` |
+| TinyUSB configuration | `firmware/jtsmm/include/tusb_config.h` (TinyUSB needs the bare name) |
+| PIO headers | generated into the build tree by `pico_generate_pio_header` from `firmware/jtsmm/pio/*.pio`, never edited by hand |
 
-**Do not** place module `.h` files next to `.c` under `src/`. Include them as `"jtsmm/<layer>/<name>.h"` (firmware) or `"jtsmm_native/<name>.hpp"` (native).
-
-Firmware layers: `app`, `runtime`, `platform`, `domain`, `drivers`.
-
----
+The firmware layers are `app`, `runtime`, `platform`, `domain` and `drivers`. Do not put a module
+header next to its source under `src/`.
 
 ## 2. Comment format: Doxygen with `@` commands
 
-Use Javadoc-style blocks that Doxygen and clangd understand:
+Use Javadoc-style blocks, which Doxygen and clangd both read.
 
 ```c
 /**
@@ -52,47 +53,49 @@ Use Javadoc-style blocks that Doxygen and clangd understand:
  */
 ```
 
-Prefer `@` tags over Qt `\` commands. Convert legacy `//` / `/* */` module notes into `@file` / `@brief` / `@details` when touching a file.
+Use `@` commands, not the Qt-style `\` commands. When you touch a file that still has plain `//`
+or `/* */` module notes, turn them into `@file`, `@brief` and `@details`.
 
 ### Placement
 
-1. **Full docs on the declaration** in the header (or on `static` helpers at their definition in `.c`/`.cpp`).
-2. Definitions in `.c`/`.cpp` that merely implement a documented header API need no duplicate block.
-3. Every translation unit gets a `@file` brief at the top.
-4. Enums: document the type; document non-obvious enumerators with `/**< … */`.
-5. Struct/class fields that are part of the API get a trailing or preceding Doxygen comment when the name is not self-explanatory.
+1. The full block sits on the declaration in the header. A `static` helper carries it at its
+   definition in the `.c` or `.cpp` file.
+2. A definition that only implements a documented header API needs no second block.
+3. Every file starts with a `@file` block.
+4. Document each enum type, and each enumerator whose meaning is not obvious, with `/**< … */`.
+5. Struct and class fields of the API get a comment when the name does not explain itself.
 
-### Content bar
+### Content
 
-Each documented symbol should answer, without opening other files when possible:
+A documented symbol should answer these questions without opening other files where possible.
 
-- What it does (`@brief`)
-- Why / when to call it (`@details` if non-obvious)
-- Parameters: units, ownership, NULL-ness, valid ranges
-- Return / out-params: success vs error meaning
-- Side effects (rings, USB, GPIO, flash, globals)
-- Threading / core / ISR constraints
-- Ordering / preconditions
-- `@see` to related APIs and Markdown specs
+- What it does (`@brief`) and, if not obvious, why and when to call it (`@details`).
+- Parameters with units, ownership, NULL handling and valid ranges.
+- Return value and out-parameters, success and error.
+- Side effects on ring buffers, USB, GPIO, flash or globals.
+- Threading, core and interrupt (ISR) constraints.
+- Ordering and preconditions.
+- `@see` to related APIs and to the Markdown pages.
 
-Use project vocabulary (`t_master_us`, XTRIG, DRDY, Track B) rather than vague “handles data”.
-
----
+Use the project's terms instead of phrases like "handles data". Examples are `t_master_us`
+(the microcontroller time stamp, [`h06`](../hardware/h06_synchronization.md)), DRDY (the
+ADS1299 data-ready line), XTRIG (the trigger input of the IMX296 camera) and Track B (the
+triggered CSI cameras).
 
 ## 3. Generating HTML (optional)
 
-From the tree root of interest:
-
 ```bash
-# Firmware
-cd firmware/jtsmm && doxygen Doxyfile
-# HTML under firmware/jtsmm/doxygen/html/
-
-# Native
-cd software/jtsmm/native && doxygen Doxyfile
-# HTML under software/jtsmm/native/doxygen/html/
+(cd firmware/jtsmm && doxygen Doxyfile)          # writes firmware/jtsmm/doxygen/html/
+(cd software/jtsmm/native && doxygen Doxyfile)   # writes software/jtsmm/native/doxygen/html/
 ```
 
-CI does **not** fail on undocumented symbols yet; treat Doxygen warnings as a local checklist when adding APIs.
+Both `doxygen/` folders are git-ignored. The Doxyfiles warn about undocumented symbols, but no CI
+job runs Doxygen, so treat the warnings as a local checklist when you add an API.
 
-<!-- docs-reviewed: 2026-11-06 -->
+## See also
+
+[`h05` microcontroller firmware](../hardware/h05_microcontroller_firmware.md),
+[firmware README](../../firmware/jtsmm/README.md),
+[`software/jtsmm` README](../../software/jtsmm/README.md).
+
+<!-- docs-reviewed: 2026-12-17 -->

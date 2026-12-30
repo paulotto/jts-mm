@@ -20,7 +20,7 @@ with Methods wording: [`docs/analysis/an05`](../../docs/analysis/an05_timing_and
 
 ```bash
 # from the repository root; jtsmm (and biomech for the stages / from-biomech) are in-repo packages
-pip install -e software/jtsmm -e software/biomech -e './software/ml[label,torch,dev]' \
+pip install -e software/jtsmm -e './software/biomech[pipeline]' -e './software/ml[label,torch,dev]' \
     -e "software/optical[dev]"
 ```
 
@@ -43,11 +43,11 @@ The packaged [`etc/ml.yaml`](etc/ml.yaml) is the default. Another file is used o
 Data roots are `~/ml_data` (`ML_DATA_DIR`) with `processed/`, `ml_runs/`, `ml_evals/`, and
 the recordings in `~/jtsmm_data` (`JTSMM_DATA_DIR`).
 
-The recordings and `cohort.yaml` of the studies are not in the repository. They come with the
-data, which are available from the authors on request (see the
-[top README](../../README.md)). Without them, `biomech synth --out /tmp/jtsmm_synth` writes a
-synthetic study and runs every stage on it, the `ml_*` stages included. With the repository
-alone, the published numbers can be checked against
+The raw recorder sessions and `cohort.yaml` of the studies are not in the repository
+([data availability](../../docs/analysis/README.md#data-availability)). Without them,
+`biomech synth --out /tmp/jtsmm_synth` writes a synthetic study and runs every stage on it, the
+`ml_*` stages included. With the repository alone, the supplementary figures and tables of the
+decoding results can be checked against their data in
 [`experiments/dataset_study/supplementary_results/`](../../experiments/dataset_study/supplementary_results/README.md).
 
 ## CLI
@@ -92,7 +92,7 @@ Codes such as X4, X5 or D23 are entry ids of the study's `analysis_plan.md` and
 ## Tests
 
 ```bash
-cd software/ml && ../jtsmm/.venv/bin/python -m pytest -q && ../jtsmm/.venv/bin/python -m ruff check ml tests
+cd software/ml && ../jtsmm/.venv/bin/python -m pytest -q -m ml && ../jtsmm/.venv/bin/python -m ruff check ml tests
 ```
 
 ## See also

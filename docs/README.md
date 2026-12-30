@@ -18,23 +18,58 @@ the commercial Qualisys back end with two triggered global-shutter cameras and a
 channels and two IMUs, all on one master clock. [`00_overview.md`](00_overview.md) gives the
 idea and the motivation, and [`01_architecture.md`](01_architecture.md) the architecture.
 
+## Where to start
+
+| I want to … | Read, in this order |
+|---|---|
+| build the device | [`h00` build guide](hardware/h00_build_guide.md), which links the cable pages ([sEMG](hardware/h03_emg_cable_assembly.md), [IMU](hardware/h04_imu_cable_assembly.md), [camera trigger](hardware/h06_trigger_cable_assembly.md)), [flashing](hardware/h08_rp2350_flashing.md) and the [software install](software/s01_pi5_software_stack.md) |
+| record a session | [`op01` setup checklist](operations/op01_setup_checklist.md), [`op04` safety](operations/op04_emg_study_safety_sop.md) (exclusion criteria, electrical checks, sign-off), [`op02` subject preparation](operations/op02_subject_preparation.md), [`op05` remote viewer](operations/op05_remote_viewer.md), the calibrations [`cv01`](calibration_validation/cv01_camera_calibration.md) to [`cv03`](calibration_validation/cv03_emg_setup_mvc.md) and the [pointer tip calibration](../software/jtsmm/README.md#ct-tip-pivot-calibration), and [`op03` troubleshooting](operations/op03_troubleshooting.md) when something fails |
+| analyse recordings | [`analysis/`](analysis/README.md) (quick start and [glossary](analysis/README.md#glossary)), then the method pages an01 to an07 |
+| reuse the data or the code | what a data request delivers ([data availability](analysis/README.md#data-availability)), the session file format ([`s02` §8](software/s02_data_pipeline.md#8-hdf5-schema)), the frames ([`an02` §0](analysis/an02_frames_and_kinematics.md), [`opt03` §4.1](optical/03_pose_estimation_and_output.md#41-frames-in-the-pipeline)), the participant metadata ([`an01` §1](analysis/an01_cohort_and_quality.md#1-cohort-manifest)), the [installation](../README.md#installation-and-data) section of the top README, [`experiments/`](../experiments/README.md), the results API and export in [`an08`](analysis/an08_results_api_and_export.md), the [viewer](analysis/an09_viewer.md) and the [data atlas](analysis/an10_data_atlas.md), [`ml/`](ml/README.md) for intent decoding, and licences and citation in the [top README](../README.md#how-to-cite) |
+| understand or change the design | [`00`](00_overview.md) and [`01`](01_architecture.md), the hardware design notes (h01 to h07, below), the KiCad walkthroughs, and the software pages s02 to s08 |
+
+How the pages are written: [`README_TEMPLATE.md`](README_TEMPLATE.md#writing-rules-for-all-docs).
+
 ## Naming and the hardware stack
 
 | Name | Refers to |
 |------|-----------|
-| **JTS-MM** | the system, the second-generation **M**ulti**M**odal Jaw Tracking System |
-| **JTS** | the first-generation (Qualisys) system of the IEEE SENSORS 2025 paper |
-| **`jtsmm`** | the Python package and its CLI on the Pi 5, and the firmware in `firmware/jtsmm/` |
-| **the HAT** | the custom analog and timing board (ADS1299, RP2350A, IMU and camera I/O) |
-| **jaw array** = mouth marker = **MTA** | the mandibular tracking array on the teeth attachment, with the mandible IMU (tags `MP` in `optical.yaml`) |
-| **head array** = head marker = **CRA** | the cranial reference array worn on the forehead, with the head IMU (tags `HP`) |
-| **pointer** = calibration tool = **CT** | the hand-held tool whose steel tip marks the landmarks (tags `CT`), also DP (digitizing pointer) in the design notes |
-| **pivot cup** = CT calibrater | the bench part for the pivot calibration of the pointer tip |
+| JTS-MM | the system, the second-generation MultiModal Jaw Tracking System |
+| JTS | the first-generation (Qualisys) system of the IEEE SENSORS 2025 paper |
+| `jtsmm` | the Python package and its CLI on the Pi 5, and the firmware in `firmware/jtsmm/` |
+| the HAT | the custom analog and timing board (ADS1299, RP2350A, IMU and camera I/O) |
+| jaw array = mouth marker = MTA = MP | the mandibular tracking array on the teeth attachment, with the mandible IMU (tags `MP` in `optical.yaml`) |
+| head array = head marker = CRA = HP | the cranial reference array worn on the forehead, with the head IMU (tags `HP`) |
+| pointer = calibration tool = CT | the hand-held tool whose steel tip marks the landmarks (tags `CT`), also DP (digitizing pointer) in the design notes |
+| pivot cup = CT calibrater | the bench part for the pivot calibration of the pointer tip |
 
-**Physical stack (bottom to top):** Raspberry Pi 5, **M.2 HAT+** (NVMe SSD for the sessions),
-**custom HAT** (this project). The custom board follows the Raspberry Pi HAT+ specification,
-and its stacking header clears the M.2 HAT+ underneath
+**Physical stack (bottom to top): Raspberry Pi 5, the optional M.2 HAT+** with an NVMe
+SSD for the sessions (used in the recordings), and the custom HAT (this project). The custom
+board follows the Raspberry Pi HAT+ specification. Its socket `J1` takes the Pi's 40 GPIO pins
+directly, or through a 13.3 mm stacking extension when the M.2 HAT+ sits in between
 ([`hardware/h02_custom_hat_shield.md`](hardware/h02_custom_hat_shield.md) §11.5).
+
+### Technical terms
+
+Terms that several pages use without explaining them again. The analysis codes (C1, C2, J33,
+r20a and so on) are in the [analysis glossary](analysis/README.md#glossary).
+
+| Term | Meaning |
+|------|---------|
+| AGND, DGND | analog and digital ground of the HAT. They meet at one point under the sEMG converter |
+| ArUco, ChArUco | printed square tags that OpenCV finds in images, and a checkerboard with such tags for the camera calibration |
+| DRDY | data ready, the pin of the ADS1299 that marks each new sample |
+| DRL | driven right leg, the bias electrode (on the forehead here) that keeps the body near the amplifier's mid voltage |
+| HAT, HAT+ | a board on the Pi's 40-pin header, and the Raspberry Pi specification for such boards with an ID EEPROM |
+| `lores` | the half-resolution camera stream (728 × 544 pixels) on which the tags are found |
+| PIO | programmable I/O, small state machines in the RP2350 that generate the camera trigger |
+| PnP, triangulation | pose from one camera and known tag geometry, and position from two cameras |
+| `pps` | the clock handshake between the Pi and the HAT. Not a GPS pulse per second |
+| SE(3), Kabsch | a rigid pose (rotation and translation), and the least-squares fit of one between two point sets |
+| SHTP | the packet protocol of the BNO085 IMU |
+| SPACE | the space bar in the terminal of `jtsmm record`, which advances the protocol phases |
+| Track A, Track B | webcams synchronized by a flashing LED (planned, not built), and cameras triggered by the HAT (built) |
+| ZUPT | zero-velocity update, resetting an integrated velocity whenever the sensor is known to be at rest |
 
 ## How to read these docs
 
@@ -46,7 +81,7 @@ read them in the order of the table.
 | [`00_overview.md`](00_overview.md) | The idea, motivation, what changes vs. the published system | Everyone |
 | [`01_architecture.md`](01_architecture.md) | Block diagram, data flow, system modes | Architects, integrators |
 | [`02_components_bom.md`](02_components_bom.md) | Budget, cost scenarios, ordering checklist, fab notes | Procurement |
-| [`04_component_catalog.md`](04_component_catalog.md) | **Line-item parts only:** MPN, specs, cost, alternatives | PCB assembly, Mouser orders |
+| [`04_component_catalog.md`](04_component_catalog.md) | Line-item parts only: MPN, specs, cost, alternatives | PCB assembly, Mouser orders |
 | [`../IMPROVEMENTS.md`](../IMPROVEMENTS.md) | Planned improvements: next HAT revision, printed parts, firmware | Builders, contributors |
 | `hardware/` | Per-subsystem hardware design docs | Electronics designers |
 | `software/` | Pi 5 / RP2350A software architecture | Software developers |
@@ -66,10 +101,10 @@ read them in the order of the table.
 
 | File | Topic |
 |------|-------|
-| [`01_marker_setup.md`](optical/01_marker_setup.md) | Tag dictionary, ID plan, printable fiducials |
-| [`02_calibration_and_frames.md`](optical/02_calibration_and_frames.md) | Multi-cam intrinsics/extrinsics, calibration bundle |
-| [`03_pose_estimation_and_output.md`](optical/03_pose_estimation_and_output.md) | PnP/triangulation, HDF5 output (standalone + `/optical/quality`), coordinate frames, integrity |
-| [`04_migration_from_qualisys.md`](optical/04_migration_from_qualisys.md) | JTS integration via `aruco_camera` data source |
+| [`01_marker_setup.md`](optical/01_marker_setup.md) | opt01: ArUco tags and marker arrays (dictionary, IDs, mounts) |
+| [`02_calibration_and_frames.md`](optical/02_calibration_and_frames.md) | opt02: camera calibration bundle and coordinate frames |
+| [`03_pose_estimation_and_output.md`](optical/03_pose_estimation_and_output.md) | opt03: pose estimation and output files (`/optical` in `session.h5`, standalone files) |
+| [`04_migration_from_qualisys.md`](optical/04_migration_from_qualisys.md) | opt04: Qualisys reference of the validation study and the JTS data source |
 
 Implementation: [`software/optical/README.md`](../software/optical/README.md). Configs: [`software/optical/etc/`](../software/optical/etc/).
 
@@ -85,6 +120,7 @@ Implementation: [`software/optical/README.md`](../software/optical/README.md). C
 | [`ml05_evaluation.md`](ml/ml05_evaluation.md) | Metrics, run artifacts, `ml eval`, comparison |
 | [`ml06_sensor_fusion.md`](ml/ml06_sensor_fusion.md) | IMU features, early and late fusion |
 | [`ml07_array_pipeline.md`](ml/ml07_array_pipeline.md) | biomech stages `ml_windows` / `ml_eval` |
+| [`ml08_online.md`](ml/ml08_online.md) | Pseudo-online evaluation of intent detection, biomech stage `ml_online` |
 
 Implementation: [`software/ml/README.md`](../software/ml/README.md). Config: [`software/ml/etc/ml.yaml`](../software/ml/etc/ml.yaml).
 
@@ -97,35 +133,35 @@ The design files themselves (KiCad, FreeCAD, bill of materials, bench tables) ar
 
 | File | Topic |
 |------|-------|
-| [`h00_build_guide.md`](hardware/h00_build_guide.md) | **Start here to build one:** the step-by-step build guide, from the parts to the first recording |
-| [`h01_camera_subsystem.md`](hardware/h01_camera_subsystem.md) | Camera Track A (USB webcams) and Track B (Pi global-shutter CSI), with trade-offs |
-| [`h02_custom_hat_shield.md`](hardware/h02_custom_hat_shield.md) | HAT mechanical/electrical design philosophy and KiCad layout rules |
-| [`h03_emg_frontend.md`](hardware/h03_emg_frontend.md) | ADS1299 schematic, input protection, electrodes, SENIAM placement |
+| [`h00_build_guide.md`](hardware/h00_build_guide.md) | Start here to build one: the step-by-step build guide, from the parts to the first recording |
+| [`h01_camera_subsystem.md`](hardware/h01_camera_subsystem.md) | Cameras as built (two triggered InnoMaker IMX296 on the Pi's camera ports), lenses, mounting, alternatives |
+| [`h02_custom_hat_shield.md`](hardware/h02_custom_hat_shield.md) | The HAT design note: blocks, connectors, test pads, LEDs, build record of revision 0.0.1 |
+| [`h03_emg_frontend.md`](hardware/h03_emg_frontend.md) | sEMG front end as built: ADS1299 settings, input protection, pin table, bias (DRL) check, bench noise |
 | [`h03_emg_cable_assembly.md`](hardware/h03_emg_cable_assembly.md) | sEMG cables as built: three shielded 2-channel cables, DRL lead, shield wire, assembly and checks |
-| [`h04_imu_subsystem.md`](hardware/h04_imu_subsystem.md) | BNO085 vs ICM-42688-P, mounting on MTA/CRA, cabling |
-| [`h04_imu_cable_assembly.md`](hardware/h04_imu_cable_assembly.md) | IMU cables: 7-pin SH/GH, shielding, crimp |
-| [`h05_microcontroller_firmware.md`](hardware/h05_microcontroller_firmware.md) | RP2350A pin map, task model, PIO, USB protocol, ADS1299 registers |
-| [`h05_sensor_pipeline_architecture.md`](hardware/h05_sensor_pipeline_architecture.md) | End-to-end sample flow: dual-core split, SPI/I2C DMA, USB vendor bulk vs CDC, SPSC rings, back-pressure |
-| [`h06_synchronization.md`](hardware/h06_synchronization.md) | HW camera trigger + LED-flash fallback + clock disciplining |
-| [`h06_trigger_cable_assembly.md`](hardware/h06_trigger_cable_assembly.md) | Camera trigger cables: twisted 28 AWG pairs, JST-SH at the HAT, Dupont on the camera pins; the NPN switch for cameras with a 3.3 V trigger input (as built for the InnoMaker cameras) |
-| [`h07_power_grounding_safety.md`](hardware/h07_power_grounding_safety.md) | Power tree, star ground, IEC 60601 awareness |
-| [`h08_rp2350_flashing.md`](hardware/h08_rp2350_flashing.md) | RP2350A SWD (3-wire Debug Probe), power, BOOTSEL/UF2, optional 10-pin header |
-| [`h09_footprint_master_table.md`](hardware/h09_footprint_master_table.md) | Cross-sheet footprint index and BOM field conventions |
+| [`h04_imu_subsystem.md`](hardware/h04_imu_subsystem.md) | IMUs as built: BNO085 reports and rates, I2C path with the mux, mounting on the jaw and head arrays |
+| [`h04_imu_cable_assembly.md`](hardware/h04_imu_cable_assembly.md) | IMU cables as built: shielded cable soldered at the breakout, JST-SH plug at the HAT |
+| [`h05_microcontroller_firmware.md`](hardware/h05_microcontroller_firmware.md) | Firmware: RP2350A pin map, task model, PIO, USB records and commands, IMU timing results |
+| [`h05_sensor_pipeline_architecture.md`](hardware/h05_sensor_pipeline_architecture.md) | Sample flow from sensor to file: dual-core split, rings, USB vendor bulk and CDC, back-pressure, integrity limits |
+| [`h06_synchronization.md`](hardware/h06_synchronization.md) | One master clock: camera trigger, time stamps, clock fit on the Pi, measured time base |
+| [`h06_trigger_cable_assembly.md`](hardware/h06_trigger_cable_assembly.md) | Camera trigger cables: twisted 28 AWG pairs, JST-SH at the HAT, Dupont on the camera pins; the NPN switch for cameras whose trigger input needs 3.3 to 5 V (as built for the InnoMaker cameras) |
+| [`h07_power_grounding_safety.md`](hardware/h07_power_grounding_safety.md) | Power tree as built (battery path), grounding, patient-safety analysis and its limits |
+| [`h08_rp2350_flashing.md`](hardware/h08_rp2350_flashing.md) | Flashing the RP2350A: UF2 via BOOTSEL, SWD with the Debug Probe (pin order of `J_SWD1`), `flash_swd.sh` |
+| [`h09_footprint_master_table.md`](hardware/h09_footprint_master_table.md) | Footprint of every part on the board, checked against the BOM and the netlist |
 | [`h09_component_field_conventions.md`](hardware/h09_component_field_conventions.md) | Component field conventions (BOM / procurement fields in the schematic) |
 | [`h10_schematic_logical_review.md`](hardware/h10_schematic_logical_review.md) | Record of the schematic review before the PCB layout (per sheet, ERC summary, findings and changes) |
-| [`h10_kicad_pcb_layout_guide.md`](hardware/h10_kicad_pcb_layout_guide.md) | KiCad 10 PCB layout: 4-layer stack-up, AGND/DGND star tie |
+| [`h10_kicad_pcb_layout_guide.md`](hardware/h10_kicad_pcb_layout_guide.md) | PCB layout as built: 4-layer stack-up, zones, ground split and star tie, checklist for a next revision |
 | [`h11_mechanical_parts.md`](hardware/h11_mechanical_parts.md) | 3D-printed parts (teeth attachment, markers, tools): versions, design analyses, CAD-vs-configuration check, files in [`../hardware/mechanical/`](../hardware/mechanical/README.md) |
 
-**KiCad schematic capture walkthroughs** (ASCII wiring diagrams, step by step, to read with the spec docs above)
+**KiCad schematic walkthroughs** (one per sheet, in board part names, to read with the design notes above)
 
 | Build guide | Sheet |
 |-------------|--------|
-| [`h02_hat_plus_schematic_build_guide.md`](hardware/h02_hat_plus_schematic_build_guide.md) | `hat_plus` + top-level buses |
+| [`h02_hat_plus_schematic_build_guide.md`](hardware/h02_hat_plus_schematic_build_guide.md) | `hat_plus` (ID EEPROM) and the root sheet |
 | [`h02_hat_plus_eeprom_flashing.md`](hardware/h02_hat_plus_eeprom_flashing.md) | HAT+ ID EEPROM (`eepmake` / `eepflash`, AT24CS64) |
 | [`h07_power_schematic_build_guide.md`](hardware/h07_power_schematic_build_guide.md) | `power` |
 | [`h05_mcu_schematic_build_guide.md`](hardware/h05_mcu_schematic_build_guide.md) | `mcu` |
 | [`h04_imu_schematic_build_guide.md`](hardware/h04_imu_schematic_build_guide.md) | `imu_connectors` |
-| [`h04_imu_kicad_implementation.md`](hardware/h04_imu_kicad_implementation.md) | KiCad checklist: SM07B + `IMU_SHLD` → AGND |
+| [`h04_imu_kicad_implementation.md`](hardware/h04_imu_kicad_implementation.md) | IMU connectors as built (SM07B, pin 7 on `AGND`) |
 | [`h03_emg_schematic_build_guide.md`](hardware/h03_emg_schematic_build_guide.md) | `emg` |
 | [`h06_trigger_io_schematic_build_guide.md`](hardware/h06_trigger_io_schematic_build_guide.md) | `trigger_io` |
 
@@ -135,7 +171,7 @@ Conventions: [`hardware/_schematic_build_guide_conventions.md`](hardware/_schema
 
 | Resource | Topic |
 |----------|-------|
-| **[`firmware/jtsmm/README.md`](../firmware/jtsmm/README.md)** | **Production**, build and flash, dual-core polling/DMA, `0x55 0xAA` framed records over USB vendor bulk + CDC |
+| [`firmware/jtsmm/README.md`](../firmware/jtsmm/README.md) | Production, build and flash, dual-core polling/DMA, `0x55 0xAA` framed records over USB vendor bulk + CDC |
 | [`hardware/h05_microcontroller_firmware.md`](hardware/h05_microcontroller_firmware.md) §7 | Build flow summarized in the MCU spec |
 | [`hardware/h08_rp2350_flashing.md`](hardware/h08_rp2350_flashing.md) §6 | SWD wiring, OpenOCD, UF2 |
 
@@ -149,12 +185,12 @@ Helper scripts by purpose: [`../scripts/README.md`](../scripts/README.md).
 
 | File | Topic |
 |------|-------|
-| **[`software/jtsmm/README.md`](../software/jtsmm/README.md)** | **Production**, multimodal capture, native capture backend (compiled C++), YAML config, HDF5 sessions |
-| **[`software/optical/README.md`](../software/optical/README.md)** | **Optical tracking**, ArUco calibration, pose estimation, experiment phases |
-| **[JTS](https://github.com/paulotto/jaw_tracking_system)** | **JTS analysis**, jaw kinematics of the IEEE SENSORS 2025 system (external package `jaw-tracking-system` >= 1.2.0, installed from PyPI) |
+| [`software/jtsmm/README.md`](../software/jtsmm/README.md) | Production, multimodal capture, native capture backend (compiled C++), YAML config, HDF5 sessions |
+| [`software/optical/README.md`](../software/optical/README.md) | Optical tracking, ArUco calibration, pose estimation, experiment phases |
+| [JTS](https://github.com/paulotto/jaw_tracking_system) | JTS analysis, jaw kinematics of the IEEE SENSORS 2025 system (external package `jaw-tracking-system` >= 1.2.0, installed from PyPI) |
 | [`schema/README.md`](../schema/README.md) | Shared config contract (JSON Schema v1) |
 | [`s01_pi5_software_stack.md`](software/s01_pi5_software_stack.md) | OS, install and update procedure, dependencies, real-time scheduling, services |
-| [`s02_data_pipeline.md`](software/s02_data_pipeline.md) | Multi-process capture + **canonical HDF5 schema** (strict superset of JTS) |
+| [`s02_data_pipeline.md`](software/s02_data_pipeline.md) | Multi-process capture + canonical HDF5 schema (strict superset of JTS) |
 | [`s03_camera_pipeline.md`](software/s03_camera_pipeline.md) | Cameras + ArUco in `jtsmm record --optical-track` (lores) and standalone [`software/optical/`](../software/optical/README.md) |
 | [`s04_emg_signal_processing.md`](software/s04_emg_signal_processing.md) | Filter chain, envelope, features, onset detection |
 | [`s05_imu_processing.md`](software/s05_imu_processing.md) | Fusion, drift correction, mandible-vs-cranium quaternion |
@@ -171,7 +207,7 @@ Helper scripts by purpose: [`../scripts/README.md`](../scripts/README.md).
 | [`cv01_camera_calibration.md`](calibration_validation/cv01_camera_calibration.md) | Intrinsics (ChArUco) and multi-camera extrinsics |
 | [`cv02_imu_calibration.md`](calibration_validation/cv02_imu_calibration.md) | 6-position static, Allan variance, magnetometer ellipsoid |
 | [`cv03_emg_setup_mvc.md`](calibration_validation/cv03_emg_setup_mvc.md) | Skin preparation, MVC normalization protocol |
-| [`cv04_phantom_and_qualisys_validation.md`](calibration_validation/cv04_phantom_and_qualisys_validation.md) | Phantom rig (future work) + side-by-side comparison with Qualisys |
+| [`cv04_phantom_and_qualisys_validation.md`](calibration_validation/cv04_phantom_and_qualisys_validation.md) | History: the validation plan of the design phase (phantom rig, Qualisys side by side), superseded by cv05 |
 | [`cv05_reference_validation_protocol.md`](calibration_validation/cv05_reference_validation_protocol.md) | Executable reference-validation protocol: step-ladder trueness, Qualisys Oqus frame lock, Delsys Trigno sEMG, what to record for offline evaluation |
 
 ### Operations (`operations/`)
@@ -224,13 +260,17 @@ tcolorbox, listings, fancyvrb, xurl if present) and poppler-utils. Diagrams need
 - **Time.** Time stamps are always called `t_master_us`, in microseconds since the power-on of
   the microcontroller. Every record in every stream carries one. This rule is what makes the
   multimodal fusion tractable.
-- **Frames.** Coordinate frames follow the original JTS paper (`CSMTA`, `CSCRA`, `CSAnatMand`,
-  `CSAnatMax`, `OOMoCap`, `OVM`).
-- **Units.** SI unless stated. Angles are radians in code and degrees in plots and docs where
-  convenient.
+- **Frames.** The analysis uses the frames W (camera world), HP (head array), MP (jaw array),
+  CT (pointer) and Max (maxilla) ([`an02` §0](analysis/an02_frames_and_kinematics.md)). The
+  optical side defines them in [`opt03` §4.1](optical/03_pose_estimation_and_output.md).
+- **Units.** Files and stored tables use mm, µs, µV and degrees. The column names carry the unit
+  (`_mm`, `_us`, `_deg`), and `biomech describe` prints label and unit of every stored column
+  ([`s02` §8](software/s02_data_pipeline.md)).
 
 ## See also
 
 Up: [repository overview](../README.md). Folders: [`hardware/`](../hardware/README.md),
 [`software/`](../software/README.md), [`experiments/`](../experiments/README.md),
 [`scripts/`](../scripts/README.md).
+
+<!-- docs-reviewed: 2026-12-17 -->

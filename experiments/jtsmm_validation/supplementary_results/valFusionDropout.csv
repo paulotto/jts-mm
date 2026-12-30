@@ -1,4 +1,4 @@
-# val_fusion_dropout: Fusion: bridging simulated optical dropouts; source v22, run 20261211T142423Z_9c4308, exported 2026-12-12T10:11:18Z
+# val_fusion_dropout: Fusion: bridging simulated optical dropouts; source v23, run 20261218T114030Z_a27df6, exported 2026-12-30T08:53:44Z
 panel,panel_title,series,kind,label,role,point,x_label,x,y_label,y,y2,ylo,c,z
 0,"(a) Rotation, own frames",0,line,hold last pose,estimator:hold,0,Gap (s),0.1,RMS difference (°),5.879771650149393,,,,
 0,"(a) Rotation, own frames",0,line,hold last pose,estimator:hold,1,Gap (s),0.25,RMS difference (°),6.994451929974097,,,,

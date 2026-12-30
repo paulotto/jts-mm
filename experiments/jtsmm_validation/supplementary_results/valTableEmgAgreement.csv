@@ -1,4 +1,4 @@
-# val_table_emg_agreement; source v22, run 20261211T142423Z_9c4308, exported 2026-12-12T10:11:18Z
+# val_table_emg_agreement; source v23, run 20261218T114030Z_a27df6, exported 2026-12-30T08:53:44Z
 Participant,Task,Muscle,Pearson r,CMC,RMS difference (%),Mean difference (%),SPM difference,Active in both
 T1,open–close,masseter R,0.5905082513236967,,2.1242567527778444,-1.8948162378636628,yes,no
 T1,open–close,masseter L,0.8374707829036074,,5.887672929112642,-5.738031212548022,yes,yes

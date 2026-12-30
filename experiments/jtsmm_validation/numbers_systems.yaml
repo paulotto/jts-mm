@@ -967,7 +967,7 @@ datasetMedianCondyle: {"source": "derived:effect_ratio", "filter": {"pid": "s10"
 cite:
   dataset:
     study: ../dataset_study/study.yaml
-    snapshot: r24a         # re-run r24 (release v1.1.1, 2026-12-11: package versions only; every value equals r23a, wall-clock timings aside, logs/r24/cmp_r23a_r24a.csv); r23a: re-run r23 (2026-12-09, values equal r21a apart from timings); r21a (r21), r20a (r20), r19a, r18a (J40) and r17a: see the D42 record
+    snapshot: r25a         # re-run r25 (2026-12-18: comments and docstrings of hashed files only; every value equals r24a, wall-clock timings aside, logs/r25/cmp_r24a_r25a.csv); r24a: re-run r24 (release v1.1.1, 2026-12-11: package versions only; every value equals r23a, wall-clock timings aside, logs/r24/cmp_r23a_r24a.csv); r23a: re-run r23 (2026-12-09, values equal r21a apart from timings); r21a (r21), r20a (r20), r19a, r18a (J40) and r17a: see the D42 record
     variant: reporting_population
     label: companion data-set study
     numbers:

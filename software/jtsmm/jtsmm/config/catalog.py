@@ -140,8 +140,8 @@ EMG_PROFILE_OVERRIDES: dict[str, dict] = {
                                "leadoff": {"during_recording": False}},
 }
 
-# Fusion quaternion rate. The BNO085 game/rotation vector tops out near its
-# native ~398 Hz, so 390 keeps the 0.5% integrity-drop budget with headroom
+# Fusion quaternion rate requested from the BNO085. At this request it delivers
+# about 355 Hz with mixed 2.5 and 5 ms report intervals
 # (docs/software/s08_runtime_configuration.md). Firmware config_defaults.c uses
 # the same value; test_imu_rate_parity asserts the two stay in lockstep.
 IMU_FUSION_RATE_HZ = 390

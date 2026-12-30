@@ -11,7 +11,7 @@ Three panels, drawn again for the README with larger text (not crops of the pape
 
 1. frame-interval timing of the systems study (T1 and T2, ``val_timebase`` panel a),
 2. agreement with the Qualisys reference (incisor and rotation ECDF with the frames aligned,
-   ``val_kin_error_ecdf``; the own-frame curves are left out here),
+   ``val_kin_error_ecdf--form-column_rest`` panels a and b; the own-frame curves are left out),
 3. the incisor envelope of the dataset study in the sagittal plane with the P95 box
    (``jnl_requirements`` panel a).
 
@@ -42,7 +42,7 @@ from media_common import KB, MEDIA, check_no_metadata, report, save_clean_png, s
 
 # figure folder in the export -> what is used from it
 TIMEBASE = "val_timebase--pid-T1"          # panel 0: frame-interval deviation, T1 and T2
-ECDF = "val_kin_error_ecdf"                # panels 0 / 1: incisor / rotation
+ECDF = "val_kin_error_ecdf--form-column_rest"   # panels 0 / 1: incisor / rotation
 ENVELOPE = "jnl_requirements"              # panel 0: sagittal envelope
 WINDOW_US = 5                              # share of intervals within +- this deviation
 SIZE_IN, DPI = (11.0, 4.3), 200           # shown at about 880 px on GitHub (2200 px file)

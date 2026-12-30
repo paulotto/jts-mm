@@ -4,7 +4,7 @@ SPDX-FileCopyrightText: 2026 Paul-Otto Müller
 SPDX-License-Identifier: CC-BY-4.0
 -->
 
-# h03 — sEMG cables, as built
+# h03 — sEMG cables (assembly)
 
 How to make the sEMG cables that connect the skin electrodes to the HAT, as they were made by
 hand for the recordings of both studies. Six bipolar channels need twelve signal wires, and the
@@ -122,8 +122,9 @@ drain wires joined in the blue shield wire with its 7-pin JST housing.*
    click on and hold.
 4. **HAT end.** Remove a few centimetres of jacket and foil. Keep the drain wires of both pairs
    and twist them together. Crimp (or solder) a Dupont socket to each of the four signal wires
-   and push it into a 1-pin housing. On the board of the recordings the header pins point
-   sideways (at 90° to the board normal), so the sockets in the photos leave the board flat.
+   and push it into a 1-pin housing. The board of the recordings carries right-angle (90°)
+   pin headers, so the sockets in the photos leave the board flat
+   ([`h00` §2](h00_build_guide.md#2-hat)).
 5. **Labels.** Label every Dupont socket with its channel and input, for example `1+` and `1−`
    for CH1 on `J_EMG_P1` and `J_EMG_N1`, and the cable itself near both ends with its
    channels. The recordings used labelled cables, and the montage follows the labels.
@@ -174,3 +175,5 @@ channel.
 - [`h04_imu_cable_assembly.md`](h04_imu_cable_assembly.md): the IMU cables, built with the same
   7-pin JST parts.
 - [`hardware/README.md`](../../hardware/README.md#how-to-build): the order of all build steps.
+
+<!-- docs-reviewed: 2026-12-17 -->

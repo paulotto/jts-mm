@@ -136,7 +136,13 @@ RELEASE_DATA_DATASET = [
      "frontal plane (the blue area of the requirements figure (a, b)), mm from the rest position."),
 ]
 
-README_DATASET = """# Supplementary results of the requirements paper (JNER)
+README_DATASET = """<!--
+This file is part of JTS-MM (https://github.com/paulotto/jts-mm).
+SPDX-FileCopyrightText: 2026 Paul-Otto Müller
+SPDX-License-Identifier: CC-BY-4.0
+-->
+
+# Supplementary results of the requirements paper (JNER)
 
 This folder holds the figures and tables that the paper states in one sentence each and cites
 from the public release. `scripts/paper/build_supplementary_results.py` generates every file
@@ -165,10 +171,16 @@ Every item was computed from one frozen snapshot of the processed data.
   every table, and its provenance) `{bundle_sha256}`
 - checksum of the bundle file (sha256) `{file_sha256}`
 
-The data set is not part of this release. The bundle comes with the data, which are available
-from the authors on request (see the top README). A copy of the bundle can be checked against
-these values with `biomech bundle --config experiments/dataset_study/study.yaml --verify <file>`
-(from the repository root).
+The data set is not part of this release
+([data availability](../../../docs/analysis/README.md#data-availability)). A copy of the bundle
+can be checked against these values with
+`biomech bundle --config experiments/dataset_study/study.yaml --verify <file>` (from the
+repository root).
+
+## See also
+
+Up: [`dataset_study/`](../README.md). The results of the systems paper:
+[`jtsmm_validation/supplementary_results/`](../../jtsmm_validation/supplementary_results/README.md).
 """
 
 # -- systems paper (IEEE Sensors Journal) ----------------------------------------------------
@@ -280,7 +292,13 @@ MAIN_AUX_SYSTEMS = {
     "valTableFitness": "tab:fitness",
 }
 
-README_SYSTEMS = """# Supplementary results of the systems paper
+README_SYSTEMS = """<!--
+This file is part of JTS-MM (https://github.com/paulotto/jts-mm).
+SPDX-FileCopyrightText: 2026 Paul-Otto Müller
+SPDX-License-Identifier: CC-BY-4.0
+-->
+
+# Supplementary results of the systems paper
 
 This folder holds every result figure and table of the systems paper (IEEE Sensors Journal,
 JTS-MM against the commercial references Qualisys and Delsys), main text and supplement,
@@ -319,13 +337,18 @@ Every item was computed from one frozen snapshot of the processed data.
   every table, and its provenance) `{bundle_sha256}`
 - checksum of the bundle file (sha256) `{file_sha256}`
 
-The recordings are not part of this release. The bundle comes with the data, which are
-available from the authors on request (see the top README). A copy of the bundle can be checked
-against these values with
+The recordings are not part of this release
+([data availability](../../../docs/analysis/README.md#data-availability)). A copy of the bundle
+can be checked against these values with
 `biomech bundle --config experiments/jtsmm_validation/study.yaml --verify <file>` (from the
 repository root). The analysis plan is
 [`../analysis_plan.md`](../analysis_plan.md), later changes are in
 [`../change_log.md`](../change_log.md).
+
+## See also
+
+Up: [`jtsmm_validation/`](../README.md). The results of the requirements paper:
+[`dataset_study/supplementary_results/`](../../dataset_study/supplementary_results/README.md).
 """
 
 # siunitx unit macros of numbers.json in plain text

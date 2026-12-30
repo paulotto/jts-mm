@@ -1,4 +1,4 @@
-# val_budget--form-motion: Error budget per participant; source v22, run 20261211T142423Z_9c4308, exported 2026-12-12T10:11:18Z
+# val_budget--form-motion: Error budget per participant; source v23, run 20261218T114030Z_a27df6, exported 2026-12-30T08:53:44Z
 panel,panel_title,series,kind,label,role,point,x_label,x,y_label,y,y2,ylo,c,z
 0,(a) Motion: incisor and condyles,0,barh,observed (σ_obs),muted,0,σ (mm),1.6425050464384954,,0.0,,,,
 0,(a) Motion: incisor and condyles,0,barh,observed (σ_obs),muted,1,σ (mm),2.062488745657514,,1.0,,,,

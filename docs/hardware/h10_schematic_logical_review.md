@@ -4,192 +4,194 @@ SPDX-FileCopyrightText: 2026 Paul-Otto Müller
 SPDX-License-Identifier: CC-BY-4.0
 -->
 
-# h10 — Schematic Logical Review (JTS-MM HAT)
+# h10 — Schematic review of board revision 0.0.1 (record)
 
-> **PCB layout** (made after this review): [`h10_kicad_pcb_layout_guide.md`](h10_kicad_pcb_layout_guide.md).  
+Record of the logical review of the KiCad schematics of the HAT (`hardware/jtsmm_hat/`, board
+revision 0.0.1), made before the PCB layout. It states what was checked, what was found and
+changed, and what is open for the next board revision. The build guides of each sheet explain
+the circuits. The layout made after the review is in
+[`h10` layout](h10_kicad_pcb_layout_guide.md).
 
-Record of the logical review of the KiCad schematics of the **JTS-MM HAT+ revision 0.0.1** (`hardware/jtsmm_hat/`), made before the PCB layout. It states what was checked (architecture, wiring discipline, and per-sheet logic against the spec docs), what was found, and what was changed — it is **not** a duplicate of the build guides. The per-sheet tables give the result for the released schematic; changes made after the review are listed under [Findings and changes](#findings-and-changes).
+## At a glance
 
-## Summary verdict
-
-**No electrical fix was required before the PCB layout.** The hierarchical bus plan matches [`h02_custom_hat_shield.md`](h02_custom_hat_shield.md) and the power/grounding tree in [`h07_power_grounding_safety.md`](h07_power_grounding_safety.md). Capacitor and resistor networks on the EMG front-end follow [`h03_emg_frontend.md`](h03_emg_frontend.md); MCU pin mux matches [`h05_microcontroller_firmware.md`](h05_microcontroller_firmware.md).
-
-ERC run of 2026-06-12: **0 errors, 16 warnings** — all benign (13 library symbol drift, 3 intentional net aliases).
+- **Verdict.** No electrical fix was needed before the layout. The sheet structure matches
+  [`h02`](h02_custom_hat_shield.md), the power and ground tree matches
+  [`h07`](h07_power_grounding_safety.md), the sEMG input network matches
+  [`h03`](h03_emg_frontend.md) and the MCU pin map matches
+  [`h05`](h05_microcontroller_firmware.md) §1.1.
+- **ERC** of 2026-06-12 with 0 errors and 16 warnings (13 library symbol mismatches, 3 intended net
+  aliases).
+- **Changed after the review.** The star tie `NT_GND_TIE1` entered the schematic, the sEMG
+  sheet note names the pin headers.
+- **Open for the next revision.** Points found later on the built board, listed in
+  [Open for the next revision](#open-for-the-next-revision) and in
+  [`IMPROVEMENTS.md`](../../IMPROVEMENTS.md#hat-next-board-revision).
 
 ## Method
 
-1. Cross-checked each `.kicad_sch` against its spec doc and build guide.
-2. Verified root hierarchical wiring per [`h02_hat_plus_schematic_build_guide.md`](h02_hat_plus_schematic_build_guide.md) Part B.
-3. Ran `kicad-cli sch erc` on the full project.
+1. Each `.kicad_sch` was compared with its design note and build guide.
+2. The wiring of the root sheet was checked against the
+   [`h02` HAT+ walkthrough](h02_hat_plus_schematic_build_guide.md).
+3. `kicad-cli sch erc hardware/jtsmm_hat/jtsmm_hat.kicad_sch` was run on the whole project.
 
 ```mermaid
 flowchart LR
-  hat_plus["hat_plus\nPi 5V/GND"]
-  power["power\n+5VA +3V3D\nAGND/DGND"]
+  hat_plus["hat_plus\nPi 5 V / GND"]
+  power["power\n+5VA +3V3D"]
   emg["emg\nADS1299"]
   mcu["mcu\nRP2350A"]
   trig["trigger_io\n74LVC2G241"]
-  imu["imu_connectors\nPCA9546A"]
+  imu["imu_connectors\nI2C switch"]
   hat_plus --> power
   power --> emg
   power --> mcu
   power --> trig
   power --> imu
-  mcu <-->|"ADS_SPI*"| emg
+  mcu <-->|"ADS SPI"| emg
   mcu -->|"TRIG_PIO"| trig
-  mcu <-->|"IMU_*"| imu
+  mcu <-->|"I2C0, I2C1, INT"| imu
 ```
 
----
-
-## Root — `jtsmm_hat.kicad_sch`
+## Root sheet `jtsmm_hat.kicad_sch`
 
 | Check | Result |
 |-------|--------|
-| No ICs on root | Pass — sheet symbols and wires only |
-| Power fan-out | Pass — `HAT_5V0` → `+5V_IN`, `HAT_GND` → `GND_IN`; `+5VA`, `+3V3D`, `AGND`, `DGND` distributed to consumers |
-| SPI / ADS control | Pass — all eight nets wired mcu ↔ emg |
-| Trigger | Pass — `TRIG_PIO` mcu → trigger_io |
-| IMU buses | Pass — I2C, INT, NRST, mux reset, LED drive nets wired mcu ↔ imu_connectors |
-| Unused Pi GPIOs | Pass — `no_connect` on exported but unused header pins (intentional) |
-| `SYNC_LED_PIO` | Pass — `no_connect` on root; correct for the default GS build (sync LED block not captured) |
+| No ICs on the root | pass, sheet symbols and wires only |
+| Power | pass. The root wires `HAT_5V0` to `+5V_IN`, `HAT_GND` to `GND_IN` and `ALDO1_SENSE` from `power` to `emg`. The rails `+5VA`, `+3V3D`, `AGND`, `DGND` are global power symbols |
+| SPI and ADS1299 control | pass, all eight nets wired between `mcu` and `emg` |
+| Trigger | pass, `TRIG_PIO` from `mcu` to `trigger_io` |
+| IMU | pass, I2C, INT, NRST, mux reset and LED nets wired between `mcu` and `imu_connectors` |
+| Unused Pi GPIOs | pass, no-connect flags on the exported but unused header pins |
+| `SYNC_LED_PIO` (GPIO14) | pass, no-connect flag on the root. Revision 0.0.1 has no sync LED driver |
 
----
-
-## `hat_plus` — Raspberry Pi HAT+ interface
+## Sheet `hat_plus`, Raspberry Pi HAT+ interface
 
 | Check | Result |
 |-------|--------|
-| 2×20 stacking header | Present — pass-through for M.2 HAT+ below |
-| Power export | Pass — pin 2/4 → `HAT_5V0`; GND pins → `HAT_GND` |
-| No analog 3.3 V tap | Pass — system logic uses on-board `+3V3D` from TPS73633, not Pi header 3.3 V for front-end |
-| HAT ID EEPROM | AT24CS64 on `GPIO0_ID_SDA0` / `GPIO1_ID_SCL0` with pull-ups |
-| Mounting holes | H1–H4 present |
+| Pi header | `J1`, a 2 × 20 socket (Samtec HLE) that takes the pins of the board below. The stack passes through to the M.2 HAT+ |
+| Power | pass, pins 2 and 4 to `HAT_5V0`, ground pins to `HAT_GND` |
+| No Pi 3.3 V for the front end | pass. The HAT makes its own `+3V3D` (`U_DLDO1`, TPS73633). Only the ID EEPROM runs from the Pi 3.3 V (`HAT_3V3`) |
+| ID EEPROM | `U1` AT24CS64 on the ID pins of the Pi (GPIO0 and GPIO1, `J1` pins 27 and 28), 3.9 kΩ pull-ups `R3` (SDA) and `R2` (SCL), `R4` on WP. `U2` is an alternative package and is not placed |
+| Mounting holes | `H1`–`H4` |
 
-**Note:** Many `GPIOxx` hierarchical labels exist on this sheet for template completeness; only ID pins and power nets are wired on the root. This is expected.
+Many `GPIOxx` labels on this sheet exist for completeness of the template. Only the ID pins and
+the power nets are wired on the root.
 
----
-
-## `power` — Power tree and ground domains
-
-| Check | Result |
-|-------|--------|
-| Digital 3.3 V | TPS73633DBV: `EN` → `VIN`, `NR` + 10 nF, decoupling on IN/OUT |
-| Analog 5 V | TPS61252 boost (~6.5 V) → ADP7142AUJZ-5.0 → `+5VA`; boost on **DGND** |
-| Remote sense | `ALDO1_SENSE` tied to `+5VA` at load — intentional (ERC warns as net alias) |
-| Pi return | `GND_IN` tied to **DGND** at sheet entry — intentional (Pi header GND is digital return) |
-| Ground domains | Separate `AGND` / `DGND` globals; **one tie only** (next row) |
-| Star tie | Net tie **`NT_GND_TIE1`** (`Device:NetTie_2`, `AGND`–`DGND`) on the `emg` sheet, placed at `U_ADS1` — [`h07_power_grounding_safety.md`](h07_power_grounding_safety.md) §2.2. The reviewed schematic had no tie symbol (the tie was planned on the PCB only) |
-| Status LEDs | Panel LEDs for 5 V in, +3V3D, boost PG, +5VA OK |
-
-Architecture matches the tree in [`h07_power_grounding_safety.md`](h07_power_grounding_safety.md) §1.
-
----
-
-## `emg` — ADS1299 analog front-end
+## Sheet `power`, power tree and ground domains
 
 | Check | Result |
 |-------|--------|
-| ADS1299 supplies | `+5VA` → AVDD; `+3V3D` → DVDD; AVSS/VREFN → AGND |
-| Input protection | TPD4E1B06 arrays per channel group; GND → AGND |
-| CM chokes | DLW21SN900SQ2L on each channel path |
-| Series R | 100 Ω per leg before ADC inputs |
-| Differential filter | 4.7 nF C0G across INxP–INxN at package |
-| DRL / bias | SBAS499 Fig. 33/34: **`J_EMG_DRL1`→`R5`→`D8`→`FL7`→`R6`→IN8N**; **`C2`** 4.7 nF RFI; **`BIASREF→AGND`**, BIASIN↔BIASOUT, **`R8`∥`C78`** → BIASINV; **`TP_BIASOUT1`** on IN8N/DRL net; IN7P/IN7N and IN8P not connected |
-| Bench TPs | **`TP_ADS_DRDY1`**, **`TP_AGND1`**, **`TP_VREFP1`**, **`TP_BIASOUT1`**, **`TP_VCAP1`** on `emg` |
-| Decoupling | Per-pin AVDD/DVDD caps; VCAP1 = 100 µF; VREFP ≥ 10 µF + 0.1 µF |
-| Strap pins | CLKSEL high; GPIO1–4 to DGND if unused; RESV1 → DGND |
-| Patient connector | **Option 0:** `J_EMG_N1` (1×6) + `J_EMG_P1` (1×6) + `J_EMG_DRL1` (1×1) = 13 conductors — matches [`h03_emg_frontend.md`](h03_emg_frontend.md) §10.2 |
-| SPI / control | Hierarchical labels to mcu sheet |
+| Digital 3.3 V | `U_DLDO1` TPS73633, `EN` to `VIN`, 10 nF on NR (`C28`), decoupling on IN and OUT |
+| Analog 5 V | `U_BOOST1` TPS61252 (about 6.5 V) feeds `U_ALDO1` ADP7142AUJZ-5.0, which makes `+5VA`. The boost converter is on DGND |
+| Remote sense | `ALDO1_SENSE` tied to `+5VA` at the load, intended (ERC net alias) |
+| Pi return | `GND_IN` tied to DGND at the sheet entry, intended (the Pi ground is the digital return) |
+| Ground domains | separate `AGND` and `DGND`, one tie only (next row) |
+| Star tie | net tie `NT_GND_TIE1` (`Device:NetTie_2`) on the `emg` sheet, at `U_ADS1` ([`h07`](h07_power_grounding_safety.md) §2.2). The reviewed schematic had no tie symbol. The tie was planned on the PCB only |
+| Status LEDs | `LED_5VIN1`, `LED_3V3D_OK1`, `LED_6V5D_PG1`, `LED_5VA_OK1` |
 
-**Cosmetic:** the sheet annotation names the pin headers (`J_EMG_N1` / `J_EMG_P1` / `J_EMG_DRL1`).
-
----
-
-## `mcu` — RP2350A, flash, USB, debug
+## Sheet `emg`, ADS1299 front end
 
 | Check | Result |
 |-------|--------|
-| Core supply | VREG_VIN from `+3V3D`; 3.3 µH on VREG_LX → DVDD; VREG_AVDD RC filter |
-| IO / flash | **0402** 100 nF at the `+3V3D` pads (**C47,C48,C50,C51,C67–C71**) and on **DVDD** (**C64,C65**); W25Q128 + **ABM8-272-T3** / **15 pF** / 1 kΩ (**R53**) crystal (Pi §4) — [`h05`](h05_mcu_schematic_build_guide.md) §1.1.2 / §1.3 |
-| USB | USB-C + USBLC6-2SC6 ESD; DM/DP to RP2350A |
-| SWD | J_SWD1 for Debug Probe |
-| Buttons | RESET, BOOTSEL, USER1 (GPIO10), USER2 (GPIO11) — wired with pull-up path |
-| SPI to ADS1299 | GPIO0 MISO, GPIO2 SCK, GPIO3 MOSI, GPIO5 CS; GPIO6–9 for DRDY/RESET/PWDN/START |
-| IMU / trigger exports | I2C1, INT lines, NRST, mux reset, LED drive, `TRIG_PIO`, `SYNC_LED_PIO` |
-| `SYNC_LED_PIO` | Exported but NC on root — correct without the sync LED block |
+| Supplies | `+5VA` to AVDD, `+3V3D` to DVDD, AVSS and VREFN to AGND |
+| Input protection | TPD4E1B06 arrays `D5`–`D7` on the inputs, `D8` on the DRL lead, ground to AGND |
+| Common-mode chokes | DLW21SN900SQ2L, `FL1`–`FL6` on the six channels, `FL7` on the DRL lead |
+| Series resistors | 100 Ω per input in the arrays `RN1`–`RN3`, `R5` on the DRL lead |
+| Differential filter | 4.7 nF C0G across each input pair at the package (`C3`–`C8`) |
+| DRL and bias | as in TI SBAS499 Fig. 33 and 34: `J_EMG_DRL1`, `R5`, `D8`, `FL7`, `R6` to IN8N, `C2` 4.7 nF RFI, BIASREF to AGND, BIASIN to BIASOUT, `R8` with `C78` to BIASINV. `TP_BIASOUT1` on the IN8N net. IN7P, IN7N and IN8P not connected |
+| Test pads | `TP_ADS_DRDY1`, `TP_AGND1`, `TP_VREFP1`, `TP_BIASOUT1`, `TP_VCAP1` |
+| Decoupling | per supply pin, VCAP1 100 µF (`C9`), VREFP 10 µF and 0.1 µF |
+| Strap pins | CLKSEL high through `R10` (internal oscillator, CLK not connected), unused GPIO1 to GPIO4 to DGND through 10 kΩ (`R7`, `R9`, `R11`, `R12`), RESV1 to DGND |
+| sEMG connector | pin headers (option 0): `J_EMG_N1` (1 × 6), `J_EMG_P1` (1 × 6), `J_EMG_DRL1` (1 × 1), 13 pins ([`h03`](h03_emg_frontend.md) §10.2.0) |
+| SPI and control | hierarchical labels to the `mcu` sheet |
 
-Pin map matches [`h05_microcontroller_firmware.md`](h05_microcontroller_firmware.md) §1.1.
+The sheet note names the pin headers (it named DIN jacks before the review).
 
----
-
-## `trigger_io` — Camera trigger fan-out
-
-| Check | Result |
-|-------|--------|
-| Default build | **Populated:** 74LVC2G241 buffers, CSI JST connectors, **1.5k/1.8k** XTRIG dividers (**R57/R59 + R58/R60**), scope test pads, trigger panel LED |
-| `TRIG_PIO` | Hierarchical input from mcu; star-routed to buffer inputs |
-| Optional blocks | SYNC_LED FET/JST, USB opto trigger, BNC jack — **not captured** (not part of the default GS build) |
-| Power | `+3V3D` / `DGND` only on this sheet |
-
-The optional blocks are described in [`h06_trigger_io_schematic_build_guide.md`](h06_trigger_io_schematic_build_guide.md).
-
----
-
-## `imu_connectors` — External BNO085 harnesses
+## Sheet `mcu`, RP2350A, flash, USB, debug
 
 | Check | Result |
 |-------|--------|
-| I2C mux | PCA9546APW (schematic symbol `TCA9546APW`, pin-compatible) on I2C1: channel 0 → CRA, channel 1 → DP; MTA direct on I2C0 |
-| Connectors | 3× 7-pin JST-SH (6 signals + shield on pin 7) |
-| Pull-ups | 2.2 kΩ on SDA/SCL to `+3V3D` |
-| Shield | Pin 7 → `IMU_SHLD` → **AGND** (ERC net-alias warning is intentional) |
-| Signal GND | Pin 2 → **DGND** |
-| Activity LEDs | Per-IMU green LEDs driven from mcu |
+| Core supply | `VREG_VIN` from `+3V3D`, 3.3 µH (`L2`) from `VREG_LX` to DVDD, RC filter on `VREG_AVDD` (`R39` 33 Ω, `C40` 4.7 µF) |
+| Decoupling | 0402 100 nF on the `+3V3D` pads (`C47`, `C48`, `C50`, `C51`, `C67`–`C71`) and on DVDD (`C64`, `C65`) ([`h05`](h05_mcu_schematic_build_guide.md) §1.1.2) |
+| Flash and clock | W25Q128JVP, 12 MHz crystal ABM8-272-T3 with 15 pF load capacitors and 1 kΩ (`R53`) on XOUT ([`h05`](h05_mcu_schematic_build_guide.md) §1.3) |
+| USB | USB-C `J_USB1` with USBLC6-2SC6 (`U_USB_ESD1`), DM and DP to the RP2350A |
+| SWD | `J_SWD1` for the Raspberry Pi Debug Probe |
+| Buttons | `SW_RESET1`, `SW_BOOTSEL1`, `SW_USER1` (GPIO10), `SW_USER2` (GPIO11) with pull-ups |
+| SPI to ADS1299 | GPIO0 MISO, GPIO2 SCK, GPIO3 MOSI, GPIO5 CS, GPIO6 to GPIO9 DRDY, RESET, PWDN, START |
+| Exports | I2C0 (MTA, GPIO20 and GPIO21), I2C1 (GPIO18 and GPIO19), IMU INT and NRST, mux reset, IMU LEDs, `TRIG_PIO` (GPIO13), `SYNC_LED_PIO` (GPIO14, not connected on the root) |
 
-Matches [`h04_imu_subsystem.md`](h04_imu_subsystem.md) §3.3 and [`h07_power_grounding_safety.md`](h07_power_grounding_safety.md) §2.3.
+## Sheet `trigger_io`, camera trigger
 
----
+| Check | Result |
+|-------|--------|
+| Parts | two 74LVC2G241 (`U_CSI_1`, `U_TP_1`), `J_TRIG_CSI1` and `J_TRIG_CSI2`, dividers of 1.5 kΩ and 1.8 kΩ (`R57`/`R58`, `R59`/`R60`), `R55` to `TP_TRIG1`, five test pads, `LED_TRIG1` |
+| `TRIG_PIO` | input from `mcu`, to the buffer inputs. Three buffer outputs are used, `U_TP_1` pin 6 is not connected |
+| Options | sync LED driver, isolated USB camera output, BNC jack: not on the board ([`h06` walkthrough](h06_trigger_io_schematic_build_guide.md)) |
+| Power | `+3V3D` and `DGND` only |
+
+## Sheet `imu_connectors`, IMU connectors
+
+| Check | Result |
+|-------|--------|
+| I2C switch | `U_MUX1`, NXP PCA9546APW (symbol `TCA9546APW`, pin-compatible) on I2C1. Channel 0 to CRA, channel 1 to DP, channels 2 and 3 unused. MTA directly on I2C0 |
+| Connectors | three 7-pin JST-SH (`J_IMU_MTA1`, `J_IMU_CRA1`, `J_IMU_DP1`) |
+| Pull-ups | 2.2 kΩ to `+3V3D` on I2C0 (`R42`, `R46`) and on I2C1 before the switch (`R48`, `R49`), none on the switch channels. 10 kΩ on mux reset (`R47`) and IMU reset (`R50`) |
+| Shield | pin 7 to AGND (label `IMU_SHLD`, ERC net alias) |
+| Signal ground | pin 2 to DGND |
+| LEDs | `LED_MTA1`, `LED_CRA1`, `LED_DP1`, driven from the `mcu` sheet |
+
+Matches the [`h04` walkthrough](h04_imu_schematic_build_guide.md) and
+[`h07`](h07_power_grounding_safety.md) §2.3.
 
 ## ERC summary (2026-06-12)
 
-| Severity | Count | Notes |
-|----------|-------|-------|
-| Errors | **0** | — |
-| Warnings | **15** | All acceptable |
+0 errors and 16 warnings, all accepted.
 
-| Warning type | Sheets | Action |
-|--------------|--------|--------|
-| `lib_symbol_mismatch` (13) | root | Library version drift vs KiCad stock libs — accepted |
-| `multiple_net_names` GND_IN / DGND | power | Intentional — Pi return enters digital domain |
-| `multiple_net_names` +5VA / ALDO1_SENSE | emg | Intentional — remote LDO sense |
-| `multiple_net_names` AGND / IMU_SHLD | imu_connectors | Intentional — shield lands on AGND |
-
-Command:  
-`kicad-cli sch erc hardware/jtsmm_hat/jtsmm_hat.kicad_sch`
-
----
+| Warning | Count | Sheet | Reason |
+|---------|------:|-------|--------|
+| `lib_symbol_mismatch` | 13 | root | library symbols differ from the stock KiCad libraries |
+| `multiple_net_names` `GND_IN` / `DGND` | 1 | power | the Pi return enters the digital domain |
+| `multiple_net_names` `+5VA` / `ALDO1_SENSE` | 1 | emg | remote sense of the analog LDO |
+| `multiple_net_names` `AGND` / `IMU_SHLD` | 1 | imu_connectors | the IMU shield pin lands on AGND |
 
 ## Findings and changes
 
-| # | Item | Severity | Outcome |
-|---|------|----------|---------|
-| 1 | ERC before fabrication | Info | Run on 2026-06-12: 0 errors |
-| 2 | EMG sheet annotation (“7× DIN”) | Cosmetic | Changed: the annotation names the pin headers |
-| 3 | h06 sentence that called `trigger_io` a stub | Doc | Changed: the build guide describes the populated sheet |
-| 4 | Sync LED | Optional | Not captured. A build with the sync LED needs a `SYNC_LED_PIO` hierarchical pin on `trigger_io` and the root wire |
-| 5 | USB opto / BNC | Optional | Not captured. Capture per the h06 build guide |
-| 6 | Star ground tie | — | Changed after the review: the tie, planned on the PCB only, is in the schematic as net tie `NT_GND_TIE1` on the `emg` sheet |
-| 7 | PCB layout | — | Made after the review: `jtsmm_hat.kicad_pcb`, revision 0.0.1 ([`h10_kicad_pcb_layout_guide.md`](h10_kicad_pcb_layout_guide.md)) |
+| # | Item | Kind | Outcome |
+|---|------|------|---------|
+| 1 | ERC before fabrication | info | run on 2026-06-12, 0 errors |
+| 2 | sEMG sheet note named DIN jacks | cosmetic | changed, the note names the pin headers |
+| 3 | `h06` called `trigger_io` a stub | docs | changed, the build guide describes the built sheet |
+| 4 | Sync LED | option | not on the board. A build with it needs a driver, a `SYNC_LED_PIO` port on `trigger_io` and the root wire |
+| 5 | Isolated USB camera output, BNC jack | option | not on the board |
+| 6 | Star ground tie | change | the tie, planned on the PCB only, entered the schematic as net tie `NT_GND_TIE1` on the `emg` sheet |
+| 7 | PCB layout | next step | made after the review, `jtsmm_hat.kicad_pcb` revision 0.0.1 ([`h10` layout](h10_kicad_pcb_layout_guide.md)) |
 
----
+## Open for the next revision
 
-## References
+The review did not catch these points. They came up on the built board and in the documentation
+revision of December 2026.
 
-| Doc | Role |
-|-----|------|
-| [`h02_custom_hat_shield.md`](h02_custom_hat_shield.md) | HAT philosophy, floor plan, layout rules |
-| [`h07_power_grounding_safety.md`](h07_power_grounding_safety.md) | Power tree, star ground, patient safety |
-| [`h03_emg_frontend.md`](h03_emg_frontend.md) | ADS1299 front-end spec |
-| [`h05_microcontroller_firmware.md`](h05_microcontroller_firmware.md) | GPIO / SPI pin map |
-| Build guides h02–h07 | Capture walkthroughs per sheet |
+- **Board changes** in [`IMPROVEMENTS.md`](../../IMPROVEMENTS.md#hat-next-board-revision).
+  sEMG channels 2, 4 and 6 have crossed inputs (`J_EMG_P1` pin k reaches INkN), the `J_SWD1`
+  pin order differs from the Debug Probe cable, the sEMG headers have no AGND pin for the cable
+  shields, the trigger needs only the two camera outputs and a 1.8 V or 3.3 V jumper, the
+  power-good LED of the boost converter is dim.
+- **Exposed pad of the RP2350A.** The board has four vias (0.4 mm drill) from the pad to DGND.
+  The pre-layout checklist of [`h10` layout](h10_kicad_pcb_layout_guide.md) §5.2 asked for nine
+  or more. Add vias on the next revision.
+- **Field texts.** The Description of `C64` and `C65` says `+3V3` pad, but both sit on DVDD.
+  `C32` says NR pin filter, but it is the feed-forward capacitor of the boost divider. `R5` says
+  input series resistor, but it is on the DRL lead. The value of `U_MUX1` reads `TCA9546APW`,
+  the fitted part is the PCA9546APW. These fields do not change the board.
+
+## See also
+
+[`h02` HAT design](h02_custom_hat_shield.md),
+[`h07` power and grounding](h07_power_grounding_safety.md),
+[`h03` sEMG front end](h03_emg_frontend.md),
+[`h05` firmware](h05_microcontroller_firmware.md),
+[`h10` layout](h10_kicad_pcb_layout_guide.md),
+[schematic conventions](_schematic_build_guide_conventions.md),
+[`IMPROVEMENTS.md`](../../IMPROVEMENTS.md).
+
+<!-- docs-reviewed: 2026-12-17 -->

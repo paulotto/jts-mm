@@ -5,221 +5,142 @@ SPDX-FileCopyrightText: 2026 David Stebich
 SPDX-License-Identifier: CC-BY-4.0
 -->
 
-# 02 — Calibration and frames (what you must implement to replace Qualisys)
+# opt02 — Camera calibration bundle and coordinate frames
 
-Qualisys gives you calibrated 3D marker trajectories “for free.” With cameras, you must explicitly manage:
+What the camera calibration produces, how the world frame is defined, and how camera frames get
+their time stamps. Read it before you change `optical calibrate`, the tracker's camera model or
+the camera count. The calibration procedure and its acceptance checks are in
+[`cv01`](../calibration_validation/cv01_camera_calibration.md).
 
-- intrinsics per camera
-- extrinsics between cameras (and to a world frame) for **2…N cameras**
-- timestamping / alignment across cameras and other modalities
+## At a glance
 
-This repo has a demo in `calibration.py`, but integration requires a stable calibration workflow and reusable calibration artifacts.
-
-## Decision: multi-camera world-frame calibration (scales to N cameras)
-
-For a scalable setup (2…N cameras), we will **not** rely on “stereo-only” calibration as the primary artifact.
-Instead, we define a world frame and compute **one extrinsic per camera**:
-
-- $T_{\text{world}\leftarrow\text{cam}_i}$ for every camera `cam_i`
-
-This makes it easy to:
-
-- add a third/fourth camera without re-deriving chained transforms
-- run triangulation / multi-view fusion with any subset of cameras
-
-World frame definition (stored in the calibration bundle):
-
-- **Multi-camera:** **world = cam0** — ``T_world_cam0 = I``; other cameras store ``T_world_cam_i`` relative to cam0, fused from paired ChArUco board snapshots.
-- **Single camera:** **world = cam0** (identity ``T_world_cam``); skip ``--mode extrinsics``.
+| Item | As built |
+|------|----------|
+| Cameras | two InnoMaker IMX296 (`cam0`, `cam1`), calibrated at 1456 × 1088 pixels, about 450 mm apart (`expected_baseline_mm`) |
+| Board | ChArUco, 7 × 5 squares of 37.51 mm, `DICT_4X4_50` (`calibration.board`) |
+| World frame | camera `cam0` (`T_world_cam0` = identity) |
+| Bundle | one HDF5 file per camera profile: `data/optical/calibrations/rig_pi5_lab_v1/calibration_bundle_2cams.h5` for two cameras, `calibration_bundle.h5` for one |
+| Tracking image | the `lores` stream, 728 × 544 pixels. The tracker scales the intrinsics to it |
+| Frame time | each frame carries the `t_master_us` of its hardware trigger ([`h06`](../hardware/h06_synchronization.md)) |
+| Code | `software/optical/optical/calibration/` (`multicam.py`, `extrinsics.py`, `io.py`) |
 
 ## 1. Calibration artifacts you need
 
+`optical calibrate` picks the camera profile from the number of connected cameras (`profiles:`
+in [`optical.yaml`](../../software/optical/etc/optical.yaml), keys `"1"` and `"2"`). Each
+profile names its own bundle, and the caches next to the bundle carry its name, so the profiles
+never mix.
+
 ### 1.1 Per-camera intrinsics
 
-For each camera `cam_i` you need:
-
-- `K_i` (3×3 camera matrix)
-- `dist_i` (distortion coefficients; pick a model and keep it consistent)
-- `image_size_i`
+For each camera the camera matrix `K`, the five distortion coefficients `dist`
+(`k1 k2 p1 p2 k3`), the image size and the RMS reprojection error of the solve.
 
 ### 1.2 Cross-camera extrinsics
 
-You need **one** of these (pick based on your hardware):
+One transform ${}^{\text{world}}T_{\text{cam}_i}$ per camera, with the world at `cam0`.
+A single-camera rig needs no extrinsics, and `--mode bundle` writes the identity for it.
 
-- **Single camera**: *no extrinsics needed.* Define `world = cam` (identity `T_world_cam`); see `03_pose_estimation_and_output.md` §1.5. Skip `--mode extrinsics` and go straight to `--mode bundle`, which fills the identity transform automatically.
-- **Stereo-only** (2 cameras only): `R_01`, `T_01` between cam0 and cam1
-- **Multi-camera world frame** (2–3 cameras): `T_world_cam_i` for each camera
-
-For jaw tracking, “multi-camera world” is usually the better long-term choice because it scales to 3 cameras and avoids accumulating transforms.
+Design reasoning. A world pose per camera, instead of one stereo pair `R_01`, `T_01`, lets the
+tracker triangulate with any subset of cameras and keeps the format open for a third camera
+without chained transforms. The profiles in `optical.yaml` cover one and two cameras.
 
 ### 1.3 Versioned bundle file
 
-Write a single calibration bundle that your tracker can load at runtime.
-
-#### Decision: calibration bundle format
-
-Use a single **HDF5** file (stable, self-describing, easy to extend) stored at:
-
-- `data/optical/calibrations/<rig_id>/calibration_bundle.h5`
-
-Minimum contents (schema v1):
-
-- camera intrinsics for each camera
-- camera extrinsics for each camera (world-frame, one per camera)
-- fiducial configuration (dictionary name, tag size, ID ranges)
-- schema version + capture date
-
-Store it in a stable location (e.g. `data/optical/calibrations/<rig_id>/calibration_bundle.*`).
-
-#### HDF5 group layout (recommended)
+The tracker loads one HDF5 bundle at start (`optical/calibration/io.py`, schema 1.0, written
+atomically):
 
 ```
-calibration_bundle.h5
+calibration_bundle_2cams.h5
 ├── meta/
 │   ├── attr: schema_version              "1.0"
 │   ├── attr: created_utc                 ISO string
-│   ├── attr: rig_id                      string
-│   └── attr: notes                       string
-│
+│   ├── attr: rig_id                      e.g. rig_2cams_pi5_lab_v1
+│   ├── attr: notes                       string
+│   ├── attr: extrinsics_gates_passed     bool (when written by --mode bundle from a cache)
+│   └── attr: extrinsics_gate_problems    string
 ├── cameras/
 │   ├── cam0/
 │   │   ├── intrinsics/
 │   │   │   ├── K                         (3,3) float64
-│   │   │   ├── dist                      (N,)  float64  (OpenCV distortion vector)
+│   │   │   ├── dist                      (5,)  float64
 │   │   │   ├── image_size                (2,)  int32    [w,h]
 │   │   │   └── rms_px                    scalar float64
 │   │   └── extrinsics/
 │   │       ├── T_world_cam               (4,4) float64  world = cam0
-│   │       ├── cross_view_rms_px         scalar float64 extrinsics quality (§2.2)
+│   │       ├── cross_view_rms_px         scalar float64 extrinsics quality (NaN for 1 camera)
 │   │       ├── rms_px                    scalar float64 mean board PnP residual (not a quality metric)
-│   │       └── quality/                  per-snapshot cross-view px, inlier/paired masks, Δrot, Δt
-│   ├── cam1/ ...
-│   └── camN/ ...
-│
+│   │       └── quality/                  per-snapshot cross-view px, inlier and paired masks, Δrot, Δt
+│   └── cam1/ ...
 └── fiducials/
     ├── attr: detector                    "aruco"
     ├── attr: dictionary                  "DICT_4X4_50"
-    ├── attr: tag_size_mm                 25.0
-    └── attr: marker_config_path          "software/optical/etc/optical.yaml"
+    ├── attr: tag_size_mm                 30.0
+    └── attr: marker_config_path          the optical.yaml in effect
 ```
 
-## 2. Calibration procedure (recommended)
+The fiducial attributes are copied from `markers.detector` of the configuration file. The
+tag-to-body mounts stay in `optical.yaml` ([`opt01`](01_marker_setup.md)). A recorded
+`session.h5` also stores the camera model the live tracker used, in `/optical/corners/calibration`
+([`cv01` §8](../calibration_validation/cv01_camera_calibration.md#8-calibration-files)).
+
+## 2. Calibration procedure
+
+Step by step in [`cv01` §3 and §4](../calibration_validation/cv01_camera_calibration.md#3-intrinsic-calibration).
+In short:
 
 ### 2.1 Intrinsics
 
-Use a checkerboard or (better) ChArUco board:
-
-- capture ≥ ``capture.min_images_intrinsics`` (25) good views per camera
-- cover full image area (corners too), varied tilt
-- keep lighting constant; `optical calibrate` does not lock exposure (the
-  `capture.lock_exposure` / `lock_focus` keys are ignored) and the IMX296 lens is manual-focus
-
-Acceptance check:
-
-- RMS reprojection error $\lesssim 1.0$ px
+`optical calibrate --mode intrinsics`, at least 25 views per camera
+(`capture.min_images_intrinsics`), solved with `cv2.calibrateCameraExtended`. The result goes
+to `<bundle_stem>.intrinsics_cache.npz`. Exposure is set by the trigger pulse and the lens has
+manual focus, so nothing is locked during the capture.
 
 ### 2.2 Extrinsics
 
-For 2…N cameras, use a **board-based multi-view extrinsics** solve (implemented in ``multicam.py``):
+`optical calibrate --mode extrinsics`, at least 40 paired snapshots
+(`capture.min_snapshots_extrinsics`). Frames of one snapshot come from the same trigger
+(checked by `SensorTimestamp`). Per snapshot each camera solves the board pose by PnP, and
+${}^{\text{world}}T_{\text{cam}_i} = {}^{\text{cam0}}T_{\text{board}}\,{}^{\text{board}}T_{\text{cam}_i}$.
+The snapshots are fused robustly (`calibration/extrinsics.py`, no bundle adjustment). The
+bundle is written only when the gates in `calibration.capture` pass (cross-view error at most
+4.0 px, at least 60 % inlier snapshots). Otherwise `--mode bundle` writes the cached result on
+request and records the gate result in `meta/`. Each snapshot logs the `cam0` to `cam1`
+distance against `expected_baseline_mm`.
 
-- Place the board so it is visible in all cameras (not necessarily every frame, but ensure overlap).
-- Capture synchronized snapshots (SPACE per pose); frames are paired by ``SensorTimestamp``
-  (same trigger) and must have the intrinsics' image size.
-- For each snapshot where **cam0** and **cam_i** both detect the board:
-  - solve PnP → ``T_cam←board`` per camera; views with PnP RMS > ``capture.max_pnp_rms_px``
-    (1.5 px) are dropped; collinear ChArUco detections are never accepted
-  - accumulate ``T_world←cam_i = T_cam0←board @ T_board←cam_i``
-- Fuse robustly (``calibration/extrinsics.py``): rotation medoid + median translation as
-  reference, reject outlier snapshots, chordal-mean / mean of the inliers. No bundle adjustment.
-- Store **``T_world_cam0 = I``** and fused ``T_world_cam_i`` in the bundle.
+## 3. Frame acquisition and time stamps
 
-Acceptance gates (bundle written automatically only if all pass; otherwise the cache is
-kept and ``--mode bundle`` accepts it explicitly, recorded as ``meta/extrinsics_gates_passed``):
+Both cameras run in external-trigger mode on the HAT's trigger at 40 Hz. Each frame gets the
+`t_master_us` of its trigger pulse, and the camera's own `SensorTimestamp` is kept next to it
+([`h06` §1.1](../hardware/h06_synchronization.md#11-implementation-status),
+[`s06`](../software/s06_time_synchronization.md)). Where they are stored:
 
-- **cross-view error** ≤ ``capture.max_cross_view_rms_px`` (4.0 px): cam_i's detected
-  corners vs. cam0's board pose projected through ``T_cam_i←cam0``
-- ≥ ``capture.min_inlier_fraction`` (0.6) of paired snapshots agree
+| Recording | Per-frame time fields |
+|-----------|-----------------------|
+| `jtsmm record` | `/cameras/camN`: `frame_idx`, `sensor_timestamp_ns`, `t_master_us`, `trigger_id`. `/optical` rows carry the `t_master_us` of their frame pair |
+| `optical track` | `timestamps/frame_idx`, `timestamps/t_master_us`, `timestamps/t_cam_ns/<cam_id>` ([`opt03` §3.1](03_pose_estimation_and_output.md#31-tracking-session-hdf5-layout)) |
 
-Caches are ``<bundle_stem>.intrinsics_cache.npz`` / ``.extrinsics_cache.npz`` (per camera
-profile); ``--mode bundle`` refuses extrinsics solved with different intrinsics.
+With `optical track --backend v4l2` the HAT is not used and `t_master_us` stays NaN.
 
-Operator checks:
+## 4. Where marker detection runs
 
-- baseline and camera poses are physically plausible
-- during ``multicam.py --mode extrinsics``, each SPACE snapshot logs **baseline mm**
-  between ``cam0`` and ``cam1`` when both detect the board; compare to
-  ``expected_baseline_mm`` in the calibration config. The **bundle baseline**
-  (``|T_world_cam1|`` with ``T_world_cam0 = I``) should match the per-snapshot mean.
+On the Pi, during the take. `jtsmm record --optical-track` hands each frame pair to a worker
+thread that detects the tags on the `lores` Y plane and estimates the poses. Only the tag
+corners, the poses and their quality are stored, plus preview JPEGs. No video is stored.
 
-Optional config field:
+## 5. Code
 
-- ``expected_baseline_mm`` — physical distance between camera centers (mm) for log comparison
+- `optical/calibration/multicam.py`: the three modes of `optical calibrate` (`intrinsics`,
+  `extrinsics`, `bundle`), the paired capture and the caches.
+- `optical/calibration/extrinsics.py`: robust fusion, cross-view error, gates.
+- `optical/calibration/io.py`: bundle read and write, used by the tracker.
 
-### 2.3 “N camera” capture protocol (repeatable)
+## See also
 
-Use this operator workflow:
+[`cv01` camera calibration](../calibration_validation/cv01_camera_calibration.md),
+[`opt01` tags and arrays](01_marker_setup.md),
+[`opt03` pose estimation and output](03_pose_estimation_and_output.md),
+[`h01` cameras](../hardware/h01_camera_subsystem.md),
+[`h06` synchronization](../hardware/h06_synchronization.md).
 
-- **Step A (intrinsics)**: per camera, 20–30 captures with strong perspective variation.
-- **Step B (extrinsics)**: with cameras fixed, move the board through the shared volume:
-  - ≥ ``capture.min_snapshots_extrinsics`` (40) multi-camera “snapshots”
-  - each snapshot: one frame per camera (as close in time as possible)
-  - keep exposure fixed across cameras for consistent detection
-
-If you have hardware trigger: capture simultaneously. If not: do rapid sequential reads and keep only snapshots where board is stable (low motion blur).
-
-## 3. Frame acquisition requirements for a real tracker
-
-The current `Camera` class in `camera.py` is a preview utility.
-A production jaw tracker needs additional per-frame metadata:
-
-- **frame index** (monotonic integer)
-- **camera timestamp** (monotonic clock, ideally hardware timestamp if available; store in ns)
-- exposure / gain (optional but useful for debugging)
-
-If the rest of your system uses a master clock (e.g. `t_master_us`), you must also implement:
-
-- a mapping from camera timestamps → master timestamps, or
-- hardware triggering so the master timestamp is known at capture time
-
-### Decision: per-camera timestamps + optional master alignment
-
-For a scalable multi-camera system, use a two-layer timestamping contract:
-
-- **Always** record `t_cam_ns` per camera frame (monotonic).
-- **Optionally** add `t_master_us` later via an alignment step (if/when you integrate the MCU trigger clock).
-
-This allows:
-
-- multi-camera triangulation using **per-snapshot synchronization** (group frames by nearest time)
-- future integration with your master clock without redesigning the file format
-
-## 4. Where marker detection belongs
-
-For performance and clean data flow:
-
-- Run marker detection **in the camera capture process** (per camera), not downstream.
-
-Output per frame should include only compact results:
-
-- detected IDs
-- corners (4×2 per tag)
-- optional confidence / reprojection residual
-
-Avoid pushing full pixel frames into the alignment / triangulation stage unless you explicitly need them.
-
-## 5. What to change in this repo (concrete)
-
-Even if you keep the scripts as-is, integration requires these additions:
-
-- A reusable calibration loader/writer (don’t rely on ad-hoc `.npz` filenames in the working directory).
-- A multi-camera capture abstraction (2…N cameras) that yields `(cam_id, frame_idx, t_cam_ns, frame)` records.
-- A stable calibration bundle (`calibration_bundle.h5`) that the tracker loads at startup.
-- A clear per-frame metadata contract (units, monotonicity, epoch).
-
-Related code today:
-
-- `software/optical/optical/calibration/multicam.py`: interactive intrinsics (robust
-  `calibrateCameraExtended`), extrinsics capture and bundle export (`optical calibrate`).
-- `software/optical/optical/calibration/extrinsics.py`: robust fusion, cross-view error, gates.
-- `software/optical/optical/calibration/io.py`: bundle read/write, consumed by the tracker.
-
+<!-- docs-reviewed: 2026-12-17 -->

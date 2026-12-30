@@ -4,107 +4,127 @@ SPDX-FileCopyrightText: 2026 Paul-Otto Müller
 SPDX-License-Identifier: CC-BY-4.0
 -->
 
-# 04 — Migration from Qualisys to the ArUco optical pipeline
+# opt04 — Qualisys reference and the JTS data source
 
-JTS (Jaw Tracking System) is an external package:
-[paulotto/jaw_tracking_system](https://github.com/paulotto/jaw_tracking_system), installed from PyPI as
-`jaw-tracking-system` (version 1.2.0 or newer, `pip install -e "software/jtsmm[analysis,jts]"`).
+What Qualisys was used for, how its rigid bodies and frames map onto the ArUco tracker of
+JTS-MM, and how the JTS package reads the ArUco output instead of a Qualisys export. Read it
+when you compare the two systems or run JTS on JTS-MM data.
 
-Up to version 1.1 that package assumed Qualisys as the only **offline** data source.
-This document explains what had to change so ArUco camera tracking can replace Qualisys.
+## At a glance
 
-The optical pipeline already produces HDF5 sessions and a matching JTS config
-(`data/optical/tracking/<experiment>_jts_config.json`). The JTS loader for that HDF5 format is [`jts/aruco_camera.py`](https://github.com/paulotto/jaw_tracking_system/blob/v1.2.0/jts/aruco_camera.py) of JTS (since version 1.2.0).
+| Item | As built |
+|------|----------|
+| First-generation JTS | Qualisys motion capture of reflective markers on the head array (`HP`), the jaw array (`MP`) and the pointer (`CT`). The JTS package read the QTM exports ([`jts/qualisys.py`](https://github.com/paulotto/jaw_tracking_system/blob/v1.2.0/jts/qualisys.py)) |
+| JTS-MM | ArUco tags on the same three bodies, two triggered Pi cameras ([`opt03`](03_pose_estimation_and_output.md)) |
+| Qualisys in this project | reference system of the validation study only (Qualisys Oqus, 200 Hz, two participants, and the bench step ladder). The dataset recordings used no Qualisys |
+| Body names | `HP` = `pose_cra`, `MP` = `pose_mta`, `CT` = `pose_ct` in `session.h5` |
+| JTS loader | data source `aruco_camera` in [JTS](https://github.com/paulotto/jaw_tracking_system) 1.2.0 or newer, from PyPI as `jaw-tracking-system`. `pip install -e "software/jtsmm[jts]"` installs it |
 
 ## 1. What JTS expected from Qualisys (up to version 1.1)
 
-In [`jts/core.py`](https://github.com/paulotto/jaw_tracking_system/blob/v1.2.0/jts/core.py) of JTS:
+The JTS package (first generation) took the poses of three rigid bodies per frame from a
+Qualisys export. Up to version 1.1, `JawMotionAnalysis._create_motion_data_handler()` in
+[`jts/core.py`](https://github.com/paulotto/jaw_tracking_system/blob/v1.2.0/jts/core.py)
+accepted only `data_source.type == "qualisys"`. With the default
+[`config/config.json`](https://github.com/paulotto/jaw_tracking_system/blob/v1.2.0/config/config.json)
+of JTS, `HP` is the reference body, `MP` the moving body, and the landmark calibration uses the
+pointer `CT`. A replacement for Qualisys must therefore deliver per-frame 6-DoF poses of all
+three. Without `CT` the landmark calibration of JTS does not work.
 
-- `JawMotionAnalysis._create_motion_data_handler()` supported only (before 1.2.0):
-  - `data_source.type == "qualisys"`
-- The pipeline then computes relative motion using:
-  - `motion_data.compute_relative_transform(reference_body, moving_body, interval)`
+In JTS-MM, Qualisys served as the reference in the validation study of the systems paper
+([`cv05`](../calibration_validation/cv05_reference_validation_protocol.md),
+[`an14`](../analysis/an14_system_validation.md)):
 
-With the default config of JTS ([`config/config.json`](https://github.com/paulotto/jaw_tracking_system/blob/v1.2.0/config/config.json)):
+- Two participants each recorded one comparison take with both systems tracking the same
+  arrays. The arrays carried the ArUco tags and reflective markers
+  ([`h11` §5.1](../hardware/h11_mechanical_parts.md#51-settled)).
+- There was no wiring between the systems. The Qualisys clock was registered to
+  `t_master_us` offline from the pointer motion in two sync windows
+  ([`an14` §3](../analysis/an14_system_validation.md#3-clock-and-camera-frame-timing-v1-v6-vd19)).
+- Both systems also measured the step ladder of the bench trueness test.
+- `software/biomech/biomech/io/reference.py` reads the QTM `.mat` exports (rigid bodies as
+  4 × 4 poses in mm, NaN where untracked).
 
-- **reference_body**: `"HP"` (headpiece / CRA)
-- **moving_body**: `"MP"` (mouthpiece / MTA)
-- calibration uses `"CT"` (calibration tool / digitizing pointer)
+## 2. How the frames map
 
-So, to “replace Qualisys,” you must provide **per-frame 6-DoF poses** for at least:
+Both systems name the three bodies `HP`, `MP` and `CT` and report poses in millimetres, with
+NaN where a body is not tracked. The frames themselves differ:
 
-- `HP` (CRA)
-- `MP` (MTA)
-- `CT` (digitizing pointer) — required for the landmark calibration workflow in JTS
+| Frame | JTS-MM | Qualisys |
+|-------|--------|----------|
+| World | camera `cam0` ([`opt02`](02_calibration_and_frames.md)) | the lab frame of the Qualisys calibration |
+| Body | set by the tag mounts ([`opt01` §3](01_marker_setup.md#3-define-the-rigid-body-frames)) | set by the rigid-body definition of the reflective markers in QTM |
+| Pointer tip | pivot calibration, `jtsmm ct-calibrate` | its own pivot calibration |
 
-If you skip `CT`, you also need to redesign the calibration step in JTS.
+The poses of one body are therefore related by constant transforms,
+$T_{Q,b} \approx X\,T_{S,b}\,Y_b$, with $T_{S,b}$ the JTS-MM pose, $T_{Q,b}$ the Qualisys
+pose, $X$ the world registration and $Y_b$ the body registration. The validation does not fit
+$X$ and $Y_b$ for the motion comparison. Each system builds its own maxillary and mandibular
+frames from its own digitization of the same teeth, and the jaw is compared in those frames.
+There $X$ cancels in the jaw-in-head product, and constant offsets between markers and tags
+cancel in the body frames ([`an14` §1](../analysis/an14_system_validation.md#1-design-in-one-paragraph)).
+$X$ and $Y_b$ are estimated only for the clock fit and for the point-marking accuracy
+([`an14` §10.1](../analysis/an14_system_validation.md#101-registration-of-the-body-frames-between-the-systems)).
 
-## 2. What the optical tracker already provides
+## 3. The JTS `aruco_camera` data source
 
-After `optical track` (standalone) **or** `jtsmm record --optical-track` (multimodal `session.h5` `/optical/`):
+Since version 1.2.0, JTS has the data source
+[`jts/aruco_camera.py`](https://github.com/paulotto/jaw_tracking_system/blob/v1.2.0/jts/aruco_camera.py),
+selected with `"data_source": {"type": "aruco_camera", "filename": ...}`.
+`_create_motion_data_handler()` routes it to `ArucoCameraMotionCaptureData`. It reads both
+layouts of [`opt03` §3](03_pose_estimation_and_output.md#3-output-contract-what-replaces-qualisys):
 
-| Artifact | Contents |
-|----------|----------|
-| `data/optical/tracking/<experiment>.h5` | Per-frame HP/MP/CT poses, timestamps, quality (`quality/{HP,MP,CT}/`) |
-| `session.h5` `/optical/` (multimodal) | `pose_mta` / `pose_cra` / `pose_ct` + `quality/{mta,cra,ct}/` on `t_master_us` |
-| `data/optical/tracking/<experiment>_jts_config.json` | `data_source.filename`, calibration frame intervals, motion sub-experiments |
+- **Standalone file** of `optical track`: `bodies/<body>/position_mm` and `rotation_matrix`,
+  or `pose_4x4` if those are missing.
+- **Multimodal `session.h5`**: `/optical/pose_cra`, `pose_mta`, `pose_ct` as `HP`, `MP`, `CT`.
+  The rows are placed on the trigger grid, and frames without a row become NaN poses, as a
+  Qualisys frame without a lock. Frame indices in the JTS config refer to this grid.
 
-The generated config uses `data_source.type = "aruco_camera"` and an offline-friendly
-`calibration` block (no `mode` / `online_config` keys — those crash offline `perform_calibration()`).
-
-## 3. Two integration strategies (pick one)
-
-### Strategy A (quick, hacky): export a Qualisys-like `.mat`
-
-You can make JTS work without code changes by writing a `.mat` file that matches the key fields JTS reads in [`jts/qualisys.py`](https://github.com/paulotto/jaw_tracking_system/blob/v1.2.0/jts/qualisys.py).
-
-Pros: minimal edits in JTS. Cons: brittle schema.
-
-### Strategy B (recommended): add a new offline data source to JTS — **implemented**
-
-[`jts/aruco_camera.py`](https://github.com/paulotto/jaw_tracking_system/blob/v1.2.0/jts/aruco_camera.py) of JTS implements
-`ArucoCameraMotionCaptureData(MotionCaptureData)`, which reads our tracking session HDF5
-(see doc 03 §3 and `tracking/io.py` layout) via the `ArucoCameraData` loader.
-
-`_create_motion_data_handler()` (in [`jts/core.py`](https://github.com/paulotto/jaw_tracking_system/blob/v1.2.0/jts/core.py)) now accepts
-`data_source.type == "aruco_camera"` and routes to this handler.
-
-Pros: stable contract, matches the configs `optical track` already generates.
-
-Implementation notes:
-
-- Each body (`HP`, `MP`, `CT`) is loaded into a `jts.qualisys.RigidBody`
-  (positions in mm, `(N, 3, 3)` rotation matrices), so the existing calibration
-  and relative-motion machinery (`QualysisData.compute_average_transformations`,
-  `compute_relative_transformations`) works unchanged.
-- Untracked frames are kept as `NaN` poses (Qualisys-compatible).
-- Bodies are read from `bodies/<name>/position_mm` + `rotation_matrix`, falling
-  back to decomposing `bodies/<name>/pose_4x4` if those datasets are absent.
-- Tests: [`tests/test_aruco_camera.py`](https://github.com/paulotto/jaw_tracking_system/blob/v1.2.0/tests/test_aruco_camera.py) of JTS.
+Each body becomes a `jts.qualisys.RigidBody`, so the calibration and relative-motion code of
+JTS runs unchanged. Tests: [`tests/test_aruco_camera.py`](https://github.com/paulotto/jaw_tracking_system/blob/v1.2.0/tests/test_aruco_camera.py)
+of JTS.
 
 ## 4. What the camera tracker must output (offline file contract)
 
-Implemented in `tracking/io.py` (`write_tracking_session`):
+The file layouts are in [`opt03` §3.1 and §3.2](03_pose_estimation_and_output.md#31-tracking-session-hdf5-layout).
+Next to each file the recorder writes a JTS config, `<experiment>_jts_config.json`
+(`build_jts_config` in `optical/tracking/experiment.py`). `optical track` always does this
+with an experiment plan, `jtsmm record` when `session.write_jts_config` is true. The config
+holds:
 
-- `meta/`: `frame_rate_hz`, `experiment_name`, `rig_id`, …
-- `timestamps/frame_idx`, `t_master_us` (MCU time on picamera2 live track; NaN if a frame missed trigger match)
-- `bodies/{HP,MP,CT}/`: `pose_4x4`, `position_mm`, `rotation_matrix`, `tracking_valid`
-- `quality/{HP,MP,CT}/`: tags used, reprojection RMS, camera count
+- `data_source`: `aruco_camera`, `offline`, the HDF5 path
+- the landmark calibration with `MP` and `CT` for the lower jaw, `HP` with `CT` for the upper
+  jaw and the frame intervals of the six `mand_point_*` and `max_point_*` holds. The `tmj_*`
+  holds stay out of these point lists
+- the motion phases as sub-experiments, `HP` as reference and `MP` as moving body
+- `coordinate_transform.model_points` for the registration to a dental model
 
-Positions are in **millimeters** (JTS internal unit).
+The calibration block has no `mode` or `online_config` keys, because these break the offline
+`perform_calibration()` of JTS. To run JTS on a session:
+
+```bash
+python -m jtsmm.tools.run_jts_analysis path/to/session.h5
+```
 
 ## 5. Landmark calibration without Qualisys
 
-The digitizing pointer (`CT`) must be camera-trackable (ArUco on the pointer; see doc 01).
-During live capture, `run.py` always runs six calibration phases before motion phases;
-JTS uses the recorded frame intervals to compute `T_marker_landmark` offline.
+The pointer carries the tags 20 and 22 and is tracked like the arrays. Its tip comes from the
+pivot calibration (`jtsmm ct-calibrate`, stored in `software/optical/etc/ct_tip_calibration.json`).
+JTS computes the landmark frames from the recorded hold intervals. The analysis of the studies
+does not use JTS for this. `biomech` digitizes the landmarks itself
+([`an02` §2](../analysis/an02_frames_and_kinematics.md#2-the-eight-landmarks-frameslandmarkspy)).
 
-## 6. Status
+## 6. Not implemented
 
-| Step | Status |
-|------|--------|
-| Recorder pose pipeline + HDF5 output | **Done** |
-| Guided live phases + JTS config generation | **Done** |
-| HAT-backed MCU `t_master_us` in standalone optical HDF5 (`optical track`) | **Done** |
-| JTS `aruco_camera` loader | **Done** ([`jts/aruco_camera.py`](https://github.com/paulotto/jaw_tracking_system/blob/v1.2.0/jts/aruco_camera.py) of JTS) |
-| End-to-end JTS analysis on optical tracking data | **Unblocked** (loader wired into `core._create_motion_data_handler`) |
+- An export to a Qualisys-like `.mat` file that JTS could read without the new data source.
+  The `aruco_camera` data source replaced this option.
+
+## See also
+
+[`opt03` pose estimation and output](03_pose_estimation_and_output.md),
+[`an14` system validation](../analysis/an14_system_validation.md),
+[`cv05` reference validation protocol](../calibration_validation/cv05_reference_validation_protocol.md),
+[`an02` frames and kinematics](../analysis/an02_frames_and_kinematics.md),
+[JTS](https://github.com/paulotto/jaw_tracking_system).
+
+<!-- docs-reviewed: 2026-12-17 -->

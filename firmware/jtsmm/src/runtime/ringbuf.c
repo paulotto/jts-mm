@@ -20,7 +20,7 @@
  * 2 kHz frame held only 248 slots (124 ms) in 64 KB, and a viewer start that
  * opened USB 1.5 s after the stream lost ~1000 frames. Now 2048 EMG slots
  * (~1.0 s at 2 kHz) in 96 KB; IMU and event records keep full 240 B payloads.
- * Total ~130 KB of the RP2350's 520 KB SRAM.
+ * Total about 144 KB of the RP2350's 520 KB SRAM.
  */
 typedef struct {
     uint64_t t_master_us;

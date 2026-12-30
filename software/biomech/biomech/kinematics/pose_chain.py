@@ -4,7 +4,7 @@
 
 """Mandible motion in the subject's maxillary frame (an02 §1-2).
 
-``T_max<-mp(t) = T_max<-hp · inv(T_w<-hp(t)) · T_w<-mp(t)``
+``T_max_mp(t) = T_max_hp · inv(T_w_hp(t)) · T_w_mp(t)`` (``T_a_b``: pose of b in a, an02 §0)
 
 1. relative pose headpiece -> mandibular array from the two optical bodies;
 2. interior tracking gaps <= ``max_gap_s`` bridged by SE(3) interpolation
@@ -51,7 +51,7 @@ class KinParams:
 class JawMotion:
     t_us: np.ndarray                 # (N,) int64, optical frames
     fs: float
-    T: np.ndarray                    # (N, 4, 4) T_max<-mp, smoothed; NaN = untracked
+    T: np.ndarray                    # (N, 4, 4) T_max_mp, smoothed; NaN = untracked
     T_raw: np.ndarray                # same, before smoothing (after gap bridging)
     bridged: np.ndarray              # (N,) frames filled by interpolation
     T_max_hp: np.ndarray             # (4, 4)

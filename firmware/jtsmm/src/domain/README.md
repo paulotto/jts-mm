@@ -4,8 +4,6 @@ SPDX-FileCopyrightText: 2026 Paul-Otto Müller
 SPDX-License-Identifier: MIT
 -->
 
--->
-
 # domain/
 
 Catalogs, profile resolution and the configuration apply of each subsystem.
@@ -21,4 +19,9 @@ Catalogs, profile resolution and the configuration apply of each subsystem.
 `runtime/config_apply.c` applies the blocks in the order platform, emg, imu_mta, imu_cra,
 trigger.
 
-Up: [`firmware/jtsmm/`](../../README.md).
+## See also
+
+Up: [`firmware/jtsmm/`](../../README.md). Build and tests: [Build](../../README.md#build),
+[Tests](../../README.md#tests), [`tests/`](../../tests/README.md).
+
+<!-- docs-reviewed: 2026-12-17 -->

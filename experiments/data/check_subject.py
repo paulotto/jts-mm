@@ -19,7 +19,7 @@ was found.
 
 Examples
 --------
-  ./check_subject.py s01_f_31
+  ./check_subject.py s01_f_99
   ./check_subject.py s03 --data-dir ~/jtsmm_data
 """
 
@@ -91,7 +91,7 @@ def _session_roots(root: Path) -> list[Path]:
 
 
 def find_takes(subject: str, roots: list[Path]) -> list[Take]:
-    """Takes of exactly this participant (``s01`` or ``s01_f_31``; ``s1`` never matches ``s10``)."""
+    """Takes of exactly this participant (``s01`` or ``s01_f_99``; ``s1`` never matches ``s10``)."""
     key = subject.lower()
     found: list[Take] = []
     seen: set[Path] = set()
@@ -432,7 +432,7 @@ def report(subject: str, motion: Take, mvc: Take | None) -> list[Finding]:
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("subject", help="participant id, exact: s01 or s01_f_31")
+    ap.add_argument("subject", help="participant id, exact: s01 or s01_f_99")
     ap.add_argument(
         "--data-dir",
         type=Path,
@@ -443,7 +443,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     args = ap.parse_args(argv)
     if not _SUBJECT_RE.fullmatch(args.subject):
-        print(f"error: expected a subject id like s01 or s01_f_31, got {args.subject}",
+        print(f"error: expected a subject id like s01 or s01_f_99, got {args.subject}",
               file=sys.stderr)
         return 2
 

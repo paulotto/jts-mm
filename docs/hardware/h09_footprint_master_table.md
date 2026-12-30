@@ -4,187 +4,169 @@ SPDX-FileCopyrightText: 2026 Paul-Otto Müller
 SPDX-License-Identifier: CC-BY-4.0
 -->
 
-# h09 — Footprint master table (JTS-MM HAT+)
+# h09 — Footprints of the HAT (table)
 
-Cross-sheet index of the **footprints** of the JTS-MM HAT+ schematic (`hardware/jtsmm_hat/`, revision 0.0.1) and of their **KiCad availability**: **Easy** = footprint from the stock KiCad libraries, **Project lib** = footprint from `hardware/jtsmm_hat/libs/`.
+Which footprint each part of the HAT uses on board revision 0.0.1 (`hardware/jtsmm_hat/`), which
+footprints come from the project library, and where a stock default would be wrong. Read it to
+check a footprint, to replace a part or to prepare the next board revision. Values and LCSC
+numbers are in [`production/bom.csv`](../../hardware/jtsmm_hat/production/bom.csv), catalog
+IDs and prices in [`04_component_catalog.md`](../04_component_catalog.md).
 
-**EMG connector (revision 0.0.1):** **H-CON-01CY** — 13 pins on 2.54 mm pin headers ([`04_component_catalog.md`](../04_component_catalog.md) §5).
+## At a glance
 
----
+| Item | Revision 0.0.1 |
+|------|----------------|
+| Parts on the six sheets (power symbols not counted) | 217 |
+| Placed on the PCB | 216. `U2`, the alternative package of the ID EEPROM, has a footprint but is not placed |
+| Footprint differs between schematic and PCB | none (compared 2026-12-17) |
+| Libraries | stock KiCad, except four footprints in `libs/jtsmm.pretty` and `J1` in `libs/Connector_Samtec_Reverse.pretty` |
+| 100 nF capacitors | 28 in 0402 and `C1` in 0603 ([100 nF capacitors](#100-nf-capacitors-0402)) |
+| sEMG connector | pin headers H-CON-01CY, 13 pins in `J_EMG_N1`, `J_EMG_P1`, `J_EMG_DRL1` |
 
-## Summary
+## Footprints from the project library
 
-| Metric | Value |
-|--------|------:|
-| Components on the 6 sheets (reference designators, excl. power symbols) | 217 |
-| Without footprint | 0 |
-| Footprint differs between schematic and PCB | 0 |
-| Not placed on the PCB | `U2` (alternative EEPROM package, DNP) |
-| 100 nF caps | **28×** **0402** + `C1` (**0603**, `hat_plus`) — see [100 nF capacitors](#100-nf-capacitors-0402) |
+A stock default does not fit these parts. The schematic carries the footprint, so an update of
+the PCB from the schematic keeps it.
 
----
+| Refs | Sheet | Part | Footprint | Note |
+|------|-------|------|-----------|------|
+| `FL1`–`FL7` | emg | Murata DLW21SN900SQ2L common-mode choke | `jtsmm:FIL_Murata_DLW21SN900SQ2L` | land from the Murata data (SnapEDA) |
+| `D5`–`D8` | emg | TI TPD4E1B06DRLR ESD array | `jtsmm:TPD4E1B06DRLR_SOT50P160X60-6N` | SOT-563 land (SnapEDA) |
+| `RN1`–`RN3` | emg | Bourns CAY16-1000F4LF, 4 × 100 Ω array (1206) | `jtsmm:Bourns_RESCAF80P320X160X60-8N` | land of the CAY16 datasheet |
+| `L2` | mcu | Abracon AOTA-B201610S3R3-101-T, 3.3 µH, core supply of the RP2350A | `jtsmm:AOTAB201610S3R3101T` | 2016 size, polarity dot |
+| `L1` | power | Abracon AOTA-B201610S1R0MT, 1 µH, boost converter (LCSC C25914177) | `jtsmm:AOTAB201610S3R3101T` | same land as `L2`. The footprint name is that of the 3.3 µH part |
+| `J1` | hat_plus | Samtec HLE-120-02-L-DV-BE-A, 2 × 20 socket | `Connector_Samtec_Reverse:Samtec_HLE-120-02-xxx-DV-BE-A_2x20_P2.54mm_Horizontal_Reverse` | soldered by hand, no LCSC number in `bom.csv` |
 
-## Footprints that the stock defaults get wrong
-
-A default footprint is wrong for these parts; the schematic carries the footprint in the fourth column.
-
-| Refs | Sheet | Role | Footprint | KiCad | Note |
-|------|-------|------|-----------|-------|------|
-| **C9** | emg | VCAP1 100 µF | `Capacitor_Tantalum_SMD:CP_EIA-3528-21_Kemet-B` | Easy | A 0603 land cannot hold 100 µF; tantalum |
-| **FL1–FL7** | emg | Murata CM choke | `jtsmm:FIL_Murata_DLW21SN900SQ2L` | **Project lib** (`jtsmm.pretty`) | MPN **DLW21SN900SQ2L** |
-| **RN1–RN3** | emg | CAY16 R-array | `jtsmm:Bourns_RESCAF80P320X160X60-8N` | **Project lib** | Land of the CAY16-1000F4LF datasheet |
-| **L2** | mcu | RP2350 3.3 µH | **`jtsmm:AOTAB201610S3R3101T`** | **Project lib** (RP2350 minimal) | **AOTA-B201610S3R3-101-T** |
-| **L1** | power | TPS61252 1 µH | **`jtsmm:AOTAB201610S3R3101T`** | **Project lib** | **AOTA-B201610S1R0MT** (LCSC **C25914177**) |
-
----
-
-## Easy — stock KiCad footprints with a size choice
-
-| Refs | Sheet | Footprint |
-|------|-------|-----------|
-| **C39** | mcu | 10 µF bulk: **0805** |
-| **C24,C26,C29,C34,C37** | power | 10 µF: **0805** |
-| **C32** | power | 100 pF CFF: **0603**, **C0G** in the Dielectric field |
-| **J_EMG_N1, J_EMG_P1** | emg | **2× 1×6** pin header (H-CON-01CY bring-up), channel N/P blocks: `PinHeader_1x06_P2.54mm_Vertical` |
-| **J_EMG_DRL1** | emg | **1×1** DRL pin, with the two 1×6 blocks: `PinHeader_1x01_P2.54mm_Vertical` |
-
----
-
-## Manual — custom footprints (`libs/jtsmm.pretty`)
-
-| Footprint name | Part | Source | Status |
-|----------------|------|--------|--------|
-| `FIL_Murata_DLW21SN900SQ2L` | H-IC-10 CM choke | SnapEDA / Murata DLW21SN900SQ2L | **In `jtsmm.pretty`** |
-| `TPD4E1B06DRLR_SOT50P160X60-6N` | H-IC-09 ESD array | SnapEDA SOT-563 land for **TPD4E1B06DRLR** | **In `jtsmm.pretty`** |
-| `Bourns_RESCAF80P320X160X60-8N` | H-PAS-02 CAY16 array | SnapEDA Bourns CAY16 land | **In `jtsmm.pretty`** |
-| `AOTAB201610S3R3101T` | H-PAS-08 L2 (3.3µH) + L1 boost (1.0µH) shared land | Abracon B201610 | **In `jtsmm.pretty`** — polarity dot |
-| `TDK_CKCA43_C0G_4x470pF` | H-PAS-02 optional CM array | TDK CKCA43 | Not in the library — optional part, not on the schematic |
-| `Tantalum_CaseD_100uF` | H-PAS-04 VCAP1 alt | Vendor MPN | Not in the library — alternative to Kemet-B if 100 µF needs Case-D |
-| `DIN42802_Jack_1.5mm` | H-CON-01F | Panel jack drawing | Not in the library — H-CON-01F is not used on revision 0.0.1 |
-
-Samtec HAT header already in [`Connector_Samtec_Reverse.pretty`](../../hardware/jtsmm_hat/libs/Connector_Samtec_Reverse.pretty/).
-
----
-
-## Spec-only — footprint OK, spec in the symbol fields
-
-| Refs | Sheet | Required spec |
-|------|-------|---------------|
-| **C2–C8** (4.7 nF) | emg | **C0G** in Description / Dielectric field |
-| **C41,C42** (15 pF) | mcu | **C0G** crystal load caps — **ABM8-272-T3** (default); 18 pF for the upgrade crystal (not on the schematic) |
-| **R53** (1 kΩ) | mcu | XOUT series damping — Pi *Hardware design with RP2350* §4 |
-| **C9** (100 µF) | emg | **C0G/tantalum** + role `VCAP1` |
-
-See [`h09_component_field_conventions.md`](h09_component_field_conventions.md).
-
----
+The stock default would also be wrong for `C9`, the 100 µF on VCAP1 of the ADS1299. A 0603
+land cannot hold it. It is a tantalum capacitor on the stock footprint
+`Capacitor_Tantalum_SMD:CP_EIA-3528-21_Kemet-B`.
 
 ## 100 nF capacitors (0402)
 
-One jellybean MPN for the board's 100 nF caps — **GRM155R71C104KA88D** (LCSC **C71629**), footprint `Capacitor_SMD:C_0402_1005Metric` — **28×**:
+All 100 nF capacitors but one are the same part, Murata GRM155R71C104KA88D (LCSC C71629) on
+`Capacitor_SMD:C_0402_1005Metric`, 28 in all.
 
-| Refs | Sheet |
-|------|-------|
-| **C47,C48,C50,C51,C64,C65,C67,C68,C69,C70,C71** | mcu (RP2350 pad cluster) |
-| **C12,C13,C14,C22** | emg |
-| **C25,C27,C33,C38** | power |
-| **C43,C49,C52** | mcu (flash VCC, USB VBUS at `U_USB_ESD1`, `+5V_IN`) |
-| **C53,C55,C57,C59** | imu_connectors |
-| **C60,C62** | trigger_io |
+| Refs | Sheet | Place |
+|------|-------|-------|
+| `C47`, `C48`, `C50`, `C51`, `C67`–`C71` | mcu | `+3V3D` pads of the RP2350A, all on B.Cu |
+| `C64`, `C65` | mcu | DVDD (1.1 V core, net `VREG_FB`) of the RP2350A, on B.Cu |
+| `C43`, `C49`, `C52` | mcu | flash VCC, USB VBUS at `U_USB_ESD1`, `+5V_IN` at `LED_USER1` |
+| `C12`, `C13`, `C14`, `C22` | emg | ADS1299 supplies |
+| `C25`, `C27`, `C33`, `C38` | power | regulators |
+| `C53`, `C55`, `C57`, `C59` | imu_connectors | IMU connectors and `U_MUX1` |
+| `C60`, `C62` | trigger_io | pin 8 of `U_CSI_1` and `U_TP_1` |
 
-`C1` (bypass of the ID EEPROM on `hat_plus`) is the only **0603** 100 nF (GRM188R71C104KA01D, LCSC C77055).
+`bom.csv` lists these in two lines with the same LCSC number, because six of them carry the
+value `0.1uF` (`C12`–`C14`, `C22`, `C25`, `C27`). `C1`, the bypass of the ID EEPROM on
+`hat_plus`, is the only 100 nF in 0603 (GRM188R71C104KA01D, LCSC C77055).
 
-The 0402 size is mandatory only for the RP2350 pad-adjacent cluster (Pi HW guide); for the other bus HF bypass caps it saves ~10–15 mm² and unifies the BOM line, with **no** electrical difference.
-
-**Not 0402:** the **1 µF+** caps (except the 4.7 µF **C45/C66** at the RP2350 regulator), **C0G 4.7 nF** CFilt, crystal load caps, tantalum **C9**.
-
----
+The 0402 size is needed at the RP2350A pads, where the Raspberry Pi hardware design guide asks
+for the capacitors next to the pins. For the other 100 nF it saves board area and keeps one BOM
+line. Electrically it makes no difference. Capacitors of 1 µF and more stay in 0603 or 0805,
+except the two 4.7 µF `C45` and `C66` at the core regulator. The C0G filter capacitors, the
+crystal load capacitors and `C9` are not 0402 either.
 
 ## Per-sheet footprint quick reference
 
+All footprints below are in the stock KiCad libraries unless they link to the project
+library. The tables leave out resistors (`Resistor_SMD:R_0603_1608Metric`), LEDs
+(`LED_SMD:LED_0603_1608Metric`), test pads (`TestPoint:TestPoint_Pad_D1.0mm`) and capacitors
+whose size is given in [100 nF capacitors](#100-nf-capacitors-0402) or in the table of the
+RP2350A capacitors.
+
 ### `hat_plus`
 
-| Part | Footprint | KiCad |
-|------|-----------|-------|
-| J1 Pi HLE socket | `Connector_Samtec_Reverse:Samtec_HLE-120-02-xxx-DV-BE-A_2x20_P2.54mm_Horizontal_Reverse` — MPN **HLE-120-02-L-DV-BE-A**, LCSC **C6207203** | Project |
-| U1 EEPROM | `Package_SO:SOIC-8_3.9x4.9mm_P1.27mm` | Easy |
-| Passives | `R_0603` / `C_0603` | Easy |
-| H1–H4 | `MountingHole:MountingHole_3.2mm_M3_DIN965` | Easy |
+| Part | Footprint |
+|------|-----------|
+| `J1` Pi header socket | see [project library](#footprints-from-the-project-library) |
+| `U1` ID EEPROM AT24CS64-SSHM | `Package_SO:SOIC-8_3.9x4.9mm_P1.27mm` |
+| `U2` AT24CS64-MAHM (alternative, not placed) | `Package_DFN_QFN:DFN-8-1EP_3x2mm_P0.5mm_EP1.3x1.5mm` |
+| `A1` address jumper | `Jumper:SolderJumper-2_P1.3mm_Open_RoundedPad1.0x1.5mm` |
+| `H1`–`H4` | `MountingHole:MountingHole_3.2mm_M3_DIN965` |
 
 ### `power`
 
-| Part | Footprint | KiCad |
-|------|-----------|-------|
-| U_BOOST1 TPS61252 | `Package_SON:WSON-8-1EP_2x2mm_P0.5mm_EP0.9x1.6mm` | Easy |
-| U_ALDO1 ADP7142 | `Package_TO_SOT_SMD:TSOT-23-5` | Easy |
-| **C35,C36** ADP7142 CIN/COUT | `Capacitor_SMD:C_0603_1608Metric` | Easy — **GRM188R61A225KE34D** (LCSC C86013) |
-| U_DLDO1 TPS73633 | `Package_TO_SOT_SMD:SOT-23-5` | Easy |
-| L1 1 µH | **`jtsmm:AOTAB201610S3R3101T`** | **Project lib** — **AOTA-B201610S1R0MT** |
-| Bulk 10 µF | `Capacitor_SMD:C_0805_2012Metric` | Easy |
+| Part | Footprint |
+|------|-----------|
+| `U_BOOST1` TPS61252 | `Package_SON:WSON-8-1EP_2x2mm_P0.5mm_EP0.9x1.6mm`. KiCad 10.0.8 names this stock footprint `Texas_DSG0008A_WSON-8-1EP_2x2mm_P0.5mm_EP0.9x1.6mm`, so the ERC warns that the old name is not in the library |
+| `U_ALDO1` ADP7142AUJZ-5.0 | `Package_TO_SOT_SMD:TSOT-23-5` |
+| `U_DLDO1` TPS73633 | `Package_TO_SOT_SMD:SOT-23-5` |
+| `L1` 1 µH | see [project library](#footprints-from-the-project-library) |
+| `C24`, `C26`, `C29`, `C34`, `C37` 10 µF, `C30`, `C31` 22 µF | `Capacitor_SMD:C_0805_2012Metric` |
+| `C35`, `C36` 2.2 µF (ADP7142 input and output, GRM188R61A225KE34D) | `Capacitor_SMD:C_0603_1608Metric` |
+| `C32` 100 pF C0G (feed-forward of the boost divider), `C28` 10 nF | `Capacitor_SMD:C_0603_1608Metric` |
 
 ### `emg`
 
-| Part | Footprint | KiCad |
-|------|-----------|-------|
-| U_ADS1 | `Package_QFP:TQFP-64_10x10mm_P0.5mm` | Easy |
-| NT_GND_TIE1 | `NetTie:NetTie-2_SMD_Pad0.5mm` | Easy — AGND/DGND star tie; PCB feature (no BOM) |
-| D5–D8 TPD4E1B06 | `jtsmm:TPD4E1B06DRLR_SOT50P160X60-6N` | **Project lib** |
-| FL1–FL7 DLW21 | `jtsmm:FIL_Murata_DLW21SN900SQ2L` | **Project lib** |
-| RN1–RN3 CAY16 | `jtsmm:Bourns_RESCAF80P320X160X60-8N` | **Project lib** |
-| CFilt 4.7 nF | `Capacitor_SMD:C_0603_1608Metric` + **C0G** spec | Easy |
-| **C78** 1.5 nF C0G | `Capacitor_SMD:C_0603_1608Metric` | Easy |
-| **R8** 1 MΩ | `Resistor_SMD:R_0603_1608Metric` | Easy |
-| Test pads | `TestPoint:TestPoint_Pad_D1.0mm` | Easy — `TP_ADS_DRDY1`, `TP_AGND1`, `TP_VREFP1`, `TP_BIASOUT1`, `TP_VCAP1` |
-| C9 VCAP1 | `Capacitor_Tantalum_SMD:CP_EIA-3528-21_Kemet-B` | Easy |
-| J_EMG_N1, J_EMG_P1 | `Connector_PinHeader_2.54mm:PinHeader_1x06_P2.54mm_Vertical` | Easy |
-| J_EMG_DRL1 | `Connector_PinHeader_2.54mm:PinHeader_1x01_P2.54mm_Vertical` | Easy |
+| Part | Footprint |
+|------|-----------|
+| `U_ADS1` ADS1299IPAG | `Package_QFP:TQFP-64_10x10mm_P0.5mm` |
+| `D5`–`D8`, `FL1`–`FL7`, `RN1`–`RN3` | see [project library](#footprints-from-the-project-library) |
+| `C2`–`C8` 4.7 nF C0G, `C78` 1.5 nF C0G | `Capacitor_SMD:C_0603_1608Metric` |
+| `C9` 100 µF tantalum | `Capacitor_Tantalum_SMD:CP_EIA-3528-21_Kemet-B` |
+| `NT_GND_TIE1` AGND to DGND star tie | `NetTie:NetTie-2_SMD_Pad0.5mm`, copper only, not in the BOM |
+| `J_EMG_N1`, `J_EMG_P1` | `Connector_PinHeader_2.54mm:PinHeader_1x06_P2.54mm_Vertical` |
+| `J_EMG_DRL1` | `Connector_PinHeader_2.54mm:PinHeader_1x01_P2.54mm_Vertical` |
 
 ### `mcu`
 
-| Part | Footprint | KiCad |
-|------|-----------|-------|
-| U_MCU1 RP2350A | `Package_DFN_QFN:QFN-60-1EP_7x7mm_P0.4mm_EP3.4x3.4mm` | Easy |
-| U_FLASH1 | `Package_SON:WSON-8-1EP_6x5mm_P1.27mm_EP3.4x4.3mm` | Easy |
-| L2 3.3 µH | **`jtsmm:AOTAB201610S3R3101T`** | **Project lib** — Abracon AOTA-B201610S3R3-101-T |
-| Y1 12 MHz | `Crystal:Crystal_SMD_3225-4Pin_3.2x2.5mm` — **ABM8-272-T3** (default) | Easy |
-| Upgrade crystal **ABM8-12-B1U-T** | same footprint as Y1 | Easy — not on the schematic |
-| J_USB1 | `Connector_USB:USB_C_Receptacle_GCT_USB4105-xx-A_16P_TopMnt_Horizontal` (MPN **USB4105-GF-A**) | Easy — 3D model ships with KiCad |
-| LED_USER1 | `LED_SMD:LED_WS2812B-2020_PLCC4_2.0x2.0mm` | Easy |
+| Part | Footprint |
+|------|-----------|
+| `U_MCU1` RP2350A | `Package_DFN_QFN:QFN-60-1EP_7x7mm_P0.4mm_EP3.4x3.4mm` |
+| `U_FLASH1` W25Q128JVP | `Package_SON:WSON-8-1EP_6x5mm_P1.27mm_EP3.4x4.3mm` |
+| `L2` 3.3 µH | see [project library](#footprints-from-the-project-library) |
+| `Y1` 12 MHz, Abracon ABM8-272-T3 | `Crystal:Crystal_SMD_3225-4Pin_3.2x2.5mm` |
+| `C41`, `C42` 15 pF C0G load capacitors | `Capacitor_SMD:C_0603_1608Metric` |
+| `J_USB1` USB-C, GCT USB4105-GF-A | `Connector_USB:USB_C_Receptacle_GCT_USB4105-xx-A_16P_TopMnt_Horizontal` |
+| `U_USB_ESD1` USBLC6-2SC6 | `Package_TO_SOT_SMD:SOT-23-6` |
+| `J_SWD1` | `Connector_JST:JST_SH_SM03B-SRSS-TB_1x03-1MP_P1.00mm_Horizontal` |
+| `LED_USER1` WS2812B-2020 | `LED_SMD:LED_WS2812B-2020_PLCC4_2.0x2.0mm` |
+| `Q1` AO3400A | `Package_TO_SOT_SMD:SOT-23` |
+| `SW_RESET1`, `SW_BOOTSEL1`, `SW_USER1`, `SW_USER2` | `Button_Switch_SMD:SW_SPST_CK_RS282G05A3` |
+| `C39` 10 µF bulk | `Capacitor_SMD:C_0805_2012Metric` |
 
-Capacitors at the RP2350A:
+The capacitors at the RP2350A are all on B.Cu around `U_MCU1`
+([`h05`](h05_mcu_schematic_build_guide.md) §1.1.2).
 
 | Refs | Role | Footprint | Part |
 |------|------|-----------|------|
-| **C45** | **VREG CIN 4.7 µF** | **`C_0402_1005Metric`** | **GRM155R61E475ME15D** (C2858031) — Pi HW guide |
-| **C66** | **DVDD COUT 4.7 µF** | **`C_0402_1005Metric`** | **GRM155R61E475ME15D** (C2858031) — Pi HW guide |
-| **C40,C46** | **4.7 µF** at the regulator (`C40` on VREG_AVDD, `C46` on DVDD) | **`C_0603_1608Metric`** | **GRM188R61A475KE15D** (C71633) |
-| **C47,C48,C50,C51,C64,C65,C67–C71** | **RP2350 pad 100 nF** (`+3V3D`; `C64`, `C65` on DVDD) | **`C_0402_1005Metric`** | **11×** at RP2350 pads F/B — [`h05`](h05_mcu_schematic_build_guide.md) §1.1.2 |
-
-The other 100 nF caps: [100 nF capacitors](#100-nf-capacitors-0402).
+| `C45` | 4.7 µF input of the core regulator (`VREG_VIN`, `+3V3D`) | 0402 | GRM155R61E475ME15D (LCSC C2858031) |
+| `C66` | 4.7 µF output of the core regulator at `L2` (DVDD) | 0402 | GRM155R61E475ME15D (LCSC C2858031) |
+| `C46`, `C40` | 4.7 µF on DVDD and on `VREG_AVDD` (behind `R39`, 33 Ω) | 0603 | GRM188R61A475KE15D (LCSC C71633) |
+| `C47`, `C48`, `C50`, `C51`, `C64`, `C65`, `C67`–`C71` | 100 nF at the pads, nine on `+3V3D`, two (`C64`, `C65`) on DVDD | 0402 | GRM155R71C104KA88D (LCSC C71629) |
 
 ### `imu_connectors`
 
-| Part | Footprint | KiCad |
-|------|-----------|-------|
-| J_IMU_* | `Connector_JST:JST_SH_SM07B-SRSS-TB_1x07-1MP_P1.00mm_Horizontal` | Easy |
-| U_MUX1 | `Package_SO:TSSOP-16_4.4x5mm_P0.65mm` | Easy |
+| Part | Footprint |
+|------|-----------|
+| `J_IMU_MTA1`, `J_IMU_CRA1`, `J_IMU_DP1` | `Connector_JST:JST_SH_SM07B-SRSS-TB_1x07-1MP_P1.00mm_Horizontal` |
+| `U_MUX1` I2C switch, NXP PCA9546APW,118 (symbol value `TCA9546APW`) | `Package_SO:TSSOP-16_4.4x5mm_P0.65mm` |
 
 ### `trigger_io`
 
-| Part | Footprint | KiCad |
-|------|-----------|-------|
-| U_CSI_1, U_TP_1 | `Package_SO:VSSOP-8_2.3x2mm_P0.5mm` | Easy — **SN74LVC2G241DCUR** (LCSC **C10430**) |
-| **C61,C63** bulk 1 µF | `Capacitor_SMD:C_0603_1608Metric` | Easy — **GRM188R71E105KA12D** (LCSC C15849) |
-| R57, R59 (1.5 kΩ) + R58, R60 (1.8 kΩ) | `Resistor_SMD:R_0603_1608Metric` | Easy |
-| J_TRIG_* | `Connector_JST:JST_SH_SM02B-SRSS-TB_1x02-1MP_P1.00mm_Horizontal` | Easy |
-| TP_* | `TestPoint:TestPoint_Pad_D1.0mm` | Easy |
+| Part | Footprint |
+|------|-----------|
+| `U_CSI_1`, `U_TP_1` SN74LVC2G241DCUR (LCSC C10430) | `Package_SO:VSSOP-8_2.3x2mm_P0.5mm` |
+| `C61`, `C63` 1 µF (GRM188R71E105KA12D, LCSC C15849) | `Capacitor_SMD:C_0603_1608Metric` |
+| `J_TRIG_CSI1`, `J_TRIG_CSI2` | `Connector_JST:JST_SH_SM02B-SRSS-TB_1x02-1MP_P1.00mm_Horizontal` |
 
----
+## Not on the board
 
-## Related docs
+These parts have no footprint on revision 0.0.1 and none in the project library.
 
-| Doc | Role |
-|-----|------|
-| [`h09_component_field_conventions.md`](h09_component_field_conventions.md) | BOM fields, Description template |
-| [`04_component_catalog.md`](../04_component_catalog.md) | MPNs and catalog IDs |
-| Per-sheet build guides Step 0 | Capture walkthrough (link here for footprints) |
+- Upgrade crystal ABM8-12.000MHZ-12-B1U-T (H-PAS-01-UPG). It would use the footprint of `Y1` with 18 pF
+  load capacitors.
+- Common-mode capacitor arrays (TDK CKCA43, 4 × 470 pF) on the sEMG inputs.
+- Larger tantalum capacitor (case D) for VCAP1, in case 100 µF is not available in case B.
+- DIN 42802 touch-proof jacks for the sEMG leads (H-CON-01F).
+- Sync LED driver and its connector (H-IC-11, H-CON-04).
+- EMI shield can over the ADS1299 (H-MECH-01, [`h10` layout](h10_kicad_pcb_layout_guide.md#54-optional-emi-shield-can-h-mech-01)).
+
+## See also
+
+[`h09` field conventions](h09_component_field_conventions.md),
+[`04_component_catalog.md`](../04_component_catalog.md),
+[`h10` layout](h10_kicad_pcb_layout_guide.md), the per-sheet schematic walkthroughs (Step 0 of
+each), [`hardware/jtsmm_hat/README.md`](../../hardware/jtsmm_hat/README.md).
+
+<!-- docs-reviewed: 2026-12-17 -->

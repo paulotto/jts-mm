@@ -4,8 +4,6 @@ SPDX-FileCopyrightText: 2026 Paul-Otto Müller
 SPDX-License-Identifier: MIT
 -->
 
--->
-
 # app/
 
 Boot, dual-core orchestration, fault handling and the self-test.
@@ -19,6 +17,11 @@ Boot, dual-core orchestration, fault handling and the self-test.
 | `selftest.c` | the `selftest` bench command |
 
 The file names follow the logical role, not the physical core number. The mapping table is in
-[`h05_sensor_pipeline_architecture.md`](../../../../docs/hardware/h05_sensor_pipeline_architecture.md) §3.
+[`h05` §3](../../../../docs/hardware/h05_sensor_pipeline_architecture.md#3-dual-core-model-and-the-core-naming-trap).
 
-Up: [`firmware/jtsmm/`](../../README.md).
+## See also
+
+Up: [`firmware/jtsmm/`](../../README.md). Build and tests: [Build](../../README.md#build),
+[Tests](../../README.md#tests), [`tests/`](../../tests/README.md).
+
+<!-- docs-reviewed: 2026-12-17 -->

@@ -55,10 +55,10 @@ temporalis, the masseter and the anterior digastric (eyes blurred, as in the sys
 | Cameras | two global-shutter cameras with the Sony IMX296 sensor and an external trigger input (recordings: InnoMaker modules with 6 mm CS-mount lenses in metal holders), on the Pi's two CSI ports, each triggered by the HAT through a twisted-pair cable (for the InnoMaker modules with an NPN switch, because their trigger input needs 3.3 to 5 V) | configuration in [`software/optical/etc/`](../software/optical/etc/), trigger cables in [`h06` cables](../docs/hardware/h06_trigger_cable_assembly.md), schematic of the cable with the NPN switch in [`trigger_cable/`](trigger_cable/README.md) | [`h01`](../docs/hardware/h01_camera_subsystem.md), [`h06`](../docs/hardware/h06_synchronization.md) |
 | sEMG cables | three shielded 2-channel cables (Belden 8723) and a DRL lead, hand-soldered with electrode snaps and Dupont sockets, for disposable Ag/AgCl electrodes | assembly guide | [`h03` cables](../docs/hardware/h03_emg_cable_assembly.md), [`op02`](../docs/operations/op02_subject_preparation.md) (placement) |
 | IMUs | two BNO085 breakouts (Adafruit 4754), one on each array, shielded 7-pin cables to the HAT | cable assembly in the design notes | [`h04`](../docs/hardware/h04_imu_subsystem.md), [`h04` cable](../docs/hardware/h04_imu_cable_assembly.md) |
-| Markers | printable ArUco tag images (`marker_0.png` to `marker_9.png`). The recordings use `DICT_4X4_50` with 30 mm tags | [`markers/`](markers/) | [`optical/01`](../docs/optical/01_marker_setup.md) |
+| Markers | printable ArUco tag images of `DICT_4X4_50`, IDs 0 to 9 (the head array uses 1 and 8). The tags of the jaw array (13, 17) and the pointer (20, 22) come from `optical markers --ids …`. The recordings printed all tags at 30 mm into the parts | [`markers/`](markers/) | [`optical/01`](../docs/optical/01_marker_setup.md) |
 | Printed parts | teeth attachment, jaw and head arrays, pointer, pivot cup, trueness ladder and array (FreeCAD, STL, print records) | [`mechanical/`](mechanical/README.md) | [`h11`](../docs/hardware/h11_mechanical_parts.md) |
 | Bill of materials | one system as recorded, per group with prices including VAT | [`bom/bom.yaml`](bom/bom.yaml) | [`02_components_bom.md`](../docs/02_components_bom.md), [`04_component_catalog.md`](../docs/04_component_catalog.md) |
-| Bench results | sEMG noise with shorted inputs and electrode-impedance captures, per channel | [`bench/tables/`](bench/tables/) | made by [`scripts/bench/`](../scripts/bench/) |
+| Bench results | sEMG noise with shorted inputs and electrode-impedance captures per channel, and the pivot test of the pointer (`pivot_simultaneous.*`) | [`bench/tables/`](bench/tables/) | made by [`scripts/bench/`](../scripts/bench/) |
 
 ### Printed parts in use
 
@@ -82,10 +82,14 @@ sEMG electrodes and leads, the IMUs, the cameras, filament and cleaning, cables 
 consumables. The total is about 884 EUR, and about 936 EUR with the optional SSD, its M.2 HAT+
 and stacking extension and the HAT's ID EEPROM, with prices of late 2025 and early 2026 (as
 bought where known, otherwise catalog estimates) and an uncertainty of 20 %.
-The groups and the total come from the file:
+The groups and the total come from the file (without and with the optional items):
 
 ```bash
-software/jtsmm/.venv/bin/python -c "from biomech import hwbom; print(hwbom.groups_frame(hwbom.load()))"
+software/jtsmm/.venv/bin/python -c "
+from biomech import hwbom
+g = hwbom.groups_frame(hwbom.load())
+print(g[['group_id', 'cost_min', 'cost_max']].round(0).to_string(index=False))
+print('total', round(g.cost_min.sum()), round(g.cost_max.sum()))"
 ```
 
 ## How to build
@@ -124,7 +128,7 @@ Where each cable plugs in: the [connector map](../docs/media/assembly/hat_connec
 | DRL lead | `J_EMG_DRL1` | electrode snap on the forehead | HELU SiF 0.25 mm² | [`h03` cables](../docs/hardware/h03_emg_cable_assembly.md) |
 | sEMG shield wire | `J_IMU_DP1` pin 7 (`AGND`) | drain wires of the three sEMG cables | thin stranded wire | [`h03` cables](../docs/hardware/h03_emg_cable_assembly.md) |
 | IMU, two cables | `J_IMU_MTA1`, `J_IMU_CRA1` (7-pin JST-SH) | BNO085 breakout pads | LAPP LiYCY (TP) 3 × 2 × 0.14 mm² | [`h04` cables](../docs/hardware/h04_imu_cable_assembly.md) |
-| Camera trigger, two cables | `J_TRIG_CSI1`, `J_TRIG_CSI2` (2-pin JST-SH); with the NPN switch also Pi header pin 1 or 17 (3V3) | Trig+ / Trig− pins of the cameras | two 28 AWG wires, twisted; for 3.3 V camera inputs (InnoMaker) with an NPN transistor and a resistor | [`h06` cables](../docs/hardware/h06_trigger_cable_assembly.md), [`trigger_cable/`](trigger_cable/README.md) |
+| Camera trigger, two cables | `J_TRIG_CSI1`, `J_TRIG_CSI2` (2-pin JST-SH); with the NPN switch also Pi header pin 1 or 17 (3V3) | Trig+ / Trig− pins of the cameras | two 28 AWG wires, twisted; for camera inputs that need 3.3 to 5 V (InnoMaker) with an NPN transistor and a resistor | [`h06` cables](../docs/hardware/h06_trigger_cable_assembly.md), [`trigger_cable/`](trigger_cable/README.md) |
 | USB | `J_USB1` (USB-C) | a USB port of the Pi | standard USB cable | [`h00` §3](../docs/hardware/h00_build_guide.md#3-raspberry-pi-stack-and-power) |
 | Camera ribbons | — | Pi 5 camera ports | 22-pin CSI ribbons | [`h00` §6](../docs/hardware/h00_build_guide.md#6-cameras) |
 

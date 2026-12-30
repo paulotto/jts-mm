@@ -5,66 +5,61 @@ SPDX-FileCopyrightText: 2026 David Stebich
 SPDX-License-Identifier: MIT
 -->
 
-# EMG Signal Properties
+# EMG signal properties
 
-**Goal:** SNR and MVC-normalised amplitude of the six muscles.
+Signal-to-noise ratio (SNR) and MVC-normalized amplitude of the six muscles in every motion
+take.
 
-## Pipeline
+## Method
 
-`biomech.emg.prepare.EmgPrep` (the same chain as the dataset-study pipeline):
-`remove_mains` at the mains frequency measured per take (`take_line_hz`) →
-band-pass 20–450 Hz (zero-phase) → RMS envelope 150 ms. Artifacts (rail,
-lead-off, envelope > 3× MVC, movement low-frequency) are **masked** (NaN),
-not zeroed. Phases from `/phases`. Every motion take uses the **first**
+Signals come from `biomech.emg.prepare.EmgPrep`, the chain of the dataset study
+([an03 §2](../../../docs/analysis/an03_emg_processing.md#2-offline-chain)). It removes the mains
+at the frequency measured per take ([s09](../../../docs/software/s09_mains_removal.md)), applies a
+zero-phase band-pass of 20 to 450 Hz and forms a 150 ms RMS envelope. Artifact samples (rail,
+lead-off, envelope above 3 × MVC, low-frequency movement) are masked (set to NaN), never set to
+zero, and count in no statistic. Phases come from `/phases`. Every motion take uses the first
 MVC take of the same participant
 ([an01 §2](../../../docs/analysis/an01_cohort_and_quality.md#2-inclusion-and-repeated-takes)).
 
 | Metric | Definition |
-|--------|------------|
-| SNR | `std(activation) / std(rest)` after cleaning ([mains removal](../../../docs/software/s09_mains_removal.md)), without samples of the physical rules (rail, lead-off, low-frequency) |
-| mains_share | before/after removal, per phase |
-| MVC | 95th percentile of the masked envelope. Digastric ← `mvc_opening`, masseter/temporalis ← `mvc_closing` |
-| %MVC | masked envelope / MVC in motion phases (`pct_mvc_p50/p95`). Sensitivity with the physical rules only: `pct_mvc_*_physmask` |
-| Flags | `mvc_below_recording_max` + `recording_max_uv`. `mask_frac`, `mask_frac_<rule>` |
+|---|---|
+| SNR | `std(activation) / std(rest)` of the cleaned signal, without the samples of the physical rules (rail, lead-off, low frequency). The envelope rule is left out because it depends on the MVC. |
+| `mains_share_raw`, `mains_share_clean` | mains share before and after removal, per phase |
+| MVC | 95th percentile of the masked envelope. Digastric from `mvc_opening`, masseter and temporalis from `mvc_closing`. |
+| %MVC | masked envelope / MVC in the motion phases (`pct_mvc_p50`, `pct_mvc_p95`). `pct_mvc_*_physmask` is the sensitivity value with the physical rules only. |
+| Flags | `mvc_below_recording_max` with `recording_max_uv`, `mask_frac`, `mask_frac_<rule>` |
 
-### Masks and MVC flags
+When the MVC is below the channel maximum in the motion take, it stays the denominator, so %MVC
+can exceed 100 %. The row is flagged with `mvc_below_recording_max = True` and
+`recording_max_uv`, and the maximum is never substituted. `mvc_scales.json` holds only measured
+MVC values (`null` when missing).
 
-- **Mains:** the mains frequency is measured once per take, and `remove_mains` runs through
-  `biomech.emg`.
-- **Masks, not zeroing:** artifact samples are set to NaN, never to 0. Masked samples count in
-  no statistic.
-- **MVC below the recording maximum:** when the MVC is below the channel maximum in the motion
-  take, it stays the denominator (so %MVC can exceed 100 %). The row gets
-  `mvc_below_recording_max = True` and `recording_max_uv`. The maximum is never substituted.
-- `mvc_scales.json` contains only measured MVC values (`null` when missing).
+Files of the earlier commercial EMG system hold only ML features and EMG windows, no raw EMG,
+and are not part of the repository. The comparison with that system is not implemented. `--legacy <file>` only notes in `emg_summary.json` why the file was skipped.
 
-**Plots:** The main statement is `pct_mvc.png` (MVC µV scales at the top, %MVC
-closers vs. openers at the bottom). In addition per muscle (`pct_mvc_by_muscle.png`).
-The old box over all channels is in `pct_mvc_box_pooled.png`
-(appendix, closers and openers mixed).
+## How to use
 
-## Commercial system
-
-The old files of the commercial system (only ML features and EMG windows, no raw EMG)
-are not part of the repository.
-`--legacy` is skipped as long as no session-like raw data are passed.
-
-## Evaluation
+Shared conventions (data paths, `--subject`, `--out-dir`, provenance) are in
+[Running an evaluation script](../../README.md#running-an-evaluation-script). The path is
+relative to the repository root.
 
 ```bash
-python experiments/system_checks/emg_properties/eval_emg_properties.py
-python .../eval_emg_properties.py --data-dir ~/jtsmm_data --subject s01,s03
+python experiments/system_checks/emg_properties/eval_emg_properties.py --subject s01,s03
 ```
 
-The first path is relative to the repository root.
-Call, data paths (`--data-dir`, `--out-dir`), `--subject` and `provenance.json`: see
-[Experiments › Running an evaluation script](../../README.md#running-an-evaluation-script).
+Outputs in `5_4_1_emg_properties/results/` below the results root (`$BIOMECH_RESULTS_DIR`,
+else `~/experiments`):
 
-
-`~/experiments/5_4_1_emg_properties/results/emg_properties.csv`, `snr_heatmap.png`, `pct_mvc.png`,
-`mvc_uv_bars.png`, `pct_mvc_by_group.png`, `pct_mvc_by_muscle.png`,
-`pct_mvc_box_pooled.png`, `~/experiments/5_4_1_emg_properties/results/derived/mvc_scales.json`.
+- `emg_properties.csv`, `emg_summary.json`, and `derived/emg_properties.json`,
+  `derived/mvc_scales.json`
+- `pct_mvc.png` (main figure, MVC in µV at the top, %MVC of closers and openers at the bottom),
+  `pct_mvc_by_muscle.png`, `pct_mvc_by_group.png`, `mvc_uv_bars.png`, `snr_heatmap.png`
+- `pct_mvc_box_pooled.png` (one box over all channels, closers and openers mixed, appendix only)
 
 ## See also
 
-Up: [`experiments/`](../../README.md) (shared conventions of the scripts in [Running an evaluation script](../../README.md#running-an-evaluation-script)).
+Up: [`experiments/`](../../README.md). EMG chain:
+[`an03_emg_processing.md`](../../../docs/analysis/an03_emg_processing.md). Montage and MVC
+protocol: [`cv03`](../../../docs/calibration_validation/cv03_emg_setup_mvc.md).
+
+<!-- docs-reviewed: 2026-12-17 -->

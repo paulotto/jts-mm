@@ -1,4 +1,4 @@
-# val_label_swaps: Motion-capture label swaps of the calibration tool; source v22, run 20261211T142423Z_9c4308, exported 2026-12-12T10:11:18Z
+# val_label_swaps: Motion-capture label swaps of the calibration tool; source v23, run 20261218T114030Z_a27df6, exported 2026-12-30T08:53:44Z
 panel,panel_title,series,kind,label,role,point,x_label,x,y_label,y,y2,ylo,c,z
 0,Label margin,0,scatter,label-ambiguous,accent,0,Margin (mm),0.9411959448472658,,0.0,,,,
 0,Label margin,1,scatter,unambiguous,context,0,Margin (mm),13.423326966921543,,1.0,,,,

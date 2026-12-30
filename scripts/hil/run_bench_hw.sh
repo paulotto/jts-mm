@@ -243,8 +243,8 @@ print(f'OK EMG={emg} MTA={mta} CRA={cra}')
 step_h7_integrity() {
   local h5
   h5="$(cat /tmp/jtsmm_last_session.txt)"
-  log "H7: integrity --strict ${h5}"
-  jtsmm integrity --strict "${h5}"
+  log "H7: integrity check --strict ${h5}"
+  jtsmm integrity check --strict "${h5}"
 }
 
 locate_latest_session() {

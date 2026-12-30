@@ -22,12 +22,15 @@ Each paper is exported from a frozen snapshot of the processed data. The paper s
 and the hash of the analysis code. The analysis plans are published as frozen before any
 outcome was computed, and every later change is a row of the study's `change_log.md`.
 
-The commands of the column "Reproduce" need the recordings and the `cohort.yaml` of the study.
-They are not part of the repository and come with the data, which are available from the
-authors on request (see the [top README](../README.md)). Without them,
+The commands of the column "Reproduce" need the raw recorder sessions and the `cohort.yaml` of
+the study, which are not part of the repository
+([data availability](../docs/analysis/README.md#data-availability)). Without them,
 `biomech synth --out /tmp/jtsmm_synth` writes a synthetic study with a known truth and runs
-every stage of the dataset study on it. With the repository alone, the published numbers can
-be checked against the `supplementary_results/` folder of each study.
+every stage of the dataset study on it. With the repository alone, the supplementary figures
+and tables of each paper can be checked against their data in the `supplementary_results/`
+folder of its study. The folder of the systems study also lists every number macro of its paper
+(`numbers.csv`). Between `all` and the paper target, the paper sets need their pinned snapshot
+([`docs/analysis/README.md` §1.1](../docs/analysis/README.md#11-from-the-data-to-a-paper-figure)).
 
 ## System checks
 
@@ -55,7 +58,7 @@ were.
 
 The `eval_*.py` scripts of the timing, sEMG and motion folders (`trigger_frame_association` to
 `imu_only_motion_quality`) share these conventions. They run from any working directory with
-the Python of the venv that has `jtsmm`, JTS (`jts`) and `biomech` installed (on the Pi,
+the Python of the venv that has `jtsmm` and `biomech` installed (on the Pi,
 `scripts/install_pi.sh` sets it up).
 
 ```bash

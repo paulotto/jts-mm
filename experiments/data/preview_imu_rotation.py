@@ -266,7 +266,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--data-dir", type=Path, default=None,
                     help="session root (default: $JTSMM_DATA_DIR, repo pilot data, ~/jtsmm_data)")
     ap.add_argument("--subject", default=None,
-                    help="exact participant id(s): s03 or s03_m_33, comma-separated")
+                    help="exact participant id(s): s03 or s03_m_95, comma-separated")
     ap.add_argument("--take", choices=("latest", "first"), default="latest")
     ap.add_argument("--out-dir", type=Path, default=None)
     args = ap.parse_args(argv)

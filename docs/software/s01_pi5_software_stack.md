@@ -4,7 +4,7 @@ SPDX-FileCopyrightText: 2026 Paul-Otto Müller
 SPDX-License-Identifier: CC-BY-4.0
 -->
 
-# s01 — Pi 5 Software Stack
+# s01 — Pi 5 software stack and installation
 
 This document specifies the operating system, system services, Python environment, and the few real-time settings the Pi 5 needs to acquire EMG, IMU, and cameras concurrently without dropping data.
 
@@ -12,10 +12,10 @@ This document specifies the operating system, system services, Python environmen
 
 - **Raspberry Pi OS 64-bit (Lite, no desktop)** is the baseline. The recorder of both studies ran the release of 2026-06-18 (Debian 13 "Trixie", Python 3.13, kernel 6.18).
   - 64-bit is required for libcamera + picamera2 + NumPy on Pi 5.
-  - The Lite edition (no desktop) keeps the system clean; we run the live viewer over the network from the operator's laptop.
-- Kernel: stock Pi OS kernel (6.18 on the recorder of the studies) — **not** PREEMPT-RT. We achieve adequate determinism with `SCHED_FIFO` for hot processes; PREEMPT-RT would help but is overkill here and complicates kernel updates.
+  - The Lite edition (no desktop) keeps the system clean. The live viewer runs in the browser of the operator's laptop, which reaches the Pi over Wi-Fi ([`op04`](../operations/op04_emg_study_safety_sop.md) E1).
+- Kernel: stock Pi OS kernel (6.18 on the recorder of the studies) — not PREEMPT-RT. The capture threads of the native backend ask for `SCHED_FIFO` and run at normal priority when the system refuses (§6). The time stamps come from the HAT, so scheduling jitter on the Pi does not move them.
 - Boot device: the NVMe SSD on the Raspberry Pi M.2 HAT+ where one is fitted (root + `/home`, as in the recordings), else the microSD card, which then also holds the sessions ([`h00`](../hardware/h00_build_guide.md) §3).
-- Filesystem: ext4; on the NVMe SSD with `noatime,commit=60` mount options to reduce write amplification.
+- Filesystem: ext4 with the default mount options of Raspberry Pi OS. No script changes them.
 
 ## 2. System services
 
@@ -23,18 +23,16 @@ Installed and enabled:
 
 | Service | Purpose | Notes |
 |---------|---------|-------|
-| `systemd-timesyncd` | NTP for absolute wall clock | Not for fusion; just for human-readable timestamps |
+| `systemd-timesyncd` | NTP for absolute wall clock | Left as Raspberry Pi OS installs it. It adjusts the wall clock for human-readable timestamps, not `CLOCK_MONOTONIC`, which the recorder uses |
 | `ssh` | Remote operator access | Mandatory; the system runs headless |
 | `udev` | Stable `/dev/jtsmm_hat` symlink for the HAT USB | See §4.1 |
-| `nginx` (optional) | Serve the live viewer over HTTPS | Pi-side only; web UI lives in `software/jtsmm/viewer_web/` |
 
 Disabled / removed:
 
 | Service | Why removed |
 |---------|------------|
 | Bluetooth | RF interference risk, unused |
-| Wi-Fi during a take (optional) | RF noise near the sEMG front end. `install_pi.sh --skip-wifi` sets up an Ethernet-only rig; on a Wi-Fi rig `pi_wifi disable --duration 3h` switches Wi-Fi off for the recording window ([`op05`](../operations/op05_remote_viewer.md)) |
-| `chrony` slewing during a session | We disable NTP slewing while recording is active to avoid backwards steps on `CLOCK_MONOTONIC` mid-session |
+| Wi-Fi during a bench take (optional) | RF noise near the sEMG front end. On the bench over Ethernet, `pi_wifi disable --duration 3h` switches Wi-Fi off for the recording window ([`op05`](../operations/op05_remote_viewer.md)). With electrodes on a participant Wi-Fi stays on, because it is then the only link to the Pi ([`op04`](../operations/op04_emg_study_safety_sop.md) E1) |
 
 ## 3. Python environment
 
@@ -58,7 +56,7 @@ Authoritative list: [`software/jtsmm/pyproject.toml`](../../software/jtsmm/pypro
 
 | Package | Purpose |
 |---------|---------|
-| `ros-jazzy-*` (Ubuntu Jazzy / Pi OS does not ship ROS) | If the lab wants ROS 2 integration, ROS 2 Jazzy on Ubuntu 24.04 is the supported target; install via the Ubuntu Pi image rather than Pi OS |
+| `ros-jazzy-*` (Pi OS does not ship ROS) | If the lab wants ROS 2 integration, ROS 2 Jazzy on Ubuntu 24.04 (Noble) is the supported target; install via the Ubuntu Pi image rather than Pi OS |
 | `jupyterlab` | analysis notebooks |
 | `pandas` | analysis convenience |
 | `matplotlib` | offline plots |
@@ -66,10 +64,12 @@ Authoritative list: [`software/jtsmm/pyproject.toml`](../../software/jtsmm/pypro
 ### 3.2.1 Offline analysis stack (`--analysis`)
 
 `scripts/install_pi.sh` passes `--analysis` to `build_install.sh` (skip with
-`--no-analysis`). It installs `jtsmm[analysis]`, JTS (`jts`, the package
-`jaw-tracking-system>=1.2.0` from PyPI through `jtsmm[jts]`, or a vendored copy at
-`software/jaw_tracking` if the checkout has one) and `software/biomech[plot,stats]` (scipy, pandas, matplotlib, spm1d, statsmodels,
-pingouin) so the evaluation scripts under `experiments/` run on the rig. Every pip
+`--no-analysis`). It installs `jtsmm[analysis]` and `software/biomech[plot,stats]`
+(scipy, pandas, matplotlib, spm1d, statsmodels, pingouin) so the evaluation scripts under
+`experiments/` run on the rig. JTS (`jaw-tracking-system>=1.2.0` on PyPI) is not installed,
+because `biomech` does not need it. Only the JTS tools of `jtsmm/tools/` use it. Add it with
+`pip install -e "software/jtsmm[jts]"` if you need them. It is licensed under CC BY-NC-SA 4.0
+(non-commercial use only). Every pip
 install then uses `~/jtsmm/pip-constraints.txt` (`numpy==<apt version>`): the venv
 shares apt's numpy (1.24 on Bookworm, 2.2 on Trixie) with `python3-picamera2`/`simplejpeg`,
 and a dependency that pulls in another numpy would break them (seen on a Trixie
@@ -79,13 +79,13 @@ same file for manual installs
 
 The scripts run from any directory with the venv's Python, e.g.
 `python <repo checkout>/experiments/system_checks/emg_properties/eval_emg_properties.py`.
-Sessions come from `--data-dir`, else `$JTSMM_DATA_DIR`, else `~/jtsmm_data`
+Sessions come from `--data-dir`, else `$JTSMM_DATA_DIR`, else `<repository>/data/pilot_study/jtsmm_data` when it exists, else `~/jtsmm_data`
 (`biomech.paths.resolve_data_dir`); results go to `--out-dir`, else
 `$BIOMECH_RESULTS_DIR/<study>/results`, else `~/experiments/<study>/results`.
 
 ### 3.3 Native libraries
 
-"Native" means compiled code that runs directly on the CPU, as opposed to Python code run by the interpreter. The recorder's **native capture backend** is a C++ extension module (`jtsmm/native/_jtsmm_native`, built with CMake and pybind11 from [`software/jtsmm/native/`](../../software/jtsmm/native/)). It reads the HAT's USB stream with libusb (`NativeCapture`) and writes the session file with libhdf5 (`NativeWriter`). It keeps several USB transfers in flight and parses outside Python's global interpreter lock. The former Python reader added jitter when it drained the USB transfers at 2 kHz and was removed ([`s02`](s02_data_pipeline.md), implementation status). A real recording does not start without it ([`software/jtsmm/README.md`](../../software/jtsmm/README.md#native-capture-backend)).
+"Native" means compiled code that runs directly on the CPU, as opposed to Python code run by the interpreter. The recorder's native capture backend is a C++ extension module (`jtsmm/native/_jtsmm_native`, built with CMake and pybind11 from [`software/jtsmm/native/`](../../software/jtsmm/native/)). It reads the HAT's USB stream with libusb (`NativeCapture`) and, for plain takes, writes the session file with libhdf5 (`NativeWriter`). Takes with tag tracking, the protocol steps of an experiment plan or the pointer calibration, which is how the studies recorded, use the Python writer, fed by the same native reader. It keeps several USB transfers in flight and parses outside Python's global interpreter lock. The former Python reader added jitter when it drained the USB transfers at 2 kHz and was removed ([`s02`](s02_data_pipeline.md), implementation status). A real recording does not start without it ([`software/jtsmm/README.md`](../../software/jtsmm/README.md#native-capture-backend)).
 
 It and some Python packages need apt-installed system libraries; the install script (`scripts/install_pi.sh`) handles:
 
@@ -123,20 +123,20 @@ Three independent layers affect how much power the Pi 5 can deliver to the stack
 
 ### 5.1 PSU and USB current budget
 
-Pi 5 negotiates **USB PD** and prefers **5 V @ 5 A** (official **27 W** USB-C PSU). That unlocks full SoC headroom and **~1.6 A** on downstream USB. If 5 V/5 A is not detected at boot, USB peripherals are limited to **600 mA** and USB boot may be disabled — a problem with NVMe HAT+, the HAT USB link, and bench SSDs even when the charger label says “60 W” (many only offer 5 V/3 A).
+Pi 5 negotiates USB PD and prefers 5 V @ 5 A (official 27 W USB-C PSU). That unlocks full SoC headroom and ~1.6 A on downstream USB. If 5 V/5 A is not detected at boot, USB peripherals are limited to 600 mA and USB boot may be disabled — a problem with NVMe HAT+, the HAT USB link, and bench SSDs even when the charger label says “60 W” (many only offer 5 V/3 A).
 
 | Goal | Action |
 |------|--------|
-| Recommended | Official Raspberry Pi **27 W** (5.1 V / 5 A) PSU |
+| Recommended | Official Raspberry Pi 27 W (5.1 V / 5 A) PSU |
 | Assume 5 A without PD | `sudo rpi-eeprom-config -e` → add `PSU_MAX_CURRENT=5000` |
-| Raise USB limit in OS | `/boot/firmware/config.txt`: `usb_max_current_enable=1` (only if wiring and supply can handle it) |
-| Health check | `vcgencmd get_throttled` → **`0x0`** is healthy |
+| Raise USB limit in OS | `/boot/firmware/config.txt`: `usb_max_current_enable=1`. The installer adds this line (`scripts/pi_tune.sh`), because the power bank of the recordings has no USB power delivery. Use only a supply that delivers 5 A |
+| Health check | `vcgencmd get_throttled` → `0x0` is healthy |
 
-See also [`op03`](../operations/op03_troubleshooting.md) §6 (throttling).
+See also [`op03`](../operations/op03_troubleshooting.md) §7 (throttling).
 
 ### 5.2 CPU frequency governor
 
-Pi 5 (BCM2712, quad Cortex-A76) uses **DVFS** with coarse steps (~600 / 750 / 1000 / 1500 / up to **2.4 GHz**). Default governor on Pi OS is **`ondemand`** (scales with load). For capture sessions, `ondemand` is usually sufficient; use **`performance`** only if you need minimum scheduling jitter and accept higher idle draw.
+Pi 5 (BCM2712, quad Cortex-A76) uses DVFS with coarse steps (~600 / 750 / 1000 / 1500 / up to 2.4 GHz). The default governor on Pi OS is `ondemand` (scales with load). The installer sets `performance` permanently with the service `jtsmm-cpu-governor`, for less scheduling jitter at a higher idle draw. To return to `ondemand`, disable that service.
 
 ```bash
 # Current governor
@@ -153,7 +153,7 @@ Advanced tuning (`arm_freq`, `arm_freq_min`, `force_turbo`) lives in `/boot/firm
 
 ### 5.3 Thermal and fan
 
-With the official Active Cooler or case fan (JST-SH **FAN_PWM** header), tune curves in `/boot/firmware/config.txt`:
+With the official Active Cooler or case fan (JST-SH FAN_PWM header), tune curves in `/boot/firmware/config.txt`:
 
 ```ini
 dtparam=fan_temp0=55000
@@ -165,7 +165,7 @@ dtparam=fan_temp0_speed=120
 
 ## 6. Real-time scheduling
 
-Not implemented: `jtsmm record` runs as one process at default priority (no `chrt` / `taskset` pinning, no separate capture processes). The native USB capture runs in C++ threads inside that process.
+`jtsmm record` runs as one process (no `chrt` or `taskset` pinning, no separate capture processes). The native USB capture runs in C++ threads inside that process. These threads ask for `SCHED_FIFO` priorities 20, 15 and 10 (`rt_priority.hpp`). Without `CAP_SYS_NICE` or an `RLIMIT_RTPRIO` limit for the user, Linux refuses, and the threads run at normal priority without a message.
 
 ### 6.1 Why no PREEMPT-RT
 
@@ -197,7 +197,7 @@ Config contract: [`schema/v1/`](../../schema/v1/jtsmm.schema.json).
 
 ## 8. Configuration file
 
-The operator-facing knob is **`~/jtsmm.yaml`** (`jtsmm config init`) — schema **v1** with `mcu.*` (sent to firmware) and `host.*` / `session.*` (Pi-only). Template: [`software/jtsmm/etc/jtsmm.yaml`](../../software/jtsmm/etc/jtsmm.yaml). Full field reference: [`s08_runtime_configuration.md`](s08_runtime_configuration.md).
+One YAML file (schema v1) sets everything: `mcu.*` is sent to the firmware, `host.*` and `session.*` stay on the Pi. In a repository checkout, as made by the installer, commands without `--config` load the template [`software/jtsmm/etc/jtsmm.yaml`](../../software/jtsmm/etc/jtsmm.yaml). `$JTSMM_CONFIG` or `--config PATH` select another file. The installer also writes `~/jtsmm.yaml` (as `jtsmm config init` does), which a checkout loads only through `$JTSMM_CONFIG` or `--config`. The recommended setup keeps the settings of a study in that copy and sets `JTSMM_CONFIG` once in `~/.bashrc` ([`s08`](s08_runtime_configuration.md#which-file-is-loaded)). [`s08`](s08_runtime_configuration.md) also lists every key.
 
 Excerpt (the real file lists every key explicitly; `profile:` values are labels):
 
@@ -255,28 +255,43 @@ The [build guide](../hardware/h00_build_guide.md) §3 to §4 puts these steps in
 1. Write Raspberry Pi OS 64-bit Lite (§1) to the boot drive, the NVMe SSD where one is fitted, else the microSD card. Raspberry Pi Imager can set the user name and enable SSH.
 2. Boot, log in over SSH as the operator (not root), clone the repository and run the installer, which calls `sudo` itself for the privileged steps:
    ```bash
-   sudo apt install -y git
+   sudo apt update && sudo apt install -y git
    git clone https://github.com/paulotto/jts-mm.git && cd jts-mm
-   ./scripts/install_pi.sh --skip-wifi   # Ethernet only; Wi-Fi rigs: op05
+   export JTSMM_WIFI_SSID='<network>' JTSMM_WIFI_PSK='<password>'   # or ~/.jtsmm/wifi.env, op05
+   ./scripts/install_pi.sh
    ```
+   The Wi-Fi profile is needed, because during a participant session the laptop reaches the Pi
+   over Wi-Fi only ([`op04`](../operations/op04_emg_study_safety_sop.md) E1). `--skip-wifi`
+   sets up an Ethernet-only rig for installing and bench work without electrodes.
    The installer:
    - Updates apt, installs the native dependencies in §3.3 and `python3-picamera2` / `python3-libcamera` (no pip wheels exist for libcamera).
-   - Creates `~/jtsmm/venv` with `--system-site-packages` (so the apt picamera2 is visible) and installs `software/jtsmm` and `software/optical` **editable** — the rig runs from its checkout.
+   - Creates `~/jtsmm/venv` with `--system-site-packages` (so the apt picamera2 is visible) and installs `software/jtsmm` and `software/optical` editable — the rig runs from its checkout.
    - Installs the offline analysis stack (`jtsmm[analysis]`, JTS, `software/biomech[plot,stats]`, §3.2.1) under a `numpy==<apt version>` constraint; `--no-analysis` skips it.
    - Builds the native capture backend (§3.3), copies the udev rules (§4), adds the user to `dialout`/`plugdev`/`video`, sets the CPU governor (§5.2) and switches Bluetooth off (§2).
    - Sets the hostname `jtsmm` (`jtsmm.local`), the firewall (SSH and the viewer port 8770) and, without `--skip-wifi`, the Wi-Fi profiles ([`op05`](../operations/op05_remote_viewer.md)).
    - Writes `~/jtsmm.yaml` from the template with `host.paths.data_dir` = `~/jtsmm_data` (`--data-dir` to change).
 3. Build and flash the HAT firmware with the Debug Probe on `J_SWD1` ([`firmware/jtsmm/README.md`](../../firmware/jtsmm/README.md#build), [`h08`](../hardware/h08_rp2350_flashing.md) §6). The HAT sits on the powered Pi.
-4. Reboot. Plug in the HAT's USB link. `/dev/jtsmm_hat` should appear.
-5. `source ~/jtsmm/venv/bin/activate`, then `jtsmm info` (firmware version), `jtsmm doctor` and `jtsmm record --duration 10` to confirm capture (use `--mock` without HAT hardware).
+4. Reboot. Plug in the HAT's USB link. `/dev/jtsmm_hat` should appear. Switch the cameras to the external trigger with `echo 1 | sudo tee /sys/module/imx296/parameters/trigger_mode`. The setting is lost at every reboot, so repeat it after each boot. Without it `jtsmm doctor` reports an error and `jtsmm record` stops in its preflight ([`h01`](../hardware/h01_camera_subsystem.md)).
+5. `source ~/jtsmm/venv/bin/activate`, and once `echo 'export JTSMM_CONFIG=~/jtsmm.yaml' >> ~/.bashrc` so that every login loads the installer's copy (§8), then `jtsmm info` (firmware version), `jtsmm doctor` and `jtsmm record --duration 10 --no-optical-track --no-use-experiment-plan --no-emg-check` to confirm capture. The first two options switch off the tag tracking, which needs the camera calibration, and the protocol steps. The third skips the sEMG contact check, which stops a recording without electrodes on the skin. Use `--mock` without HAT hardware.
 
 ## 10. Update procedure
 
-- Source code: `git pull` in the checkout (editable install); rebuild the native capture backend (`software/jtsmm/native/build.sh --python ~/jtsmm/venv/bin/python`) if it changed.
+- Source code: `git pull` in the checkout (editable install). Rebuild the native capture backend (`software/jtsmm/native/build.sh --python ~/jtsmm/venv/bin/python`) if it changed. Then compare `~/jtsmm.yaml` with the updated template ([`s08`](s08_runtime_configuration.md#which-file-is-loaded)).
+- Calibrations in the checkout: `jtsmm ct-calibrate` overwrites the tracked file `software/optical/etc/ct_tip_calibration.json`, and the IMU mounting calibration writes `software/jtsmm/etc/imu_mounting_calibration.json`, which is not tracked. `git pull` stops when the update changes a tracked file that you changed locally. Keep your tip calibration with `git stash`, `git pull`, `git stash pop`.
 - **Firmware (build):** [`firmware/jtsmm/README.md`](../../firmware/jtsmm/README.md) — `firmware/jtsmm/build/`.
-- **Firmware (flash):** `./scripts/flash_swd.sh` with a **Raspberry Pi Debug Probe** over **3-wire SWD** ([`h08`](../hardware/h08_rp2350_flashing.md) §6), or hold BOOTSEL and copy the `.uf2` to the RP2350 drive.
-- OS: `sudo apt update && sudo apt upgrade` — always **before** a recording session, never during.
+- **Firmware (flash):** `./scripts/flash_swd.sh` with a Raspberry Pi Debug Probe over 3-wire SWD ([`h08`](../hardware/h08_rp2350_flashing.md) §6), or the UF2 route of the [firmware README](../../firmware/jtsmm/README.md) (BOOTSEL held while the reset button `SW_RESET1` is pressed).
+- OS: `sudo apt update && sudo apt upgrade` — always before a recording session, never during.
 
 ## 11. Health monitoring
 
 `jtsmm doctor` runs live pre-flight checks (config, MCU serial probe, firmware version, IMX296 trigger mode, viewer port) and is the standard check before each session. `jtsmm record` prints `mcu_stats` (from `REC_STATS`) and writes `integrity.json` after each take.
+
+## See also
+
+[`00` overview](../00_overview.md),
+[`op01` setup checklist](../operations/op01_setup_checklist.md),
+[`s02` data pipeline](s02_data_pipeline.md),
+[`s08` runtime configuration](s08_runtime_configuration.md),
+[firmware README](../../firmware/jtsmm/README.md).
+
+<!-- docs-reviewed: 2026-12-17 -->

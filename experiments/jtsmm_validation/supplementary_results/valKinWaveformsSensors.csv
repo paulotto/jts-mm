@@ -1,4 +1,4 @@
-# val_kin_waveforms_both--phase-open_close--form-overlay_all--drop-incisor_y: Cycle waveforms of both takes; source v22, run 20261211T142423Z_9c4308, exported 2026-12-12T10:11:18Z
+# val_kin_waveforms_both--phase-open_close--form-overlay_all--drop-incisor_y: Cycle waveforms of both takes; source v23, run 20261218T114030Z_a27df6, exported 2026-12-30T08:53:44Z
 panel,panel_title,series,kind,label,role,point,x_label,x,y_label,y,y2,ylo,c,z
 0,Vertical incisor,0,band,,participant:0,0,Cycle (%),0.0,Vertical incisor (mm),0.0,0.0,,,
 0,Vertical incisor,0,band,,participant:0,1,Cycle (%),1.0,Vertical incisor (mm),-0.020344336296010387,0.22173302729198302,,,

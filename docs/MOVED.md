@@ -70,3 +70,11 @@ version holds, are no longer part of the repository.
 |---|---|
 | `experiments/jtsmm_validation/supplementary_results/valFusionSmoothingOpenCloseTotal.pdf` | the figure repeated panel (c) of `valFusionSmoothingOpenClose.pdf` in the same folder |
 | `experiments/jtsmm_validation/supplementary_results/valFusionSmoothingOpenCloseTotal.csv` | its values are the rows of panel (c) in `valFusionSmoothingOpenClose.csv` in the same folder |
+
+The revision of the documentation after version 1.1.1 removes two working notes of version
+1.1.1.
+
+| Old path (1.1.1) | Why it was removed |
+|---|---|
+| `docs/analysis/an14_r6_rename_list.md` | the list of every phrase changed in the wording pass of the systems study (change log VD33). The rule it applied is in [`an14`](analysis/an14_system_validation.md) under VD33 |
+| `docs/analysis/j33_b10_exact_bca.md` | the audit note of the switch to the exact bootstrap interval of a median (change log D40). The method is in [`an07`](analysis/an07_statistics.md) §1.2, and `scripts/audit_recompute/j33_b10_exact_bca.py` repeats the comparison |

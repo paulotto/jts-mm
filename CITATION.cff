@@ -53,7 +53,44 @@ license:
   - MIT
   - CERN-OHL-P-2.0
   - CC-BY-4.0
+# The latest archived release with its own DOI. To be replaced by the article on the system once
+# it is published.
+preferred-citation:
+  type: software
+  title: "JTS-MM: An open-source multimodal jaw tracking measurement system"
+  authors:
+    - family-names: Müller
+      given-names: Paul-Otto
+      orcid: "https://orcid.org/0009-0006-2418-458X"
+    - family-names: Stebich
+      given-names: David
+    - family-names: Stryk
+      name-particle: von
+      given-names: Oskar
+  version: "1.1.1"
+  year: 2026
+  doi: 10.5281/zenodo.25127604
+  publisher:
+    name: Zenodo
+  repository-code: "https://github.com/paulotto/jts-mm"
 references:
+  - type: article
+    status: preprint
+    title: "Requirements for Jaw Exoskeletons from Synchronized Jaw Kinematics, Inertial Sensing, and Muscle Activity in Asymptomatic Adults"
+    authors:
+      - family-names: Müller
+        given-names: Paul-Otto
+        orcid: "https://orcid.org/0009-0006-2418-458X"
+      - family-names: Stebich
+        given-names: David
+      - family-names: Stryk
+        name-particle: von
+        given-names: Oskar
+    publisher:
+      name: Research Square
+    year: 2026
+    month: 12
+    doi: 10.21203/rs.3.rs-11775000/v1
   - type: conference-paper
     title: "An Optical Measurement System for Open-Source Tracking of Jaw Motions"
     authors:

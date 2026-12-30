@@ -4,159 +4,104 @@ SPDX-FileCopyrightText: 2026 Paul-Otto Müller
 SPDX-License-Identifier: CC-BY-4.0
 -->
 
-# 02 — Bill of Materials (procurement)
+# 02 — Bill of materials and ordering
 
-This file is the **procurement and budgeting** view: subsystem totals, cost scenarios, ordering checklist, and fab notes.
+What one JTS-MM system costs, what to order where, and what to watch out for when ordering.
+The parts as bought are listed in [`hardware/bom/bom.yaml`](../hardware/bom/bom.yaml). Part
+numbers, specifications and alternatives are in the [component catalog](04_component_catalog.md).
 
-**Line-item detail** (MPN, specifications, alternatives, stable IDs like `H-IC-01`) lives in one place only: [`04_component_catalog.md`](04_component_catalog.md). Do not duplicate those tables here.
+## At a glance
 
-Prices are EUR including 19 % German VAT (late 2025 / early 2026, DE distributors). The planning estimates below are good to about **±20 %**. The as-built costs are in [`hardware/bom/bom.yaml`](../hardware/bom/bom.yaml).
+- **One system as recorded:** about 884 EUR, or 936 EUR with the optional items (prices
+  including 19 % German VAT, bought in 2025 and 2026).
+- **Optional items:** the M.2 HAT+ with an NVMe SSD and the 13.3 mm GPIO stacking extension it
+  needs, and the HAT ID EEPROM. The recordings used all of them.
+- **One HAT:** about 100 EUR, when all five boards of the factory order are used.
+- **Where the values come from:** [`bom.yaml`](../hardware/bom/bom.yaml) is the source of the
+  cost table in the supplement of the systems paper.
 
----
+## 1. Cost of one system as recorded
 
-## 1. Subsystem cost summary (one benchtop system)
+Sums per group of [`bom.yaml`](../hardware/bom/bom.yaml), rounded to whole euros.
 
-> **Planning estimates.** The tables of §1 and §2 were made before the build. The system as
-> recorded, with the parts actually bought, is [`hardware/bom/bom.yaml`](../hardware/bom/bom.yaml):
-> about 884 EUR, about 936 EUR with the optional items (SSD with its M.2 HAT+, ID EEPROM), which the recordings used (no hub, case or LED panel;
-> camera holders instead of tripods).
+| Group | EUR | Optional, EUR |
+|-------|----:|--------------:|
+| Raspberry Pi 5 with power supply, cooler, microSD, battery and power module, debug probe | 257 | 51 (M.2 HAT+, SSD, stacking extension) |
+| HAT, fabrication and assembly (order of five boards) | 109 | |
+| HAT, components of one board | 78 | 1 (ID EEPROM) |
+| sEMG electrodes and leads | 101 | |
+| Two BNO085 IMUs with cables | 50 | |
+| Two global-shutter cameras with lenses, holders and cables | 167 | |
+| Filament and cleaning | 25 | |
+| Cables and ties | 23 | |
+| Consumables | 74 | |
+| **Total** | **884** | **936 with the optional items** |
 
-| Subsystem | Track A (webcams) | Track B (2× Pi GS, default) |
-|-----------|-------------------|-----------------------------|
-| Compute (Pi 5 + storage) | 181 | 181 |
-| Custom HAT — fab (5-board JLC panel) | 109 | 109 |
-| Custom HAT — components (1 populated board) | 92 | 92 |
-| EMG accessories (electrodes, leads) | 55–175 | 55–175 |
-| IMU (2× BNO085 off-HAT) | 60 | 60 |
-| Cameras + lenses + tripods | 148–198 | 192–287 |
-| Fiducials + scene lighting (printed ArUco tags) | 31–56 | 31–56 |
-| Cables, hub, enclosure | 90 | 90 |
-| Lab consumables | 40 | 40 |
-| **Total (typical)** | **~820–900** | **~870–990** |
+The total counts the whole order of five boards. A lab that builds five systems shares the
+fabrication cost, so one HAT costs about 78 + 109 / 5 ≈ 100 EUR. A lab that already has a
+Pi, a 3D printer and filament pays less.
 
-**How this maps to the catalog:** HAT silicon + connectors = catalog [§3–§5](04_component_catalog.md#3-custom-hat--pcb--manufacturing); everything else = matching catalog section in [§1 index](04_component_catalog.md#1-catalog-index).
+What the recordings used differs in places from the plan of the catalog. The comments in
+[`bom.yaml`](../hardware/bom/bom.yaml) name each difference (for example InnoMaker cameras
+instead of the Raspberry Pi Global Shutter Camera, camera holders on a wooden base instead of
+tripods, no USB hub, case or LED panel). The NPN switch inside each camera trigger cable
+(one transistor and one resistor, a few cents) is not listed
+([`h06` cables](hardware/h06_trigger_cable_assembly.md)).
 
-The totals price every item; with **lab reuse** (no Pi case, shared filament, etc.) a system costs less. Use [§2](#2-cost-scenarios) for explicit builds.
+## 2. Where to order
 
-**Benchmarks:**
+| Parts | Catalog | Shops of the recorded system |
+|-------|---------|------------------------------|
+| Pi 5, power, storage, stacking extension | [§2](04_component_catalog.md#2-compute--raspberry-pi-5) | BerryBase and others |
+| HAT board, fabrication and assembly | [§3](04_component_catalog.md#3-custom-hat--pcb--manufacturing) | JLCPCB, order of five boards (AISLER is an EU alternative, not used for the built boards) |
+| HAT components | [§4](04_component_catalog.md#4-custom-hat--active-ics), [§5](04_component_catalog.md#5-custom-hat--connectors-passives-mechanical) | LCSC through the JLCPCB assembly, Mouser |
+| sEMG cable, DRL wire, electrode snaps, electrodes | [§6](04_component_catalog.md#6-emg-accessories-off-hat) | TME for cable and wire |
+| IMU breakouts and cable | [§7](04_component_catalog.md#7-imu-subsystem-off-hat) | Mouser (Adafruit 4754), TME for the cable |
+| Cameras, lenses, CSI cables, holders | [§8](04_component_catalog.md#8-cameras) | InnoMaker modules, BerryBase for lenses and cables |
+| Filament | [§9](04_component_catalog.md#9-fiducials--scene-lighting) | |
+| Cables, ties, heat shrink, consumables | [§10](04_component_catalog.md#10-cables-lab--enclosure), [§11](04_component_catalog.md#11-lab-consumables) | Amazon and others |
+| First firmware flash | [§12](04_component_catalog.md#12-development--bring-up-only) | Raspberry Pi Debug Probe |
 
-- OpenBCI Cyton + Daisy (~16 ch): ~2050 EUR  
-- OpenBCI Cyton-GS (8 ch): ~930 EUR  
-- Qualisys Oqus (3 cam): ≥45 000 EUR  
+The `note` field of each line in [`bom.yaml`](../hardware/bom/bom.yaml) names the shop where it
+is known.
 
----
+## 3. Notes for ordering
 
-## 2. Cost scenarios
+- **ADS1299.** The sEMG converter is often short in stock. Check Mouser, Digi-Key, Arrow and the
+  TI store early. JLCPCB placed it on the built boards (LCSC C476817).
+- **Factory assembly.** JLCPCB places all SMD parts: the ADS1299, the RP2350A with its core
+  inductor, the passives, USB-C, the regulators, the trigger buffers and the I2C multiplexer.
+  Leave the hand-soldered parts out of the assembly order: the 40-pin bottom-entry socket `J1`
+  (SMD pads, the Pi's pins pass through holes in the board) and the through-hole sEMG pin
+  headers ([`h00`](hardware/h00_build_guide.md)). In the parts check of the order, leave the
+  lines of `J1` and `J_EMG_*` unselected. The LCSC column of the sEMG headers holds the series
+  name `PPH1-06-UA`, not an order number.
+- **Off the board.** The BNO085 IMUs sit on breakouts on the arrays, not on the HAT.
+- **Cameras.** Stock of IMX296 modules varies. Any IMX296 module with an external trigger input
+  works. Check the voltage its trigger input needs ([`h06` cables](hardware/h06_trigger_cable_assembly.md)).
+- **Optical setup.** Printed ArUco tags under normal room light. No infrared lighting or
+  retroreflective markers are needed.
 
-The system costs about **884 EUR** without and about **936 EUR** with the optional items, which the recordings used (sums of the priced items in [`hardware/bom/bom.yaml`](../hardware/bom/bom.yaml), the source of the values in the papers). The scenarios below are planning estimates, summed from [`04_component_catalog.md`](04_component_catalog.md) (one system, printed ArUco tags, no retroreflective kit).
+## 4. Lab equipment not priced
 
-| What you buy | Approx. EUR |
-|--------------|-------------|
-| **Full system — Track B, 2× Pi GS, minimal lighting** | **860–890** |
-| **Full system — Track A, 2× C920** | **~820** |
-| **Full system — Track B + LED panel + 3rd camera** | **~990–1000** |
-| **One populated HAT** (1/5 JLC panel + Mouser parts for one board) | **~114** (as built: about 100) |
-| **One populated HAT** (single-board JLC + Mouser; no panel economy) | **~161** |
-| **JLC fab + SMT only** (one board’s share of 5-panel order) | **~22** |
-| Dev bring-up only (Pico + ADS1299 EVM + debug probe) | +77 |
-| Optional Qualisys retroreflective kit | +65 |
+The tools of the build guide ([`h00`](hardware/h00_build_guide.md)): a soldering station with
+hot air, a multimeter, a JST-SH crimp tool and a Dupont crimp tool, a 3D printer (two colours
+for the printed tags), a printed ChArUco board for the camera calibration, and a Linux PC (with
+KiCad to open the board design). An oscilloscope is optional, for the trigger and timing
+checks. The validation against
+Qualisys needs a Qualisys system, which is not part of JTS-MM.
 
-**HAT stack detail (one board):** JLC panel share 22 + catalog [§4–§5](04_component_catalog.md#4-custom-hat--active-ics) parts ~92 (§4: 56.6 + §5 with the pin headers H-CON-01CY: 35.1) ≈ **114 EUR** (the ADS1299 is counted with the catalog parts, not in the JLC SMT quote). **As built** ([`hardware/bom/bom.yaml`](../hardware/bom/bom.yaml)): the parts of one board cost 78 EUR and the order of five fabricated and assembled boards 109 EUR, so one board costs about 100 EUR when all five are used. The system totals of 884 and 936 EUR count the whole order of five boards (187 EUR for the HAT).
+## 5. Planning estimates of 2025
 
----
+Before the build, the costs were estimated per subsystem from the catalog, for two camera
+options: webcams synchronized by a flashing LED (Track A, about 820 to 900 EUR) and triggered
+global-shutter cameras (Track B, about 870 to 990 EUR). Track B was built. Track A needs a sync
+LED driver that board revision 0.0.1 does not have. The catalog keeps the planning prices next
+to the prices paid.
 
-## 3. Procurement index → catalog
+## See also
 
-| Order from | Catalog § | ~EUR (1 system) | Primary sources |
-|------------|-----------|-----------------|-----------------|
-| Pi + storage | [§2](04_component_catalog.md#2-compute--raspberry-pi-5) | 181 | BerryBase, Pi-Shop, Reichelt |
-| HAT PCB + SMT | [§3](04_component_catalog.md#3-custom-hat--pcb--manufacturing) | 109 (5× panel) | JLCPCB (used for the recorded systems) **or** [AISLER](https://aisler.net) Beautiful Boards + Amazing Assembly |
-| HAT ICs + connectors | [§4](04_component_catalog.md#4-custom-hat--active-ics) + [§5](04_component_catalog.md#5-custom-hat--connectors-passives-mechanical) | 92 | Mouser / Digi-Key |
-| EMG leads + electrodes | [§6](04_component_catalog.md#6-emg-accessories-off-hat) | 55–175 | **Bring-up ~55 EUR** (E-01 + E-02CY); production **B** ≈ 193 EUR |
-| IMU breakouts + cables | [§7](04_component_catalog.md#7-imu-subsystem-off-hat) | 60 | Mouser (Adafruit 4754) |
-| Cameras Track A | [§8.2](04_component_catalog.md#82-track-a-budget) | 148–198 | Amazon, Arducam |
-| Cameras Track B | [§8.1](04_component_catalog.md#81-track-b-recommended) | 192–287 | Pi-Shop, BerryBase |
-| Printed tags + lighting | [§9](04_component_catalog.md#9-fiducials--scene-lighting) | 31–56 | print shop, Amazon |
-| Bench cables / hub | [§10](04_component_catalog.md#10-cables-lab--enclosure) | 90 | local / Plugable |
-| Consumables | [§11](04_component_catalog.md#11-lab-consumables) | 40 | pharmacy, Weaver |
-| Development / bring-up only | [§12](04_component_catalog.md#12-development--bring-up-only) | ~77 | Pi-Shop, Mouser |
+[`04` component catalog](04_component_catalog.md), [`h00` build guide](hardware/h00_build_guide.md),
+[`hardware/README.md`](../hardware/README.md).
 
----
-
-## 4. Procurement notes (not in the catalog tables)
-
-### 4.1 Long-lead / schedule-critical
-
-- **ADS1299IPAG** — often allocated; try Mouser, Digi-Key, Arrow, TI Store.  
-- **Pi Global Shutter cameras** — stock varies in EU (Pi-Shop, BerryBase, Pimoroni).  
-- **JLCPCB** — reserve an express slot early; **do not submit** Gerbers before the schematic review. Panel of **5 boards** (~109 EUR) is cheaper per board than a one-off.
-- **AISLER** (EU) — alternative fab (not used for the recorded systems; their boards came from JLCPCB) + **Amazing Assembly** (SMT) + **Simple Supply** (hand parts kit). Use KiCad **AISLER Push** (`https://packages.aisler.net`).
-
-### 4.2 HAT assembly model (default)
-
-- **Factory SMT (JLCPCB):** the ADS1299 (TQFP-64, LCSC C476817; placed by JLCPCB on the built boards), RP2350A + 3.3 µH core-regulator inductor, passives, USB-C, LDOs, trigger buffers, I2C mux.
-- **Hand-soldered:** **Pi stacking header**, **EMG patient connector(s)** (through-hole); **do not** upload these lines to JLC assembly.
-- **Off-HAT:** BNO085 on MTA/CRA daughterboards — **not** on the HAT PCB.  
-- **Not on the HAT:** IR ring drivers (no footprints; printed tags under visible light by default); the optional retro kit uses **external 5 V** ([`hardware/h07_power_grounding_safety.md`](hardware/h07_power_grounding_safety.md) §1).
-
-### 4.3 Optical default (printed ArUco tags)
-
-- No IR-pass lenses, IR rings, or Scotchlite in the default BOM.  
-- Diffuse **visible** lighting + locked exposure matter more than extra cameras.  
-- Fiducial CAD, tag size, optional retro kit: [`04_component_catalog.md` §9](04_component_catalog.md#9-fiducials--scene-lighting).
-
-### 4.4 Alternatives
-
-Per-part alternatives are in the catalog (last column). Subsystem trade-offs:
-
-| Topic | Doc |
-|-------|-----|
-| ADS1299 / EMG front-end | [`hardware/h03_emg_frontend.md`](hardware/h03_emg_frontend.md) §12 |
-| IMU | [`hardware/h04_imu_subsystem.md`](hardware/h04_imu_subsystem.md) §5 |
-| MCU | [`hardware/h05_microcontroller_firmware.md`](hardware/h05_microcontroller_firmware.md) §6; catalog [§14](04_component_catalog.md#14-mcu-alternatives-summary) |
-| Cameras | [`hardware/h01_camera_subsystem.md`](hardware/h01_camera_subsystem.md) §6; catalog [§8.3](04_component_catalog.md#83-camera-alternatives-matrix) |
-
----
-
-## 5. Pre-existing lab assets (not priced)
-
-Assume available at TU Darmstadt; add cost if replicating from scratch:
-
-- Oscilloscope ≥100 MHz (sync / DRDY)  
-- Function generator, mV level (EMG bench test)  
-- ChArUco board (intrinsics) — or catalog [D-04](04_component_catalog.md#12-development--bring-up-only)  
-- 3D printer (MTA/CRA/DP, enclosure)  
-- Soldering station + hot air (ADS1299)  
-- Qualisys Oqus (validation only)  
-- KiCad 10 workstation  
-
----
-
-## 6. Ordering checklist
-
-> **Planning record of 2025.** The list was written before the first order and is kept as such.
-> It names parts that the recordings did not use (OpenBCI snap cables, the later production
-> leads). What was bought and used is in [`hardware/bom/bom.yaml`](../hardware/bom/bom.yaml)
-> and [`hardware/h00_build_guide.md`](hardware/h00_build_guide.md).
-
-Items to order:
-
-- [ ] ADS1299IPAG  
-- [ ] Pi Global Shutter cameras (Track B) or chosen Track A cameras — see catalog [§8](04_component_catalog.md#8-cameras)  
-- [ ] **Bring-up:** **H-CON-01CY** (pin headers) + **E-02CY** (OpenBCI snap cables) + **E-01** electrodes — first PCB
-- [ ] **Production (later):** **H-CON-01R** + **E-02R** (or **T/C** per [`h03`](hardware/h03_emg_frontend.md) §10.2)  
-- [ ] 2× BNO085 breakouts (Adafruit / SparkFun)  
-- [ ] JLCPCB: panel + stencil + SMT  
-- [ ] Mouser bag: HAT §4–§5 line items for **one** board (+ spare passives optional)  
-- [ ] Printed ArUco tag sheets + PETG — catalog [§9](04_component_catalog.md#9-fiducials--scene-lighting)  
-
-All other lines are usually next-day from Mouser / Reichelt / Amazon DE.
-
----
-
-## 7. Revision log
-
-| Rev | Date | Change |
-|-----|------|--------|
-| 2.0 | 2026-05 | Slim procurement doc; line items only in `04_component_catalog.md` |
-| 1.0 | 2026-05 | Initial combined BOM + AprilTag default |
+<!-- docs-reviewed: 2026-12-17 -->

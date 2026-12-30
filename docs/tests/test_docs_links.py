@@ -144,6 +144,9 @@ def anchors(path: Path) -> frozenset[str]:
     return frozenset(result)
 
 _SCHEME = re.compile(r"^[a-zA-Z][a-zA-Z0-9+.-]*:")
+# In the working repository the released README is kept apart and replaces README.md on
+# export, so links into README.md may also use its anchors.
+_OVERLAY_README = REPO / "publish" / "overlay" / "README.md"
 
 def _check(path: Path) -> list[str]:
     errors: list[str] = []
@@ -163,7 +166,10 @@ def _check(path: Path) -> list[str]:
             errors.append(f"{where} -> missing {dest.relative_to(REPO) if dest.is_relative_to(REPO) else dest}")
             continue
         if frag and dest.is_file() and dest.suffix.lower() == ".md":
-            if unquote(frag).lower() not in anchors(dest) and frag not in anchors(dest):
+            known = anchors(dest)
+            if dest == REPO / "README.md" and _OVERLAY_README.is_file():
+                known = known | anchors(_OVERLAY_README)     # the README of the release
+            if unquote(frag).lower() not in known and frag not in known:
                 errors.append(f"{where} -> no anchor #{frag} in {_rel(dest)}")
     return errors
 
@@ -229,3 +235,42 @@ def test_linear_accel_only_where_the_optional_report_is_described():
         "linear_accel was never recorded (kinematics_accel records accel with gravity; "
         "use jtsmm.imu.gravity_lin_accel.linear_accel_from_raw):\n  " + "\n  ".join(hits)
     )
+
+# Records describe the commands of their time; they are not checked.
+_RECORD_DOC = re.compile(r"change_log\.md$|analysis_plan\.md$|/plan_[^/]*\.md$|MOVED\.md$|"
+                         r"\d{4}-\d{2}-\d{2}|/an1[5-9]_|/an21_")
+_CLI_SPAN = re.compile(r"`((jtsmm|biomech)\s+([a-z][a-z0-9_-]*)(?:\s+([a-z][a-z0-9_-]*))?)")
+
+def _cli_tree(name: str) -> dict[str, set[str]] | None:
+    """{command: subcommands} of a click CLI, or None outside its environment."""
+    try:
+        import click
+        if name == "jtsmm":
+            from jtsmm.cli.main import main as grp
+        else:
+            from biomech.cli import main as grp
+    except Exception:
+        return None
+    return {n: set(c.commands) if isinstance(c, click.Group) else set()
+            for n, c in grp.commands.items()}
+
+def test_quoted_cli_commands_exist():
+    trees = {n: _cli_tree(n) for n in ("jtsmm", "biomech")}
+    if not any(trees.values()):
+        pytest.skip("jtsmm / biomech not importable here")
+    hits = []
+    for doc in DOCS:
+        rel = _rel(doc)
+        if _RECORD_DOC.search(rel):
+            continue
+        for n, line in enumerate(doc.read_text(encoding="utf-8").splitlines(), 1):
+            for m in _CLI_SPAN.finditer(line):
+                tree = trees[m.group(2)]
+                if tree is None:
+                    continue
+                cmd, sub = m.group(3), m.group(4)
+                if cmd not in tree:
+                    hits.append(f"{rel}:{n}: {m.group(1)} (no command '{cmd}')")
+                elif sub and tree[cmd] and sub not in tree[cmd]:
+                    hits.append(f"{rel}:{n}: {m.group(1)} (no subcommand '{sub}')")
+    assert not hits, "commands that the CLI does not have:\n  " + "\n  ".join(hits)

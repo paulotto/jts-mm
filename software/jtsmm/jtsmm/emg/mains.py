@@ -16,7 +16,7 @@ interference itself:
 Only the *coherent* sinusoid leaves; broadband EMG at those same frequencies
 stays. Refitting per block tracks slow drift in grid amplitude and phase.
 
-Measured on s01_f_30 take1 (467 s, 6 muscles, ~90% of in-band power at the line
+Measured on an early pilot take (467 s, 6 muscles, ~90% of in-band power at the line
 frequency), resting RMS against a 20-450 Hz bandpass alone:
 
     masseter_r    403 uV -> 11 uV       temporalis_l  126 uV -> 7 uV
@@ -27,7 +27,7 @@ chewing-vs-rest separability from 0.99-1.06 (indistinguishable) to 3.3-7.3, at
 a cost of ~2% of broadband EMG energy (measured by injecting a known signal).
 
 It does not rescue everything: temporalis_r carried 3.2 mV of interference on a
-61 kOhm contact and is 14x better but still unusable. Fix the coupling; this is
+61 kOhm contact and is about 19x better but still unusable. Fix the coupling; this is
 salvage, not a substitute. See docs/software/s09_mains_removal.md.
 
 The live viewer uses a *causal* variant of the same idea; see
@@ -166,7 +166,7 @@ def uniform_grid(
     This is not optional housekeeping -- it decides whether mains removal works
     at all. A recorded stream with dropped samples is packed contiguously, so
     row index stops being proportional to time, and every filter here (and every
-    filter anywhere) assumes it is. On s01_f_30 take1, 2.92% of samples were
+    filter anywhere) assumes it is. On that pilot take, 2.92% of samples were
     missing and the compressed time base put the apparent line frequency at
     50.224 Hz instead of the true 50.020 -- a 0.2 Hz error, past the point where
     any notch or tracker helps. Worse, the gaps are not evenly spread, so the
@@ -286,9 +286,10 @@ def remove_mains(
                     model is only as flexible as the data demand.
 
     @param t_us     Per-sample timestamps (``emg/t_master_us``). PASS THESE for
-                    recorded data: the fit happens on a uniform grid and the
-                    result is mapped back onto the original rows, so dropped
-                    samples cannot smear the line frequency. See uniform_grid().
+                    recorded data: the tones are fitted and subtracted at the
+                    real sample times, so dropped samples cannot smear the line
+                    frequency. Only the frequency estimate (an FFT) uses the
+                    uniform grid of uniform_grid().
     @param line_hz  None estimates it from the data (recommended).
     @return ``(cleaned, line_hz_used)``; ``cleaned`` matches the input shape.
     """
@@ -304,7 +305,7 @@ def remove_mains(
     # an interpolator near the data. Resampling to a uniform grid, fitting there
     # and mapping back (which this did first) subtracts a sinusoid that
     # interpolation has shifted off the mains actually in the samples: on the
-    # s01_f_30 MVC that turned a correct 247 -> 147 uV into 247 -> 274, i.e. it
+    # pilot-session MVC that turned a correct 247 -> 147 uV into 247 -> 274, i.e. it
     # ADDED energy. The grid survives only for the frequency estimate, which is
     # an FFT and does need uniform spacing.
     has_t = t_us is not None and np.asarray(t_us).ravel().size == a.shape[0]
@@ -336,7 +337,7 @@ def remove_mains(
     # a constant -- but at the real timestamps, with dropped samples punching
     # holes in the cycles, they are not. About 2% of a 25 mV offset leaked into
     # the fitted 50 Hz amplitude, i.e. ~500 uV of tone SUBTRACTED that was never
-    # there. On s01_f_30 take1 that raised in-band RMS in 10 of 11 rest blocks
+    # there. On the pilot take that raised in-band RMS in 10 of 11 rest blocks
     # (132 -> 288 uV) and read as unremovable modulated interference. With the
     # intercept: 29 uV, in-band RMS down in every block, same EMG cost.
     #

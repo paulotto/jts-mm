@@ -4,7 +4,7 @@ SPDX-FileCopyrightText: 2026 Paul-Otto Müller
 SPDX-License-Identifier: CC-BY-4.0
 -->
 
-# h04 — IMU cables, as built
+# h04 — IMU cables (assembly)
 
 Each of the two IMUs (BNO085 on an Adafruit 4754 breakout, one on the jaw array and one on the
 head array) is connected to the HAT by its own shielded cable. The cable carries the I²C bus,
@@ -94,8 +94,9 @@ With the Raspberry Pi switched off, plug the jaw-array cable into `J_IMU_MTA1` a
 head-array cable into `J_IMU_CRA1`. The housings are keyed. Then switch on and run
 `jtsmm doctor --mcu-selftest` and `jtsmm doctor imu-rates`: the second streams both IMUs for
 10 s and compares the rates of their reports with the configured ones. With the 390 Hz
-orientation rate of the template, the BNO085 delivers about 355 Hz, which the tool reports as
-about 9 % low ([`h05`](h05_microcontroller_firmware.md) §12.1). A missing or miswired IMU
+orientation rate of the template, the BNO085 delivers fewer reports (the delivered rate of the
+recordings is in [`an04`](../analysis/an04_imu_processing.md#1-what-was-recorded) §1), which the
+tool reports as about 9 to 10 % low ([`h05`](h05_microcontroller_firmware.md) §12.1). A missing or miswired IMU
 delivers no data. The firmware's bench command `imu_status` gives the details of each IMU
 ([`firmware/jtsmm/README.md`](../../firmware/jtsmm/README.md),
 [`op03_troubleshooting.md`](../operations/op03_troubleshooting.md)).
@@ -115,3 +116,5 @@ delivers no data. The firmware's bench command `imu_status` gives the details of
 - [`h06_trigger_cable_assembly.md`](h06_trigger_cable_assembly.md) and
   [`h03_emg_cable_assembly.md`](h03_emg_cable_assembly.md): the other cables.
 - [`hardware/README.md`](../../hardware/README.md#how-to-build): the order of all build steps.
+
+<!-- docs-reviewed: 2026-12-17 -->

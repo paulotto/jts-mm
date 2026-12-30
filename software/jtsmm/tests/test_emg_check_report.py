@@ -307,7 +307,7 @@ def test_saturation_is_skipped_when_bias_is_disabled():
 
 # --- hard contact failure vs. environmental warning --------------------------
 #
-# Calibrated on s01_f_30, which recorded 467 s with `emg_check_passed: false`
+# Calibrated on s01, which recorded 467 s with `emg_check_passed: false`
 # because the old code warned and continued. The real AC |Z| in that session was
 # 23-63 kOhm (four channels at or over the 50 kOhm limit) while noise and line
 # hum were 4-5 orders of magnitude over their limits. Only the |Z| half is
@@ -381,7 +381,7 @@ def test_block_on_contact_failure_defaults_on_and_is_overridable():
 # not /n, and it zero-padded to a power of two on top). At a 5 s / 2 kHz capture
 # that is a factor of 128: the 10 uV noise limit became an unreachable 0.08 uV,
 # every channel of every session failed the noise check, and the readings were
-# six-figure microvolts that looked like a railed front end. s01_f_30 reported
+# six-figure microvolts that looked like a railed front end. s01 reported
 # "noise 232259.6 uV" for a channel whose true in-band RMS was ~1.8 mV.
 
 

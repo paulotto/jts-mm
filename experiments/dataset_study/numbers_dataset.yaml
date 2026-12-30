@@ -887,7 +887,7 @@ hwMassMouthMarker: {"source": "hw:parts", "column": "mass_printed_g", "filter": 
 cite:
   systems:
     study: ../jtsmm_validation/study.yaml
-    snapshot: v22          # re-run r24 (release v1.1.1, 2026-12-11: package versions only; no difference to v21, logs/r24/cmp_v21_v22.csv); v21: re-run r23 (2026-12-09, J49 changed only the fusion); v19 (r21, values equal v18); v18 (r20), v17, v16 (J40) and v15: see the VD41 record
+    snapshot: v23          # re-run r25 (2026-12-18: comments and docstrings of hashed files only; no difference to v22, logs/r25/cmp_v22_v23.csv); v22: re-run r24 (release v1.1.1, 2026-12-11: package versions only; no difference to v21, logs/r24/cmp_v21_v22.csv); v21: re-run r23 (2026-12-09, J49 changed only the fusion); v19 (r21, values equal v18); v18 (r20), v17, v16 (J40) and v15: see the VD41 record
     label: systems paper
     from: ../jtsmm_validation/numbers_systems.yaml
     numbers:

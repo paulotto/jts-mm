@@ -194,7 +194,7 @@ def scan(data_dir: str | Path, *, pids: Iterable[str] | None = None,
 
 
 def subject_pids(subject: str | None) -> list[str] | None:
-    """Exact pid list from a ``--subject`` value: ``s03`` or ``s03_m_33`` (comma-separated ok)."""
+    """Exact pid list from a ``--subject`` value: ``s03`` or ``s03_m_95`` (comma-separated ok)."""
     if not subject:
         return None
     out = []

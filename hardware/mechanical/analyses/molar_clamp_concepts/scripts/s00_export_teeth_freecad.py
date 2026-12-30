@@ -5,7 +5,7 @@
 """OPTIONAL. Export Teeth_02 from the FreeCAD document with its placement applied.
 
 Run with FreeCAD's command-line interpreter, e.g.
-    freecadcmd s00_export_teeth_freecad.py -- ../../parts/teeth_attachment/teeth_attachment.FCStd
+    freecad.cmd s00_export_teeth_freecad.py --pass ../../../parts/teeth_attachment/teeth_attachment.FCStd
 Without a path it looks for the combined FreeCAD file in hardware/mechanical/source/, which
 is not part of the repository.
 The repository already contains hardware/mechanical/scan/teeth_02.stl, so this is only needed

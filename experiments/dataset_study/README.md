@@ -6,144 +6,113 @@ SPDX-License-Identifier: CC-BY-4.0
 
 # Dataset study (JNER and ICORR papers)
 
-The configuration, analysis plan and paper sets of the study of 13 adults behind two papers.
+The configuration, analysis plan and paper sets of the dataset study, which feeds two papers.
+The analysis of record keeps all 14 analysed participants. Both papers report the 13 adults of
+the reporting population (store variant `reporting_population`).
 
-- **Requirements paper (JNER)** (*Journal of NeuroEngineering and Rehabilitation*, submitted). Jaw
-  exoskeleton requirements from synchronized jaw kinematics, inertial sensing and muscle
+- **Requirements paper (JNER)**, *Journal of NeuroEngineering and Rehabilitation*, submitted.
+  Jaw exoskeleton requirements from synchronized jaw kinematics, inertial sensing and muscle
   activity. Paper set `paper_dataset.yaml`.
-- **Camera-free paper (ICORR 2027)** (*IEEE ICORR 2027*, submitted). How far two IMUs can replace the
-  cameras in jaw tracking, analysis X5 of the plan. Paper set `paper_camerafree.yaml`. The
-  accompanying video (3 min, one example participant and the cohort) is attached to release
-  1.1.0: [`icorr2027_camerafree_video.mp4`](https://github.com/paulotto/jts-mm/releases/download/v1.1.0/icorr2027_camerafree_video.mp4).
+- **Camera-free paper (ICORR 2027)**, *IEEE ICORR 2027*, submitted. How far two IMUs can
+  replace the cameras in jaw tracking. Paper set `paper_camerafree.yaml`. Its video (3 min, one
+  example participant and the cohort) is attached to release 1.1.0 as
+  [`icorr2027_camerafree_video.mp4`](https://github.com/paulotto/jts-mm/releases/download/v1.1.0/icorr2027_camerafree_video.mp4).
 
-The study identifier `icorr2027` (store `data/analysis/icorr2027`) is historical. The folder
-was `experiments/icorr2027` up to release 1.0.2 ([`docs/MOVED.md`](../../docs/MOVED.md)).
+The study identifier `icorr2027` (store `data/analysis/icorr2027/`) is historical. The folder
+was `experiments/icorr2027` up to release 1.0.2 ([`docs/MOVED.md`](../../docs/MOVED.md)). All
+logic lives in `software/biomech` and `software/ml`. This folder only holds configuration.
 
-- **Plan:** `analysis_plan.md` was frozen before any outcome was computed (v1.0). Every later
-  change has an id, a date, a reason, and a note on whether results had been seen.
-  `change_log.md` lists all of them in one table per kind.
-- **Cohort:** the analysis of record keeps every recorded participant. The papers report the
-  13 participants of the reporting population: the paper sets read the `reporting_population` variant
-  store.
-- **Snapshots:** the papers are exported from frozen snapshots of the processed data, pinned
-  in the paper sets (`snapshot:` for the papers, `record_snapshot:` for the analysis of
-  record), each with a verified bundle. `supplementary_results/README.md` names them with their
-  checksums.
+## Contents
 
-| File | Role |
+| File | What it is |
 |---|---|
-| `analysis_plan.md` | Pre-specified outcomes, data handling, processing, and statistics, as frozen. |
-| `change_log.md` | Concise log of every amendment, erratum, deviation, and added analysis. |
-| `cohort.yaml` | Participants, takes, and exclusions. Belongs to the data and is not in the public release. |
-| `study.yaml` | `biomech` configuration (paths, stage parameters, sensitivity variants). |
-| `paper_dataset.yaml`, `paper_camerafree.yaml` | The paper sets: every figure and table of the requirements paper (JNER) and of the camera-free paper (ICORR 2027), with the store and snapshot they read. |
-| `paper_sensors_ga.yaml` | The data strip of the graphical abstract of the systems paper (IEEE Sensors Journal): one dataset take, with its pinned snapshot. |
+| `analysis_plan.md` | Outcomes, data handling, processing and statistics, frozen (v1.0) before any outcome was computed. |
+| `change_log.md` | Every amendment, erratum, deviation and added analysis after the freeze, with id, date, reason and whether results had been seen. |
+| `cohort.yaml` | Participants, takes and exclusions. Belongs to the data and is not in the public release. |
+| `study.yaml` | `biomech` configuration with paths, stage parameters and sensitivity variants. |
+| `paper_dataset.yaml`, `paper_camerafree.yaml` | The paper sets. Every figure and table of each paper, with the store and the pinned snapshot it reads (`snapshot:`, and `record_snapshot:` for the analysis of record). |
+| `paper_sensors_ga.yaml` | The data strip of the graphical abstract of the systems paper (IEEE Sensors Journal), one dataset take. |
 | `numbers_dataset.yaml` | The in-text numbers of both papers (`\numKey` macros). |
 | `captions_jner.yaml`, `captions_icorr_cf.yaml` | Written captions of the exported items. |
-| `typed_allow_jner.yaml`, `typed_allow_icorr.yaml` | The numbers each manuscript may type in its prose instead of a macro, each with its reason (`biomech check-paper --strict --typed-allow`). |
-| `imu_mounting_repeat_mean.json` | IMU mounting rotations of the camera-free analysis for the earlier takes (dated rule, change-log entry D37): the mean of ten repeated hand-eye calibrations, read through `study.yaml`. Written by `scripts/audit_recompute/j39_repeat_mean_mounting.py`. |
-| `supplement/` | The data-completeness table of Additional file 1 of the requirements paper (JNER). |
-| `supplementary_results/` | Supplementary figures and tables of the requirements paper (JNER) with their data. |
-| `Makefile` | `check`, `qc`, `all`, `status`, `view`, `paper-journal`, `paper-camerafree`, `verify`, `export-all`, `check-all`, `video`. |
+| `typed_allow_jner.yaml`, `typed_allow_icorr.yaml` | Numbers a manuscript may type instead of a macro, each with its reason (`biomech check-paper --strict --typed-allow`). |
+| `imu_mounting_repeat_mean.json` | IMU mounting rotations of the earlier takes for the IMU mounting by take date (D37), the mean of ten repeated hand-eye calibrations. Read through `study.yaml`, written by `scripts/audit_recompute/j39_repeat_mean_mounting.py`. |
+| `supplement/` | The data-completeness table of Additional file 1 of the requirements paper, as CSV. |
+| `supplementary_results/` | Every supplementary figure and table of the requirements paper with its data, and the checksums of the snapshot. |
+| `Makefile` | The targets below. |
 
-All logic lives in `software/biomech` and `software/ml`. This folder only holds
-configuration. Definitions are in [`docs/analysis/`](../../docs/analysis/README.md).
+## How to use
 
-## Setup
+Set up the venv once as in [`docs/analysis/README.md` §1](../../docs/analysis/README.md#1-quick-start-the-recorded-data-of-the-dataset-study).
+The code hash of the analysis covers `biomech`, the signal code of `jtsmm`, the `ml` package
+and `software/optical/etc/optical.yaml`. With one of the four packages missing, the pinned
+snapshots are refused as stale.
 
-```bash
-# repo root, the Makefile finds biomech in this venv without activating it
-python -m venv software/jtsmm/.venv
-software/jtsmm/.venv/bin/pip install -e "software/jtsmm[analysis,jts,dev]" \
-    -e "software/biomech[all,dev]" -e "software/ml[dev]" -e "software/optical[dev]"
-```
-
-The code hash of the analysis (`biomech.pipeline.code_hash()`) covers all four packages. Without
-one of them the pinned snapshots are refused as stale.
-
-The recordings and `cohort.yaml` are not in the repository. They come with the data, which are
-available from the authors on request (see the [top README](../../README.md)). Without them,
-`biomech synth --out /tmp/jtsmm_synth` writes a synthetic study with a known truth and runs
-every stage on it. With the repository alone, the published numbers can be checked against
-[`supplementary_results/`](supplementary_results/README.md).
-
-The sessions are expected in `data/pilot_study/jtsmm_data/` (unpack the data archive there).
-`--data-dir` or `$JTSMM_DATA_DIR` override that location. Results go to
-`data/analysis/icorr2027/`. Neither directory is part of the repository (the recordings are
-available on request, see the [main README](../../README.md)).
-
-## Run
+The raw recorder sessions and `cohort.yaml` are not in the repository
+([data availability](../../docs/analysis/README.md#data-availability)). `cohort.yaml` sits in
+this folder (`paths.cohort` in `study.yaml` is relative to it). The sessions are expected in `data/pilot_study/jtsmm_data/` (`--data-dir` or `$JTSMM_DATA_DIR` override it), and
+results go to `data/analysis/icorr2027/`. Two stages also read files of
+the validation recordings in `data/jtsmm_qualisys_delsys_eval/` (`study.yaml`): the calibration
+bundle of `acquisition_cohort` and the hand-eye session that gives the IMU mounting of s14 in
+`camerafree`. Without the data, `biomech synth --out /tmp/jtsmm_synth` writes a synthetic study
+with a known truth and runs every stage on it, and the supplementary figures and tables can be
+checked against their data in [`supplementary_results/`](supplementary_results/README.md).
 
 ```bash
-make -C experiments/dataset_study check     # validate the cohort manifest
-make -C experiments/dataset_study qc        # data quality (outcome-independent)
-make -C experiments/dataset_study status    # stage x participant status
-biomech show --config experiments/dataset_study/study.yaml qc emg     # any result table
+make -C experiments/dataset_study check             # validate the cohort manifest
+make -C experiments/dataset_study qc                # data quality (independent of the outcomes)
+make -C experiments/dataset_study all               # every stage, cached (about 40 min cold, mostly ML)
+make -C experiments/dataset_study status            # stage x participant status
+make -C experiments/dataset_study paper-journal     # requirements paper: figures, tables, preview.pdf
+make -C experiments/dataset_study paper-camerafree  # camera-free paper
+make -C experiments/dataset_study export-all        # every view, perspective and participant
+make -C experiments/dataset_study view              # viewer on http://127.0.0.1:8060
+make -C experiments/dataset_study check-all         # biomech check-outputs: numbers, figures, videos
+make -C experiments/dataset_study video             # synchronized video (PID=, LAYOUT=, PHASE=, SPEED=)
+biomech show --config experiments/dataset_study/study.yaml qc emg   # any stored table
 ```
 
-Stages are cached per participant. A cache key covers the stage version, its parameters (and
-the shared `signals` block), the analysis code, the input files and all upstream keys, so a
-re-run recomputes only what changed. Each run records git SHA, config hash and package versions
-in `data/analysis/icorr2027/runs/<id>/manifest.json`.
+The targets use `biomech` from the activated venv, else `software/jtsmm/.venv/bin/biomech`
+(`make BIOMECH=/path/to/biomech` overrides both). `make all` runs the analysis of record. The
+paper targets read the `reporting_population` store, a sensitivity variant, at the snapshot
+pinned in the paper set. `make all` writes neither, so run the sensitivity variant and freeze
+its snapshot before `paper-journal` or `paper-camerafree`, in the order of
+[`docs/analysis/README.md` §1.1](../../docs/analysis/README.md#11-from-the-data-to-a-paper-figure).
+
+A unit is re-run only when its cache key changes. The key covers the stage version and code,
+its parameters and the shared `signals` block, the input sessions and the upstream keys
+([an08](../../docs/analysis/an08_results_api_and_export.md)). Each run writes git SHA, config
+hash and package versions to `data/analysis/icorr2027/runs/<id>/manifest.json`.
 
 ## Stages
 
-All stages are implemented. `biomech stages` lists them with their dependencies, and
-[`docs/analysis/README.md`](../../docs/analysis/README.md) §2 points to each stage's method doc.
-Codes such as X5, D23 or J14 are entry ids of `analysis_plan.md` and `change_log.md`.
+`biomech stages` lists every stage with its dependencies, and
+[`docs/analysis/README.md` §2](../../docs/analysis/README.md#2-the-pipeline) points to the method
+page of each.
 
-| Stage | Scope | Main outputs |
-|---|---|---|
-| `qc`, `qc_cohort` | participant, cohort | QC tables, EMG usability, overview |
-| `kinematics` | participant | cycles, clinical summary, anatomy/noise floor, finite helical axes (FHA), hinge models, coupling, signals |
-| `emg` | participant | references (maximum / reference voluntary contraction, MVC / RVC, largest activity recorded, D11), activation, indices, profiles, co-activation |
-| `imu` | participant | calibration, angle agreement, opening via IMU, onset signals |
-| `timing` | participant | onsets, EMG lead and its chance null (D23 / D34), causal anticipation, the post hoc family C2-E (X6) |
-| `uncertainty` | participant | Monte Carlo noise-only residuals, CI of the observed residual |
-| `labels` | participant | intent labels from kinematics |
-| `labels_check` | cohort | label validity: Cohen's κ against a second, independent rule (macros `labelKappa…`) |
-| `ml_windows`, `ml_eval` | participant, cohort | decoding features, leave-one-subject-out (LOSO) / blocked / permutation (`ml` package) |
-| `ml_online` | cohort | pseudo-online (simulated real-time) replay of decoding and the release detector (X4) |
-| `emg_relevance` | participant | EMG activity relevance per task and muscle (D19) |
-| `camerafree`, `camerafree_cohort` | participant, cohort | camera-free rotation ladder E1–E3 and translation models, anchors, drift (X5), X5b oracle decomposition, X5c task-conditioned model, cohort statistics and contrasts |
-| `requirements` | cohort | derived exoskeleton requirements with statistic, lower bound, maximum and evidence level |
-| `stats_kinematics`, `stats_emg`, `stats_timing`, `stats_imu` | cohort | reference values and reliability, C1 summaries and nulls, activation (linear mixed model) and statistical parametric mapping (SPM), C2 and C2-E cohort tests, IMU agreement (Bland–Altman) |
-| `variability`, `validation` | cohort | specification curve, cycles needed, protocol heterogeneity (S2), reference-validation status (G) |
+| Stage | What it produces |
+|---|---|
+| `qc`, `qc_cohort` | data quality per take, EMG usability flags, electrode impedance |
+| `acquisition`, `acquisition_cohort` | frame drops, camera time base, IMU-to-camera lag, stereo calibration in use ([an20](../../docs/analysis/an20_acquisition_quality.md)) |
+| `kinematics` | cycles, clinical metrics, noise floor, finite helical axes, hinge models |
+| `emg`, `emg_relevance` | activation, rest activity, indices, cycle profiles, activity per task and muscle |
+| `imu` | IMU calibration, opening-angle estimators, onset signals |
+| `timing` | onsets, lead of muscle activity over motion and its chance null, order of muscle and motion events |
+| `uncertainty` | Monte Carlo noise floor of the hinge residual |
+| `labels`, `labels_check` | intent labels from the kinematics, and their Cohen's κ against a second rule |
+| `ml_windows`, `ml_eval`, `ml_online` | decoding features, leave-one-subject-out decoding of movement intent (C3b), simulated real-time replay |
+| `camerafree`, `camerafree_cohort` | camera-free jaw pose with rotation steps, translation models, drift and error decomposition |
+| `imu_dyncal`, `imu_dyncal_cohort` | audit of the IMU dynamic calibration around still periods |
+| `stats_kinematics`, `stats_emg`, `stats_timing`, `stats_imu` | reference values and the cohort tests of the misalignment of a fixed hinge (C1), lead of muscle activity over motion (C2), inertial against optical opening (C3a) |
+| `requirements` | derived exoskeleton requirements with statistic, bound and evidence level |
+| `variability`, `validation` | variability and robustness of the data (S2), status of the reference validation |
 
-Key to the codes in this table (defined in `analysis_plan.md`): C1 and C2 are the primary
-claims "jaw motion is not a hinge" and "muscle activity precedes motion", C2-E is the post hoc
-family of event-order tests added to C2 (entry X6), S2 is the secondary aim on variability and
-data-collection requirements, and G is the validation against the reference systems
-([an06 §1](../../docs/analysis/an06_uncertainty_and_validation.md#1-reference-validation-g-stage-validation)).
-E1 to E3 are rungs of the camera-free rotation ladder: E1 is fitted against the optics within
-the take, E2 uses the hand-eye IMU mountings, and E3 adds resets at IMU-detected closed poses
-([an04 §7](../../docs/analysis/an04_imu_processing.md#7-camera-free-jaw-pose-x5-exploratory-d28-path-2)).
-
-## Outputs for the paper
-
-```bash
-make -C experiments/dataset_study all       # run everything (cached, about 40 min cold, ML is most of it)
-make -C experiments/dataset_study paper-journal     # requirements paper (JNER): TikZ/pgfplots figures, booktabs tables, preview.pdf
-make -C experiments/dataset_study paper-camerafree  # camera-free paper (ICORR 2027)
-make -C experiments/dataset_study export-all  # every view, perspective and participant (TikZ + PNG/PDF)
-make -C experiments/dataset_study view      # viewer (control center, Results, ...) on http://127.0.0.1:8060
-make -C experiments/dataset_study check-all # biomech check-outputs: every analysis, figure and video
-make -C experiments/dataset_study video     # synchronized video (PID=, LAYOUT=, PHASE=, SPEED=)
-```
-
-The targets use `biomech` from the activated venv, or else `software/jtsmm/.venv/bin/biomech`.
-`make BIOMECH=/path/to/biomech ...` overrides both.
-
-**Store of the paper outputs.**
-- `make paper` reads the store the paper set names: the `reporting_population` variant at the pinned
-  snapshot.
-- The paper store is a frozen snapshot (`biomech snapshot --config experiments/dataset_study/study.yaml
-  --variant reporting_population <name>`), pinned in the set. `--snapshot live` reads the live store.
-- `make all` runs the primary analysis (every recorded participant).
-- The `reporting_population` store is a sensitivity variant (`biomech sensitivity`).
+The claims and secondary aims are defined in `analysis_plan.md`, and the
+[glossary](../../docs/analysis/README.md#glossary-of-codes) gives each code its plain name.
 
 ## See also
 
 Up: [`experiments/`](../README.md). Methods: [`docs/analysis/`](../../docs/analysis/README.md).
-Results of the papers: [`supplementary_results/`](supplementary_results/README.md). The other
-paper study: [`jtsmm_validation/`](../jtsmm_validation/README.md).
+Results of the requirements paper: [`supplementary_results/`](supplementary_results/README.md).
+The other paper study: [`jtsmm_validation/`](../jtsmm_validation/README.md).
+
+<!-- docs-reviewed: 2026-12-17 -->

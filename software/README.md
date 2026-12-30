@@ -15,7 +15,7 @@ produces the paper numbers.
 |---|---|---|---|---|
 | [`jtsmm/`](jtsmm/README.md) | recorder: reads the HAT over USB, runs the cameras, writes one `session.h5` per take, live viewer, configuration and integrity checks | `jtsmm` | Raspberry Pi 5 (replay and checks also on a PC) | MIT |
 | [`optical/`](optical/README.md) | ArUco camera calibration, pose estimation of the head and jaw arrays and the pointer | `optical` | Raspberry Pi 5 (live), PC (offline) | MIT |
-| [JTS](https://github.com/paulotto/jaw_tracking_system) (external) | the first-generation JTS pipeline: landmark calibration and jaw kinematics. Not part of this repository, installed from PyPI as `jaw-tracking-system>=1.2.0` (the `jts` extra of jtsmm) | `jts-analysis` | PC | CC BY-NC-SA 4.0 |
+| [JTS](https://github.com/paulotto/jaw_tracking_system) (external, optional) | the first-generation JTS pipeline: landmark calibration and jaw kinematics. Used only by the JTS tools in `jtsmm/tools/` and the JTS output of `ml` (`ml/io/jts_output.py`). `biomech`, `optical` and the rest of `ml` do not need it. Not part of this repository, installed from PyPI as `jaw-tracking-system>=1.2.0` with `pip install -e "software/jtsmm[jts]"` | `jts-analysis` | PC | CC BY-NC-SA 4.0 (non-commercial use only) |
 | [`biomech/`](biomech/README.md) | study analysis: cached pipeline of stages, statistics, figures, tables, in-text numbers, viewer and videos | `biomech` | PC | MIT |
 | [`ml/`](ml/README.md) | jaw-motion intent decoding: labels, causal sEMG and IMU windows, models, evaluation protocols | `ml` (and stages of `biomech`) | PC | MIT |
 
@@ -31,7 +31,6 @@ flowchart LR
   OPT --> REC
   REC --> H5[("session.h5<br/>sEMG, IMU, poses, events<br/>on t_master_us")]
   H5 --> BM["biomech run<br/>stages, cache"]
-  JTS["JTS (PyPI)<br/>landmarks, kinematics"] --> BM
   BM --> ST[("result store<br/>frozen snapshots")]
   ST --> ML["ml stages<br/>intent decoding"]
   ML --> ST
@@ -49,13 +48,14 @@ snapshot it reads.
 ```bash
 # development install of every package (repository root, one venv)
 python -m venv software/jtsmm/.venv && . software/jtsmm/.venv/bin/activate
-pip install -e "software/jtsmm[analysis,jts,dev]" \
+pip install -e "software/jtsmm[analysis,dev]" \
     -e "software/biomech[all,dev]" -e "software/ml[dev]" -e "software/optical[dev]"
 jtsmm --help && optical --help && biomech stages && ml --help
 ```
 
 On the Raspberry Pi, [`scripts/install_pi.sh`](../scripts/install_pi.sh) installs the recorder
-and the optical package with the camera stack. The C++ capture backend of the recorder is built
+and the optical package with the camera stack, and by default the analysis stack too (biomech and
+JTS, `--no-analysis` skips it). The C++ capture backend of the recorder is built
 as described in [`jtsmm/README.md`](jtsmm/README.md#native-capture-backend).
 
 ## Versions

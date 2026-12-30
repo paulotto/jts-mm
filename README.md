@@ -31,7 +31,8 @@ One open-close take of participant P8 of the dataset study then runs as measured
 |---|---|
 | Build the instrument | the [build guide](docs/hardware/h00_build_guide.md), step by step from the parts to the first recording; [`hardware/`](hardware/README.md) (HAT, cameras, IMUs, cables, printed parts, BOM), [`firmware/jtsmm/`](firmware/jtsmm/README.md) |
 | Install the recorder software and flash the firmware | [Recorder and firmware](#recorder-and-firmware) below, the short form of the [build guide](docs/hardware/h00_build_guide.md#3-raspberry-pi-stack-and-power) §3 to §4 |
-| Record sessions | [`software/jtsmm/`](software/jtsmm/README.md) (recorder), [`software/optical/`](software/optical/README.md), [`docs/operations/`](docs/operations/op01_setup_checklist.md) |
+| Record sessions | the [`op01` setup checklist](docs/operations/op01_setup_checklist.md) with the [safety rules](docs/operations/op04_emg_study_safety_sop.md) and the [remote viewer](docs/operations/op05_remote_viewer.md), [`software/jtsmm/`](software/jtsmm/README.md) (recorder), [`software/optical/`](software/optical/README.md) |
+| Reuse the data or the code | [Data availability](#data-availability), then the reuse row of the [docs index](docs/README.md#where-to-start) (file format, frames, metadata, results API) |
 | Analyse the dataset study | [`experiments/dataset_study/`](experiments/dataset_study/README.md), [`software/biomech/`](software/biomech/README.md) |
 | Reproduce the systems paper | [`experiments/jtsmm_validation/`](experiments/jtsmm_validation/README.md) |
 | Decode jaw-motion intent | [`software/ml/`](software/ml/README.md) |
@@ -122,7 +123,9 @@ Optical Measurement System for Open-Source Tracking of Jaw Motions", 2025 IEEE S
 doi: [10.1109/SENSORS59705.2025.11330651](https://doi.org/10.1109/SENSORS59705.2025.11330651),
 whose code is the package JTS
 ([paulotto/jaw_tracking_system](https://github.com/paulotto/jaw_tracking_system), on PyPI as
-`jaw-tracking-system`). JTS-MM installs it as a dependency (version 1.2.0 or newer).
+`jaw-tracking-system`). The analysis does not need it. The JTS tools of the recorder package
+use it (version 1.2.0 or newer), installed with `pip install -e "software/jtsmm[jts]"`. JTS is
+licensed under CC BY-NC-SA 4.0, which allows non-commercial use only.
 
 ## Installation and data
 
@@ -135,14 +138,24 @@ explains each of them.
 
 ```bash
 # on the Pi, logged in over SSH as the operator (not root)
-sudo apt install -y git
+sudo apt update && sudo apt install -y git
 git clone https://github.com/paulotto/jts-mm.git && cd jts-mm
-./scripts/install_pi.sh --skip-wifi   # Ethernet only; with Wi-Fi see docs/operations/op05_remote_viewer.md
+export JTSMM_WIFI_SSID='<network>' JTSMM_WIFI_PSK='<password>'   # Wi-Fi profile of the Pi
+./scripts/install_pi.sh
 ```
 
+During a participant session the laptop reaches the Pi over Wi-Fi only, with no cable between
+them ([`op04`](docs/operations/op04_emg_study_safety_sop.md) E1). `--skip-wifi` sets up an
+Ethernet-only rig for installing and bench work without electrodes
+([`op05`](docs/operations/op05_remote_viewer.md)).
+
 The installer creates the environment `~/jtsmm/venv`, installs the recorder and the analysis
-packages, builds the native capture backend, installs the udev rules and writes the
-configuration `~/jtsmm.yaml`. The native capture backend is the compiled C++ part of the
+packages, builds the native capture backend, installs the udev rules and writes a copy of the
+configuration to `~/jtsmm.yaml`. In this checkout the recorder loads that copy only through
+`$JTSMM_CONFIG`, which the commands below set for every login. Without it the recorder loads
+the template `software/jtsmm/etc/jtsmm.yaml`
+([`s08`](docs/software/s08_runtime_configuration.md#which-file-is-loaded)).
+The native capture backend is the compiled C++ part of the
 recorder. It reads the USB stream of the HAT and writes the session file, and a recording
 does not start without it ([`software/jtsmm/`](software/jtsmm/README.md#native-capture-backend)).
 
@@ -161,28 +174,39 @@ cmake --build firmware/jtsmm/build -j"$(nproc)"
 ./scripts/flash_swd.sh         # HAT on the powered Pi
 ```
 
-Then reboot the Pi and check the whole chain.
+Then reboot the Pi. Once the cameras and the IMUs are connected
+([build guide](docs/hardware/h00_build_guide.md#6-cameras) §6 to §8), check the whole chain.
 
 ```bash
 source ~/jtsmm/venv/bin/activate
+echo 'export JTSMM_CONFIG=~/jtsmm.yaml' >> ~/.bashrc && source ~/.bashrc
+                              # once: every login loads the installer's copy
+echo 1 | sudo tee /sys/module/imx296/parameters/trigger_mode
+                              # external camera trigger, after every boot
 jtsmm info                    # firmware version of the HAT
 jtsmm doctor                  # pre-flight checks before every session
-jtsmm record --duration 10    # a 10-s test recording into ~/jtsmm_data
+jtsmm record --duration 10 --no-optical-track --no-use-experiment-plan --no-emg-check
+                              # a 10-s test recording into ~/jtsmm_data,
+                              # before the camera calibration exists
 ```
+
+The camera trigger mode is lost at every reboot. Without it `jtsmm doctor` reports an error and
+`jtsmm record` stops. The test recording skips the sEMG contact check, which stops a recording
+without electrodes on the skin.
 
 ### Analysis
 
 Python 3.10 or newer. The pinned results were computed with Python 3.12 on Ubuntu 24.04, with
 the package versions of [`software/constraints_results.txt`](software/constraints_results.txt)
 (add `-c software/constraints_results.txt` to the install command to get the same versions).
-The recorder uses the Python of Raspberry Pi OS. The recordings are not part of this repository. They are available from
-the authors on request, and a data descriptor is planned. Without them the whole pipeline runs
-on a synthetic study with a known truth.
+The recorder uses the Python of Raspberry Pi OS. Without the recordings
+([data availability](#data-availability)) every stage of the dataset study runs on a synthetic
+study with a known truth.
 
 ```bash
 # from the repository root; the Makefiles look for the environment at this path
 python -m venv software/jtsmm/.venv && . software/jtsmm/.venv/bin/activate
-pip install -e "software/jtsmm[analysis,jts,dev]" \
+pip install -e "software/jtsmm[analysis,dev]" \
     -e "software/biomech[all,dev]" -e "software/ml[dev]" -e "software/optical[dev]"
 # fast tests, each package from its own folder (its own test settings apply there)
 for p in biomech optical jtsmm; do (cd software/$p && python -m pytest -q) || break; done
@@ -192,14 +216,23 @@ biomech synth --out /tmp/jtsmm_synth        # synthetic sessions, cohort and stu
 
 The firmware has its own host tests ([`firmware/jtsmm/`](firmware/jtsmm/README.md#tests)).
 
+### Data availability
+
+The recordings are not in this repository. On request the authors send the JTS-MM dataset
+package with the pseudonymized takes of the 13 adults (`P01` to `P13`), the optical reference
+and the recordings of the validation study, with its own documentation and a small Python
+reader. It holds no camera images, no per-person demographics and no recording dates, and it
+works without this repository. The raw recorder sessions that the analysis pipeline reads are
+not shared ([details](docs/analysis/README.md#data-availability)).
+
 ## Versions and provenance
 
-This is release 1.1.1 (2026-12-12), built from commit `c15eb1f4` of the
+This is release 1.1.1 (2026-12-12), built from commit `4038ddb2` of the
 working repository. The revised manuscripts and the systems paper name the export commit
-`799532ac` and the frozen snapshots (dataset `r24a`, analysis of record `r24`, validation `v22`), which carry the hash of the
-analysis code `0ed82593e1617ec0`. The submitted versions of the JNER and ICORR papers cite earlier
+`d00c7900` and the frozen snapshots (dataset `r25a`, analysis of record `r25`, validation `v23`), which carry the hash of the
+analysis code `c3f48cd492fe27e4`. The submitted versions of the JNER and ICORR papers cite earlier
 exports. This
-repository computes `0ed82593e1617ec0` with
+repository computes `c3f48cd492fe27e4` with
 `python -c "from biomech import pipeline; print(pipeline.code_hash())"`.
 [`PROVENANCE.json`](PROVENANCE.json) records the commits. Every hashed file of the analysis code is
 the source file byte for byte, so the two hashes are equal, and the build of a release fails
@@ -211,7 +244,10 @@ plans, third-party datasheets and manufacturer 3D models.
 ## How to cite
 
 Cite the article that describes the part you use, and this repository for the system and the
-code ([`CITATION.cff`](CITATION.cff)). Every release is archived on Zenodo.
+code ([`CITATION.cff`](CITATION.cff)). The system and its validation are described in the
+*IEEE Sensors Journal* article, the dataset study in the JNER article
+([preprint](https://doi.org/10.21203/rs.3.rs-11775000/v1)) and the camera-free jaw tracking in
+the ICORR 2027 paper (see [Papers](#papers)). Every release is archived on Zenodo.
 [10.5281/zenodo.24275718](https://doi.org/10.5281/zenodo.24275718) resolves to the latest
 version, and each version has its own DOI (1.1.1:
 [10.5281/zenodo.25127604](https://doi.org/10.5281/zenodo.25127604), 1.1.0:
@@ -232,6 +268,9 @@ version, and each version has its own DOI (1.1.1:
 | MIT | three.js for the live viewer (third party). © 2010-2023 Three.js Authors |
 | MIT | uPlot for the live viewer (third party). © 2016-2024 Leon Sorokin |
 | MIT | OrbitControls of three.js for the 3D viewer of the parts (third party). © 2010-2023 Three.js Authors |
+
+The optional JTS package (`jtsmm[jts]`, not part of this repository) is licensed under
+CC BY-NC-SA 4.0, which allows non-commercial use only. The analysis does not need it.
 
 Every file states its licence in an SPDX header or in [`REUSE.toml`](REUSE.toml). The licence
 texts are in [`LICENSES/`](LICENSES/). The licence of every path, and what this repository

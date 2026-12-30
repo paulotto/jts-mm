@@ -5,170 +5,166 @@ SPDX-FileCopyrightText: 2026 David Stebich
 SPDX-License-Identifier: CC-BY-4.0
 -->
 
-# s03 — Camera Pipeline
+# s03 — Camera pipeline
 
-The camera pipeline lives between the raw camera frames (provided by libcamera or V4L2) and the optical-pose output (consumed by the existing JTS kinematic code). It does three things: **calibration**, **marker detection**, and **multi-view triangulation**.
+How `jtsmm record` turns the frames of the two triggered cameras into the head, jaw and pointer
+poses in `/optical` of `session.h5`. Read it before you change the camera settings, the tag
+tracking during a recording or the `/optical` output. Tags, calibration and the pose solvers are
+explained in the optical pages [`opt01`](../optical/01_marker_setup.md) to
+[`opt03`](../optical/03_pose_estimation_and_output.md). The camera hardware is in
+[`h01`](../hardware/h01_camera_subsystem.md).
 
-The existing JTS pipeline does the *downstream* work — converting marker trajectories to anatomical mandible-vs-cranium kinematics. That code is unchanged. JTS-MM only replaces the source of marker trajectories from Qualisys QTM to the per-camera capture pipeline described here.
+## At a glance
+
+| Item | As recorded |
+|------|-------------|
+| Cameras | two InnoMaker IMX296 global-shutter modules, `cam0` and `cam1`, 1456 × 1088, YUV420 |
+| Trigger | 40 Hz from the HAT, exposure = trigger low time of 12 ms, auto exposure and white balance off ([`h06`](../hardware/h06_synchronization.md)) |
+| Pixels for tracking | `lores` stream, 728 × 544, luminance plane only, turned 180° in software |
+| Tags | ArUco `DICT_4X4_50`, 30 mm, two per body: head array `HP` (IDs 1, 8), jaw array `MP` (13, 17), pointer `CT` (20, 22) |
+| Pose | two-camera profile: tag corners triangulated from both cameras and a trimmed Kabsch fit per body |
+| Calibration | ChArUco board of 7 × 5 squares of 37.51 mm, bundle `data/optical/calibrations/rig_pi5_lab_v1/calibration_bundle_2cams.h5`, world frame = `cam0`, expected baseline 450 mm |
+| Time | each pose carries the trigger time of its frame pair ([`s06`](s06_time_synchronization.md) §4.1) |
+| Output | `/optical` (poses, quality, corners) and `/cameras/camN` (frame timing) in `session.h5` |
+| Images | no video is stored. Only small preview JPEGs (`preview/`, `preview_index.jsonl`) |
+
+The tag settings and the two pose profiles are in
+[`software/optical/etc/optical.yaml`](../../software/optical/etc/optical.yaml), loaded from
+`session.optical_config`. The optical package names the bodies `HP`, `MP` and `CT` as the
+first-generation JTS did. `session.h5` stores them as `pose_cra` (head array, CRA),
+`pose_mta` (jaw array, MTA) and `pose_ct`.
 
 ## 1. Stage overview
 
 ```mermaid
 flowchart LR
-  raw[Raw frames<br/>libcamera or V4L2]
-  detect[Marker detection<br/>per camera]
-  meta[CamFrameMeta<br/>+ marker list]
-  align[clock_align]
-  tri[Triangulation<br/>multi-view]
-  arr[Array fit<br/>MTA + CRA rigid bodies]
-  jts[Existing JTS pipeline<br/>kinematics + registration]
+  cam[picamera2<br/>cam0, cam1]
+  meta[frame metadata<br/>SensorTimestamp]
+  align[ClockAligner<br/>frame to trigger]
+  lores[lores luminance<br/>728 x 544]
+  pair[stereo pairing<br/>by SensorTimestamp]
+  worker[worker thread<br/>ArUco, triangulation, Kabsch]
+  h5[session.h5<br/>/cameras, /optical]
 
-  raw --> detect --> meta --> align --> tri --> arr --> jts
+  cam --> meta --> align --> h5
+  cam --> lores --> pair --> worker --> h5
+  align -. t_master_us .-> pair
 ```
 
-The boundary in §1 with the rest of the system is:
+1. **Capture.** [`capture_cam.py`](../../software/jtsmm/jtsmm/capture/capture_cam.py) runs
+   picamera2 with a full-resolution `main` stream for metadata only and a half-resolution
+   `lores` stream for the pixels. Six buffers per camera keep the image processor from running
+   dry when the loop stalls for a few frames.
+2. **Timing.** Each frame's `SensorTimestamp` is paired with a `TRIGGER_EVENT` of the HAT
+   ([`s06`](s06_time_synchronization.md) §4.1). `/cameras/camN` stores `frame_idx`,
+   `sensor_timestamp_ns`, `t_master_us` and `trigger_id` for every frame.
+3. **Stereo pairing.** [`OpticalTrackBridge`](../../software/jtsmm/jtsmm/capture/optical_bridge.py)
+   pairs the `lores` images of the two cameras whose `SensorTimestamp` values lie within half a
+   frame period. A pair gets the `t_master_us` of the reference camera. Single-camera frames are
+   never triangulated.
+4. **Tracking.** A worker thread runs `ArucoJawTracker` from the optical package on each pair,
+   with the intrinsics scaled to the `lores` size. `session.optical_track_hz` can thin the pairs
+   (`null` = every pair at 40 Hz, as recorded). If the worker falls behind, pairs are dropped
+   and counted (`queue_dropped` in the sync report).
+5. **Writing.** One `/optical` row per tracked pair.
 
-- Input: a stream of `(camera_id, frame_idx, raw_image_array)` plus the camera's intrinsics + extrinsics from calibration.
-- Output: a stream of `(t_master_us, mta_pose_4x4, cra_pose_4x4)` for the existing JTS code.
+Copying the full-resolution `main` buffer and running ArUco on the capture thread starved the
+small picamera2 request queue and lowered the camera and optical rates. That is why metadata
+stays on `main`, the pixels come from `lores` and detection runs off the capture thread. Before
+you change the `lores` size, check the effect of tag size and resolution with
+`optical eval-quality`.
 
 ## 2. Marker detection
 
-Markers (dictionary, IDs, sizes) are configured in [`software/optical/etc/optical.yaml`](../../software/optical/etc/optical.yaml) — classic ArUco **`DICT_4X4_50`** with 30 mm tags, as in the recordings ([`../optical/01_marker_setup.md`](../optical/01_marker_setup.md)). AprilTag 36h11 is an alternative (larger Hamming distance, better occlusion tolerance) and needs only a dictionary change there plus reprinted tags. `host.cameras.marker_detector` in `jtsmm.yaml` is a label only and must stay `apriltag` (other values are rejected). Retroreflective blob mode is optional ([`../04_component_catalog.md`](../04_component_catalog.md#9-fiducials--scene-lighting)).
+[`opt01`](../optical/01_marker_setup.md) describes tag choice, IDs, body frames and mounting. In
+short:
 
-### 2.1 AprilTag / ArUco
+- `markers.detector` in `optical.yaml` sets ArUco `DICT_4X4_50`, 30 mm tags and sub-pixel
+  corner refinement. `markers.id_ranges` assigns IDs to bodies, `markers.mounts_T_body_tag` gives
+  each tag's pose on its body.
+- `host.cameras.marker_detector` in `jtsmm.yaml` is a leftover key without effect. No code reads
+  it. `validate.py` accepts only its old value `apriltag` and points to `optical.yaml`. The tags
+  are ArUco, whatever the key says.
+- Lighting is diffuse visible light with the exposure fixed by the trigger. No infrared ring
+  and no retroreflective markers are used.
 
-Tags of **30 mm** are printed and stuck on the MTA (2 tags) and CRA (2 tags). The relative pose of each tag w.r.t. the array's anatomical origin is captured during a one-time CAD calibration and stored in the calibration HDF5.
+## 3. Pose estimation
 
-Per-frame processing:
+The tracker resolves a profile from `optical.yaml` by the number of active cameras
+([`opt03`](../optical/03_pose_estimation_and_output.md)):
 
-1. Detect all tags via `cv2.aruco.detectMarkers` (dictionary from `optical.yaml`).
-2. For each detected tag, solve PnP via `cv2.solvePnP` using the tag's known 3D corners → 6-DoF pose.
-3. Group tags by array (MTA or CRA via ID ranges assigned in CAD).
-4. Robustly merge poses from multiple tags using **quaternion average** + **translation median**, weighted by reprojection residual.
-5. Output: one `(R, t)` per array per frame → written to `/optical/pose_mta` and `/optical/pose_cra` (and `pose_ct`). Tags above `tracker.pnp.max_reprojection_rms_px` are skipped; a fused pose that is not rigid SE(3) is stored as NaN. Per-row `n_tags` / `n_cameras` / RMS go under `/optical/quality/`.
+| Profile | Used when | Method |
+|---------|-----------|--------|
+| `"2"` (recordings) | both cameras active | each tag corner seen by both cameras is triangulated by linear least squares (DLT). A view whose reprojection error exceeds 2 px is dropped. A trimmed Kabsch fit of the known corner geometry gives the body pose. A fit residual above 5 mm rejects the pose |
+| `"1"` | one camera | PnP per body and camera with flip resolution, then fusion of the cameras. The worst tag above 8 px reprojection RMS is dropped |
 
-**Lighting:** diffuse visible light; locked exposure; avoid glare on tags. No IR ring required.
+A pose that is not a valid rigid transform is stored as NaN, so `/optical` has a row for every
+tracked pair. `/optical/quality/<body>` stores `n_tags`, `n_cameras` and `reprojection_rms`.
+For the two-camera profile the latter is the Kabsch residual in mm (attribute `rms_kind`).
+`/optical/corners` keeps the detected tag corners in pixels, together with the camera model the
+tracker used. The CT pose is reported at the pointer tip when a tip calibration is loaded
+(`session.ct_tip_calibration`).
 
-### 2.2 Retroreflective blob (optional, not default)
-
-Only for experiments comparing against Qualisys native markers. Requires IR rings, 850 nm filters, and Scotchlite spheres — see optional kit in [`../04_component_catalog.md`](../04_component_catalog.md#optional--retroreflective-kit-qualisys-comparison). Software path remains in the repo but is **not** used for the pilot.
-
-## 3. Triangulation
-
-Given 2D detections in N cameras and the camera projection matrices `P_i = K_i * [R_i | t_i]`:
-
-1. For each marker (or each ArUco tag corner), gather all `(camera_i, u_i, v_i, σ_i)` observations.
-2. Form the linear system `A x = 0` from each pair of observations (DLT method).
-3. Solve via SVD for the 3D point.
-4. Refine via non-linear minimization of reprojection error using `scipy.optimize.least_squares` (Huber loss for outlier robustness).
-
-For the MTA / CRA rigid bodies, we go one step further:
-
-1. Triangulate all markers per frame independently.
-2. Fit a rigid body transform `(R, t)` to the marker constellation using the **Kabsch algorithm** (the same algorithm the existing JTS uses for the world-from-CRA fit) with the known marker geometry from calibration.
-3. The residual of the Kabsch fit is a per-frame quality indicator; large residuals trigger the IMU-based bridging mode (the IMU pose is used until the optical pose stabilizes).
-
-The 3D reconstruction code lives in [`software/optical/optical/tracking/triangulation.py`](../../software/optical/optical/tracking/triangulation.py) (and PnP in `pose_estimation.py`). **`jtsmm record --optical-track`** runs the same `ArucoJawTracker` and writes `/optical/` (poses + quality) into the multimodal `session.h5` (see [`s02_data_pipeline.md`](s02_data_pipeline.md) §8.5). Standalone `optical track` still writes a dedicated tracking HDF5 for experiment-phase workflows.
+Code: [`software/optical/optical/tracking/`](../../software/optical/optical/tracking/)
+(`triangulation.py`, `pose_estimation.py`, `tracker.py`).
 
 ## 4. Calibration files
 
-### 4.1 Intrinsics
+The calibration bundle is one HDF5 file per rig, written by `optical calibrate`
+([`cv01`](../calibration_validation/cv01_camera_calibration.md),
+[`opt02`](../optical/02_calibration_and_frames.md) §1.3). It holds, per camera, the intrinsics
+(`K`, `dist`, `image_size`, `rms_px`) and the extrinsics (`T_world_cam`, `cross_view_rms_px`).
+The world frame is `cam0`. The tracker in a recording reads the bundle named by the active
+profile, `calibration_bundle_2cams.h5` for two cameras.
 
-Per camera, computed once via the protocol in [`../calibration_validation/cv01_camera_calibration.md`](../calibration_validation/cv01_camera_calibration.md):
+The world frame of the cameras is not an anatomical frame. The analysis builds the maxillary
+frame from the digitized landmarks and expresses the jaw pose in it, as the first-generation JTS
+did.
 
-```
-/calibrations/cam0/intrinsics/
-├── K                (3, 3) float64
-├── dist             (5,) float64        Brown-Conrady model
-├── image_size       (2,) int32
-├── rms_error        scalar float        in pixels
-└── attrs: date, n_images, charuco_squares, charuco_marker_size
-```
+## 5. Failure modes
 
-### 4.2 Extrinsics
+| Symptom | Likely cause | What to do |
+|---------|--------------|------------|
+| NaN poses for a body | tags occluded, blurred or seen by one camera only | keep both tags of each array in view of both cameras. Check `/optical/quality` |
+| Many `queue_dropped` pairs | tracking slower than the trigger rate | set `session.optical_track_hz`, or check CPU load |
+| Optical rate below the camera rate | full-resolution copies or detection on the capture thread | keep `lores` tracking as in §1 |
+| Poses shifted in time by whole frames | wrong frame-to-trigger pairing | see [`s06`](s06_time_synchronization.md) §4.4 and [`op03`](../operations/op03_troubleshooting.md) |
+| Motion blur or glare | light or tag placement | diffuse light, larger tags. The exposure is fixed by the pulse width |
 
-Per camera, w.r.t. a common world frame (which is the CRA pose at t=0 by convention):
-
-```
-/calibrations/cam0/extrinsics/
-├── T_world_cam      (4, 4) float64
-├── rms_error        scalar float
-└── attrs: date, method ("charuco_multi_view"), board_size
-```
-
-### 4.3 World coordinate convention
-
-We adopt the same convention as the existing JTS paper: the world frame is `OVM` (virtual model frame), and the maxilla anatomical frame `CSAnatMax` is registered into it by Kabsch from the digitized maxillary landmarks. This means the **same downstream registration code from the original JTS** processes JTS-MM data without modification.
-
-## 5. Latency budget
-
-For the 40 fps Track B configuration (template trigger rate) with **half-res lores** ArUco (728×544):
-
-| Stage | Per-frame time (Pi 5, typical) |
-|-------|--------------------------------|
-| Drain `main` metadata (no full-res copy) | ≪1 ms |
-| `make_array("lores")` half-res BGR | ~1–2 ms |
-| ArUco detection (off-thread, one camera) | ~4–6 ms at half-res |
-| PnP / body fusion | ~1–2 ms |
-| Total budget vs 25 ms frame period | comfortable for 1–2 cameras at 40 Hz |
-
-Full-res `make_array("main")` + ArUco on the capture thread previously starved picamera2's tiny request queue and collapsed camera/optical rates. That path is intentionally avoided: metadata stays on `main`, pixels for tracking come from **lores**, and ArUco runs in [`OpticalTrackBridge`](../../software/jtsmm/jtsmm/capture/optical_bridge.py)'s worker thread.
-
-Use `optical eval-quality` to confirm marker size × resolution tradeoffs before changing the lores size.
-
-## 6. Failure modes and fallbacks
-
-### 6.1 Marker occlusion
-
-The single largest source of optical drop-out. Mitigations:
-
-1. Each array (MTA, CRA) carries **two ArUco `DICT_4X4_50`** tags of 30 mm (`software/optical/etc/optical.yaml`). Keep both tags in view of both cameras.
-2. If too few tags are visible, the pose for that frame is marked `nan` in the output, and the **IMU bridging mode** kicks in — the previous optical pose is propagated forward using the IMU's gyro integration until the optical pose is re-acquired.
-3. The HDF5 schema explicitly stores which frames are optical vs. IMU-bridged via an attribute on the pose dataset.
-
-### 6.2 Calibration drift
-
-A wall-mounted ChArUco board visible in one camera's FOV during a session lets us detect changes in extrinsics from thermal / mechanical drift. If the board's measured pose deviates by >1 mm from its calibration value, the live viewer raises a warning.
-
-### 6.3 Ambient lighting changes
-
-Tag tracking is sensitive to **motion blur**, **glare**, and **occlusion**. Mitigations: shorten exposure, add diffuse light, enlarge tags, add a third camera view.
-
-## 7. CLI tools
+## 6. Commands
 
 | Command | Purpose |
 |---------|---------|
-| `jtsmm record --optical-track --optical-config …` | Multimodal session with `/optical/` poses (lores ArUco) |
-| `jtsmm integrity check --strict SESSION.h5` | EMG/IMU/cameras **and** optical lock / SE(3) / drop budgets |
-| `python -m jtsmm.tools.eval_optical_session SESSION.h5 --strict` | Optical-only report + same optical budgets (exit 2) |
-| `jtsmm record --use-experiment-plan` | Interactive SPACE phase markers on `t_master_us` (continuous capture; plan from `session.experiment`) |
-| `jtsmm view` / `jtsmm record --viewer` | Live web viewer (recording reuses lores RGB; no second Picamera2) |
-| `optical calibrate …` | Intrinsics / extrinsics / calibration bundle |
-| `optical track …` | Standalone tracking session (HAT trigger + `t_master_us`) |
-| `optical eval --config … [--resolution WxH] [--n-cameras 1|2]` | Live marker-size study (1-cam PnP or 2-cam triangulation) |
-| `optical eval-quality --config …` | Offline size × image-quality ladder (lores tradeoff) |
-| `optical markers …` | Printable ArUco / ChArUco PNGs |
+| `jtsmm record --optical-track --optical-config …` | multimodal session with `/optical` (on by default through `session.optical_track`) |
+| `jtsmm integrity check --strict SESSION.h5` | checks sEMG, IMUs and cameras, including optical lock rate, SE(3) validity and drop budgets |
+| `python -m jtsmm.tools.eval_optical_session SESSION.h5 --strict` | optical-only report (lock rates, stereo overlap, working volume) with a plot |
+| `jtsmm view`, `jtsmm record --viewer` | live web viewer. During a recording it reuses the `lores` images |
+| `optical calibrate …` | intrinsics, extrinsics and calibration bundle |
+| `optical track …` | standalone tracking session with its own tracking HDF5 (`--record-frames` or `--persist-frames` also saves the frames) |
+| `optical replay --frames DIR` | offline tracking of frames saved by `optical track` (`meta.json` and `frames/`). A `jtsmm record` session stores no frames, so its poses come only from the tracking at record time (`--optical-track`) |
+| `optical eval …`, `optical eval-quality …` | tag size and image quality studies |
+| `optical markers …` | printable ArUco and ChArUco images |
 
-Legacy `jtsmm cam …` names in older drafts map to the `optical` / `jtsmm record` commands above.
+## 7. Use by the first-generation JTS
 
-## 8. Integration with the existing JTS code
+[JTS](https://github.com/paulotto/jaw_tracking_system) (package `jts`) reads the standalone
+tracking HDF5 of `optical track` with [`jts/aruco_camera.py`](https://github.com/paulotto/jaw_tracking_system/blob/v1.2.0/jts/aruco_camera.py) (since JTS 1.2.0). `/optical` in
+`session.h5` uses the same body names in the form `pose_mta` (`MP`) and `pose_cra` (`HP`).
 
-**Implemented today:**
+## 8. Not implemented
 
-1. **Standalone optical package** ([`software/optical/`](../../software/optical/README.md)) — `optical calibrate`, `optical track`, replay, and eval tools. Writes `data/optical/tracking/*.h5` for [JTS](https://github.com/paulotto/jaw_tracking_system) (package `jts`).
-2. **Unified multimodal capture** — `jtsmm record --optical-track --optical-config <optical.yaml>` runs ArUco during the same take as EMG/IMU/triggers and writes `/optical/{t_master_us,pose_mta,pose_cra,pose_ct,quality}` into `session.h5`, aligned to the MCU master clock.
+- The C++ HDF5 writer does not support `/optical`. Takes with tag tracking use the Python
+  writer.
+- No video file. `jtsmm/capture/video_encoder.py` exists but is not called by the recorder.
+- No check of extrinsic drift during a session and no bundle adjustment from recorded data.
 
-Recording path details:
+## See also
 
-- picamera2 `main` = full-res metadata; `lores` = half-res BGR for ArUco (intrinsics scaled accordingly).
-- [`OpticalTrackBridge`](../../software/jtsmm/jtsmm/capture/optical_bridge.py) owns the worker thread and HDF5 append.
-- `/cameras/<id>/` still holds per-frame timing metadata; missing or rejected markers produce NaN poses so `/optical` stays gap-free (`/optical/quality/` records why).
+[`opt01` marker setup](../optical/01_marker_setup.md),
+[`opt02` calibration and frames](../optical/02_calibration_and_frames.md),
+[`opt03` pose estimation and output](../optical/03_pose_estimation_and_output.md),
+[`cv01` camera calibration](../calibration_validation/cv01_camera_calibration.md),
+[`s02` data pipeline](s02_data_pipeline.md),
+[`s06` time synchronization](s06_time_synchronization.md).
 
-The existing JTS code consumes pose trajectories (`pose_mta` / `pose_cra` / digitization via CT). [`jts/aruco_camera.py`](https://github.com/paulotto/jaw_tracking_system/blob/v1.2.0/jts/aruco_camera.py) of JTS (since 1.2.0) loads the standalone optical HDF5; multimodal `session.h5` `/optical/` uses the same body naming (MTA↔MP, CRA↔HP). This is the **backwards-compatibility contract** the project commits to.
-
-## 9. Future work
-
-- Native HDF5 writer support for `/optical/` (today optical forces the Python writer).
-- Sidecar video (`video_encoder`) while keeping lores-only ArUco.
-- GPU-accelerated detection / learned fiducials — not in scope on Pi 5.
-- Bundle adjustment at session-end to refine extrinsics from recorded data.
+<!-- docs-reviewed: 2026-12-17 -->
