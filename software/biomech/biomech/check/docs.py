@@ -10,8 +10,9 @@ every code reference must exist. Checks, per doc:
 
 * **macros** -- every ``\\numKey`` (with the ``Val`` / ``CI`` / ``N`` forms) is declared in a
   numbers file (the exports' ``numbers.json``, own and cited numbers);
-* **values** -- a group of macros followed by values in parentheses, e.g.
-  ``\\numA`` / ``\\numB`` (7 / 6), quotes the macros' current texts, in order;
+* **values** -- the values before a comment that names their macros, e.g.
+  ``7 / 6 ms<!-- \\numA \\numB -->`` (invisible to the reader), or after a group of macros, e.g.
+  ``\\numA`` / ``\\numB`` (7 / 6), quote the macros' current texts, in order;
 * **hand-typed** (paper-facing docs only, :data:`STRICT`) -- a number with a unit that no
   macro covers, outside code spans, history sections (:data:`HISTORY_RE`) and lines marked
   ``<!-- num-ok: reason -->`` (a method constant, a literature value, a definition);
@@ -55,6 +56,8 @@ HISTORY_DOCS = re.compile(r"^plan_R[0-7]\.md$")        # earlier plans: a record
 GROUP_RE = re.compile(r"((?:`\\num[A-Z][A-Za-z…]*`(?:\s*(?:/|±|–|-|,|and|vs\.?|to)\s*)?)+)"
                       r"\s*\(([^()]*)\)")
 NUM_RE = re.compile(r"(?<![A-Za-z\d.])[−-]?\d+(?:\.\d+)?")
+# Values followed by a comment with the names of their macros.
+NOTE_RE = re.compile(r"<!--\s*((?:\\num[A-Z][A-Za-z]*[\s,/]*)+)-->")
 UNITS = r"(?:°/s²|°/s|mm/s²|mm/s|mm|cm|°|deg|ms|s\b|Hz|%|µV|uV|kΩ|dB|ppm|N·m|g\b|px)"
 HAND_RE = re.compile(rf"(?<![\w.`\\])[−-]?\d+(?:\.\d+)?\s?{UNITS}")
 CODE_SPAN_RE = re.compile(r"`[^`]*`")
@@ -137,6 +140,22 @@ def _norm(s: str) -> str:
     return s.replace("−", "-").replace(",", ".")
 
 
+def noted_values(line: str, before: str = "") -> list[tuple[list[str], list[re.Match], int, int]]:
+    """Values with a macro comment in a line: (macro names, the numbers between the comment
+    before and this one, start and end of the comment). ``before`` is the line above, for a value
+    that a line break separates from its comment; its numbers are not in the line itself, so
+    they only count where the line has none."""
+    out, last = [], 0
+    for m in NOTE_RE.finditer(line):
+        names = ["num" + x for x in MACRO_RE.findall(m.group(1))]
+        nums = [n for n in NUM_RE.finditer(line, 0, m.start()) if n.start() >= last]
+        if not nums and last == 0:
+            nums = list(NUM_RE.finditer(re.sub(r"<!--.*?-->", "", before)))
+        out.append((names, nums, m.start(), m.end()))
+        last = m.end()
+    return out
+
+
 def check_doc(path: Path, macros: dict[str, str], pins: set[str],
               strict: bool | None = None) -> DocReport:
     rep = DocReport(path.name)
@@ -147,6 +166,7 @@ def check_doc(path: Path, macros: dict[str, str], pins: set[str],
     except ValueError:
         rel = ()
     snap_exempt = bool(set(rel[:2]) & set(NO_SNAP_DIRS))
+    above = ""
     for no, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
         if line.startswith("#"):
             history = bool(HISTORY_RE.match(line))
@@ -173,6 +193,17 @@ def check_doc(path: Path, macros: dict[str, str], pins: set[str],
             if len(exp) == len(want) and not (_run_in(exp, got) or _run_in(got, exp)):
                 rep.mismatched.append(f"{where}: {', '.join(names)} = {exp} but the text "
                                       f"says {got}")
+        for names, nums, _, _ in noted_values(line, above):
+            want = [macros.get(n) for n in names]
+            if any(w is None for w in want):
+                continue
+            exp = [float(_norm(NUM_RE.findall(w)[0])) for w in want if NUM_RE.findall(w)]
+            # the numbers next to the comment (a mean or a range may stand among them)
+            got = [float(_norm(v.group(0))) for v in nums][-(len(exp) + 3):]
+            if len(exp) == len(want) and not _run_in(exp, got):
+                rep.mismatched.append(f"{where}: {', '.join(names)} = {exp} but the text "
+                                      f"says {got}")
+        above = line
         external = [x.span() for x in EXTERNAL_LINK_RE.finditer(line)]
         for m in REF_RE.finditer(line):
             ref, ln = m.group(1), m.group(2)
@@ -207,7 +238,10 @@ def check_doc(path: Path, macros: dict[str, str], pins: set[str],
                     rep.stale_snapshots.append(f"{where}: {m.group(1)}")
         if not strict or OK_MARK in line:
             continue
-        bare = CODE_SPAN_RE.sub(" ", GROUP_RE.sub(" ", line))
+        covered = line
+        for names, nums, start, end in reversed(noted_values(line)):
+            covered = covered[:nums[-len(names):][0].start() if nums else start] + " " + covered[end:]
+        bare = CODE_SPAN_RE.sub(" ", GROUP_RE.sub(" ", covered))
         for m in HAND_RE.finditer(bare):
             rep.hand_typed.append(f"{where}: {m.group(0).strip()}")
         if POP_RE.search(line) and not re.search(r"exclud|record|not in the paper", line, re.I):
@@ -329,7 +363,27 @@ def fill_doc(path: Path, macros: dict[str, str]) -> tuple[int, list[str]]:
         gap = whole[len(head):whole.index("(", len(head))]       # the text before "("
         return f"{head}{gap}({''.join(out)})"
 
-    new_text = "\n".join(GROUP_RE.sub(repl, line) for line in text.split("\n"))
+    def refill(line: str) -> str:
+        """The values before a macro comment, one number per macro."""
+        nonlocal changed
+        for names, nums, start, end in reversed(noted_values(line)):
+            want = [NUM_RE.findall(macros[n]) if n in macros else [] for n in names]
+            if not nums or not all(want):
+                continue
+            exp = [w[0].replace("-", "−") for w in want]
+            if _run_in([float(_norm(x)) for x in exp],
+                       [float(_norm(v.group(0))) for v in nums][-(len(exp) + 3):]):
+                continue
+            if len(nums) < len(exp):
+                left.append(f"{path.name}: {line[max(0, start - 60):end]}")
+                continue
+            for v, new in reversed(list(zip(nums[-len(exp):], exp))):
+                if _norm(new) != _norm(v.group(0)):
+                    changed += 1
+                    line = line[:v.start()] + new + line[v.end():]
+        return line
+
+    new_text = "\n".join(refill(GROUP_RE.sub(repl, line)) for line in text.split("\n"))
     if new_text != text:
         path.write_text(new_text, encoding="utf-8")
     return changed, left

@@ -6,21 +6,24 @@ SPDX-License-Identifier: CC-BY-4.0
 
 # Software
 
-The Python packages of JTS-MM, from the recorder on the Raspberry Pi to the analysis that
-produces the paper numbers.
+The Python packages of JTS-MM. One runs on the Raspberry Pi and records, the others track the tags,
+analyse the recordings and compute the numbers of the papers.
 
 ## Contents
 
-| Package | What it does | Entry point | Runs on | Licence |
-|---|---|---|---|---|
-| [`jtsmm/`](jtsmm/README.md) | recorder: reads the HAT over USB, runs the cameras, writes one `session.h5` per take, live viewer, configuration and integrity checks | `jtsmm` | Raspberry Pi 5 (replay and checks also on a PC) | MIT |
-| [`optical/`](optical/README.md) | ArUco camera calibration, pose estimation of the head and jaw arrays and the pointer | `optical` | Raspberry Pi 5 (live), PC (offline) | MIT |
-| [JTS](https://github.com/paulotto/jaw_tracking_system) (external, optional) | the first-generation JTS pipeline: landmark calibration and jaw kinematics. Used only by the JTS tools in `jtsmm/tools/` and the JTS output of `ml` (`ml/io/jts_output.py`). `biomech`, `optical` and the rest of `ml` do not need it. Not part of this repository, installed from PyPI as `jaw-tracking-system>=1.2.0` with `pip install -e "software/jtsmm[jts]"` | `jts-analysis` | PC | CC BY-NC-SA 4.0 (non-commercial use only) |
-| [`biomech/`](biomech/README.md) | study analysis: cached pipeline of stages, statistics, figures, tables, in-text numbers, viewer and videos | `biomech` | PC | MIT |
-| [`ml/`](ml/README.md) | jaw-motion intent decoding: labels, causal sEMG and IMU windows, models, evaluation protocols | `ml` (and stages of `biomech`) | PC | MIT |
+| Package | What it does | Runs on | Licence |
+|---|---|---|---|
+| [`jtsmm/`](jtsmm/README.md) | recorder with live viewer, settings and data checks | Raspberry Pi 5, checks and replay also on a PC | MIT |
+| [`optical/`](optical/README.md) | camera calibration, poses of the head, jaw and pointer tags | Raspberry Pi 5 and PC | MIT |
+| [`biomech/`](biomech/README.md) | analysis of the studies, statistics, figures, tables, videos | PC | MIT |
+| [`ml/`](ml/README.md) | prediction of the intended jaw motion from sEMG and IMU | PC | MIT |
 
-The firmware of the HAT is in [`firmware/jtsmm/`](../firmware/jtsmm/README.md), and the shared
-configuration schema of recorder and firmware is in [`schema/`](../schema/README.md).
+The firmware of the HAT is in [`firmware/jtsmm/`](../firmware/jtsmm/README.md), the format of the settings
+file in [`schema/`](../schema/README.md).
+
+**Optional.** The first-generation [JTS](https://github.com/paulotto/jaw_tracking_system) is a separate
+package. Only the JTS tools of `jtsmm` and the JTS output of `ml` need it. Install it with
+`pip install -e "software/jtsmm[jts]"`. Its licence is CC BY-NC-SA 4.0 (non-commercial use only).
 
 ## Data flow
 
@@ -38,42 +41,47 @@ flowchart LR
   EX --> P["paper manuscripts"]
 ```
 
-Every record of every stream carries the master time `t_master_us` of the HAT, so all later
-steps align the streams by that clock. The study folders in
-[`experiments/`](../experiments/README.md) say which sessions each paper uses and which
-snapshot it reads.
+Every record carries the time of the HAT clock, so the analysis can put all signals on one time axis.
 
-## How to use
+## Install
 
-```bash
-# development install of every package (repository root, one venv)
-python -m venv software/jtsmm/.venv && . software/jtsmm/.venv/bin/activate
-pip install -e "software/jtsmm[analysis,dev]" \
-    -e "software/biomech[all,dev]" -e "software/ml[dev]" -e "software/optical[dev]"
-jtsmm --help && optical --help && biomech stages && ml --help
-```
+**On the recorder.** Follow the [software setup of the Pi](../docs/software/s01_pi5_software_stack.md#9-install-procedure).
 
-On the Raspberry Pi, [`scripts/install_pi.sh`](../scripts/install_pi.sh) installs the recorder
-and the optical package with the camera stack, and by default the analysis stack too (biomech and
-JTS, `--no-analysis` skips it). The C++ capture backend of the recorder is built
-as described in [`jtsmm/README.md`](jtsmm/README.md#native-capture-backend).
+**On a PC**, for the analysis. You need Python 3.10 or newer. Run from the repository root.
+
+1. Create an environment and start it.
+
+   ```bash
+   python -m venv software/jtsmm/.venv && . software/jtsmm/.venv/bin/activate
+   ```
+
+2. Install all packages.
+
+   ```bash
+   pip install -e "software/jtsmm[analysis,dev]" \
+       -e "software/biomech[all,dev]" -e "software/ml[dev]" -e "software/optical[dev]"
+   ```
+
+   For the exact package versions behind the published results (Python 3.12, Ubuntu 24.04) add
+   `-c software/constraints_results.txt`.
+3. Check the installation. Each command prints its help or its list of stages.
+
+   ```bash
+   jtsmm --help && optical --help && biomech stages && ml --help
+   ```
+
+4. Try the analysis without recordings. `biomech synth --out /tmp/jtsmm_synth` simulates a study and runs
+   every stage on it.
 
 ## Versions
 
-- **Packages.** From release 1.1.0 on, the four packages carry the version of the release. A
-  session file stores the recorder's version in `/meta` `software_version`. The recordings of
-  both studies were written by 0.1.0, the package version up to release 1.0.2.
-- **Analysis environment.** The packages need Python 3.10 or newer. The pinned results were
-  computed with Python 3.12 on Ubuntu 24.04 and the package versions of
-  [`constraints_results.txt`](constraints_results.txt). To install the same versions, add
-  `-c software/constraints_results.txt` to the `pip install` command above.
-- **Recorder.** The recorder uses the Python of Raspberry Pi OS (64-bit) and takes numpy, picamera2
-  and libcamera from the operating system ([`docs/software/s01_pi5_software_stack.md`](../docs/software/s01_pi5_software_stack.md)).
-- **Firmware.** Version 1.2.0, built with pico-sdk 2.2.0 and `arm-none-eabi-gcc` 13.2.1
-  ([`firmware/jtsmm/README.md`](../firmware/jtsmm/README.md#build)).
+- All four packages carry the version of the release since 1.1.0.
+- Each `session.h5` stores the version of the recorder. The recordings of both studies were written by
+  0.1.0, the package version up to release 1.0.2.
+- The firmware has its own version ([firmware README](../firmware/jtsmm/README.md#versions)).
 
 ## See also
 
-Up: [repository overview](../README.md). Design notes:
-[`docs/software/`](../docs/README.md#software), [`docs/optical/`](../docs/README.md#optical-tracking-optical),
+Up: [repository overview](../README.md). Methods:
+[`docs/software/`](../docs/README.md#software), [`docs/optical/`](../docs/README.md#optical-tracking),
 [`docs/analysis/`](../docs/analysis/README.md), [`docs/ml/`](../docs/ml/README.md).

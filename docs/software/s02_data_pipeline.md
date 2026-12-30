@@ -7,34 +7,24 @@ SPDX-License-Identifier: CC-BY-4.0
 
 # s02 — Data pipeline and session file
 
-How the data of a take travel from the HAT and the cameras into `session.h5`, and what that file
-contains. Read it before you change the capture code or the writers, and when you write code that
-reads a session. §8 is the one description of `session.h5`. The time base is explained in
-[`h06` synchronization](../hardware/h06_synchronization.md), the configuration keys in
-[`s08`](s08_runtime_configuration.md).
+This page follows the data of a recording from the HAT and the cameras into the file `session.h5`.
+It is also the reference for the content of that file. To read recordings, go to
+[§8](#8-hdf5-schema). To change the recorder, start with §1.
 
 ## At a glance
 
-| Step | As built |
-|------|----------|
-| Process | one `jtsmm record` process ([`capture/session.py`](../../software/jtsmm/jtsmm/capture/session.py), [`SessionSupervisor`](../../software/jtsmm/jtsmm/capture/supervisor.py)) |
-| HAT link | binary records on the USB vendor bulk endpoint, read by the native reader `NativeCapture` (C++, libusb). Text commands go over the CDC serial port |
-| Cameras | `CameraCapture` with picamera2, metadata of every frame, half-resolution `lores` image for tag tracking and previews |
-| Time base | every record carries `t_master_us` of the HAT. Camera frames get the time of their trigger pulse ([`h06`](../hardware/h06_synchronization.md)) |
-| Writer | Python `Hdf5Writer` for takes with tag tracking, protocol steps, pointer calibration or the MVC take (all study takes). Native `NativeWriter` (libhdf5) for plain timed takes |
-| Output | one session folder per take ([`01_architecture.md` §5.2](../01_architecture.md#52-the-session-folder)). No video is stored |
-| Size | a motion take of about 5 min is about 130 MB (a 5.5 min take of the dataset: 123 MB) |
-
-## Implementation status
-
-A real recording needs the native extension (`software/jtsmm/native/build.sh`). There is no
-pure-Python reader for hardware. The former Python reader added jitter when it drained the USB
-transfers at 2 kHz and was removed. `jtsmm record --mock` and `run_session(mock_only=True)` skip
-the HAT and always use the Python writer. They serve tests and camera-only smoke runs.
+| Step | What happens |
+|---|---|
+| HAT to Pi | sEMG, IMU and trigger records arrive over USB, each with a HAT time stamp |
+| Cameras | each frame gets the time of the trigger pulse that exposed it |
+| Tag tracking | a separate thread turns frame pairs into poses |
+| Writing | all streams go into one `session.h5`. No video is stored |
+| Time base | `t_master_us`, microseconds of the HAT clock, in every stream |
+| Size | about 130 MB for a motion recording of 5 min |
 
 ## 1. Process layout
 
-### 1.1 Threads of `jtsmm record`
+All parts run as threads of one `jtsmm record` process.
 
 ```mermaid
 flowchart LR
@@ -49,171 +39,92 @@ flowchart LR
   cc --> prev[preview JPEG thread]
 ```
 
-All parts run in one process. The native reader keeps its USB reads and its parser in C++ threads
-outside Python's global interpreter lock. The tag tracker, the preview JPEG writer and the
-viewer server run in Python threads. The main loop pumps the records, pairs the camera frames
-and calls the writer. A separate process per stage was designed but not built (§10).
-
-### 1.2 Components
-
-| Component | Module | Notes |
-|-----------|--------|-------|
-| Orchestrator | `capture/session.py` | `run_session()` loads the configuration, runs the preflight and `config apply`, then the take |
-| HAT reader | `capture/native_backend.py` | `NativeCapture`, §3. `McuCapture` in `capture_mcu.py` is used only by tests |
-| Cameras | `capture/capture_cam.py` | `CameraCapture`, §4. A camera without a picamera2 device is skipped and listed in `/meta/skipped_cameras` |
-| Tag tracking | `capture/optical_bridge.py` | `OpticalTrackBridge`, ArUco on a worker thread into `/optical` |
-| Alignment | `sync/clock_align.py` | `ClockAligner`, in the main loop, §5 |
-| Writer | `io/hdf5_writer.py`, `native/src/hdf5_session.cpp` | §6 and §8 |
-
-The entry point is `jtsmm record` ([`cli/record.py`](../../software/jtsmm/jtsmm/cli/record.py)).
+The USB reader is compiled C++ code, so Python does not slow it down. A real recording needs it
+([build](../../software/jtsmm/README.md#native-capture-backend)). `jtsmm record --mock` runs
+without the HAT for tests and camera checks.
 
 ## 2. Queues and drops
 
-Every queue between the capture and a slower consumer is bounded. A full queue drops its oldest
-entry and counts the drop, so capture never waits for a consumer.
+Capture never waits for a slower part. Each queue has a fixed length, drops data when it is full
+and counts the drops.
 
-| Queue | Depth | When full | Counted in |
-|-------|-------|-----------|------------|
-| raw USB chunks, native reader | 65536 chunks | drop oldest | `/sync` `report_json` → `host_capture.queue_drops.raw_chunks` |
-| decoded records, native reader | 65536 records | drop oldest | `host_capture.queue_drops.records` |
-| camera frames waiting for their trigger | 120 frames | drop oldest | `cam_hold_overflow` |
-| tag tracking jobs | 8 frame pairs | drop | `optical.queue_dropped` |
-| preview JPEGs to disk | 32 images | drop | `preview_jpeg` |
-| viewer snapshots | bounded pending rows | drop oldest | not stored. The viewer never blocks the take |
+| Queue | Length | Counter in the sync report |
+|---|---|---|
+| raw USB chunks | 65536 chunks | `host_capture.queue_drops.raw_chunks` |
+| decoded records | 65536 records | `host_capture.queue_drops.records` |
+| camera frames that wait for their trigger | 120 frames | `cam_hold_overflow` |
+| tag tracking | 8 frame pairs | `optical.queue_dropped` |
+| preview images | 32 images | `preview_jpeg` |
 
-Camera frames that cannot be paired with a trigger are counted per camera in `/sync/drops/<cam>`
-(§8.1). A record lost on the HAT shows up in the firmware counters (`mcu_stats_end`) and, for
-sEMG, as a gap in `/emg/seq`.
+The sync report is the JSON text `report_json` in `/sync`. Records lost on the HAT appear in its
+firmware counters (`mcu_stats_end`). Lost sEMG frames also leave a gap in `/emg/seq`.
 
 ## 3. HAT reader
 
-The HAT reader is `NativeCapture`
-([`native_backend.py`](../../software/jtsmm/jtsmm/capture/native_backend.py), C++ in
-[`native/src/`](../../software/jtsmm/native/src/)).
+The reader takes a binary record stream from the USB bulk endpoint. Text commands use the separate
+serial port.
 
-1. It opens the USB vendor bulk IN endpoint with libusb and drains stale records, so the take
-   starts at "now". Text commands stay on the CDC serial port.
-2. It keeps 48 transfers of 16 KiB in flight. A read thread queues the raw chunks, a parse thread
-   decodes them.
-3. The parser resynchronizes on `55 AA` and reads `TYPE`, `LEN`, the 8-byte `t_master_us`, up to
-   240 bytes of payload and the CRC16-CCITT (polynomial 0x1021, start 0xFFFF). A frame with a
-   bad CRC is dropped and counted. The record types are in
-   [`h05` §3](../hardware/h05_microcontroller_firmware.md#3-usb-protocol) and
-   [`protocol/types.py`](../../software/jtsmm/jtsmm/protocol/types.py).
-4. The decoded records go to `ClockAligner` and then to the writer as NumPy rows (§8.1).
+1. It discards old records, so the recording starts at "now".
+2. It keeps 48 transfers of 16 KiB open, and a second thread decodes the records.
+3. It finds the start bytes `55 AA`, checks the CRC16 of each record and drops and counts bad ones.
+   The record format is in [`h05` §3](../hardware/h05_microcontroller_firmware.md#3-usb-protocol).
 
-Throughput is about 220 kB/s. sEMG alone is about 180 kB/s (45-byte frames at 4000 SPS), the two
-IMUs add the rest. The full-speed USB link of the RP2350A has about 1 MB/s.
+The stream needs about 220 kB/s, of which sEMG takes about 180 kB/s. The link carries about 1 MB/s.
 
-A dead-link watchdog ends the take when no sEMG record (or, without sEMG, no record at all)
-arrives for more than 1 s, or when the device is lost (`end_reason` `watchdog`). The data up to
-then are kept.
-
-`McuCapture` in [`capture_mcu.py`](../../software/jtsmm/jtsmm/capture/capture_mcu.py) is a pure
-Python reader with the same steps. Only tests use it
-([`test_bulk_transport.py`](../../software/jtsmm/tests/test_bulk_transport.py)).
+If no sEMG record arrives for more than 1 s, a watchdog ends the recording and keeps the data up to
+then. Without sEMG it watches all records.
 
 ## 4. Cameras
 
-[`capture/capture_cam.py`](../../software/jtsmm/jtsmm/capture/capture_cam.py) opens each camera of
-`host.cameras.list` (`cam0`, `cam1`) with picamera2 and applies its controls (fixed exposure and
-gain, `ae_enable` and `awb_enable` off).
+Each camera delivers two images per frame. The full image (1456 × 1088) is used only for its time
+stamp, exposure and gain. A half-size image (728 × 544) goes to tag tracking and the previews.
 
-- For every frame it reads the metadata of the full-resolution `main` stream (1456 × 1088),
-  `SensorTimestamp`, exposure and gain. It numbers the frames it receives (`frame_idx`, from 1).
-- With tag tracking or the viewer it also opens the `lores` stream (728 × 544, YUV420) and passes
-  on its Y plane. Tag tracking and the previews use only `lores`.
-- A frame without `SensorTimestamp` is dropped and counted (`camera_missing_sensor_ts`). Its
-  `frame_idx` is skipped, so the gap shows where.
-- libcamera does not report the trigger id. The pairing with the trigger is done in §5.
+- A frame without a time stamp is dropped and counted (`camera_missing_sensor_ts`).
+- A camera that does not open is skipped and listed in `/meta/skipped_cameras`.
+- Tag tracking is on by default and is explained in [`s03`](s03_camera_pipeline.md).
 
-`/cameras` and `/optical` are separate groups. `/cameras` has one row per paired frame. `/optical`
-has one row per tracked frame pair, with the same `t_master_us` as the frames it came from.
+### 4.1 Kinds of recordings
 
-### 4.1 Tag tracking and protocol steps
-
-With tag tracking on (`session.optical_track`, default `true`, or `--optical-track`),
-[`OpticalTrackBridge`](../../software/jtsmm/jtsmm/capture/optical_bridge.py) pairs the frames of
-both cameras by `SensorTimestamp` and runs `ArucoJawTracker` on a worker thread. The intrinsics
-of the calibration bundle are scaled to the `lores` size. The study takes used the
-triangulation of both cameras (`/meta/optical_pose_method` `triangulation`). Detection and pose
-fit are in [`s03`](s03_camera_pipeline.md) and
-[`opt03`](../optical/03_pose_estimation_and_output.md).
-
-- **Protocol steps.** With `session.use_experiment_plan` (default `true`) `jtsmm record` walks the
-  phases of `session.experiment` with SPACE. The landmark calibration comes before the first
-  motion. Capture runs on between the presses. The edges go to `/events` and `/phases`, and a
-  JTS configuration with the phase intervals is written into the session folder
-  ([`s07`](s07_visualization_storage.md) §2).
-- **MVC take.** `jtsmm record --mvc` is a separate sEMG take (`mvc_opening`, `mvc_closing`) with
-  cameras and tag tracking off. The IMU records still arrive.
-- **Timed take.** Without a plan the take runs for `duration_s`.
-- **Pointer tip.** `session.ct_calibration: true` (or `jtsmm ct-calibrate`) solves the tip of the
-  pointer from a pivot before the take. The tip offset is applied to `/optical/pose_ct` and stored
-  in `/meta/ct_tip_*`.
+| Kind | How to start it | What it does |
+|---|---|---|
+| Protocol | default | SPACE steps through the phases, capture runs on in between |
+| Maximum contraction | `--mvc` | sEMG and IMU only, no cameras |
+| Timed | `--no-use-experiment-plan` | runs for `duration_s` |
+| Pointer tip | `jtsmm ct-calibrate` | solves the tip offset of the pointer |
 
 ## 5. Clock alignment
 
-[`sync/clock_align.py`](../../software/jtsmm/jtsmm/sync/clock_align.py) runs in the main loop.
-
-- sEMG, IMU and trigger records pass through with the `t_master_us` of the HAT. There is no fit.
-- The first frame of each camera is anchored on the trigger nearest its `SensorTimestamp`, mapped
-  with the Pi clock fit. After that each frame follows the cadence of its own `SensorTimestamp`.
-  A paired frame stores the time and `trigger_id` of its trigger.
-- Frames whose trigger has not arrived yet wait in the hold queue (§2). They are not drops.
-- 8 `pps` handshakes at take start and 8 at take end (`host.capture.pps_samples`) give the Pi
-  clock fit. At close the final fit re-maps the phase edges and the notes in `/events` and
-  `/phases`.
-
-Details and the checks are in [`s06`](s06_time_synchronization.md) §4.1 and in
-[`h06`](../hardware/h06_synchronization.md) §5.
+Signals can only be compared when they share one clock. sEMG, IMU and trigger records already carry
+the HAT time. Camera frames are paired with their trigger and take over its time and `trigger_id`.
+Phase edges and notes are noted on the Pi clock, so the Pi compares both clocks eight times at the
+start and at the end. The theory is in [`s06`](s06_time_synchronization.md).
 
 ## 6. Writers
 
-Both writers run inside the `jtsmm record` process and write the same layout (§8). The Python
-[`Hdf5Writer`](../../software/jtsmm/jtsmm/io/hdf5_writer.py) is used whenever the take has tag
-tracking, protocol steps, a pointer calibration or `host.capture.native_prefer: false`. All
-study takes therefore used it. The native writer (`hdf5_session.cpp`) is used for plain timed
-takes.
+Two writers produce the same layout. All study recordings used the Python writer.
 
-1. The file is opened with `libver="latest"` at the start of the take. `/meta` and the empty
-   groups are written first.
-2. The rows are buffered and appended to chunked, resizable datasets. The main loop calls the
-   writer's flush every 0.25 s.
-3. The file itself is flushed to disk (`H5Fflush`) at most once per second and at close, so a
-   recorder that is killed loses at most about the last second.
-4. At close the writer adds `session_duration_s`, the file hashes, the sync report and the drop
-   counts.
-5. After close the stable IMU mounting is copied into `/calibration` (§8.1).
+| Writer | Used for | Does not write |
+|---|---|---|
+| Python | tag tracking, protocol, pointer calibration, `--mvc`, or `native_prefer: false` | – |
+| C++ | plain timed recordings | the parts marked † in §8.1 |
 
-The native writer writes no `/optical`, `/phases` and `/sync/drops`, and not the late `/meta`
-attributes `capture_duration_s` and `session_duration_kind`. Its drop counts are only in
-`report_json`.
+Data are flushed to the disk at most once per second. A recorder that is killed therefore loses
+about the last second.
 
 ## 7. Video (not used)
 
-Not used. No video is stored. [`capture/video_encoder.py`](../../software/jtsmm/jtsmm/capture/video_encoder.py)
-holds an ffmpeg helper that `jtsmm record` does not call. Camera images are kept only as preview
-JPEGs (§8.1) or when a tool is asked for them, for example `optical track --persist-frames`
-([`s07`](s07_visualization_storage.md)).
+No video is stored. The recorder keeps only small preview JPEGs in the session folder. `optical
+track --persist-frames` saves full frames when a test needs them.
 
 ## 8. HDF5 schema
 
-`session.h5` is one HDF5 file per take. Every dataset of a stream is a row per sample with its
-own `t_master_us` (uint64, µs of the HAT clock). The file is not changed after the take, except
-for the IMU mounting in `/calibration`. The analysis writes its results to its own files.
-
-Two version attributes are in `/meta`. `schema_version` is the integer version of the
-configuration schema (1). `jts_schema_version` is `"1.1"` for JTS-MM files, `"1.0"` meant the
-first JTS system. New fields are added under new names only, so a reader of an older file keeps
-working. The [JTS](https://github.com/paulotto/jaw_tracking_system) package (1.2.0 or newer)
-reads the tag poses from `/optical` through its ArUco data source and accepts schema major
-version 1. `Session.open` does not check the version.
+`session.h5` holds one recording. Each stream has one row per sample and its own `t_master_us`
+(uint64, µs of the HAT clock). Only the IMU mounting in `/calibration` is added after the
+recording. The analysis writes its results to its own files.
 
 ### 8.1 Top-level layout
 
-Datasets marked † are written only by the Python writer (§6). Optional parts are named in
-parentheses.
+Parts marked † are written only by the Python writer. Parts in parentheses are optional.
 
 ```
 session.h5
@@ -285,68 +196,62 @@ session.h5
                                                Group attrs: accepted, embedded, source, date, ...
 ```
 
-Notes on the groups.
+What a reader has to know about each group:
 
-- **`/emg`.** `leadoff_status` is all zero unless `mcu.emg.leadoff.during_recording` was `true`.
-  The DRL electrode (CH8) is left out on purpose because its comparator only means something with
-  CH1-6 muted. Use `jtsmm emg check` for the DRL contact ([`h03`](../hardware/h03_emg_frontend.md)
-  §6). `channel_names` is `masseter_r`, `temporalis_r`, `digastric_r`, `digastric_l`,
-  `masseter_l`, `temporalis_l`, `bias_debug`, `drl`. Files written before 2026-11-03 name CH3 and
-  CH4 the other way round. The session reader corrects them. CH2, CH4 and CH6 are stored with
-  inverted sign, and no reader flips them ([`an03`](../analysis/an03_emg_processing.md#1-montage)).
-- **IMUs.** The recordings requested the game rotation vector at 390 Hz and the accelerometer at
-  250 Hz (the delivered rates are in [`an04`](../analysis/an04_imu_processing.md) §1).
-  Gyroscope, magnetometer and linear acceleration were off. The quaternion is the orientation
-  of the chip. The mounting rotation in `/calibration` turns it
-  into the array frame ([`s05`](s05_imu_processing.md)).
-- **`/cameras`.** A gap in `frame_idx` marks a frame that was dropped on the Pi.
-- **`/optical`.** One row per processed frame pair. A body without a valid pose has a NaN pose in
-  that row. A pair dropped before tracking has no row, and with `session.optical_track_hz` set
-  only every n-th pair is tracked. Match rows by `t_master_us`, not by index
-  ([`opt03`](../optical/03_pose_estimation_and_output.md) §3.2).
-  The array names map to the tag groups of `optical.yaml` as jaw array = `MP` = `mta`, head array
-  = `HP` = `cra`, pointer = `CT` = `ct`. `jtsmm.io.optical_corners.read_optical_corners` reads
-  `corners/` for an offline re-triangulation.
-- **`/events`.** Phase edges and notes are stamped on the Pi clock and mapped with the final clock
-  fit at close. Firmware log lines carry the HAT time (`map_quality` `mcu_clock`). Sort by
-  `t_master_us` when you need time order.
-- **`/sync`.** `report_json` holds the Pi clock fit (`pi_to_master`), the camera pairing, the
-  drop counters, the tag tracking counters (`optical`), the firmware counters at start and end,
-  `end_reason`, the phases and the note and log counts. There is no time series of fits.
-- **`/calibration`.** `jtsmm record` copies the accepted mounting of
-  `session.imu_mounting_calibration` into the closed file. In an IMU mounting take,
-  `jtsmm imu calibrate` writes its own fit there instead. Older files have no `/calibration`.
+| Group | Notes |
+|---|---|
+| `/emg` | names of the channels are `masseter_r`, `temporalis_r`, `digastric_r`, `digastric_l`, `masseter_l`, `temporalis_l`, `bias_debug`, `drl` |
+| `/emg/samples` | CH2, CH4 and CH6 are stored with inverted sign, and no reader flips them ([`an03`](../analysis/an03_emg_processing.md#1-montage)) |
+| `/emg/leadoff_status` | all zero unless `mcu.emg.leadoff.during_recording` is `true` |
+| `/imu_*` | the quaternion is the orientation of the chip. `/calibration` turns it into the array frame ([`s05`](s05_imu_processing.md)) |
+| `/cameras` | a gap in `frame_idx` marks a frame dropped on the Pi |
+| `/optical` | one row per tracked frame pair. A body without a valid pose has a NaN pose |
+| `/events` | sorted by writing, not by time. Sort by `t_master_us` |
+| `/sync` | the sync report holds the clock relation, the camera pairing, all drop counters and `end_reason` |
 
-The attributes of `/meta`.
+> [!NOTE]
+> Files from before 2026-11-03 name CH3 and CH4 the other way round. The session reader
+> `jtsmm.io.Session` corrects this. A direct HDF5 read does not.
+
+Match `/optical` with other streams by `t_master_us`, never by row number. The lead-off bits
+leave out the DRL electrode. Check it with `jtsmm emg check` ([`h03`](../hardware/h03_emg_frontend.md) §6).
+
+The recordings requested the game rotation vector at 390 Hz and the accelerometer at 250 Hz. The
+delivered rates are in [`an04`](../analysis/an04_imu_processing.md) §1.
+
+Attributes of `/meta`:
 
 | Attribute | Written | Content |
-|-----------|---------|---------|
-| `software_version`, `firmware_version` | always (firmware when it answers) | versions of the recorder and the HAT firmware |
-| `schema_version`, `jts_schema_version` | always | see §8 |
-| `created_unix_utc`, `recording_date` | always | file open time, seconds and ISO 8601 UTC |
-| `config_hash`, `mcu_config_json`, `host_config_json` | always | the configuration of the take |
-| `mode`, `emg_enabled` | always | `session.mode` (`acquisition`, `bench`, `calibration`), sEMG on or off |
-| `session_duration_s`, `file_hashes_json` | at close | wall time from open to close, SHA-256 of the sidecar files |
+|---|---|---|
+| `software_version`, `firmware_version` | always, firmware when it answers | versions |
+| `schema_version` | always | version of the configuration schema, 1 |
+| `jts_schema_version` | always | `"1.1"`, or `"1.0"` for the first JTS system |
+| `created_unix_utc`, `recording_date` | always | start time, seconds and ISO 8601 UTC |
+| `config_hash`, `mcu_config_json`, `host_config_json` | always | configuration of the recording |
+| `mode`, `emg_enabled` | always | `acquisition`, `bench` or `calibration`, sEMG on or off |
+| `session_duration_s`, `file_hashes_json` | at close | wall time, SHA-256 of the files next to it |
 | `capture_duration_s`, `session_duration_kind` | at close † | time from the first to the last data |
-| `subject_id`, `protocol`, `recording_mode` | when given | `--subject`, `--protocol`, MVC or pointer calibration take |
-| `mcu_apply_*`, `mcu_config_dump_json`, `emg_check_json`, `emg_comparators_enabled` | when run | result of `config apply` and of the contact check |
-| `experiment_name`, `experiment_plan_json` | with a plan | the protocol steps |
-| `optical_*` | with tag tracking | `optical_tracking`, `optical_config`, `optical_pose_method`, `optical_cam_ids`, `optical_rgb_size`, the pairing and the stride |
+| `subject_id`, `protocol`, `recording_mode` | when given | id, protocol name, special recordings |
+| `mcu_apply_*`, `mcu_config_dump_json` | when run | answer of the HAT to its configuration |
+| `emg_check_json`, `emg_comparators_enabled` | when run | electrode contact check |
+| `experiment_name`, `experiment_plan_json` | with a protocol | the protocol steps |
+| `optical_*` | with tag tracking | configuration, method, cameras, image size, pairing |
 | `ct_tip_*` | with a pointer tip | tip offset, RMS, source |
-| `skipped_cameras` | when a camera failed | cameras without a picamera2 device |
-| any key of `--meta KEY=VALUE` | when given | stored as text. The fixed keys above are reserved ([`cli/record.py`](../../software/jtsmm/jtsmm/cli/record.py)) |
+| `skipped_cameras` | when a camera fails | cameras that did not open |
+| any key of `--meta KEY=VALUE` | when given | text. The keys above are reserved |
+
+New content gets new names, so old readers keep working.
 
 ### 8.2 Why some redundancy
 
-- sEMG `samples` (raw counts) and `samples_uv` (float32). The counts are the source, the µV
-  values save every reader the conversion. Both writers compute `samples_uv` the same way, in
-  float32.
-- IMU `quat` (fused on the chip) and `accel` (raw). A reader can use the orientation as it is or
-  redo the fusion from the raw streams.
+Raw and derived values are stored side by side, so a reader can start with either.
+
+- **sEMG.** `samples` holds the raw counts, `samples_uv` the same data in microvolts.
+- **IMU.** `quat` is the orientation computed on the chip, `accel` is the raw acceleration.
 
 ### 8.3 Cross-modality time alignment in analysis code
 
-All streams share `t_master_us`, so `numpy.searchsorted` aligns them:
+All streams share one clock, so `numpy.searchsorted` aligns them.
 
 ```python
 import h5py, numpy as np
@@ -361,105 +266,79 @@ idx = np.clip(np.searchsorted(t_quat, t_emg, side="right") - 1, 0, None)
 quat_at_emg = quat[idx]
 ```
 
-For windowed reads use the session reader `jtsmm.io.Session`
-([`s07`](s07_visualization_storage.md) §3.2).
+For reads of a time window use `jtsmm.io.Session` ([`s07`](s07_visualization_storage.md) §3.2).
 
 ### 8.4 `frame_idx` encoding
 
-`frame_idx` is a plain running number per camera, starting at 1 with the first frame the Pi
-received in the take. It is not an index into a video file, because no video is stored.
+`frame_idx` counts the frames of one camera that the Pi received, starting at 1. It is not an index
+into a video.
 
 ### 8.5 Optical validity (live + `jtsmm integrity`)
 
-With tag tracking `/meta/optical_tracking` is `"true"`. The rows of `/optical` and the live
-gates of the tracker (per tag, per corner view, per body, rigid SE(3), tracker exception) are
-described in [`opt03`](../optical/03_pose_estimation_and_output.md) §3.2 and §3.3. Standalone
-`optical track` writes a different layout (`bodies/HP|MP|CT` and `quality/HP|MP|CT`,
-[`opt03`](../optical/03_pose_estimation_and_output.md) §3.1).
-
-After the take, `jtsmm integrity check` runs the checks of
-[`integrity/optical.py`](../../software/jtsmm/jtsmm/integrity/optical.py) when `/optical` has rows
-or `optical_tracking` is set (an empty `/optical` is then an error).
-`python -m jtsmm.tools.eval_optical_session --strict` uses the same limits. With `--strict` both
-treat warnings as failures (`eval_optical_session` exits with 2).
+`jtsmm integrity check` tests the poses after a recording. With `--strict` a warning also counts as
+a failure. The live checks of the tracker are in
+[`opt03`](../optical/03_pose_estimation_and_output.md) §3.3, fixes in
+[`op03`](../operations/op03_troubleshooting.md) §5b. The head array is `HP`, the jaw array `MP` and
+the pointer `CT`.
 
 | Check | Error | Warning |
-|-------|-------|---------|
-| `optical_tracking` set but `/optical/t_master_us` missing or empty | yes | |
-| pose shape not `(T, 4, 4)`, `t_master_us` decreasing | yes | duplicate time stamps |
-| finite pose not a rigid SE(3) (`atol` 1e-2) | yes | |
-| stereo lock of HP and MP at the stereo frame times (at least 20) | both below 5 % | either below 30 % |
-| optical rows per stereo frame time | below 20 % | below 50 % |
-| lock per phase (at least 10 rows) | `mand_*`: MP or CT below 50 %. `max_*`: HP or CT below 50 %. Motions (`open_close`, `left_right`, `protrusion_retrusion`, `chewing`): HP or MP below 40 % | |
-| origin jump between rows | at least 250 mm | at least 100 mm |
-| HP to MP distance (both finite) | above 800 mm | outside 20 to 500 mm |
-| origin to world origin | | above 2000 mm |
-| `/optical/quality` | length not `T` | group or slot missing (old sessions) |
-| `report_json` → `optical` | `pair_dropped` at least 50 %, `queue_dropped` at least 25 %, `failed` at least 10 | `pair_dropped` at least 25 %, `queue_dropped` at least 10 %, any `failed` |
+|---|---|---|
+| tracking on, but no poses | yes | |
+| pose shape wrong, or time runs backwards | yes | duplicate time stamps |
+| finite pose is not a rigid transform (tolerance 1e-2) | yes | |
+| share of stereo frames with a pose, HP and MP | both below 5 % | either below 30 % |
+| optical rows per stereo frame | below 20 % | below 50 % |
+| jump of a body between rows | at least 250 mm | at least 100 mm |
+| distance between HP and MP | above 800 mm | outside 20 to 500 mm |
+| distance to the world origin | | above 2000 mm |
+| `/optical/quality` | wrong length | missing (old files) |
+| frame pairs dropped | at least 50 % | at least 25 % |
+| pairs dropped by a full queue | at least 25 % | at least 10 % |
+| failed trackings | at least 10 | any |
 
-The integrity table prints the lock fractions as `opt.HP`, `opt.MP` and `opt.CT`. Symptoms and
-fixes are in [`op03`](../operations/op03_troubleshooting.md) §5b.
+Each protocol phase with at least 10 rows also needs enough poses, otherwise it is an error.
 
-The timing between `/optical` and the IMUs is checked by
-[`integrity/optical_imu_sync.py`](../../software/jtsmm/jtsmm/integrity/optical_imu_sync.py). It
-correlates the angular speed of both and warns above 40 ms and fails above 120 ms of lag. None of
-the checks above can see a constant offset of the camera pairing, because the camera residual is
-computed against a fit seeded from that same pairing ([`s06`](s06_time_synchronization.md) §4.1
-and §4.3).
+| Phase | Bodies | Minimum |
+|---|---|---|
+| landmarks of the jaw (`mand_*`) | MP and CT | 50 % each |
+| landmarks of the head (`max_*`) | HP and CT | 50 % each |
+| motions | HP and MP | 40 % each |
 
-### 8.6 Derived groups
+The same command correlates the angular speed of the poses and the IMUs. A lag above 40 ms gives a
+warning, above 120 ms an error. The checks above cannot see camera frames with a constant
+time offset, this one can ([`s06`](s06_time_synchronization.md) §4.4).
 
-None. The recorder writes no analysis results into `session.h5`. The analysis package
-(`software/biomech`) keeps its results in its own files.
+## 9. Failure modes
 
-## 9. Backwards-compatibility test
+| Symptom | Effect on the recording | What to do |
+|---|---|---|
+| HAT unplugged or without power | ends after 1 s, data are kept | reconnect, start again |
+| a camera does not open | runs without it. Tag tracking needs at least one camera | [`op03`](../operations/op03_troubleshooting.md) §4 |
+| frames lost in bursts | paired again automatically, counted | [`s06`](s06_time_synchronization.md) §4.1 |
+| disk too full | does not start | free space or shorten `--duration` |
+| Pi loses power | about 1 s is lost, the file may be damaged | `jtsmm integrity check` |
 
-The JTS-facing output of the recorder is covered by the tests in `software/jtsmm/tests`. JTS
-itself is tested in its own repository (`jaw-tracking-system` 1.2.0 or newer on PyPI).
+The disk needs free space of 1.5 times the expected size and at least 0.5 GB. Below 3 times the
+expected size or 2 GB the recorder warns.
 
-- `test_fix_I_timegrid.py`: the recorder and the JTS export use the same time grid, and the
-  export carries the master time.
-- `test_fix_I_mock_session.py`: the JTS sidecar of a mocked session uses the trigger grid.
-- `test_fix_F_jts_period.py`, `test_run_jts_analysis.py`, `test_jts_path.py`: the trigger period
-  in the export, the JTS configuration lookup and the JTS import (a vendored copy if the checkout
-  has one, else the installed package).
+## Where it is in the code
 
-## 10. Not implemented
-
-- **One process per stage.** Separate processes for the HAT reader, each camera, the alignment,
-  the writer and video encoders, connected by bounded queues. One process with threads (§1)
-  proved fast enough.
-- **Video.** Lossless FFV1 files per camera with per-frame times in a sidecar, and their rotation
-  by size. No video is stored (§7).
-- **Clock fit history.** Time series of the fits (`/sync/*_to_master`). Only the final report is
-  stored.
-- **`/calibration` for cameras and sEMG.** The camera model is stored only in
-  `/optical/corners/calibration`.
-- **ROS 2 bridge.** No ROS 2 node publishes the streams.
-- **Byte-for-byte JTS test.** Running JTS on a mocked JTS-MM session and comparing with a
-  reference file of the old system.
-
-## 11. Failure modes
-
-| Symptom | Likely cause | Effect on the take | Recovery |
-|---------|--------------|--------------------|----------|
-| USB unplugged, HAT lost | cable, power | the watchdog ends the take after 1 s without records (`end_reason` `watchdog`). Data up to then are kept | reconnect, restart `jtsmm record` |
-| a camera does not open | libcamera, cable | the take runs without it, `/meta/skipped_cameras`. With tag tracking and no camera the take does not start | check the camera ([`op03`](../operations/op03_troubleshooting.md) §4) |
-| frames lost in bursts | camera pipeline | paired again by the cadence tracking. Counts in `report_json` | see [`s06`](s06_time_synchronization.md) §4.1 |
-| disk too full | storage | the preflight refuses the take when the free space is below 1.5 times the estimated size (at least 0.5 GB) and warns below 3 times (at least 2 GB) | free space or shorten `--duration` ([`op03`](../operations/op03_troubleshooting.md) §6) |
-| Pi power loss | supply | the data since the last disk flush (at most about 1 s) are lost, and the file may be damaged | check with `jtsmm integrity check` |
-
-The writer uses `libver="latest"` without SWMR (single-writer multiple-reader). The live viewer
-gets its data inside the process and does not read the file.
+| Step | File in `software/jtsmm/` |
+|---|---|
+| course of a recording | [`capture/session.py`](../../software/jtsmm/jtsmm/capture/session.py) |
+| HAT reader | [`capture/native_backend.py`](../../software/jtsmm/jtsmm/capture/native_backend.py), [`native/src/`](../../software/jtsmm/native/src/) |
+| cameras | [`capture/capture_cam.py`](../../software/jtsmm/jtsmm/capture/capture_cam.py) |
+| tag tracking | [`capture/optical_bridge.py`](../../software/jtsmm/jtsmm/capture/optical_bridge.py) |
+| clock alignment | [`sync/clock_align.py`](../../software/jtsmm/jtsmm/sync/clock_align.py) |
+| Python writer | [`io/hdf5_writer.py`](../../software/jtsmm/jtsmm/io/hdf5_writer.py) |
+| checks | [`integrity/`](../../software/jtsmm/jtsmm/integrity/) |
 
 ## See also
 
-[`01_architecture.md`](../01_architecture.md),
+[`01` architecture](../01_architecture.md),
 [`h06` synchronization](../hardware/h06_synchronization.md),
 [`s03` camera pipeline](s03_camera_pipeline.md),
-[`s06` time synchronization](s06_time_synchronization.md),
 [`s07` live view and storage](s07_visualization_storage.md),
-[`s08` runtime configuration](s08_runtime_configuration.md),
-[`opt03` pose output](../optical/03_pose_estimation_and_output.md).
+[`s08` runtime configuration](s08_runtime_configuration.md).
 
-<!-- docs-reviewed: 2026-12-17 -->
+<!-- docs-reviewed: 2026-12-30 -->

@@ -7,229 +7,208 @@ SPDX-License-Identifier: CC-BY-4.0
 
 # s06 — Time synchronization (software)
 
-How the Pi puts camera frames, protocol events and phases on the master clock `t_master_us`
-during `jtsmm record`, and how a recording shows whether that worked. Read it before you change
-the camera pairing, the clock handshake or the sync checks. The time base itself, the trigger
-and the measured timing are in [`h06` synchronization](../hardware/h06_synchronization.md). This
-page covers the host side only.
+All data of a recording share one clock, the microsecond counter of the HAT. This page explains how
+the Pi puts camera frames and protocol events on this clock, and how to see whether that worked. The
+clock itself, the trigger and the measured timing are in
+[`h06`](../hardware/h06_synchronization.md).
 
 ## At a glance
 
-| Stream | Time on the master clock comes from | Host work |
-|--------|-------------------------------------|-----------|
-| sEMG, both IMUs, `TRIGGER_EVENT` | firmware stamp at the sensor edge | none, stored as received |
-| Camera frames (`/cameras/camN`) | the `TRIGGER_EVENT` the frame is paired with (§4.1) | pairing, checked against the Pi clock fit |
-| Protocol events and phases (`/events`, `/phases`) | Pi `CLOCK_MONOTONIC`, mapped by the Pi clock fit (§4.3) | live map, re-mapped with the final fit at close |
-| Optical poses (`/optical`) | the time of the camera pair they were computed from | none |
-
-Code: [`sync/clock_align.py`](../../software/jtsmm/jtsmm/sync/clock_align.py) (class
-`ClockAligner`), [`capture/supervisor.py`](../../software/jtsmm/jtsmm/capture/supervisor.py)
-(start order, `pps` passes, hold queue) and
-[`capture/capture_cam.py`](../../software/jtsmm/jtsmm/capture/capture_cam.py) (picamera2). The
-aligner runs inside the recording process, not as a separate process.
+| Data | Where the time comes from |
+|---|---|
+| sEMG, IMUs, trigger pulses | stamped on the HAT, stored as received |
+| Camera frames | the trigger pulse that exposed the frame (§4.1) |
+| Poses | the time of their camera frames |
+| Protocol events and phases | the Pi clock, converted to the HAT clock (§4.3) |
 
 ## 1. Clock model
 
-For a foreign clock `k` the Pi fits
+**Question.** The HAT, the Pi and the cameras each have their own clock. What did the HAT clock show
+when the Pi or a camera noted a time?
 
-```text
-t_master_us = a_k · t_local + b_k
-```
+**Idea.** Two quartz clocks differ in two ways. They started at different moments (offset), and one
+runs slightly faster than the other (drift). Over a recording both are nearly constant, so a straight
+line converts one clock into the other.
 
-with `a_k` close to 1 (drift) and `b_k` the offset. `t_local` is the Pi `CLOCK_MONOTONIC` or the
-camera `SensorTimestamp`, both in nanoseconds. sEMG and IMU records do not use this model,
-because the firmware already stamped them. A camera row stores the time of its trigger, not a
-fitted value.
+$$
+t_\mathrm{master} = a \, t_\mathrm{local} + b
+$$
+
+$t_\mathrm{master}$ is the HAT time, $t_\mathrm{local}$ the Pi clock or the time stamp of a camera,
+$a$ the ratio of the rates (close to 1) and $b$ the offset.
+
+**What it is used for.** The line converts the times of events and helps to pair frames with trigger
+pulses. The stored time of a camera frame is always the time of its trigger, never a value of the line.
 
 ## 2. Order of a take
 
-1. sEMG and IMU streams start, and the USB link drains for `host.capture.settle_ms` (500 ms
-   in the template).
-2. Start pass of the clock handshake: `host.capture.pps_samples` `pps` round trips (8 in the
-   template, 0 switches it off), §4.3.
-3. The cameras start streaming. The aligner drops the trigger backlog
-   (`reset_trigger_backlog()`).
-4. `trig_start`, only now (`host.capture.trigger_after_cameras: true`). The first pulse is
-   then the first one a camera can see.
-5. Recording. Frames are paired as they arrive (§4.1).
-6. End pass of the handshake after the last record is pumped.
-7. At close, phase and event stamps are re-mapped with the final fit (`remap_phase_stamps`,
-   summary in `phase_stamp_remap` of the sync report).
+The trigger starts last, so its first pulse is one that the cameras can see.
 
-`report_json` records the order that ran as `capture_order` (`sensors,cameras,trigger` for the
-order above, `sensors+trigger,cameras` for the old trigger-first order).
+1. sEMG and IMUs start and settle for `host.capture.settle_ms` (500 ms).
+2. The Pi and the HAT compare clocks 8 times (`host.capture.pps_samples`).
+3. The cameras start. Old trigger records are discarded.
+4. The trigger starts, and frames are paired as they arrive.
+5. After the last record the clocks are compared 8 times again.
+6. Phase edges and notes get their final time from the fit over the whole recording.
+
+Keep `host.capture.trigger_after_cameras: true`, which sets this order.
 
 ## 3. Where the results go
 
-Every stream in `session.h5` is on `t_master_us`. The fit results and counters are stored in
-`/sync`, attribute `report_json` ([`h06`](../hardware/h06_synchronization.md) §7 and
-[`s02`](s02_data_pipeline.md) §8). Its main keys are `pi_to_master` (§4.3), `cameras` (§4.2),
-`camera_anchor` (§4.1), `capture_order`, `pps`, `pi_clock` and the counters of §5.
-`jtsmm integrity check` grades them after every take.
+The sync report is the JSON text `report_json` in the group `/sync` of `session.h5`.
+`jtsmm integrity check` evaluates it after a recording.
+
+| Key | Content |
+|---|---|
+| `pi_to_master` | fit of the Pi clock (§4.3) |
+| `cameras` | fit and pairing check of each camera (§4.1, §4.2) |
+| `camera_anchor` | how the first frame was paired |
+| `capture_order` | start order. Correct is `sensors,cameras,trigger` |
+| counters | dropped and recovered frames (§5) |
 
 ## 4. Camera frames and the Pi clock
 
 ### 4.1 Camera-to-trigger association
 
-libcamera reports a `SensorTimestamp` for each frame (start of frame, `CLOCK_BOOTTIME`) but not
-the trigger id of the HAT. The real picamera2 path therefore sets `trigger_id = None`. Only the
-mock cameras set `trigger_id = frame_idx`, and the aligner then uses that exact id.
+**Question.** The camera reports when a frame started, but not which trigger pulse caused it. Which
+pulse belongs to which frame?
 
-For `trigger_id = None`, `ClockAligner.ingest_cam` keeps a cursor per camera:
+**Idea.** The pulses come at a fixed period, 25 ms at 40 Hz. If the pulse of one frame is known, the
+time to the next frame tells how many pulses have passed. Only the first frame needs a comparison of
+clocks.
 
-1. **First frame, by time.** With at least two `pps` samples the aligner maps the frame's
-   `SensorTimestamp` onto the master clock, subtracts the expected sensor latency (pulse width
-   plus 0.5 ms) and takes the buffered trigger nearest to it, within half a period
-   (`host.capture.camera_pps_anchor`, default true). If that trigger has fired but its
-   `TRIGGER_EVENT` has not arrived yet, the frame waits. `camera_anchor.<cam>.method` is
-   `pps_time`.
-2. **First frame, fallback.** Without a usable fit the first frame takes the oldest buffered
-   trigger (`method: oldest_buffered`). A long buffer (6 or more events over more than 4
-   periods) counts as pipeline fill. Then the frame takes the trigger nearest its arrival on the
-   Pi. All cameras share this origin.
-3. **Later frames, cadence tracking.** The cursor advances by the number of trigger periods
-   between this frame's `SensorTimestamp` and that of the last paired frame
-   (`host.capture.camera_delta_tracking`, default true). A camera that drops frames in a burst
-   thus skips the same number of ids (`cadence_advance`, `camera_drop_recovered`). Steps above 30
-   periods are not believed and fall through to step 5.
-4. **Lost `TRIGGER_EVENT`.** If the id that cadence tracking predicts was lost on USB, the frame
-   is dropped instead of taking a neighbour's time (`cadence_missing_trigger`). If the id has
-   not arrived yet, the frame is held in a queue of up to 120 frames and retried
-   (`waiting_for_trigger`, `cam_hold_overflow`, `cam_hold_leftover`).
-5. **Fallbacks.** Without cadence the aligner predicts the id from the camera fit of §4.2 (jump
-   at most 8, `predict_max_jump`). If the expected id is missing but a later one is buffered, the
-   cursor slips forward (`slip_count`).
-6. **Validation.** Each chosen trigger time is checked against the camera fit (tolerance 4 ms
-   or 6 times the fit RMS). A mismatch drops the frame (`validation_fail_count`). Eight
-   mismatches in a row mean the fit is stale, for example after a libcamera restart. The fit is
-   then reset and the pairing kept (`validation_relock_count`).
-7. **Anchor refinement.** After 90 paired frames the aligner checks once the median offset
-   against the Pi clock (below). If it is 3 frames or more and the spread is at most 2 frames,
-   it shifts the cursor once (`camera_anchor.<cam>.refined_by_frames`). Frames already written
-   keep their labels, and the integrity check reports them.
+1. **First frame, by time.** The time stamp of the frame is converted to the HAT clock and the sensor
+   delay (pulse width plus 0.5 ms) is subtracted. The nearest pulse within half a period is taken.
+2. **All later frames, by counting.** The time since the last frame gives the number of periods. A
+   camera that loses three frames therefore also skips three pulses.
 
-The written row always carries a concrete `trigger_id`.
+Special cases are handled as follows.
 
-> **Warning.** A wrong first-frame anchor shifts every later camera row, and every pose, by a
-> whole number of trigger periods. The per-camera fit of §4.2 is learnt from the same pairs, so
-> its residual stays at a few µs. Only the Pi clock check below and the optical-IMU check
-> (§4.4) can see the shift. The defences are the start order of §2, the backlog reset, the
-> time-based first anchor and the refinement.
+| Case | What the Pi does |
+|---|---|
+| trigger record not arrived yet | the frame waits, up to 120 frames |
+| trigger record lost on USB | the frame is dropped and does not take the time of a neighbour |
+| no clock comparison available | the first frame takes the oldest trigger in the buffer |
+| pairing disagrees with the camera fit | the frame is dropped. After 8 in a row the fit starts again |
+| first pairing was wrong by 3 frames or more | corrected once, after 90 frames |
 
-**Check with the Pi clock.** For each camera the aligner stores the assigned trigger time minus
-the Pi-mapped `SensorTimestamp` in `cameras.<cam>.assign_residual`. `median_frames` is a small
-constant (the sensor latency) when the pairing is right and moves by N when it is N pulses off.
-`drift_us_per_s` is near 0 when the trigger stamps follow the pulses. A firmware without the
-trigger period compensation of [`h06`](../hardware/h06_synchronization.md) §3.1 shows about
-−240 µs/s at 60 Hz. `jtsmm integrity check` warns above 1.5 frames or 50 µs/s and fails at
-3 frames or 500 µs/s (`host.integrity.thresholds.assign_*`, [`s08`](s08_runtime_configuration.md)).
+Frames written before such a correction keep their wrong time, and the integrity check reports them.
+
+> [!WARNING]
+> A wrong first pairing shifts all later frames and poses by whole trigger periods. The fit of the
+> camera (§4.2) cannot show it, because it is learnt from the same pairs. Only the check below and the
+> comparison with the IMU (§4.4) can.
+
+**Check with the Pi clock.** For each camera the report compares the paired trigger time with the
+converted time stamp of the frame (`assign_residual`). The offset must stay constant.
+
+| Value | Good | Warning | Error |
+|---|---|---|---|
+| `median_frames`, offset in frames | below 1.5 | from 1.5 | from 3 |
+| `drift_us_per_s`, change over time | near 0 | from 50 | from 500 |
+
+The limits are `host.integrity.thresholds.assign_*`. Old firmware without the correction of the
+trigger period drifts by about −240 µs/s at 60 Hz ([`h06`](../hardware/h06_synchronization.md) §3.1).
 
 ### 4.2 Camera affine fit (diagnostic)
 
-`ingest_cam` also fits `t_master ≈ a · SensorTimestamp + b` per camera over the last 30 paired
-frames. It feeds the prediction and validation of §4.1, and its residual is stored as
-`cameras.<cam>.residual_rms_us`. The stored camera time is always the trigger time, never the
-fitted value.
+For each camera the Pi also fits the line of §1 over the last 30 frames. A frame far from the line was
+probably paired with the wrong pulse. The residual, the typical distance from the line, is stored as
+`residual_rms_us`. The fit does not change any stored time.
 
-The integrity check does its own test over the whole take. Between two frames the stored
-`t_master_us` must advance as the `SensorTimestamp` does. A step that differs by whole periods
-is reported as a label jump. The residual of this comparison warns from 1 ms and fails from
-50 ms (`sync_residual_*_us`).
+The integrity check compares the steps of the stored times with the steps of the camera time stamps over
+the whole recording. A step that differs by whole periods is a jump in the pairing. The residual gives a
+warning from 1 ms and an error from 50 ms.
 
 ### 4.3 Pi clock handshake (`pps`)
 
-`pps` here is a clock handshake over USB, not a GPS pulse per second.
+**Question.** How can two devices compare clocks when a message between them takes an unknown time?
 
-1. The Pi reads `CLOCK_MONOTONIC`, sends `pps <id>` on the CDC port and waits for the reply.
-2. The firmware answers with a `PPS_REPLY` record on the bulk endpoint, stamped with
-   `t_master_us` when it parsed the command.
-3. The Pi takes the midpoint of its send and receive times. Round trips above 30 ms are
-   rejected.
+**Idea.** The Pi asks the HAT for its time and measures how long the answer takes. If both ways take
+equally long, the HAT read its clock in the middle. The error is at most half of the round trip. The
+name `pps` is historic and not related to GPS.
 
-`ClockAligner.ingest_pps` keeps every sample of the start and end pass and fits
-`t_master ≈ a · t_pi + b`. Below 30 s of span it fits an offset only (`a = 1`,
-`mode: offset_only`), because a slope over the 0.2 s of one pass is noise. Above 30 s the
-slope is free (`mode: free_slope`). The result is `pi_to_master` in `report_json`, with `a`,
-`b`, `residual_rms_us`, `n_samples`, `mode` and `span_s`.
+1. The Pi notes its time and sends `pps <id>`.
+2. The HAT answers with its own time.
+3. The Pi takes the midpoint between sending and receiving. Answers slower than 30 ms are rejected.
 
-- **Live stamps** during the take (SPACE presses, phase edges) use the start offset. At close
-  they are re-mapped with the final fit, because every edge keeps its Pi time `t_host_ns`.
-- **No reply.** `ClockAligner.map_pi_ns` then falls back to an offset from the arrival times of
-  MCU records (quality `mcu_arrival`, never `pi_fit`), and the time-based camera anchor is not
-  used. A firmware without `pps` gives `accepted = 0` and a warning, not a failed take.
-- **Camera clock.** `SensorTimestamp` runs on `CLOCK_BOOTTIME`, which equals `CLOCK_MONOTONIC`
-  on a Pi that does not suspend. The recorder stores
-  `pi_clock.boottime_minus_monotonic_ns` so that this can be checked.
-- **Why `CLOCK_MONOTONIC`.** It is never stepped, and it is the clock of `SensorTimestamp`, so
-  the camera check of §4.1 maps through the same fit. A slew of the system clock by time
-  synchronization during a take is absorbed by the free slope like crystal drift. It only shows
-  in `residual_rms_us` if the slew rate changes during the take. `CLOCK_REALTIME` is not used
-  in the data path.
+The samples of the start and the end give the line of §1. The rate can only be measured over a long
+span, so short recordings use the offset alone.
+
+| Time between first and last sample | Fit | `mode` |
+|---|---|---|
+| below 30 s | offset only, $a = 1$ | `offset_only` |
+| 30 s or more | offset and rate | `free_slope` |
+
+- During the recording, events use the offset of the start. At the end they are converted again with
+  the final fit.
+- Without an answer the Pi estimates the offset from the arrival of the HAT records. The report then
+  shows the quality `mcu_arrival` and a warning.
+- The Pi uses `CLOCK_MONOTONIC`, because it never jumps. The camera uses `CLOCK_BOOTTIME`, which is the
+  same on a Pi that never sleeps. The report stores their difference.
 
 ### 4.4 Optical-IMU timing check
 
-A constant pairing error is invisible to every single-stream metric, so
-[`integrity/optical_imu_sync.py`](../../software/jtsmm/jtsmm/integrity/optical_imu_sync.py)
-compares two modalities. It computes the angular speed |ω| from `/optical/pose_*` and from
-`/imu_*/quat` of the same array and finds the lag that best aligns them (search ±1.5 s,
-2.5 ms steps). Speed does not depend on the IMU mounting rotation or on the offset between the
-camera frame and the IMU's reference frame, so the check needs no calibration. It needs enough
-motion: at least 60 pairs, median optical speed of 5 °/s or more and a correlation of at least
-0.5. Otherwise the result is `inconclusive`.
+**Question.** If all frames are late by the same amount, every check within the camera data looks
+perfect. How can the error be found?
+
+**Idea.** The cameras and the IMU see the same motion of an array. Both give a curve of its turning
+speed. If the clocks agree, the peaks of the two curves lie on top of each other. Otherwise one curve
+has to be shifted, and this shift is the time error. The turning speed does not depend on how the IMU
+is mounted, so no calibration is needed.
+
+The check shifts one curve by up to ±1.5 s in steps of 2.5 ms and takes the shift with the highest
+correlation, the lag.
 
 | Lag | Result |
-|-----|--------|
-| above 120 ms | error. Frames were paired with the wrong `TRIGGER_EVENT`, the poses are unusable for kinematics |
+|---|---|
+| 40 ms or less | pass. Delays inside the IMU and the exposure explain it |
 | above 40 ms | warning |
-| 40 ms or less | pass. IMU fusion latency and the exposure midpoint fall in this range |
+| above 120 ms | error. The poses cannot be used for kinematics |
 
-The result is stored per array in the integrity summary under `optical_imu_sync` as
-`{lag_ms, correlation, n}`. The measured lag between IMU and camera in the dataset is in
-[`an20`](../analysis/an20_acquisition_quality.md) §3.
+Without enough motion there are no peaks to compare, and the result is `inconclusive`. The check needs
+at least 60 pairs, a median speed of 5 °/s and a correlation of 0.5. The lag measured in the dataset is
+in [`an20`](../analysis/an20_acquisition_quality.md) §3.
 
 ## 5. Counters in the sync report
 
-| Key in `report_json` | Meaning |
-|----------------------|---------|
-| `drops` | frames without a usable trigger (not counting held frames) |
-| `waiting_for_trigger` | frames held because their `TRIGGER_EVENT` had not arrived yet |
-| `cam_hold_overflow`, `cam_hold_leftover` | held frames dropped when the queue was full, and frames still held at the end |
-| `slip_count` | ids skipped because the expected one was missing |
-| `cadence_advance`, `camera_drop_recovered` | ids skipped because the camera dropped frames |
-| `cadence_missing_trigger` | frames dropped because their `TRIGGER_EVENT` was lost |
-| `validation_fail_count`, `validation_relock_count` | frames rejected by the camera fit, and fit resets |
+| Counter | Meaning |
+|---|---|
+| `drops` | frames without a usable trigger |
+| `waiting_for_trigger` | frames that waited for their trigger record |
+| `cam_hold_overflow`, `cam_hold_leftover` | waiting frames dropped by a full queue, or left at the end |
+| `slip_count` | pulses skipped because their record was missing |
+| `cadence_advance`, `camera_drop_recovered` | pulses skipped because the camera lost frames |
+| `cadence_missing_trigger` | frames dropped because their trigger record was lost |
+| `validation_fail_count`, `validation_relock_count` | frames rejected by the camera fit, restarts of the fit |
 | `anomaly_count` | predictions with no elapsed trigger period |
-| `discarded_trigger_backlog` | triggers skipped as pipeline fill at the first frame |
-| `trigger_stamp`, `trigger_lost_edges` | firmware stamp source per trigger and lost edges ([`h06`](../hardware/h06_synchronization.md) §3.1) |
-| `optical` | counters of the tag tracking (`paired`, `enqueued`, `queue_dropped`, …) |
+| `discarded_trigger_backlog` | triggers skipped before the first frame |
+| `trigger_stamp`, `trigger_lost_edges` | source of the trigger times, lost edges on the HAT |
+| `optical` | counters of the tag tracking |
 
-## 6. Other cases
+What to do when the check fails is in [`op03`](../operations/op03_troubleshooting.md).
 
-| Case | Handling |
-|------|----------|
-| Auto exposure on | fights the trigger exposure. Keep `host.cameras.list[].ae_enable: false` ([`s08`](s08_runtime_configuration.md)), `validate.py` warns |
-| MCU disconnect | streams stop. No stamps are invented |
-| Master clock wrap | 64-bit microseconds, no wrap in practice |
+## 6. Limits
 
-Dropped frames, late or lost `TRIGGER_EVENT`s and libcamera restarts are handled as in §4.1.
+- Automatic exposure works against the trigger. Keep `ae_enable: false` for all cameras.
+- Webcams without a trigger input cannot be synchronized. The setting `track: A` for them was not
+  built.
+- Only the final fits are stored, not their history.
 
-## 7. Not implemented
+## Where it is in the code
 
-- Sync LED for webcams. Webcams timed by flashes of the sync LED instead of the HAT trigger
-  (Track A, `host.cameras.track: A` in [`s08`](s08_runtime_configuration.md#hostcameras)) were
-  not built. There is no LED detection on the Pi and no fit of webcam clocks to LED flashes
-  ([`h06`](../hardware/h06_synchronization.md) §4).
-- A robust online estimator (windowed weighted least squares with a Huber loss). The camera fit
-  is a plain sliding least squares, which is enough for its diagnostic use.
-- Fit history under `/sync` and an offline re-stamp of a whole session. Only the final
-  `report_json` is stored.
+| Step | File |
+|---|---|
+| pairing, fits, clock comparison | [`sync/clock_align.py`](../../software/jtsmm/jtsmm/sync/clock_align.py) |
+| start order, waiting frames | [`capture/supervisor.py`](../../software/jtsmm/jtsmm/capture/supervisor.py) |
+| check against the IMU | [`integrity/optical_imu_sync.py`](../../software/jtsmm/jtsmm/integrity/optical_imu_sync.py) |
 
 ## See also
 
+[Theory](../05_theory.md),
 [`h06` synchronization](../hardware/h06_synchronization.md),
 [`s02` data pipeline](s02_data_pipeline.md),
-[`s08` runtime configuration](s08_runtime_configuration.md),
 [`op03` troubleshooting](../operations/op03_troubleshooting.md),
 [`an20` acquisition quality](../analysis/an20_acquisition_quality.md).
 
-<!-- docs-reviewed: 2026-12-17 -->
+<!-- docs-reviewed: 2026-12-30 -->

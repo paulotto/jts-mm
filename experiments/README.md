@@ -6,78 +6,75 @@ SPDX-License-Identifier: CC-BY-4.0
 
 # Experiments
 
-Study configurations, analysis plans and paper sets, and the checks of the recording system.
-The analysis code lives in the packages ([`software/`](../software/README.md)). A study folder
-only says what to run on which sessions and which results each paper shows.
+This folder says what was analysed for each paper, and holds the checks of the recording system. It contains
+configurations, analysis plans and results, but no analysis code. The code is in
+[`software/`](../software/README.md).
 
 ## Paper studies
 
-| Folder | Papers | What it holds | Reproduce |
-|---|---|---|---|
-| [`dataset_study/`](dataset_study/README.md) | requirements paper (JNER) and camera-free paper (ICORR 2027) | 13 adults with synchronized kinematics, sEMG and IMU data. Frozen plan, change log, paper sets `paper_dataset.yaml` and `paper_camerafree.yaml`, in-text numbers, [`supplementary_results/`](dataset_study/supplementary_results/README.md) | `make -C experiments/dataset_study all`, then `paper-journal` (JNER) or `paper-camerafree` (ICORR) |
-| [`jtsmm_validation/`](jtsmm_validation/README.md) | systems paper (IEEE Sensors Journal) | two comparison participants recorded with JTS-MM, Qualisys and Delsys at once. Frozen plan, change log, paper set `paper_systems.yaml`, in-text numbers | `make -C experiments/jtsmm_validation all`, then `paper` |
+| Folder | Paper | Data |
+|---|---|---|
+| [`dataset_study/`](dataset_study/README.md) | requirements paper (JNER), camera-free paper (ICORR 2027) | 13 adults with jaw motion, sEMG and IMU |
+| [`jtsmm_validation/`](jtsmm_validation/README.md) | systems paper (IEEE Sensors Journal) | 2 participants with JTS-MM, Qualisys and Delsys at once |
 
-Each paper is exported from a frozen snapshot of the processed data. The paper set names it
-(`snapshot:` in `paper_*.yaml`), and the paper and the exported files carry the snapshot name
-and the hash of the analysis code. The analysis plans are published as frozen before any
-outcome was computed, and every later change is a row of the study's `change_log.md`.
+Each study was planned before any outcome was computed. The plan is frozen, and every later change is a row in
+the `change_log.md` of the study. Each paper is made from one frozen snapshot of the processed data, whose
+name is in the file `paper_*.yaml`.
 
-The commands of the column "Reproduce" need the raw recorder sessions and the `cohort.yaml` of
-the study, which are not part of the repository
-([data availability](../docs/analysis/README.md#data-availability)). Without them,
-`biomech synth --out /tmp/jtsmm_synth` writes a synthetic study with a known truth and runs
-every stage of the dataset study on it. With the repository alone, the supplementary figures
-and tables of each paper can be checked against their data in the `supplementary_results/`
-folder of its study. The folder of the systems study also lists every number macro of its paper
-(`numbers.csv`). Between `all` and the paper target, the paper sets need their pinned snapshot
-([`docs/analysis/README.md` §1.1](../docs/analysis/README.md#11-from-the-data-to-a-paper-figure)).
+### What you can do with the repository alone
+
+| Goal | How |
+|---|---|
+| Check the published figures and tables | compare them with the data in `supplementary_results/` of each study |
+| Try the whole analysis | `biomech synth --out /tmp/jtsmm_synth` writes a synthetic study with known truth and runs every stage |
+| Repeat the analysis of the papers | needs the recordings, which are not in the repository ([data availability](../docs/analysis/README.md#data-availability)) |
+
+With the recordings, follow the README of the study. The full way from the data to a paper figure is in
+[`docs/analysis/README.md`](../docs/analysis/README.md#11-from-the-data-to-a-paper-figure).
 
 ## System checks
 
-Earlier evaluations of the recording system, each with its own script and README. What the
-papers use of them was ported into `biomech` after a review of each method (change-log entry J14
-of the dataset study, and VD26 to VD28 of the validation study). The folders are kept as they
-were.
+Smaller tests of the recording system, each with its own script and README. The papers use the reviewed versions
+of these methods in `biomech`. The folders are kept as they were.
 
-| Folder | What it measures |
+| Folder | Question |
 |---|---|
-| [`pnp_vs_triangulation/`](system_checks/pnp_vs_triangulation/README.md) | precision and trueness of a two-marker array on a ladder, single-camera PnP against triangulation |
-| [`marker_size_tradeoff/`](system_checks/marker_size_tradeoff/README.md) | detection rate and pose stability over marker sizes and working distances |
-| [`pivot_calibration_repeatability/`](system_checks/pivot_calibration_repeatability/README.md) | repeatability of the pivot calibration of the pointer tip |
-| [`imu_optical_handeye/`](system_checks/imu_optical_handeye/README.md) | repeatability of the IMU mounting rotation from the hand-eye calibration |
-| [`trigger_frame_association/`](system_checks/trigger_frame_association/README.md) | how robustly camera frames are assigned to their trigger pulses |
-| [`timing_residuals/`](system_checks/timing_residuals/README.md) | residuals of the reconstructed camera time base |
-| [`emg_properties/`](system_checks/emg_properties/README.md) | signal-to-noise ratio and normalized amplitude of the six muscles |
-| [`motion_trajectories/`](system_checks/motion_trajectories/README.md) | movement amplitude and repetition consistency |
-| [`inter_subject_variability/`](system_checks/inter_subject_variability/README.md) | differences between participants along time-normalized cycles (SPM) |
-| [`imu_only_motion_quality/`](system_checks/imu_only_motion_quality/README.md) | what the IMUs alone give for orientation and position |
+| [`pnp_vs_triangulation/`](system_checks/pnp_vs_triangulation/README.md) | How exact are the tag positions with one and with two cameras? |
+| [`marker_size_tradeoff/`](system_checks/marker_size_tradeoff/README.md) | How large must a tag be at each distance? |
+| [`pivot_calibration_repeatability/`](system_checks/pivot_calibration_repeatability/README.md) | How repeatable is the pointer tip? |
+| [`imu_optical_handeye/`](system_checks/imu_optical_handeye/README.md) | How repeatable is the measured mounting of the IMUs? |
+| [`trigger_frame_association/`](system_checks/trigger_frame_association/README.md) | Is each camera frame assigned to the right trigger? |
+| [`timing_residuals/`](system_checks/timing_residuals/README.md) | How exact are the camera times? |
+| [`emg_properties/`](system_checks/emg_properties/README.md) | How strong is the sEMG against the noise? |
+| [`motion_trajectories/`](system_checks/motion_trajectories/README.md) | How large and how repeatable are the movements? |
+| [`inter_subject_variability/`](system_checks/inter_subject_variability/README.md) | Where in a cycle do people differ? |
+| [`imu_only_motion_quality/`](system_checks/imu_only_motion_quality/README.md) | How far do the IMUs get without cameras? |
 
-[`data/`](data/README.md) holds per-participant plausibility checks and pilot figures.
+[`data/`](data/README.md) holds quick checks and figures per participant.
 
 ## Running an evaluation script
 
-The `eval_*.py` scripts of the timing, sEMG and motion folders (`trigger_frame_association` to
-`imu_only_motion_quality`) share these conventions. They run from any working directory with
-the Python of the venv that has `jtsmm` and `biomech` installed (on the Pi,
-`scripts/install_pi.sh` sets it up).
+These rules hold for the scripts in `trigger_frame_association/`, `timing_residuals/` and the four sEMG and motion
+folders. You need the recordings and a Python environment with `jtsmm` and `biomech`. On the Pi,
+`scripts/install_pi.sh` sets it up.
 
 ```bash
 python experiments/system_checks/emg_properties/eval_emg_properties.py --subject s03 --out-dir /tmp/emg
 ```
 
-- **Sessions** are searched in `--data-dir`, `$JTSMM_DATA_DIR`,
-  `<repo>/data/pilot_study/jtsmm_data` and `~/jtsmm_data`, in this order
-  (`biomech.paths.resolve_data_dir`).
-- **Output** goes to `--out-dir`, else `$BIOMECH_RESULTS_DIR/<study>/results`, else
-  `~/experiments/<study>/results`. `<study>` is the earlier folder name (for example
-  `5_4_1_emg_properties`), so results and recordings outside the repository stay where they
-  were before the folders moved to `system_checks/`.
-- **`--subject`** matches participants exactly (`s03`, several separated by commas), so `s1`
-  does not match `s10`.
-- **Provenance.** `derived/provenance.json` holds the git commit (with a dirty flag), the
-  package versions, the arguments and the takes.
+| Option | Meaning |
+|---|---|
+| `--data-dir` | folder of the sessions. Without it `$JTSMM_DATA_DIR`, `<repo>/data/pilot_study/jtsmm_data` and `~/jtsmm_data` are searched in this order |
+| `--subject` | exact names, separated by commas. `s1` does not match `s10` |
+| `--out-dir` | output folder. Without it `<results root>/<study>/results` |
+
+The results root is `$BIOMECH_RESULTS_DIR`, else `~/experiments`. `<study>` is the older folder name with a number,
+for example `5_4_1_emg_properties`. Every run writes `derived/provenance.json` with the git commit, the package
+versions, the arguments and the takes.
 
 ## See also
 
-Up: [repository overview](../README.md). Methods: [`docs/analysis/`](../docs/analysis/README.md).
-Code: [`software/biomech/`](../software/biomech/README.md).
+[Repository overview](../README.md), [methods](../docs/analysis/README.md),
+[`software/biomech/`](../software/biomech/README.md).
+
+<!-- docs-reviewed: 2026-12-30 -->

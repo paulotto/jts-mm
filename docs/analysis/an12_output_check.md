@@ -6,134 +6,125 @@ SPDX-License-Identifier: CC-BY-4.0
 
 # an12 — Output check
 
-One command checks everything a study produced before it goes into a paper. It reads the
-result store, renders every view, re-exports the paper items, checks the recompute of the
-manuscript macros and probes the videos. It writes `<out>/check/report.html` (with
-`report.json` and contact sheets), every item pass, warn, fail or skip with a detail line, and
-exits with 1 when anything fails. Code in `biomech/check/`.
+One command checks everything a study produced before it goes into a paper. It looks for outdated
+results, wrong numbers, unreadable figures, faulty videos and private data. Run it after every new
+analysis run and before every paper export.
+
+## 1. Run the check
+
+1. Compute the results first ([quick start](README.md#1-quick-start-the-recorded-data-of-the-dataset-study)).
+   The figure checks need LuaLaTeX, and the video checks need ffprobe.
+2. Start the check.
+
+   ```bash
+   biomech check-outputs --config experiments/dataset_study/study.yaml
+   ```
+
+3. Open `data/analysis/icorr2027/check/report.html`. Every item is marked pass, warn, fail or skip
+   with a short reason. The folder also has contact sheets, which show all figures in small for a
+   quick look.
+4. Fix every *fail* and read every *warn*. The command ends with exit code 1 while anything fails.
+
+`make -C experiments/dataset_study check-all` does the same.
+
+| Option | Effect |
+|---|---|
+| `--no-figures` | skip figures, coverage of the results, reader text and export integrity |
+| `--no-pgf`, `--no-videos` | skip the LaTeX export or the videos |
+| `--snapshot NAME` | check a frozen copy of the results |
+| `--variant NAME` | check the results of a sensitivity run |
+| `-j N` | number of parallel workers |
+
+> [!NOTE]
+> Without the manuscripts the area `recompute` always fails, so the exit code is 1. The manuscripts
+> are not in the repository. All other areas work without them.
+
+## 2. What is checked
+
+| Area | It fails when |
+|---|---|
+| `coverage` | a stage is missing or out of date for a participant |
+| `numbers` | two tables disagree on cycles, or a value is more than 5 % outside its plausible range |
+| `figures` | a plot does not build, text overlaps, or a figure is too wide for the page |
+| `views` | a stored table or column appears in no plot or table |
+| `text` | a paper item shows an internal code or a raw column name |
+| `n` | a number of participants is impossible or differs from the data (§3) |
+| `integrity` | an exported file was edited or no longer matches the results |
+| `recompute` | an independent calculation gives another value for a number in a manuscript |
+| `figures-prose` | a figure or table prints a number with another rounding than the text |
+| `videos` | the format, length or time code of a video is wrong |
+| `docs` | a link or anchor in the documentation is broken |
+| `privacy` | recorded data are tracked by git, or a participant id appears in a plot |
+
+**Which results are read.** The first four areas read the results of the study, or the ones chosen
+with `--snapshot`. The areas for the papers, from `text` to `integrity` and `figures-prose`, read the
+results that belong to the paper. For the dataset papers this is the snapshot with the 13 adults
+(D35).
+
+## 3. Number of participants
+
+A wrong n is easy to miss, so it is checked in every caption and every number of the text.
+
+| Source | Largest allowed n |
+|---|---|
+| Dataset papers | 13 adults |
+| Full analysis, quoted for comparison | 14 participants |
+| Validation study | 2 participants |
+
+The n of a caption must also equal the participants shown in the figure. It may be smaller than the
+number in the source table, when only a part of the data was usable. A caption about one person must
+name that person first.
+
+## 4. Independent recompute
+
+The area `recompute` answers whether the numbers of a paper really follow from the stored results. An
+error in the export code would repeat itself in every figure and stay unnoticed. A second script with
+separate code therefore computes the numbers of a manuscript again, from the stored values per
+participant. Run it right before the check.
 
 ```bash
-biomech check-outputs --config experiments/dataset_study/study.yaml       # make -C experiments/dataset_study check-all
+python scripts/audit_recompute/recompute_used.py --paper jner --strict
 ```
 
-Options: `--report-dir DIR` (default `<out>/check`), `--no-figures` (skips figures, view
-coverage, paper text and export integrity), `--no-pgf` (skips the LuaLaTeX export),
-`--no-videos`, `--snapshot NAME` (a frozen store instead of the live one), `--variant NAME`
-(the store of a sensitivity variant, `--snapshot` then names a snapshot of it, as `make
-integrity` passes for the dataset paper), `-j/--jobs N`
-(workers, 0 = up to 8, 1 = in-process, same report). The checked groups are the study's
-`pipeline.groups`. The ensemble and reference-table checks run for dataset studies only.
+The names of the papers are `jner`, `icorr` and `sensors`. The script reads the manuscripts from the
+folder in `$JTSMM_PAPER_ROOT`. A missing or outdated result file counts as a failure.
 
-**Which store each check reads.** The store-level areas (coverage, numbers, figures, views)
-read the configured store (`--snapshot` or live). Every paper-set check (paper text, caption n,
-in-text n, export integrity) reads the paper set's own store, its `variant` (for the dataset
-paper `reporting_population`, the reporting population (D35)) at its pinned `snapshot`
-(`papers.paper_context`, resolved in one place by `PaperSet.store_config` /
-`sensitivity.store_config`). A paper set whose store cannot be opened fails its check.
+## 5. Related commands
 
-## Check areas
-
-| Area | Checks |
+| Command | Use |
 |---|---|
-| `coverage` | every stage × included participant up to date (`stage_status`). Units of participants outside the cohort warn (stored, never read) |
-| `numbers` | per task (open-close, chewing) the cycle counts of the kinematics cycles table and the ensembles agree (an10), every EMG profile cycle exists in the cycles table, Table I (`table_reference`) equals `stats_kinematics.reference_values`. Participant-stage values outside the plausible `range` of `biomech/etc/catalog.yaml` warn, more than 5 % outside fail |
-| `figures` | every view × perspective builds (per-participant views for the first included participant). No overlapping or clipped text in the matplotlib render, the layout check, Plotly light and dark. No two legend entries of a `paper` panel look alike (`legend_conflicts`). The paper items compile with LuaLaTeX and fit 3.5 in / 7.16 in without an overfull box or pgfplots warning (skip without `lualatex`). No internal plan codes (such as `D6`, `E17`) in exported captions, notes, titles, legends or cells (`exported_code_leaks`). Contact sheets (12 per sheet) for the visual pass |
-| `views` | view coverage and completeness (below) |
-| `text` | reader text (`check/text.py:item_issues`, an08 §4), see below |
-| `n` | participant counts (below) |
-| `integrity` | every exported target of the paper sets, from the paper set's store (`check_exports`, `check/integrity.py`): the pinned store matches the current code (stale stages named), the files match `manifest.json` (sha256, no stale or unlisted items, `numbers.tex` regenerated from `numbers.json` equal byte for byte), the export came from that store, and every item rebuilt now equals the exported one (series, labels, captions, cells). A target not exported yet warns. `biomech verify-export DIR` checks one folder |
-| `recompute` | the independent recompute of every macro a manuscript uses (also with `--no-figures`). Per paper (`RECOMPUTE_PAPERS`: `paper_dataset/journal` → JNER, `paper_camerafree/conference` → ICORR, `paper_systems` → Sensors) it reads `<store>/audit/recompute_used_<snapshot>_<paper>.csv`, written by `scripts/audit_recompute/recompute_used.py --paper <paper> --strict`. A missing file, one for another snapshot, a recompute FAIL or TODO or a transport FAIL fails, a file older than the export warns. Run the recompute right before `check-outputs`. It reads the manuscripts (`scripts/audit_recompute/paper_macros.py`, folder `$JTSMM_PAPER_ROOT`), which are not in the repository, so without them this area fails and `check-outputs` exits with 1 |
-| `videos` | per `<out>/videos/*.mp4`: ffprobe (H.264, even size, duration > 0), the manifest next to it, the duration (±1.5 frames) and the embedded timecode at up to 8 frames equal the timeline. Skip without videos or ffprobe |
-| `docs` | the repository docs test (`docs/tests/test_docs_links.py`: links, anchors, stale defaults) |
-| `privacy` | no subject data tracked by git (`data/pilot_study`, `data/analysis`), no participant ids (`sNN`) in any view's text (titles, captions, labels, ticks, legends, table cells) or in the exported TeX, and each video manifest declares `with_camera` |
+| `biomech verify-export DIR` | compare one export folder with the results |
+| `biomech check-paper TEX_DIR --export DIR` | check that a manuscript uses only exported numbers and captions |
+| `biomech check-docs` | compare the numbers in the documentation with the results |
 
-## Reader text (area `text`)
+`check-paper` also fails when the exports come from different groups of participants ("MIXED
+POPULATION").
 
-`check/text.py:item_issues` finds plan codes, raw identifiers (snake_case), raw values (`nan`,
-a lone `True`), labels guessed from column names, categorical values without a vocabulary
-entry, labels or cells left empty by dropping a code that has no reader word ("E3b"), codes
-dropped mid-sentence ("the slope of E2 against time", `dropped_code_issues`), and more than one
-meaning per colour in a figure (`colour_meaning_issues`, a hue carries one series role, dashed
-variants, explicit colours, colormaps and phase lanes exempt). A paper item, in every depiction
-(`form`) of the gallery, must have none of them (`check_paper_text`, **fail**). Other views and
-unstructured paper captions warn.
+## 6. When you add a result
 
-## Participant counts (area `n`)
+A new stored table fails the check until it is declared in `etc/tables.yaml` with a title and a
+caption. A column that is left out on purpose needs an entry with a reason in
+`check/coverage_exempt.yaml`. Units and plausible ranges belong in `etc/catalog.yaml`. The full steps
+are in [an08](an08_results_api_and_export.md).
 
-Functions `check_numbers_n`, `caption_n_issues`, `check_stale_n`. The populations are 14
-participants analysed, 13 adults in the papers (the reporting population, the included
-participants not flagged `outside_protocol`, `cohort_sizes`) and 2 in the systems study.
+## Where it is in the code
 
-- **In-text numbers** (`numbers_*.yaml`, `number_n_issues`). A participant n never exceeds the
-  cohort of the paper set's store: 13 for the dataset paper, 2 for a number cited from the
-  systems study, 14 for the `primary` column of a variant comparison
-  (`sensitivity:<variant>`), the adults for a key with `Adults` or the variant column of the
-  `reporting_population` comparison. The item names the three bounds ("reporting_population:
-  13; adults 13; analysis 14").
-- **Captions.** The count a structured caption states ("k participants", or the distinct
-  pseudonyms P1, P2, … it names) is at most the cohort size, equals the participants the item
-  labels (ticks, legend entries, panel titles, cells), and is not above the participants of the
-  item's source tables (`spec.sources`, `source_participants`: distinct `pid` / `pid_*` ids,
-  else the largest of `n_participants`, `n_subjects`, `n_pid`, `n`). A caption may state fewer,
-  the usable subset. A single-participant item names its participant first ("P1, comparison
-  take"). An uncheckable count warns (none in any paper set since 2026-11-01).
-- **Stale n.** No "n = 12" or "n ≈ 12" (the cohort size of earlier rounds) as a participant
-  count in the paper-writing notes, paper sets and numbers files (warn, "n = 12 cycles" is not
-  counted).
+| Step | File in `software/biomech/biomech/check/` |
+|---|---|
+| All areas and the report | `outputs.py` |
+| Unused tables and columns | `coverage.py` |
+| Export folders and snapshots | `integrity.py` |
+| Reader text | `text.py` |
+| Manuscripts, documentation | `paper.py`, `docs.py` |
 
-## View coverage and completeness (area `views`)
-
-**View coverage** (`check/coverage.py`, with figures). Every `paper`, `dashboard` and `data`
-view is built under read tracking (`results/access.py`, an08 §2) for every phase of
-`registry.expand_phases` × every perspective, plus every picker value once. It fails on a view
-that does not build and on a stored table or array family (ok units, array keys reduced to
-families) that no view reads. Exempt are the stage-internal inputs in `coverage.INTERNAL`,
-each with its reason, for example the audit intermediates of `ref_sync`, `ref_fusion` and
-`ref_trueness` that the recompute recipes read, the `ml_windows` matrices (`X_*`, `y`, `t_end_us`, `phase`, `norm_*`),
-`emg:spectral__{task}__win`, `kinematics:spec`, `emg:spec`, the pose matrices
-`kinematics:{task}__T`, `T_max_hp`, `T_closed`, and the SPM inputs
-`stats_emg:spm1__left|right`, `spm2__openers|closers` and the per-phase tracking scenes
-`qc:scene__*`. `tests/test_view_coverage.py` runs the
-same check on the synthetic study.
-
-**Completeness.**
-
-- **Every stored column reaches an artefact.** Under read tracking a table is a
-  `TrackingFrame` that notes the columns a view uses (indexing, attributes, `.loc`/`.at`,
-  `get`, whole-frame reads count as all columns). The only exceptions, with a reason, are in
-  `check/coverage_exempt.yaml` (bookkeeping `unit` and the private columns withheld from every
-  artefact). Both stores must report 0 unused columns.
-- **Every stored table has its complete table view.** `etc/tables.yaml` declares each stage
-  table with title and caption, `viz/views/tables.py` registers it ("Result tables", reader
-  headers, privacy redaction, pseudonymized ids). **A new stage table fails the check until it
-  is declared.**
-- `coverage_matrix.csv` lists per stored column the artefacts that use it, `text_gaps.json` the
-  full lists behind the reader-text warnings.
-- The clip file next to each rendered video equals the clip loaded from the store
-  (`integrity.verify_clip`).
-
-## Manuscript check
-
-`biomech check-paper TEX_DIR --export DIR …`. Every `\num…` macro and `\figcaption{label}` the
-manuscript uses must be defined by the exports, and all exports must come from one reporting
-population (the same sensitivity variant). A mix is reported as "MIXED POPULATION" and exits 1.
-Unused numbers are listed.
-
-## Tests
-
-`tests/test_check_outputs.py` corrupts one artefact of each kind (a table cell, a clipped
-figure with a leaked id, an oversized pgf figure, an off-sync video, a stray unit outside the
-cohort) and requires the check to catch it. A clean synthetic study must pass.
-`tests/test_r7_integrity.py` seeds the integrity failures and requires them to be caught: an
-edited `.dat`, changed array values with consistent hashes, an edited caption and table cell,
-an unlisted export, an unread column.
+The tests in `software/biomech/tests/` (`test_check_outputs.py`, `test_r7_integrity.py`) damage one
+output of each kind and require the check to find it.
 
 ## See also
 
-[an08 results API and export](an08_results_api_and_export.md) (store, read tracking, reader text),
-[an13 paper views and dashboards](an13_paper_views_and_dashboards.md),
-[an10 data atlas](an10_data_atlas.md),
-[an07 statistics](an07_statistics.md) (reporting population),
-[glossary of codes](README.md#glossary).
+- [an08](an08_results_api_and_export.md) stored results, export and command list
+- [an13](an13_paper_views_and_dashboards.md) figures and tables of the papers
+- [an07](an07_statistics.md) reporting population
+- [Glossary of codes](README.md#glossary)
 
-<!-- docs-reviewed: 2026-12-17 -->
+<!-- docs-reviewed: 2026-12-30 -->

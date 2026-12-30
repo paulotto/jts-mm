@@ -6,114 +6,66 @@ SPDX-License-Identifier: CC-BY-4.0
 
 # ml07 — The analysis stages `ml_windows` and `ml_eval`
 
-The `ml` package registers its stages in the `biomech` pipeline (entry point `biomech.stages` →
-`ml.biomech_stages`). They are cached, appear in the status matrix and can be started from the
-viewer. `ml_windows` and `ml_eval` (this page) are thin adapters over the same core as the `ml`
-command line. The third stage, `ml_online`, registers on import of `ml.online.stage` and is
-described in [`ml08`](ml08_online.md).
+The dataset study does not use the `ml` command line. Its decoding runs as stages of the `biomech`
+pipeline, which stores every result and repeats only what has changed. This page shows how to run the
+stages, what they compute and how to configure them. The methods are explained in
+[`ml02`](ml02_emg_preprocessing.md) to [`ml06`](ml06_sensor_fusion.md).
 
-```bash
-biomech run --config experiments/dataset_study/study.yaml --stage ml_eval   # + ml_windows if stale
-biomech show --config experiments/dataset_study/study.yaml ml_eval summary  # or the viewer's Results page
+```mermaid
+flowchart LR
+  lab["labels and quality check"] --> win["ml_windows, per person"]
+  rec["recording and MVC take"] --> win
+  win --> ev["ml_eval, all people"]
+  win --> on["ml_online (ml08)"]
+  ev --> on
 ```
 
-## At a glance
+| Stage | Runs per | Result |
+|-------|-------|--------|
+| `ml_windows` | person | windows, features, labels, references |
+| `ml_eval` | study | decoding scores, tests, exploratory variants |
+| `ml_online` | study | pseudo-online replay ([`ml08`](ml08_online.md)) |
 
-| Stage | Version | Scope | Depends on | Output |
-|-------|---------|-------|------------|--------|
-| `ml_windows` | 3 | participant | `labels`, `qc` (and the MVC take) | window features, labels, references |
-| `ml_eval` | 7 | cohort | `ml_windows` | decoding tables, tests, exploratory variants |
-| `ml_online` | 1 | cohort | `ml_windows`, `ml_eval`, `timing`, `labels` | pseudo-online replay ([`ml08`](ml08_online.md)) |
+## 1. Run and view
 
-## 1. Data flow
+You need the installed packages ([`software/ml`](../../software/ml/README.md#install)) and the
+recordings of a study. Without recordings, `biomech synth --out /tmp/jtsmm_synth` writes a synthetic
+study and runs every stage on it.
 
-`session.h5` and the stages `labels` and `qc` (with the MVC take) feed `ml_windows` per
-participant. `ml_eval` pools its output for the cohort. `ml_online` reads both and also
-`timing`, `labels` and the recordings.
+1. Run the decoding. Stages it depends on run first when they are out of date.
 
-**`ml_windows`** takes the measured mains frequency, the artifact masks and the IMU streams from
-`biomech`.
+   ```bash
+   biomech run --config experiments/dataset_study/study.yaml --stage ml_eval
+   ```
 
-- Decoding masks only rail and lead-off samples, dilated, because a wearable decoder sees
-  movement artifacts too.
-- The normalization reference has the `biomech` definition (`signals.emg.reference`, §2) but is
-  computed on the causal chain of the windows (`_causal_reference`), so reference and features
-  share the gain. Its segments exclude rail and lead-off samples (`ref_rules`, the analysis
-  rules without the envelope rule). Without a reference and with `emg_norm: rest_relative` the
-  causal rest RMS is used.
-- The `rest` phase is always windowed. `build_windows` does the rest
-  ([`ml02`](ml02_emg_preprocessing.md), [`ml03`](ml03_feature_extraction.md)).
+2. Show the summary table in the terminal, or open the page Results in the viewer
+   ([`an09`](../analysis/an09_viewer.md)).
 
-**`ml_eval`** pools the stored windows into a `WindowDataset`, each participant with its own
-feature names (a mismatch is an error).
-
-- It runs nested `loso_subject` for every configured model and feature set
-  ([`ml05`](ml05_evaluation.md) §7).
-- The `blocked` runs use, per subject, the hyper-parameters that the nested search chose for the
-  fold that held this subject out. A run with default hyper-parameters is kept as a sensitivity
-  (`blocked_default`).
-- Further parts are the permutation test (LDA, `emg_imu`, circular shifts of each participant's
-  labels, fitted like the observed run), Friedman and Holm-corrected Wilcoxon tests against
-  `emg_imu`, age and sex descriptives, and the exploratory outputs of
-  [`ml05`](ml05_evaluation.md) §6 and §6.1.
-
-The fold models that `ml_online` needs go to the model cache ([`ml05`](ml05_evaluation.md) §7).
-
-Outputs:
-
-| Stage | Tables | Arrays |
-|-------|--------|--------|
-| `ml_windows` | `meta` (`n_windows`, rejected `masked`, `label`, `gap`, `nonfinite`, `emg_norm`, `n_rest_windows`, `ref_chain`, `ref_mode`), `features` (`block`, `feature`, all four blocks), `refs` (`muscle`, `ref_uv`, `source`, ZC/SSC/WAMP `thr`) | `X_emg`, `X_imu`, `X_seq`, `X_seq_imu`, `y`, `t_end_us`, `phase` (index into the phase list), `norm_{emg,seq}_{center,scale}` |
-| `ml_eval` | `loso`, `blocked`, `blocked_default`, `summary`, `tests`, `generalization`, `fusion_diagnostics`, `permutation_importance`, `variants`, `variants_summary` | `confusion__<fset>\|<model>` (summed over folds), `permutation_null`, `pred__<pid>__<fset>__{t_us,y,yhat}` |
-
-- `loso` columns are `pid`, `feature_set`, `model`, `best_params` (the fold's grid choice),
-  `balanced_accuracy`, `macro_f1`, `n`, `latency_ms_median`, `detected_frac`, `fa_frac`,
-  `fa_per_min`, `free_balanced_accuracy` and `free_macro_f1`.
-- `summary` gives per protocol (`loso`, `blocked`, `blocked_default`), feature set, model and
-  metric the `n`, mean, SD, median, quartiles, range and the 95 % BCa bootstrap CI of the median
-  (`ci_lo`, `ci_hi`). The blocked protocols report balanced accuracy only.
-- `tests` holds the Friedman test over the primary model's feature sets and Holm-corrected
-  Wilcoxon tests against `emg_imu` (with at least 3 feature sets and 5 participants), the
-  permutation test, and the few-shot tests per k ([`ml05`](ml05_evaluation.md) §6.1).
-- `generalization` holds the Spearman correlation of age with balanced accuracy and the median
-  per sex for the primary model with `emg_imu` (at least 5 participants).
-- `pred__<pid>__<fset>__*` holds, per held-out window of the primary model (SVM), the end time
-  (`t_us`) and the true (`y`) and predicted (`yhat`) class. The viewer's decision timeline
-  (`ml_timeline`) and the video overlay read them.
-
-### Version history
-
-`ml_eval` 7 runs the blocked folds with the hyper-parameters of the nested search (D32) and keeps
-the default run as `blocked_default`. Version 6 made the stage faster (one pool, batched SVM
-prediction, model cache). Version 5 fits the permutation runs like the observed run and measures
-latency per gap-free segment. Version 4 added `variants` and `variants_summary`. Earlier versions
-introduced the thresholds on sample differences, the rest-relative features, the causal-chain
-reference, the wider SVM grid, uniform LDA priors, the sub-frame blocks, the macro-F1 inner search
-and grouped early stopping ([`ml03`](ml03_feature_extraction.md) §4,
-[`ml04`](ml04_models_and_training.md) §1).
+   ```bash
+   biomech show --config experiments/dataset_study/study.yaml ml_eval summary
+   ```
 
 ## 2. Configuration
 
-The stages read `software/biomech/biomech/etc/biomech.yaml`, which the study YAML can override.
-They do not read `ml.yaml`. Unknown keys are errors.
+The stages read `software/biomech/biomech/etc/biomech.yaml`. The study file can override every
+value. They do not read `ml.yaml`, and unknown keys are errors.
 
 ```yaml
 stages:
   ml_windows:
-    window: {window_s: 0.2, stride_s: 0.05, ..., emg_norm: rest_relative}   # any WindowConfig key (ml03 §2)
+    window: {window_s: 0.2, stride_s: 0.05, emg_norm: rest_relative}   # any key of ml03 §2
   ml_eval:
     configs: {lda: [emg, imu, emg_imu, emg_nodig, emg_nodig_imu],
               svm: [emg, imu, emg_imu, emg_nodig, emg_nodig_imu], mlp: [emg, emg_imu]}
     blocked: [[lda, emg], [lda, imu], [lda, emg_imu], [svm, emg], [svm, imu], [svm, emg_imu]]
     primary_model: svm
     inner_folds: 3
-    max_train: 12000
-    n_perm: 100
-    n_jobs: 12                     # 0 = every core (ml05 §7)
-    flat_search: false
+    max_train: 12000               # training windows per fold
+    n_perm: 100                    # permutations of the chance test
+    n_jobs: 12                     # 0 = every core
     diagnostics: {fusion_variance: true,
-                  importance: {model: svm, feature_set: emg_imu, n_repeats: 5}}   # null = off
-    variants:                      # null = all off, a variant null = off (ml05 §6.1)
+                  importance: {model: svm, feature_set: emg_imu, n_repeats: 5}}
+    variants:                      # ml05 §6.1, null = off
       hyper: main
       late_fusion: {w_step: 0.25}
       reduced_emg: {feature_set: emg_imu, features: [log_rms, mnf]}
@@ -122,32 +74,84 @@ stages:
                  guard_s: 0.35, weight: balanced}
 ```
 
-The model and feature set of `importance` are added to `configs` if missing. The reference
-follows `signals.emg.reference` (default `max_recorded`, the largest envelope over the MVC phase
-and every task, D11, or `p95`, `max1s`). Masks and reference rules follow `signals.emg.mask`
-(`dilate_s`, `analysis_rules`).
+`hyper: main` reuses the SVM parameters that the main run chose for each fold. `hyper: search` runs a
+new inner search. The EMG masks and the reference follow `signals.emg.mask` and
+`signals.emg.reference`.
 
-The method definitions are in [`an05`](../analysis/an05_timing_and_onsets.md) §5.
+## 3. What `ml_windows` computes
 
-## 3. Equivalence with the command line
+The stage takes the mains frequency, the masks and the IMU streams from the analysis pipeline and
+builds the windows of [`ml03`](ml03_feature_extraction.md).
 
-`ml labels from-biomech` copies the labels, the MVC take and the `biomech` MVC reference into
-sidecars, and `ml dataset --labels-dir` computes the causal p95 reference from the MVC take. With
-the default `emg_norm: rest_relative` the features do not depend on the reference, so both entry
-points give the same windows, labels and features (checked on s01 to s03). With `emg_norm: mvc`
-they agree when `signals.emg.reference` is `p95`. `ml train` on that dataset runs the same folds
-and models as `ml_eval` with `train.max_train: 12000`.
+- Only overloaded and lead-off samples are masked. Movement artifacts stay in, because a wearable
+  decoder would see them too.
+- The EMG reference follows the definition of the analysis. The default is the largest envelope over
+  the MVC phases and all tasks. It is computed on the causal chain, so it has the same gain as the
+  features.
 
-## 4. Extending
+## 4. What `ml_eval` computes
 
-- **Model.** Register it in `ml/models/registry.py` and list it under `stages.ml_eval.configs`.
+1. It pools the windows of all people and scores every model and feature set with
+   leave-one-subject-out folds.
+2. It scores the `blocked` folds within each person. The parameters come from the
+   leave-one-subject-out fold that did not contain this person. A second run with default parameters
+   checks how much this matters.
+3. It tests whether the decoder is better than chance.
+4. It compares the feature sets with each other.
+5. It runs the exploratory analyses of [`ml05`](ml05_evaluation.md) §6.
+
+**Better than chance?** The labels of each person are shifted in time by a random amount, and the
+model is trained and scored again, 100 times. The shift keeps the rhythm of the labels but breaks the
+link to the signals. The real score should lie above these scores. The test uses LDA with EMG and IMU.
+
+**Which feature set is better?** A Friedman test asks whether the feature sets of the primary model
+differ at all. Paired Wilcoxon tests then compare each one with EMG + IMU. Holm correction accounts
+for the number of tests. These tests need at least 5 people and 3 feature sets.
+
+## 5. Output tables
+
+| Table of `ml_eval` | Content |
+|-------|---------|
+| `summary` | mean, SD, median, quartiles and 95 % bootstrap interval of the median, per protocol, feature set and model |
+| `loso` | one row per person with scores, latency, false activations and chosen parameters |
+| `blocked`, `blocked_default` | scores within a person, with chosen and with default parameters |
+| `tests` | permutation, Friedman and Wilcoxon tests |
+| `generalization` | correlation of age with accuracy, and medians per sex |
+| `fusion_diagnostics`, `permutation_importance` | [`ml05`](ml05_evaluation.md) §6 |
+| `variants`, `variants_summary` | [`ml05`](ml05_evaluation.md) §6.1 |
+
+The stage also stores the confusion matrices, the scores of the permutation test and the predicted
+class of every window, which the viewer shows as a timeline. `ml_windows` stores the tables `meta`
+(window counts), `features` (column names) and `refs` (reference per muscle) next to the feature
+arrays.
+
+## 6. Same result as the command line
+
+Both ways call the same functions. With the default `emg_norm: rest_relative` they give the same
+windows, labels and features, which was checked on three participants. To repeat the stage by hand,
+export the labels, build the dataset and train with `--max-train 12000`.
+
+With `emg_norm: mvc` both agree only when `signals.emg.reference` is `p95`.
+
+## 7. Extending
+
+- **Model.** Register it in `ml/models/registry.py` and list it under `configs`.
 - **Feature.** Add it to the registry in `ml/core/features.py` and name it in
   `window.emg_features`.
-- **Feature set.** Combine blocks with `+` (`emg+imu`). No code change is needed.
+- **Feature set.** Join blocks with `+`. No code change is needed.
+
+## Where it is in the code
+
+| Step | File |
+|------|------|
+| Both stages | `ml/biomech_stages.py` |
+| Folds, search, scores, permutation test | `ml/protocols/evaluate.py` |
+| Variants | `ml/protocols/variants.py` |
 
 ## See also
 
 [`ml05` evaluation](ml05_evaluation.md), [`ml08` pseudo-online replay](ml08_online.md),
-[analysis stages](../analysis/README.md), [`an05` §5](../analysis/an05_timing_and_onsets.md).
+[analysis stages](../analysis/README.md),
+[`an05`](../analysis/an05_timing_and_onsets.md) (§5, formulas).
 
-<!-- docs-reviewed: 2026-12-17 -->
+<!-- docs-reviewed: 2026-12-30 -->

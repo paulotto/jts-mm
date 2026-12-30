@@ -6,21 +6,21 @@ SPDX-License-Identifier: MIT
 
 # runtime/
 
-Time base, ring buffers, the USB host link, the configuration apply and the bench command line.
+This folder keeps the clock, passes the data to USB and handles settings and commands.
 
 | File | Role |
 |---|---|
 | `timebase.c` | the master clock `t_master_us` |
-| `ringbuf.c` | single-producer, single-consumer rings between the cores |
-| `host_link.c` | framing of the records for USB (with CRC) and the transmit policy |
-| `usb_service.c` | TinyUSB init, poll and sleep, CDC text in and out |
-| `config_apply.c`, `config_json.c`, `config_flash.c` | apply, parse and dump, and flash storage of the configuration |
+| `ringbuf.c` | ring buffers between the two cores |
+| `host_link.c` | packs the records with a checksum and decides what is sent first |
+| `usb_service.c` | USB and the text commands |
+| `config_apply.c`, `config_json.c`, `config_flash.c` | apply, read and store the settings |
 | `capture_session.c` | start and stop of a capture |
-| `cmd_parser.c` | the CDC bench commands |
+| `cmd_parser.c` | the text commands |
 
 ## See also
 
 Up: [`firmware/jtsmm/`](../../README.md). Build and tests: [Build](../../README.md#build),
 [Tests](../../README.md#tests), [`tests/`](../../tests/README.md).
 
-<!-- docs-reviewed: 2026-12-17 -->
+<!-- docs-reviewed: 2026-12-30 -->

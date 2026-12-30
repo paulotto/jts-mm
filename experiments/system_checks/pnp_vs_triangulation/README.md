@@ -7,101 +7,88 @@ SPDX-License-Identifier: MIT
 
 # Precision and trueness (two-marker array on a ladder)
 
-How precisely and how truly the camera rig localizes a two-marker array, with single-camera PnP
-against two-camera triangulation. Precision is the spread of a static pose about its own mean.
-Trueness is how closely the reconstructed slot spacing matches a hand-measured ladder. The
-validation study repeats the comparison on its ladder takes
-([an14 §11h](../../../docs/analysis/an14_system_validation.md#11h-single-camera-against-stereo-the-ladder-scale-error)).
+How exact are the camera positions, and are two cameras better than one? This check measures an array with two tags at known places and compares both
+methods, PnP with one camera and triangulation with two
+([`opt03`](../../../docs/optical/03_pose_estimation_and_output.md)).
 
-## Setup
+- **Precision** is the scatter of a pose while the array stands still.
+- **Trueness** is the error of a measured distance against a known distance.
+- **Accuracy** joins both for one frame, $\sqrt{\text{trueness}^2 + \text{precision}^2}$.
 
-- **Array.** A rigid body of two tags (ids 35 and 41), its own body `eval_array` in
-  `optical.yaml` (`markers.rigid_bodies`, `id_ranges`, `mounts_T_body_tag`). `study.yaml` names
-  it in `array_body`. The head array is not used.
-- **Ladder.** The array plugs into slots at hand-measured distances. `study.yaml` lists them
-  in `ladder.slots` as `section` (the experiment-plan phase, `d000` to `d200`) and `mm`. The
-  shipped `mm` values are the nominal 0 to 200 mm in 20 mm steps. Replace them with the ruler
-  values before evaluating trueness.
-- **World frame.** Camera cam0, with +x right, +y down and +z in depth.
+A result can be precise and still wrong, for example when all distances are 1 % too long. That is why both are measured. The validation study repeats the
+comparison ([`an14`](../../../docs/analysis/an14_system_validation.md)).
 
-Recordings are made with `optical track --persist-frames` into
-`~/experiments/5_1_1_pnp_vs_triangulation/recordings/`, with the `experiment:` block of
-`optical.yaml` set as below. The leaf name carries `experiment.name` and the condition, which
-`--condition` overrides.
+## What you need
 
-## Precision
+- calibrated cameras and the connected HAT
+- the bench array with tags 35 and 41 (`eval_array` in `optical.yaml`)
+- the ladder, a plate with slots every 20 mm from 0 to 200 mm
+- a ruler or calliper
 
-Hold the array still at near, mid and far. The metric is $r_{\text{mean}} \pm \sigma_r$ of the
-array pose about its temporal mean over the first `precision.window_s` seconds of the take (10 s
-in `study.yaml`, 30 s when the key is missing).
+Measure the real distance of every slot and enter it as `mm` in `study.yaml`. The file ships with nominal values.
 
-```yaml
-experiment: {name: precision_test_1, folder: 5_1_1_pnp_vs_triangulation, condition: near, use_experiment_plan: false}
-```
+## 1. Record the precision takes
 
-```bash
-optical track --persist-frames --condition near   # then mid and far
-```
+1. Set the experiment in `software/optical/etc/optical.yaml`.
 
-## Trueness
+   ```yaml
+   experiment: {name: precision_test_1, folder: 5_1_1_pnp_vs_triangulation, condition: near, use_experiment_plan: false}
+   ```
 
-One recording per ladder slot. Each take walks an experiment plan whose measurement section is
-that slot. Landmark phases ahead of the section are ignored, and the scored window is the first
-400 frames (10 s) of the section. Place the ladder once lateral to the camera (along depth,
-world z) and once frontal (left to right, world x), and repeat each placement at near, mid and
-far. The condition is `{near|mid|far}_{lateral|frontal}_{slot}`, for example
-`near_lateral_d40`. The slot token may be the section name or the distance (`d040`, `d40`,
-`40mm`). The experiment name must contain `trueness`.
+2. Fix the array near the cameras and record. Repeat with `mid` and `far`.
 
-```yaml
-experiment: {name: trueness_test_1, folder: 5_1_1_pnp_vs_triangulation, condition: near_lateral_d40, use_experiment_plan: true, phases: [d040]}
-```
+   ```bash
+   optical track --persist-frames --condition near
+   ```
 
-```bash
-optical track --persist-frames --condition near_lateral_d40   # each slot, range and orientation
-```
+The first 10 s are evaluated (`precision.window_s`).
 
-Set `phases` to the slot being recorded so that the section name matches `study.yaml`.
+## 2. Record the trueness takes
 
-The ladder does not have to lie on a camera axis. Within one range and orientation, the slot
-positions are fitted to a straight line whose parameter is the hand-measured distance in mm.
-The tilt of that line is free, so a crooked setup does not become error. The residual in world
-x, y and z is plotted per axis. Separately, the distance from the reference slot
-(`ladder.reference_mm`) is compared with `||position − reference position||`. Ranges are not
-compared with each other.
+Each slot is one recording. The condition is `<distance>_<orientation>_<slot>`, for example `near_lateral_d40`.
 
-## How to use
+1. Place the ladder along the viewing direction (`lateral`).
+2. Put the array into a slot and set the experiment with this slot as its only phase. The name must contain `trueness`.
 
-Run from any directory with the venv that has `software/optical` installed. `array_pose.py` is
-found next to the scripts. Leaves are read with `optical.evaluation.recordings` and replayed
-with `optical.tracking.tracker.load_tracker_for_recording` with the calibration and
-configuration snapshots of each leaf. The paths are relative to the repository root.
+   ```yaml
+   experiment: {name: trueness_test_1, folder: 5_1_1_pnp_vs_triangulation, condition: near_lateral_d40, use_experiment_plan: true, phases: [d040]}
+   ```
+
+3. Record.
+
+   ```bash
+   optical track --persist-frames --condition near_lateral_d40
+   ```
+
+4. Repeat for every slot, then for `mid` and `far`.
+5. Turn the ladder from left to right in the image (`frontal`) and repeat everything.
+
+The ladder may stand at a slight angle. The evaluation fits a straight line through the slots and measures the error against it. The first 400 frames (10 s)
+of each phase are used.
+
+## 3. Evaluate
+
+You need a Python environment with `software/optical`. Run from the repository root.
 
 ```bash
-python experiments/system_checks/pnp_vs_triangulation/eval_precision.py   # latest precision leaf per range
-python experiments/system_checks/pnp_vs_triangulation/eval_trueness.py    # every trueness leaf, one per slot
-python experiments/system_checks/pnp_vs_triangulation/eval_accuracy.py    # combines both reports
+python experiments/system_checks/pnp_vs_triangulation/eval_precision.py
+python experiments/system_checks/pnp_vs_triangulation/eval_trueness.py
+python experiments/system_checks/pnp_vs_triangulation/eval_accuracy.py    # joins both results
 ```
 
-`--recordings` (precision and trueness) and `--output` override the defaults. `eval_accuracy.py`
-reads the two reports from `--precision` and `--trueness` and writes its plots to `--plot-dir`.
-Outputs in `~/experiments/5_1_1_pnp_vs_triangulation/results/`:
-
-| File | Contents |
+| Output in `~/experiments/5_1_1_pnp_vs_triangulation/results/` | Content |
 |---|---|
-| `precision.json`, `precision_axes.png` | radial $r_{\text{mean}} \pm \sigma_r$, rotation, σ per world axis |
-| `trueness.json` | error per slot in x, y and z, both orientations, near, mid and far |
-| `trueness_lateral.png`, `trueness_frontal.png` | rows near, mid, far, columns x, y, z. Error bars are the σ within the section. |
-| `accuracy.json`, `accuracy_<orientation>.png` | accuracy per axis, $\sqrt{\text{trueness}^2 + \text{precision}^2}$ for one frame |
+| `precision.json`, `precision_axes.png` | scatter of position and rotation, per axis |
+| `trueness.json` | error per slot, axis, orientation and distance |
+| `trueness_lateral.png`, `trueness_frontal.png` | the same as plots, bars show the scatter |
+| `accuracy.json`, `accuracy_<orientation>.png` | accuracy per axis |
 
-Each leaf stores `session.h5`, `meta.json`, `frames/` and snapshots of `calibration_bundle.h5`
-and `optical.yaml`. Trueness leaves also store `*_jts_config.json` (the frame interval of the
-section).
+The axes are those of camera `cam0`, x to the right, y down, z away from the camera. The recordings are read from
+`~/experiments/5_1_1_pnp_vs_triangulation/recordings/`, or from `--recordings`. Each one is evaluated with the camera calibration stored in it.
 
 ## See also
 
-Up: [`experiments/`](../../README.md). Next:
-[`marker_size_tradeoff`](../marker_size_tradeoff/README.md). Pose methods:
-[`docs/optical/03_pose_estimation_and_output.md`](../../../docs/optical/03_pose_estimation_and_output.md).
+[`experiments/`](../../README.md), [`marker_size_tradeoff`](../marker_size_tradeoff/README.md),
+[`opt03` pose estimation](../../../docs/optical/03_pose_estimation_and_output.md).
 
-<!-- docs-reviewed: 2026-12-17 -->
+<!-- docs-reviewed: 2026-12-30 -->

@@ -11,10 +11,10 @@ For the public PDF (``docs/pdf/jtsmm_docs.pdf``), build from a git copy of the e
 so only public documents go in, with ``DOCS_PDF_SOURCE="release X.Y.Z"`` for the title stamp.
 
 Every tracked markdown file (``docs/`` and the READMEs and reports around the code; not
-``data/``) goes into one part of the book (:data:`PARTS`: overview, hardware, firmware,
-software, optical tracking, calibration and operations, analysis and papers, machine learning,
-outlook, and an appendix of records); each part opens with a short introduction and each file
-becomes a chapter (``--volumes``: one PDF per part). pandoc (GitHub markdown) -> LaTeX through
+``data/``) is checked. The pages a reader needs go into the book (:data:`PARTS`: overview, building the
+device, hardware, software, optical tracking, calibration and operations, analysis and papers, machine
+learning, and appendices), without the records and folder notes of :data:`NOT_IN_BOOK`. Each part
+opens with a short introduction and each file becomes a chapter (``--volumes``: one PDF per part). pandoc (GitHub markdown) -> LaTeX through
 ``docs.lua`` (cross-document links become internal links, placeholders such as ``<session>``
 stay text, code paths wrap, wide tables get widths from their content, Mermaid diagrams are
 rendered with mermaid-cli and cached) -> LuaLaTeX with ``style.tex`` (Libertinus, the papers'
@@ -68,70 +68,95 @@ class Part:
     members: tuple[str, ...]
     appendix: bool = False
 
-# The story: what the system is, how it is built (hardware, firmware, software), how it tracks
+# The story: what the system is, how to build it, how the hardware and software work, how it tracks
 # and is calibrated and run, what the studies made of the data, the ML on top, what is left;
 # records of their time (plans, dated reports, generated audits) go to the appendix.
 PARTS = [
     Part("overview", "Overview and architecture",
-         "What JTS-MM is and why it exists: an open-source, low-cost multimodal jaw tracking "
-         "platform (optical tracking, two IMUs and six-channel surface EMG on one master "
-         "clock) that replaces the Qualisys-based jaw tracking system and adds the signals "
-         "needed to detect jaw-motion intent for an exoskeleton. This part gives the idea, the "
-         "architecture and the timing rule everything else builds on, and maps the "
-         "repository and the documentation.",
-         ("README.md", "docs/00_overview.md", "docs/01_architecture.md", "docs/README.md",
-          "docs/MOVED.md", "docs/README_TEMPLATE.md", "IMPROVEMENTS.md", "docs/LICENSING.md",
+         "What JTS-MM is, how its parts work together, and where to find what.",
+         ("README.md", "docs/00_overview.md", "docs/01_architecture.md", "docs/05_theory.md",
+          "docs/README.md", "IMPROVEMENTS.md", "docs/MOVED.md", "docs/README_TEMPLATE.md", "docs/LICENSING.md",
           )),
-    Part("hardware", "Hardware",
-         "The physical system, from the parts list to the boards: the Raspberry Pi 5 with the "
-         "custom HAT (RP2350 microcontroller, ADS1299 EMG front end, IMU and trigger "
-         "interfaces, power and grounding), the cameras, the IMUs and the mechanical parts "
-         "worn on the teeth. The schematic build guides and the layout guide record how the "
-         "HAT was designed; the component catalog (§6.1) lists what the recordings used.",
-         ("docs/02_components_bom.md", "docs/04_component_catalog.md", "docs/hardware/",
-          "hardware/mechanical/",
-          "hardware/")),
-    Part("firmware", "Firmware",
-         "The RP2350 firmware that owns the master clock: it stamps every EMG and IMU sample, "
-         "drives the camera trigger and streams the records to the Pi."
+    Part("build", "Building the device",
+         "From the parts to the finished recorder. Follow the build guide h00. The other chapters "
+         "give the details of single steps, in the order in which the guide needs them.",
+         ("docs/hardware/h00_build_guide.md", "docs/02_components_bom.md",
+          "hardware/jtsmm_hat/README.md", "docs/hardware/h08_rp2350_flashing.md",
+          "firmware/jtsmm/README.md", "docs/hardware/h06_trigger_cable_assembly.md",
+          "hardware/mechanical/README.md", "docs/hardware/h04_imu_cable_assembly.md",
+          "docs/hardware/h03_emg_cable_assembly.md",
+          "docs/hardware/h02_hat_plus_eeprom_flashing.md")),
+    Part("hardware", "How the hardware works",
+         "What each part of the device does and why it was built this way. You do not need these "
+         "chapters to build or use the device."
          "",
-         ("firmware/jtsmm/README.md", "firmware/",
+         ("hardware/README.md", "docs/hardware/", "docs/04_component_catalog.md",
+          "hardware/mechanical/",
+          "hardware/", "firmware/",
           )),
     Part("software", "Software and data",
-         "The software on the Pi: the capture processes, the HDF5 session format (a superset "
-         "of the original JTS format), clock alignment, signal processing, the runtime "
-         "configuration and the live viewer; then the package READMEs"
-         ".",
+         "The software on the Raspberry Pi, from the installation to the recorded file, with every "
+         "configuration key."
+         "",
          ("software/README.md", "docs/software/", "software/jtsmm/", "schema/",
           "scripts/")),
     Part("optical", "Optical tracking",
-         "Marker-based tracking with two hardware-triggered global-shutter cameras: marker "
-         "setup, calibration and coordinate frames, pose estimation and output, and the "
-         "migration from the Qualisys system.",
+         "How two cameras and printed tags give the pose of the jaw and the head.",
          ("docs/optical/", "software/optical/")),
     Part("calibration", "Calibration, validation and operations",
-         "How a session is prepared and run: camera, IMU and EMG calibration, the reference "
-         "validation against Qualisys and Delsys, the per-session checklist, participant "
-         "preparation, the EMG safety SOP, remote viewing and troubleshooting.",
-         ("docs/calibration_validation/", "docs/operations/")),
+         "How to calibrate the device, record a session safely and solve problems.",
+         ("docs/calibration_validation/cv01_camera_calibration.md",
+          "docs/calibration_validation/cv02_imu_calibration.md",
+          "docs/calibration_validation/cv03_emg_setup_mvc.md",
+          "docs/operations/op04_emg_study_safety_sop.md", "docs/operations/",
+          "docs/calibration_validation/")),
     Part("analysis", "Analysis and papers",
-         "From recorded sessions to results: the offline analysis package biomech (cohort and "
-         "quality, frames and kinematics, EMG, IMU, timing and onsets, uncertainty, "
-         "statistics, export, viewer), the system validation, and the two studies behind the "
-         "dataset paper and the systems paper; then the evaluations of the recording system.",
+         "How recordings become results, and how the system was validated.",
          ("docs/analysis/README.md", "docs/analysis/", "software/biomech/",
           "experiments/README.md", "experiments/dataset_study/README.md", "experiments/dataset_study/",
           "experiments/jtsmm_validation/README.md", "experiments/jtsmm_validation/",
           "experiments/data/", "experiments/")),
     Part("ml", "Machine learning",
-         "Jaw-motion intent decoding on top of the analysis: ground-truth labels, causal EMG "
-         "and IMU windows and features, models and training, evaluation protocols, sensor "
-         "fusion and online use.",
+         "How muscle and motion signals are decoded into intended jaw movements.",
          ("docs/ml/", "software/ml/")),
 ]
+PARTS.insert([pt.key for pt in PARTS].index("ml") + 1, Part(
+    "schematics", "The circuit diagram, sheet by sheet",
+    "For anyone who changes the board. Each chapter goes through one sheet of the KiCad project.",
+    ("docs/hardware/_schematic_build_guide_conventions.md",
+     "docs/hardware/h02_hat_plus_schematic_build_guide.md",
+     "docs/hardware/h03_emg_schematic_build_guide.md",
+     "docs/hardware/h04_imu_schematic_build_guide.md", "docs/hardware/h04_imu_kicad_implementation.md",
+     "docs/hardware/h05_mcu_schematic_build_guide.md",
+     "docs/hardware/h06_trigger_io_schematic_build_guide.md",
+     "docs/hardware/h07_power_schematic_build_guide.md",
+     "docs/hardware/h09_footprint_master_table.md",
+     "docs/hardware/h09_component_field_conventions.md",
+     "docs/hardware/h10_schematic_logical_review.md"),
+    appendix=True))
+# Checked like every other page, but not typeset: lists, records and notes that belong to a folder.
+# Links to them open the file on GitHub (book of a release).
+NOT_IN_BOOK = re.compile(
+    r"^(docs/(MOVED|README_TEMPLATE|LICENSING)\.md"
+    r"|docs/analysis/j33_b7_seed_inventory\.md|docs/software/s09_c_cpp_api_comments\.md"
+    r"|experiments/[^/]+/(change_log|analysis_plan(_frozen)?)\.md"
+    r"|experiments/(data|system_checks/[^/]+|[^/]+/supplementary_results)/README\.md"
+    r"|firmware/jtsmm/(src/\w+|tests)/README\.md|schema/README\.md|scripts/.*"
+    r"|hardware/(datasheets|mechanical/legacy|mechanical/analyses/[^/]+)/README\.md)$")
+GITHUB = "https://github.com/paulotto/jts-mm/blob/main/"
 PART_BY_KEY = {pt.key: pt for pt in PARTS}
 # chapter titles in the book where a file's own title would read like another one's
-CHAPTER_TITLES = {"docs/README.md": "Documentation guide and conventions"}
+CHAPTER_TITLES = {
+    "docs/README.md": "Documentation guide and conventions",
+    "docs/analysis/README.md": "Analysis guide",
+    "docs/ml/README.md": "Machine learning guide",
+    "hardware/README.md": "Hardware files",
+    "hardware/mechanical/README.md": "Printing the arrays and the pointer",
+    "software/README.md": "Software packages",
+    "software/biomech/README.md": "biomech: the analysis package",
+    "software/ml/README.md": "ml: the decoding package",
+    "experiments/README.md": "Study folders",
+}
 PART_ORDER = [pt.key for pt in PARTS]
 
 # -- collection -----------------------------------------------------------------------------------
@@ -450,7 +475,8 @@ def pandoc_fragment(path: str, key: str, vol: str, docmap: Path, frag: Path,
                     issues_file: Path, langs: str, mermaid_dir: Path) -> str:
     env = {**os.environ, "DOCS_PDF_ISSUES": str(issues_file), "DOCS_PDF_LANGS": langs,
            "DOCS_PDF_ROOT": str(ROOT), "DOCS_PDF_MERMAID": str(mermaid_dir),
-           "DOCS_PDF_RASTER": str(mermaid_dir.parent / "raster")}
+           "DOCS_PDF_RASTER": str(mermaid_dir.parent / "raster"),
+           "DOCS_PDF_REPO": GITHUB if os.environ.get("DOCS_PDF_SOURCE", "").startswith("release") else ""}
     cmd = ["pandoc", str(ROOT / path), "-f", "gfm", "-t", "latex", "--wrap=preserve",
            "--top-level-division=chapter", "--listings",
            "--lua-filter", str(HERE / "docs.lua"),
@@ -488,12 +514,9 @@ def book_tex(title: str, number: int | None, parts: list[tuple[Part, list[tuple[
     if single:
         about = _latex_esc(parts[0][0].intro)
     else:
-        about = ("The parts follow the system from the idea to the papers: overview and "
-                 "architecture, hardware, firmware, software, optical tracking, calibration "
-                 "and operations, the analysis behind the three papers, machine learning and the "
-                 "outlook. Each part opens with a short introduction. Records of their time "
-                 "(earlier plans, dated reports, generated audits) are collected in the "
-                 "appendix.")
+        about = ("How to build, use and understand JTS-MM. To build it, read the part Building "
+                 "the device. To record, start with Calibration, validation and operations. To "
+                 "analyse recordings, start with Analysis and papers.")
     return f"""\\documentclass[10pt, a4paper, oneside, headings=standardclasses,
   numbers=noendperiod]{{scrreprt}}
 \\newcommand{{\\volumetitle}}{{JTS-MM documentation}}
@@ -513,8 +536,7 @@ def book_tex(title: str, number: int | None, parts: list[tuple[Part, list[tuple[
   \\vspace{{8mm}}
   {{\\color{{ink}} {about}\\par}}
   \\vspace{{5mm}}
-  {{\\small\\color{{muted}} {ndocs} documents from the repository's markdown sources, typeset
-  for reading and printing. Links between documents are live{'' if not single else '; a document in another volume is marked [volume]'}.\\par}}
+  {{\\small\\color{{muted}} {ndocs} chapters, made from the pages in the repository. Links between chapters work{'' if not single else ', and a page in another volume is marked [volume]'}.\\par}}
   \\vfill
   {{\\small\\sffamily\\color{{muted}} {stamp}\\par}}
 \\end{{titlepage}}
@@ -525,9 +547,13 @@ def book_tex(title: str, number: int | None, parts: list[tuple[Part, list[tuple[
 """
 
 # -- WebP and GIF images ----------------------------------------------------------------------------
+# the printed frame of an animation, as a share of its length (default: the first frame, which shows
+# the assembly animations taken apart)
+STILL = {"docs/media/fit.webp": 0.5, "docs/media/hero.gif": 0.7, "docs/media/timebase.webp": 0.95}
+
 def raster_images(rdir: Path) -> int:
     """PNG copies of the repository's WebP and GIF images (LaTeX embeds neither): ``<rdir>/<path>.png``,
-    the first frame of an animation, made again only when the source is newer. The Lua filter
+    one frame of an animation (:data:`STILL`), made again only when the source is newer. The Lua filter
     swaps an image for its copy. Returns the number of images."""
     from PIL import Image
     r = subprocess.run(["git", "-C", str(ROOT), "ls-files", "-co", "--exclude-standard",
@@ -542,7 +568,7 @@ def raster_images(rdir: Path) -> int:
             continue
         dst.parent.mkdir(parents=True, exist_ok=True)
         with Image.open(src) as im:
-            im.seek(0)
+            im.seek(int(STILL.get(rel, 0) * (getattr(im, "n_frames", 1) - 1)))
             im.convert("RGBA" if "A" in im.getbands() or "transparency" in im.info else "RGB").save(dst)
     return n
 
@@ -809,17 +835,18 @@ def main() -> int:
         mdir.mkdir(exist_ok=True)
         print(f"raster: {raster_images(a.out / 'raster')} WebP / GIF image(s) …", flush=True)
         shutil.copy(HERE / "style.tex", a.out / "style.tex")
-        keys = {f: f"d{i:03d}" for i, f in enumerate(files)}
-        vol_title = {f: (PART_BY_KEY[part[f]].title if volumes else "all") for f in files}
+        book = [f for f in files if not NOT_IN_BOOK.match(f)]
+        keys = {f: f"d{i:03d}" for i, f in enumerate(book)}
+        vol_title = {f: (PART_BY_KEY[part[f]].title if volumes else "all") for f in book}
         docmap = a.out / "docmap.tsv"
-        docmap.write_text("".join(f"{f}\t{keys[f]}\t{vol_title[f]}\n" for f in files),
+        docmap.write_text("".join(f"{f}\t{keys[f]}\t{vol_title[f]}\n" for f in book),
                           encoding="utf-8")
         langs = subprocess.run(["pandoc", "--list-highlight-languages"], capture_output=True,
                                text=True).stdout.split()
         issues_file = a.out / "filter_issues.tsv"
         issues_file.write_text("")
         wanted = [k for k in PART_ORDER if not a.part or k in a.part]
-        todo = [f for f in files if part[f] in wanted]
+        todo = [f for f in book if part[f] in wanted]
         print(f"pandoc: {len(todo)} files …", flush=True)
         with cf.ThreadPoolExecutor(max_workers=max(a.jobs, 2)) as ex:
             futs = {ex.submit(pandoc_fragment, f, keys[f], vol_title[f], docmap,

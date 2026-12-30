@@ -7,20 +7,8 @@ SPDX-License-Identifier: CC-BY-4.0
 
 # 01 — System architecture
 
-How the parts of JTS-MM work together: the signal paths, the one clock, the rates, what a
-session file holds and the ways the system runs. Read the [overview](00_overview.md) first.
-The pages linked from each section hold the details.
-
-## At a glance
-
-- **One clock.** The RP2350A microcontroller on the HAT stamps every sEMG sample, every IMU
-  report and every camera trigger with `t_master_us`, its microsecond time since boot.
-- **Two paths into the Pi.** The HAT streams binary records over USB. The cameras deliver
-  frames over CSI, and each frame is matched to the trigger pulse that exposed it.
-- **Default rates of the recordings.** sEMG 4000 samples/s on six channels. IMU orientation
-  requested at 390 Hz (about 355 Hz delivered) and acceleration at 250 Hz. Cameras at 40 Hz.
-- **One file per take.** `session.h5` holds all streams on the master clock, plus the jaw,
-  head and pointer poses when optical tracking runs during the take. No video is stored.
+How the parts of JTS-MM work together, from the electrodes and cameras to the recorded file. The
+linked pages hold the details.
 
 ## 1. Block diagram
 
@@ -62,37 +50,34 @@ flowchart LR
   Rec --> Viz
 ```
 
-| Part | What it does | Details |
-|------|--------------|---------|
-| Electrodes and DRL | six bipolar sEMG channels and the bias electrode on the forehead | [`op02`](operations/op02_subject_preparation.md), [`h03` cables](hardware/h03_emg_cable_assembly.md) |
-| ADS1299 | amplifies and converts the sEMG (24 bit, gain 6, 4000 samples/s) and signals each new sample with DRDY | [`h03`](hardware/h03_emg_frontend.md) |
-| BNO085 IMUs | orientation from the on-chip fusion and acceleration, one on each array | [`h04`](hardware/h04_imu_subsystem.md) |
-| RP2350A | master clock, reads the ADS1299 and the IMUs, generates the camera trigger, streams records | [`h05`](hardware/h05_microcontroller_firmware.md) |
-| Cameras | expose on each trigger pulse, two modules on the Pi's CSI ports | [`h01`](hardware/h01_camera_subsystem.md), [`h06` cables](hardware/h06_trigger_cable_assembly.md) |
-| `jtsmm record` | drains the USB records and the camera frames, aligns the clocks, tracks the tags, writes the session | [`s01`](software/s01_pi5_software_stack.md) |
-| `biomech` | analyses the sessions of the studies | [`analysis/`](analysis/README.md) |
+| Part | Task | Details |
+|---|---|---|
+| Electrodes | pick up six sEMG channels, plus one bias electrode on the forehead | [op02](operations/op02_subject_preparation.md) |
+| ADS1299 | amplifies and converts the sEMG | [h03](hardware/h03_emg_frontend.md) |
+| BNO085 IMUs | give orientation and acceleration of jaw and head | [h04](hardware/h04_imu_subsystem.md) |
+| RP2350A | holds the clock, reads the sensors, triggers the cameras | [h05](hardware/h05_microcontroller_firmware.md) |
+| Cameras | take one picture per trigger pulse | [h01](hardware/h01_camera_subsystem.md) |
+| `jtsmm record` | aligns the clocks, tracks the tags, writes the file | [s02](software/s02_data_pipeline.md) |
+| `biomech` | analyses the recordings | [analysis](analysis/README.md) |
 
 ## 2. Signal paths
 
-**sEMG.** Skin, Ag/AgCl electrode, shielded cable, the sEMG header on the HAT, the input
-filter (series resistors, capacitors, ESD protection), the ADS1299, SPI to the RP2350A. The
-RP2350A stamps each sample at its DRDY edge and sends it to the Pi in blocks.
+- **sEMG.** The signal runs from the skin through a shielded cable and an input filter to the
+  ADS1299. The microcontroller stamps each sample and sends the samples to the Pi in blocks.
+- **IMU.** The sensor computes its orientation on the chip and signals each new report. The
+  microcontroller stamps the signal and reads the report over I2C.
+- **Cameras.** The microcontroller sends one trigger pulse to both cameras and records its time.
+  The frames go straight to the Pi, which assigns each one to its pulse.
 
-**IMU.** The BNO085 fuses its sensors on the chip and raises an interrupt for each report.
-The RP2350A stamps the interrupt and reads the report over I2C (the head IMU through an I2C
-multiplexer).
-
-**Cameras.** The RP2350A generates the trigger pulses with a PIO state machine and records
-each pulse as a `TRIGGER_EVENT`. The pulse leaves the HAT at about 1.8 V through a buffer. The
-InnoMaker cameras of the recordings need 3.3 to 5 V at their trigger input, so their cables
-carry an NPN switch powered from the Pi's 3.3 V pin
-([`h06` cables](hardware/h06_trigger_cable_assembly.md)). The Pi receives each frame with its
-`SensorTimestamp` from libcamera and assigns it to its trigger pulse.
+> [!NOTE]
+> The HAT sends the trigger at about 1.8 V. The InnoMaker cameras of the recordings need 3.3 to
+> 5 V, so their cables contain a small transistor switch
+> ([trigger cables](hardware/h06_trigger_cable_assembly.md)).
 
 ## 3. Timing
 
-The single design rule of the time base: **there is one master clock, on the RP2350A, and every
-record carries `t_master_us`.**
+There is one master clock, the 1 MHz timer of the microcontroller. Every record carries its time as
+`t_master_us`.
 
 ```mermaid
 flowchart TB
@@ -115,146 +100,97 @@ flowchart TB
 
 ### 3.1 Clocks
 
-1. **Master clock.** The 1 MHz hardware timer of the RP2350A (`time_us_64`). sEMG, IMU and
-   trigger stamps are on it directly and never need a conversion.
-2. **Pi clock.** Linux `CLOCK_MONOTONIC`. At the start and end of a take the recorder exchanges
-   `pps` handshakes with the HAT (8 each by default, `host.capture.pps_samples`) and fits an
-   affine map from Pi time to master time. Takes shorter than 30 s get an offset-only fit.
-3. **Camera clock.** libcamera stamps each frame with `SensorTimestamp` on the Pi clock. The
-   first frame of each camera is matched to the trigger pulse nearest its mapped time. Later
-   frames follow the pulse sequence, checked against the `SensorTimestamp` intervals.
+1. **Master clock.** sEMG, IMU and trigger times are on it from the start.
+2. **Clock of the Pi.** The recorder exchanges handshakes with the HAT at the start and end of a
+   take and fits a line between both clocks. Takes under 30 s get a constant offset.
+3. **Camera clock.** Each frame carries a time on the Pi's clock. The first frame is matched to the
+   nearest trigger pulse, and the following frames follow the pulse sequence.
 
-[`h06` synchronization](hardware/h06_synchronization.md) explains the design.
-[`s06`](software/s06_time_synchronization.md) explains the implementation, and
-[`an20`](analysis/an20_acquisition_quality.md) reports what the recordings achieved.
+[h06](hardware/h06_synchronization.md) explains the design,
+[s06](software/s06_time_synchronization.md) the software, and
+[an20](analysis/an20_acquisition_quality.md) what the recordings achieved.
 
 ### 3.2 Rates
 
-| Stream | Default | Notes |
-|--------|---------|-------|
-| sEMG | 4000 samples/s, six channels | profile `acquisition`. 250 to 4000 samples/s are supported, the firmware rejects 8000 and 16000 |
-| IMU orientation (game rotation vector) | 390 Hz requested, about 355 Hz delivered | profile `kinematics_accel`, what both studies used. New studies: 200 Hz gives uniform 5 ms intervals ([`h04`](hardware/h04_imu_subsystem.md)) |
-| IMU acceleration | 250 Hz | gyroscope and magnetometer reports are off by default |
-| Camera trigger | 40 Hz, 12 ms pulse | `mcu.trigger.rate_hz`, 1 to 200 Hz. The pulse width sets the exposure |
-| USB from the HAT | about 1.5 Mbit/s | sEMG records dominate. Binary records use a vendor bulk endpoint, text and commands the CDC serial port |
+| Stream | Rate in the recordings | Can be set to |
+|---|---|---|
+| sEMG | 4000 samples/s, six channels | 250 to 4000 samples/s |
+| IMU orientation | 390 Hz requested, about 350 Hz delivered | 200 Hz recommended for new studies ([h04](hardware/h04_imu_subsystem.md)) |
+| IMU acceleration | 250 Hz requested | see [h04](hardware/h04_imu_subsystem.md) |
+| Cameras | 40 Hz, 12 ms exposure | 1 to 200 Hz trigger |
 
-### 3.3 Achieved alignment
+## 4. Settings
 
-| Pair | Mechanism | Measured in the recordings |
-|------|-----------|----------------------------|
-| sEMG and IMU | both stamped by the same timer | the sEMG stamps scatter by about 10 µs (SD), [`h06`](hardware/h06_synchronization.md) |
-| Cameras and master clock | trigger stamped on the master clock | residual of the time base 4.6 µs RMS pooled, [`an20`](analysis/an20_acquisition_quality.md) |
-| Camera and camera | one shared trigger pulse | both expose on the same edge |
-| Pi and master clock | `pps` handshakes, affine fit | in `/sync` of each session, [`s06`](software/s06_time_synchronization.md) |
-
-## 4. Parameters and where to set them
-
-All keys are in the recorder configuration `jtsmm.yaml` ([`s08`](software/s08_runtime_configuration.md)).
-Each linked page is the source for its row.
-
-| Parameter | Default | Range | Key | Source |
-|-----------|---------|-------|-----|--------|
-| sEMG rate | 4000 samples/s | 250, 500, 1000, 2000, 4000 | `mcu.emg.sample_rate_sps` | [`h03`](hardware/h03_emg_frontend.md) |
-| sEMG gain | 6 | 1, 2, 4, 6, 8, 12, 24 | `mcu.emg.default_gain` | [`h03`](hardware/h03_emg_frontend.md) |
-| sEMG reference | internal 4.5 V | fixed | | [`h03`](hardware/h03_emg_frontend.md) |
-| Mains removal on the Pi | `track` | `track`, `notch`, `off` | `host.emg_filter.mains_mode` | [`s09`](software/s09_mains_removal.md) |
-| IMU orientation rate | 390 Hz | up to the report's maximum | `mcu.imu_mta.reports.game_rotation_vector.rate_hz` and `mcu.imu_mta.fusion.rate_hz`, which must be equal (same for `imu_cra`) | [`h04`](hardware/h04_imu_subsystem.md) |
-| IMU bus | I2C at 400 kHz | | `mcu.platform.i2c.hz` | [`h04`](hardware/h04_imu_subsystem.md) |
-| Trigger rate and pulse | 40 Hz, 12 ms | 1 to 200 Hz | `mcu.trigger.rate_hz`, `mcu.trigger.pulse.width_us` | [`h06`](hardware/h06_synchronization.md) |
-| Expected camera rate | 40 Hz | must match the trigger | `host.cameras.list[].trigger.expect_rate_hz` | [`h01`](hardware/h01_camera_subsystem.md) |
-| Tag dictionary | ArUco `DICT_4X4_50`, 30 mm | any OpenCV ArUco dictionary | `markers` in `software/optical/etc/optical.yaml` | [`opt01`](optical/01_marker_setup.md) |
+The recorder reads all settings from one file, `jtsmm.yaml`. Every key is explained in
+[s08](software/s08_runtime_configuration.md).
 
 ## 5. Data
 
 ### 5.1 Records over USB
 
-Each record from the HAT has a fixed frame:
+The HAT sends binary records of about 1.5 Mbit/s in total. Each record has the same frame.
 
 ```
-+---------+------+-----+----------------------+-------------------+--------+
++---------+------+-----+----------------------+--------------------+--------+
 | 55 AA   | TYPE | LEN | T_MASTER_US (8 byte) | PAYLOAD (LEN byte) | CRC16  |
-+---------+------+-----+----------------------+-------------------+--------+
++---------+------+-----+----------------------+--------------------+--------+
 ```
 
-- `55 AA` is the sync word. After a framing error the receiver searches for it again.
-- `TYPE` is the record class: sEMG block, IMU quaternion or acceleration, trigger event,
-  heartbeat, `pps` reply, status and log.
-- `T_MASTER_US` is the time of the first sample of a block, or the time of an event.
-- `CRC16` is CRC-CCITT (polynomial `0x1021`, start value `0xFFFF`). A record with a bad CRC is
-  dropped and counted.
-
-The list of record types and their payloads is in [`h05` §3](hardware/h05_microcontroller_firmware.md#3-usb-protocol).
+A record with a wrong checksum is dropped and counted. The record types are in
+[h05 §3](hardware/h05_microcontroller_firmware.md#3-usb-protocol).
 
 ### 5.2 The session folder
 
-`jtsmm record` writes one folder per take:
+`jtsmm record` writes one folder per take. No video is stored, so a take of 5 minutes needs only
+about 130 MB.
 
 | File | Content |
-|------|---------|
-| `session.h5` | all streams, see below |
-| `jtsmm.yaml`, `jtsmm.operator.yaml` | the configuration of the take and the operator's file it came from |
-| `integrity.json`, `integrity.txt` | the integrity check run after the take ([`s02`](software/s02_data_pipeline.md)) |
-| `reproduce.json`, `reproduce.sh` | the command line of the take, the command that repeats it with the stored configuration, the working folder and the record settings |
-| `<experiment>_jts_config.json` | phase intervals for the jaw-tracking software, written when a protocol plan is walked |
-| `preview/`, `preview_index.jsonl` | small JPEG previews of the cameras for each protocol phase |
-
-Groups of `session.h5` (the full schema is in [`s02` §8](software/s02_data_pipeline.md)):
-
-| Group | Content |
-|-------|---------|
-| `/emg` | raw samples, samples in µV, sequence numbers, lead-off status, `t_master_us` |
-| `/imu_mta`, `/imu_cra` | quaternions and accelerations with their accuracy flags and their own `t_master_us` |
-| `/triggers` | `t_master_us` and `trigger_id` of every pulse |
-| `/cameras/cam0`, `/cameras/cam1` | per frame the index, `SensorTimestamp`, assigned `trigger_id` and `t_master_us` |
-| `/optical` | poses of jaw, head and pointer arrays, per-tag corners and tracking quality (with optical tracking during the take) |
-| `/phases`, `/events` | protocol phases and operator notes |
-| `/sync` | clock fits and drop counts |
-| `/meta` | configuration, firmware version, hashes, participant code |
-
-Without stored video a session stays small. A motion take of about 5 min is about 130 MB.
-Camera frames are kept only when asked for, for example by the camera calibration or by
-`optical track --persist-frames` ([`s07`](software/s07_visualization_storage.md)).
+|---|---|
+| `session.h5` | all signals and poses on the master clock ([format](software/s02_data_pipeline.md#8-hdf5-schema)) |
+| `jtsmm.yaml`, `jtsmm.operator.yaml` | configuration of the take, and the operator's file behind it |
+| `integrity.json`, `integrity.txt` | result of the automatic check after the take |
+| `reproduce.json`, `reproduce.sh` | the command that repeats the take with the same settings |
+| `<experiment>_jts_config.json` | times of the protocol phases for the JTS package |
+| `preview/`, `preview_index.jsonl` | small camera previews of each phase |
 
 ## 6. Ways to run the system
 
-| Mode | Command | Purpose |
-|------|---------|---------|
-| Bench | `jtsmm record --no-emg-check` | bring-up and noise tests without a participant. `session.mode: bench` only labels the file (`/meta/mode`). `mcu.emg.test_signal.enabled` feeds the internal test signal |
-| Camera calibration | `optical calibrate` | intrinsics and extrinsics, writes `calibration_bundle.h5` ([`cv01`](calibration_validation/cv01_camera_calibration.md)) |
-| IMU mounting calibration | `jtsmm imu calibrate` | rotation between each IMU and its array ([`cv02`](calibration_validation/cv02_imu_calibration.md)) |
-| Pointer tip calibration | `jtsmm ct-calibrate` | tip of the pointer by pivoting ([`opt03`](optical/03_pose_estimation_and_output.md), [`s08`](software/s08_runtime_configuration.md)) |
-| MVC | `jtsmm record --mvc` | sEMG reference contractions, one take per participant ([`cv03`](calibration_validation/cv03_emg_setup_mvc.md)) |
-| Acquisition | `jtsmm record` | the motion take with all streams ([`op01`](operations/op01_setup_checklist.md)) |
-| Live view and replay | `jtsmm view`, `jtsmm replay <session.h5>` | live signals in the browser, or a recorded session ([`op05`](operations/op05_remote_viewer.md)) |
+| Mode | Command | Details |
+|---|---|---|
+| Bench test without electrodes | `jtsmm record --no-emg-check` | [op06](operations/op06_config_hardware_validation.md) |
+| Camera calibration | `optical calibrate` | [cv01](calibration_validation/cv01_camera_calibration.md) |
+| IMU mounting calibration | `jtsmm imu calibrate` | [cv02](calibration_validation/cv02_imu_calibration.md) |
+| Pointer calibration | `jtsmm ct-calibrate` | [opt03](optical/03_pose_estimation_and_output.md) |
+| Reference contractions | `jtsmm record --mvc` | [cv03](calibration_validation/cv03_emg_setup_mvc.md) |
+| Motion recording | `jtsmm record` | [op01](operations/op01_setup_checklist.md) |
+| Live view or replay | `jtsmm view`, `jtsmm replay <session.h5>` | [op05](operations/op05_remote_viewer.md) |
 
-Recording is never blocked by the viewer. The viewer drops frames when it falls behind.
+The live view never blocks a recording. It drops frames when it falls behind.
 
 ## 7. Main design choices
 
-| Choice | Picked | Alternatives | Reason |
-|--------|--------|--------------|--------|
-| Computer | Raspberry Pi 5 (8 GB) | Pi 4, Jetson, small PC | cost, two CSI ports, the HAT format |
-| Microcontroller | RP2350A on the HAT | STM32, Teensy, ESP32-S3 | low cost, deterministic timing with PIO, no radio near the analog parts |
-| sEMG converter | ADS1299 | ADS131M08, discrete amplifier and ADC | the converter of OpenBCI, proven in biopotential work, 8 channels for 6 sEMG and the DRL |
-| IMU | BNO085 | ICM-42688-P with own fusion | fusion on the chip, wide availability |
-| Cameras | IMX296 global shutter with trigger input | webcams, USB3 machine-vision cameras | external trigger, CSI, libcamera support |
-| Time base | microcontroller as master, hardware trigger | PTP, IEEE 1588 cameras | cost and simplicity |
-| Storage | HDF5 | rosbag2, MCAP | compatible with the JTS package, read by SciPy and h5py |
-| Software | Python with libcamera and OpenCV, a C++ backend for the USB stream | ROS 2 | faster to build, no middleware needed |
+| Choice | Picked | Reason |
+|---|---|---|
+| Computer | Raspberry Pi 5 (8 GB) | low cost, two camera ports |
+| Microcontroller | RP2350A | exact trigger timing, no radio near the sEMG input |
+| sEMG converter | ADS1299 | made for biosignals, eight channels |
+| IMU | BNO085 | computes the orientation on the chip |
+| Cameras | IMX296, global shutter | external trigger, supported on the Pi |
+| Clock | microcontroller with hardware trigger | simple and cheap |
+| File format | HDF5 | readable in Python and by the JTS package |
+| Software | Python with a C++ part for the USB stream | quick to develop, fast enough |
 
 ## 8. Room for extension
 
-- **More analog inputs.** Two ADS1299 channels are free. CH7 is powered down and CH8 carries
-  the bias drive, so a new input needs a change of the firmware and the input network.
-- **Wireless.** The record framing does not depend on USB and could run over another link.
-- **Control output for an exoskeleton.** The RP2350A has free GPIO and PIO state machines.
-- **Third IMU.** The HAT has a third IMU connector (`J_IMU_DP1`). The firmware does not
-  support a third IMU yet, and pin 7 of this connector carries the shield of the sEMG cables.
+- **More sEMG channels.** Two converter channels are free, but using them needs changes to the
+  firmware and the input circuit.
+- **A third IMU.** The connector `J_IMU_DP1` exists. The firmware does not support it yet, and its pin
+  7 carries the shield of the sEMG cables.
+- **Control of a device.** The microcontroller has free pins and state machines.
 
 ## See also
 
-[`00` overview](00_overview.md), [`s01` software stack](software/s01_pi5_software_stack.md),
-[`h00` build guide](hardware/h00_build_guide.md), [`h06` synchronization](hardware/h06_synchronization.md),
-[`s02` data pipeline](software/s02_data_pipeline.md).
+[Overview](00_overview.md), [synchronization](hardware/h06_synchronization.md),
+[session file](software/s02_data_pipeline.md), [build guide](hardware/h00_build_guide.md).
 
-<!-- docs-reviewed: 2026-12-17 -->
+<!-- docs-reviewed: 2026-12-30 -->

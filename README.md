@@ -50,6 +50,7 @@ measured ([full-resolution video](docs/media/fit.mp4)).*
 
 | I want to | Start here |
 |---|---|
+| understand the theory | [the theory in plain words](docs/05_theory.md) |
 | build the instrument | [build guide](docs/hardware/h00_build_guide.md), from the parts to the first recording |
 | install the recorder | [Recorder and firmware](#recorder-and-firmware) |
 | record a session | [setup checklist](docs/operations/op01_setup_checklist.md) and [safety rules](docs/operations/op04_emg_study_safety_sop.md) |
@@ -264,7 +265,7 @@ The papers name the snapshot of the data, the code hash and the commit behind th
 | Snapshots | dataset `r25a`, analysis of record `r25`, validation `v23` |
 | Hash of the analysis code | `c3f48cd492fe27e4` |
 | Commits of the paper exports | `d00c7900, d3f7fe28` |
-| Commit this release was built from | `fabadc77` |
+| Commit this release was built from | `f92d95f9` |
 
 The commits belong to our working repository, which is not public.
 [`PROVENANCE.json`](PROVENANCE.json) lists the values per paper. The submitted versions of the

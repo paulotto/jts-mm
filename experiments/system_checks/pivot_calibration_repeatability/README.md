@@ -7,58 +7,50 @@ SPDX-License-Identifier: MIT
 
 # Pointer pivot calibration repeatability
 
-Stability and repeatability of the pivot calibration of the pointer (CT) tip, as the scatter of
-the tip offset $t_{\text{tip}}$ and the least-squares (OLS) residuals over independent
-repetitions. The validation study refits ten such runs (calibration repeatability, VD27,
-[an14 §11f](../../../docs/analysis/an14_system_validation.md#11f-calibration-repeatability)).
+The cameras see the tags of the pointer, not its tip. The pivot calibration finds the tip. The pointer is turned about its fixed tip, and the only
+point that does not move is the tip. This check repeats the calibration and shows how much the tip position $t_{\text{tip}}$ scatters.
 
-## Data
+The validation study uses ten such runs ([`an14`](../../../docs/analysis/an14_system_validation.md)).
 
-`jtsmm ct-calibrate --persist-ct-calibration` stores each run under
-`session.ct_calibration_recordings_dir` (`session.persist_ct_calibration` is off by default).
-The folder name starts with the experiment name (the experiment plan, else
-`session.experiment.name`), for example `ct_tip_calibration_<N>`.
+## Record the runs
 
-```text
-~/experiments/5_2_1_pivot_calibration_repeatability/recordings/<slug>_<timestamp>/
-  ct_tip_calibration.json
-  poses.json
-  meta.json
-  calibration_bundle.h5   # snapshot of the optical calibration at capture time
-  optical.yaml            # snapshot of the optical configuration (mounts, markers)
-  frames/
+You need the calibrated cameras, the connected HAT, the pointer and the printed
+[pivot cup](../../../hardware/mechanical/README.md). Follow the
+[steps of the pivot calibration](../../../software/jtsmm/README.md#ct-tip-pivot-calibration) and repeat this command, one run each:
+
+```bash
+jtsmm ct-calibrate --persist-ct-calibration
 ```
+
+Each run is stored in `~/experiments/5_2_1_pivot_calibration_repeatability/recordings/<name>_<timestamp>/`.
+
+| File | Content |
+|---|---|
+| `ct_tip_calibration.json` | tip position |
+| `poses.json` | poses of the pointer during the calibration |
+| `frames/`, `calibration_bundle.h5`, `optical.yaml`, `meta.json` | images, camera calibration and configuration of the run |
 
 ## How to use
 
-The scripts run from any directory. `analyze_repeatability.py` holds the default mode, and
-`eval_repeatability.py` imports it from the same folder and adds the two recompute modes. The
-path is relative to the repository root.
-
 ```bash
-python experiments/system_checks/pivot_calibration_repeatability/eval_repeatability.py                # stored tip JSONs
-python experiments/system_checks/pivot_calibration_repeatability/eval_repeatability.py --from-poses   # OLS again from poses.json
-python experiments/system_checks/pivot_calibration_repeatability/eval_repeatability.py --from-frames  # re-track with the run's snapshot, then OLS
+python experiments/system_checks/pivot_calibration_repeatability/eval_repeatability.py                # stored tips
+python experiments/system_checks/pivot_calibration_repeatability/eval_repeatability.py --from-poses   # fit again from the poses
+python experiments/system_checks/pivot_calibration_repeatability/eval_repeatability.py --from-frames  # find the tags again, then fit
 ```
 
-Options: `--input`, `--out`, `--no-plot`, `--from-poses`, `--from-frames`, `--optical-config`
-(used when a run has no `optical.yaml` snapshot). `--from-frames` needs
-`calibration_bundle.h5` in every run. Older runs without it can only be evaluated from the tip
-JSON or with `--from-poses`.
+`--from-frames` needs `calibration_bundle.h5` in every run. Other options are `--input`, `--out`, `--no-plot` and `--optical-config` (for runs without their
+own `optical.yaml`).
 
-Outputs in `~/experiments/5_2_1_pivot_calibration_repeatability/results/`:
-
-| File | Contents |
+| Output in `~/experiments/5_2_1_pivot_calibration_repeatability/results/` | Content |
 |---|---|
-| `repeatability_report.txt` | tip scatter and OLS residuals |
-| `repeatability_summary.json` | the same metrics, machine-readable |
-| `repeatability_runs.csv` | one row per calibration run |
-| `repeatability.png` | scatter, deviation from the mean and RMS bars |
+| `repeatability_report.txt`, `repeatability_summary.json` | scatter of the tip, errors of the least-squares fit |
+| `repeatability_runs.csv` | one row per run |
+| `repeatability.png` | deviation of each run from the mean |
 
 ## See also
 
-Up: [`experiments/`](../../README.md). The pointer and its calibration:
-[`docs/optical/03_pose_estimation_and_output.md`](../../../docs/optical/03_pose_estimation_and_output.md).
-The IMU counterpart: [`imu_optical_handeye`](../imu_optical_handeye/README.md).
+[`experiments/`](../../README.md),
+[`opt03` pose estimation](../../../docs/optical/03_pose_estimation_and_output.md),
+[IMU mounting repeatability](../imu_optical_handeye/README.md).
 
-<!-- docs-reviewed: 2026-12-17 -->
+<!-- docs-reviewed: 2026-12-30 -->

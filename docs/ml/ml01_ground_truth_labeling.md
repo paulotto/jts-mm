@@ -6,14 +6,14 @@ SPDX-License-Identifier: CC-BY-4.0
 
 # ml01 — Ground-truth labels
 
-Where the class labels come from, how they are tied to the master clock, and the label sidecar
-that every later step reads. Code: `ml/io/labels.py` (sidecar), `ml/io/biomech_labels.py`
-(exporter), `ml/labeling/` (Dash app).
+A classifier needs to know what the jaw did at each moment. These labels come from the optical
+jaw motion, either computed automatically or painted by hand. Both ways write the same small file,
+the label sidecar, which all later steps read.
 
 ## Classes
 
-The axes are those of the maxillary frame (x anterior, y left, z up), in which the labels stage
-reads the incisal velocity ([`an02`](../analysis/an02_frames_and_kinematics.md)).
+There are seven classes. The directions are those of the incisal point in the maxillary frame
+(x forward, y left, z up, [`an02`](../analysis/an02_frames_and_kinematics.md)).
 
 | Id | Class | Direction |
 |----|-------|-----------|
@@ -24,102 +24,103 @@ reads the incisal velocity ([`an02`](../analysis/an02_frames_and_kinematics.md))
 | 4 | `RETRUSION` | −x |
 | 5 | `LEFT` | +y |
 | 6 | `RIGHT` | −y |
+| 255 | unlabelled | ignored in training and scoring |
 
-Sidecars store 255 for unlabelled time. Inside the window pipeline it is −1 (ignore). Unlabelled
-time is never REST.
+> [!NOTE]
+> Unlabelled time is not rest. `REST` exists only where a label says so. Inside the window code
+> the unlabelled value is −1.
 
-## 1. Two label sources, one format
+## 1. Two sources of labels
 
 | Source | Command | Use |
 |--------|---------|-----|
-| `biomech` labels stage, from the incisal velocity in the maxillary frame with task-specific axes and hysteresis ([`an05`](../analysis/an05_timing_and_onsets.md) §4) | `ml labels from-biomech` | the dataset study, all participants |
-| labels painted by hand on the mandibular landmark trajectory | `ml label` | spot checks of the automatic labels, new protocols |
+| Automatic, from the velocity of the incisal point ([`an05`](../analysis/an05_timing_and_onsets.md) §4) | `ml labels from-biomech` | dataset study, all participants |
+| Painted by hand on the jaw trajectory | `ml label` | spot checks, new protocols, your own recordings |
 
-Both write the same sidecar (§4). The `source` attribute records where a label came from.
+## 2. Automatic labels (`ml labels from-biomech`)
 
-## 2. `ml labels from-biomech`
+This command turns the labels of the analysis pipeline into sidecars, one per included
+participant for the primary motion take.
 
 ```bash
 ml labels from-biomech --store data/analysis/icorr2027 \
     --cohort experiments/dataset_study/cohort.yaml [--out DIR] [--data-dir DIR] [--pid s01 ...]
 ```
 
-- The cohort manifest lists the participants and their takes. It is not in the public
-  repository ([data availability](../analysis/README.md#data-availability)).
-- One sidecar per included participant, for the primary motion take. Secondary takes are never
-  pooled. Default output `<store>/ml_labels/<session folder>_labels.h5`, ignored by git.
-- The labels stage stores per phase `<phase>__t_us` and `<phase>__label` (REST = 0 to RIGHT = 6,
-  −1 = untracked). The exporter writes −1 as 255.
-- `optical_frame` is the nearest frame on `/optical/t_master_us`. An offset above half a frame is
-  an error, and the largest offset is stored. Phases whose label times overlap or are unsorted are
-  an error.
-- `subject_id` is the participant id, `session_id` the id of the take. `session_path`,
-  `mvc_session` and `mvc_ref_uv` let `ml dataset` find the take and its MVC take. `mvc_ref_uv` is
-  the zero-phase `biomech` reference (`emg` stage, table `refs`, column `p95_uv`), used only when
-  there is no MVC take ([`ml02`](ml02_emg_preprocessing.md) §5).
-- Participants without an `ok` labels result in the store, or without their `session.h5`, are
-  skipped and reported.
-- Session folders are found through `--data-dir`, then `$JTSMM_DATA_DIR`, then `paths.data_dir`
-  of the `study.yaml` next to the manifest.
+- The cohort file lists participants and takes. It is not in the public repository
+  ([data availability](../analysis/README.md#data-availability)).
+- Sidecars go to `<store>/ml_labels/<session folder>_labels.h5`. Git ignores this folder.
+- Recordings are searched in `--data-dir`, then `$JTSMM_DATA_DIR`, then `paths.data_dir` of the
+  study file next to the cohort file.
+- Participants without valid labels or without their recording are skipped and reported.
+- Each label is matched to the nearest optical frame. More than half a frame of offset is an
+  error, and so are unsorted or overlapping phases.
 
-## 3. `ml label` (manual)
+The sidecar also names the take with the reference contractions (MVC), which `ml dataset` needs
+for the normalization ([`ml02`](ml02_emg_preprocessing.md) §5).
+
+## 3. Labels by hand (`ml label`)
+
+The command opens a browser app that shows the jaw trajectory of one experiment phase at a time.
 
 ```bash
-ml label SESSION.h5 [--jts-output jaw_motion.h5] [--jts-config cfg.json] [--labels OUT] \
-    [--host 0.0.0.0] [--port 8050] [--local-only] [--velocity/--no-velocity] \
-    [--invert-axis x|y|z] [--config FILE]
+ml label SESSION.h5 [--jts-output jaw_motion.h5] [--labels OUT] [--port 8050] [--local-only]
 ```
 
-Defaults come from `label:` in `ml.yaml`. `--local-only` binds to 127.0.0.1. The sidecar
-defaults to `<session_stem>_labels.h5`.
+1. Select a span with the box, the lasso or the slider.
+2. Paint a class. **IGNORE** or **Reset phase** makes a span unlabelled again.
+3. Repeat for every phase. The sidecar is `<session_stem>_labels.h5` beside the recording.
 
-- The operator labels the mandibular landmark trajectory of the JTS output
-  (`T_model_origin_mand_landmark_t`, embedded under `/jts/` or in a `jaw_motion.h5`). Without JTS
-  output the app shows the translation of the mandible tag array relative to the cranium array
-  from `/optical`. A separate `jaw_motion.h5` is read through the JTS package, an optional
-  install (`pip install -e "software/jtsmm[jts]"`, JTS is licensed CC BY-NC-SA 4.0). The group
-  embedded in the session needs no JTS.
-- One experiment phase at a time, the operator selects a span (box, lasso or slider) and paints
-  a class. **Unpainted frames are unlabelled (255) and ignored.** REST exists
-  only where it was painted. The IGNORE button and Reset phase return a span to unlabelled.
-- The trajectory must cover every optical frame, or exactly the config's
-  `analysis.experiment.frame_interval` (inclusive). Any other length is an error. Earlier versions
-  truncated it and shifted labels in time.
+Rules for the operator:
 
-Operator rules. Label the motion, not the hold (a mouth held open is REST). Leave ambiguous
-transitions unpainted. Label complete repetitions.
+- Label the motion, not the hold. A mouth held open is `REST`.
+- Leave unclear transitions unpainted.
+- Label complete repetitions.
+
+By default the app is reachable from the network. `--local-only` limits it to this computer. The
+other defaults are under `label:` in `ml.yaml`.
+
+**Which trajectory is shown.** The app shows the mandibular landmark from the JTS output, embedded
+in the recording or in a separate `jaw_motion.h5`. Without it, the app shows the jaw array relative
+to the head array. The trajectory must cover every optical frame or exactly the frame interval of
+the JTS configuration.
+
+Reading a separate `jaw_motion.h5` needs the optional JTS package
+(`pip install -e "software/jtsmm[jts]"`, licensed CC BY-NC-SA 4.0).
 
 ## 4. Sidecar format (schema 1.1)
 
-```
-/labels/
-├── t_master_us    (F,) uint64   optical frame times of the labelled span
-├── optical_frame  (F,) int64    absolute optical frame index
-├── y              (F,) uint8    0..6, 255 = unlabelled
-├── bout_id        (F,) int32    id of each run of equal values, from 1 (REST and 255 included)
-└── attrs: class_names, unlabelled_value (255), source, labeler, trajectory_source,
-           jts_output, jts_config, jts_group, session_id, subject_id, created_utc,
-           schema_version, n_labeled, n_unlabelled, n_rest, class_counts
-           [+ from-biomech: session_path, mvc_session, mvc_ref_uv, mvc_ref_source,
-              biomech_store, labels_key, labels_run_id, phases, max_frame_offset_us]
-```
+Labels are stored on the optical frames with their master-clock time, so one file serves EMG and
+IMU.
 
-Labels are stored on the optical grid with explicit `t_master_us`, so one file serves EMG, IMU
-and fusion. Schema 1.0 files (no 255, unpainted frames were REST) are still read. Negative
-`bout_id` values of older writers are recomputed on read. The window groups come from the window
-labels anyway ([`ml03`](ml03_feature_extraction.md) §6).
+| Dataset in `/labels/` | Type | Content |
+|-----------------------|------|---------|
+| `t_master_us` | uint64 | time of each optical frame |
+| `optical_frame` | int64 | index of the frame in the recording |
+| `y` | uint8 | class 0 to 6, or 255 |
+| `bout_id` | int32 | number of the run of equal labels, from 1 |
 
-## 5. Validation on load
+The attributes hold the class names, the source of the labels, the session and subject id, counts
+per class and the schema version. The automatic export adds the paths of the take and its MVC take
+and the MVC reference values.
 
-`read_labels` rejects unknown schemas, times that do not increase, arrays of unequal length and
-values outside 0 to 6 and 255. `ml dataset` also rejects a sidecar whose `session_id` names
-another take, and a take without a subject id ([`ml03`](ml03_feature_extraction.md) §1).
+A file is rejected when its schema is unknown, its times do not increase, its arrays differ in
+length or a value is outside the table above. `ml dataset` also rejects a sidecar that belongs to
+another take or has no subject id. Files of schema 1.0 are still read. They have no 255, and
+unpainted frames count as `REST` there.
+
+## Where it is in the code
+
+| Step | File |
+|------|------|
+| Sidecar | `ml/io/labels.py` |
+| Export of the automatic labels | `ml/io/biomech_labels.py` |
+| Browser app | `ml/labeling/` |
 
 ## See also
 
-[README](README.md) (data contract),
 [`ml03` windows and features](ml03_feature_extraction.md),
-[`an05` labels](../analysis/an05_timing_and_onsets.md) (§4, label validity §4.1),
-[`an02` frames](../analysis/an02_frames_and_kinematics.md).
+[`an05` labels](../analysis/an05_timing_and_onsets.md) (§4),
+[`an02` frames](../analysis/an02_frames_and_kinematics.md), [ML overview](README.md).
 
-<!-- docs-reviewed: 2026-12-17 -->
+<!-- docs-reviewed: 2026-12-30 -->

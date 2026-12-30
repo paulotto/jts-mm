@@ -6,23 +6,22 @@ SPDX-License-Identifier: CC-BY-4.0
 
 # h07 — Power sheet (schematic walkthrough)
 
-How the power supply is built on the KiCad sheet `hardware/jtsmm_hat/sheets/power.kicad_sch` of
-board revision 0.0.1: one LDO for 3.3 V, a boost and a second LDO for the 5 V analog rail, four
-test pads and four panel LEDs. Read it to check, repair or modify this part of the HAT. The
-reasons behind the power tree and the ground split are in the
-[design note](h07_power_grounding_safety.md).
+This page lists every part, pin and net of the KiCad sheet
+`hardware/jtsmm_hat/sheets/power.kicad_sch` (board revision 0.0.1). Use it to check, repair or
+modify the power supply of the HAT. Why the supply and the grounds are built this way is explained
+in the [design note](h07_power_grounding_safety.md).
 
 ## At a glance
 
-- **Input:** `+5V_IN` from pins 2 and 4 of the Pi header, ground `GND_IN`, which is `DGND`.
-- **`+3V3D`:** `U_DLDO1` (TPS73633, 3.3 V fixed) for the RP2350A, the ADS1299 DVDD, the IMUs
-  and the logic.
-- **`+5VA`:** `U_BOOST1` (TPS61252) makes `+6.5V` (about 6.45 V), `U_ALDO1` (ADP7142, 5.0 V
-  fixed) makes `+5VA` for the ADS1299 AVDD.
-- **Grounds:** the boost and the 3.3 V LDO on `DGND`, the analog LDO on `AGND`. The only tie is
-  `NT_GND_TIE1` on the `emg` sheet.
-- **Not here:** the 1.1 V core switcher of the RP2350A (`L2`) is on the `mcu` sheet
-  ([`h05` MCU sheet](h05_mcu_schematic_build_guide.md) §1.1).
+| Rail | Made by | Feeds | Ground |
+|------|---------|-------|--------|
+| `+5V_IN` | Pi header pins 2 and 4 | the three regulators | `DGND` |
+| `+3V3D`, 3.3 V | `U_DLDO1` (TPS73633) | RP2350A, ADS1299 DVDD, IMUs, logic | `DGND` |
+| `+6.5V`, about 6.45 V | `U_BOOST1` (TPS61252) | `U_ALDO1` only | `DGND` |
+| `+5VA`, 5.0 V | `U_ALDO1` (ADP7142) | ADS1299 AVDD | `AGND` |
+
+The 1.1 V core supply of the RP2350A is on the `mcu` sheet
+([`h05` MCU sheet](h05_mcu_schematic_build_guide.md) §1.1).
 
 ## Circuit
 
@@ -46,110 +45,92 @@ reasons behind the power tree and the ground split are in the
 
 | Ref | Part / value | Footprint | Role |
 |-----|--------------|-----------|------|
-| `U_DLDO1` | TPS73633DBVR (catalog `H-IC-04`) | `Package_TO_SOT_SMD:SOT-23-5` | 3.3 V LDO, `+3V3D` |
-| `U_BOOST1` | TPS61252DSGR (`H-IC-03b`) | `Package_SON:WSON-8-1EP_2x2mm_P0.5mm_EP0.9x1.6mm` (renamed in the KiCad 10.0.8 library, [`h09`](h09_footprint_master_table.md#power)) | boost to `+6.5V` |
-| `U_ALDO1` | ADP7142AUJZ-5.0-R7 (`H-IC-03`) | `Package_TO_SOT_SMD:TSOT-23-5` | 5.0 V LDO, `+5VA` |
+| `U_DLDO1` | TPS73633DBVR (`H-IC-04`) | `Package_TO_SOT_SMD:SOT-23-5` | 3.3 V LDO |
+| `U_BOOST1` | TPS61252DSGR (`H-IC-03b`) | `Package_SON:WSON-8-1EP_2x2mm_P0.5mm_EP0.9x1.6mm` | boost converter |
+| `U_ALDO1` | ADP7142AUJZ-5.0-R7 (`H-IC-03`) | `Package_TO_SOT_SMD:TSOT-23-5` | 5.0 V LDO |
 | `L1` | 1.0 µH, Abracon AOTA-B201610S1R0MT | `jtsmm:AOTAB201610S3R3101T` | boost inductor |
 | `R13`, `R14` | 787 kΩ 1 %, 180 kΩ | 0603 | boost feedback divider |
 | `R15` | 20 kΩ | 0603 | boost current limit |
-| `R32`, `R33`, `R34` | 1 MΩ, 15 kΩ, 470 Ω | 0603 | power-good pull-ups and LED resistor |
-| `C30`, `C31` | 22 µF 10 V X5R | 0805 | boost output |
-| `C32` | 100 pF C0G | 0603 | feed-forward across `R13` |
+| `R32`, `R33` | 1 MΩ, 15 kΩ | 0603 | power-good pull-ups |
+| `R29`, `R31` | 2.2 kΩ | 0603 | resistors of `LED_5VIN1`, `LED_5VA_OK1` |
+| `R30`, `R34` | 470 Ω | 0603 | resistors of `LED_3V3D_OK1`, `LED_6V5D_PG1` |
 | `C24`, `C26`, `C29`, `C34`, `C37` | 10 µF X5R | 0805 | bulk |
-| `C35`, `C36` | 2.2 µF X5R | 0603 | ADP7142 input and output |
+| `C30`, `C31` | 22 µF 10 V X5R | 0805 | boost output |
+| `C35`, `C36` | 2.2 µF X5R | 0603 | `U_ALDO1` input and output |
 | `C25`, `C27`, `C33`, `C38` | 100 nF | 0402 | high-frequency bypass |
 | `C28` | 10 nF X7R | 0603 | noise reduction of `U_DLDO1` |
-| `LED_5VIN1`, `LED_3V3D_OK1`, `LED_6V5D_PG1`, `LED_5VA_OK1` | green LTST-C190KGKT (`H-PAS-05`) | `LED_SMD:LED_0603_1608Metric` | panel LEDs (Step 8) |
-| `R29`, `R31` | 2.2 kΩ | 0603 | LED resistors of `LED_5VIN1`, `LED_5VA_OK1` |
-| `R30` | 470 Ω | 0603 | LED resistor of `LED_3V3D_OK1` |
-| `TP_5VIN1`, `TP_3V3D1`, `TP_5VA1`, `TP_DGND_PWR1` | test pad | `TestPoint:TestPoint_Pad_D1.0mm` | bench access (Step 5) |
+| `C32` | 100 pF C0G | 0603 | feed-forward across `R13` |
+| `LED_5VIN1`, `LED_3V3D_OK1`, `LED_6V5D_PG1`, `LED_5VA_OK1` | green LTST-C190KGKT (`H-PAS-05`) | `LED_SMD:LED_0603_1608Metric` | panel LEDs |
+| `TP_5VIN1`, `TP_3V3D1`, `TP_5VA1`, `TP_DGND_PWR1` | test pad | `TestPoint:TestPoint_Pad_D1.0mm` | bench access |
 
-KiCad notes:
-
-- `L1` uses the symbol `jtsmm:AOTA-B201610S3R3-101-T` and the footprint of the 3.3 µH part of
-  the same series (same 2016 size) with the value 1uH and the MPN of the 1.0 µH part.
-- The regulators use the stock KiCad symbols `Regulator_Linear:TPS73633DBV`,
-  `Regulator_Switching:TPS61252DSG` and `Regulator_Linear:ADP7142AUJZ-5.0`.
-- Why the TPS61252. It boosts up to 6.5 V, which the LDO needs as headroom. The earlier
-  alternatives TPS61299 and TLV61070 stop at 5.5 V output.
+- **`L1`** uses symbol and footprint of the 3.3 µH part of the same series (same size), with the
+  value `1uH` and the part number of the 1.0 µH part.
+- **`U_BOOST1`** was chosen because it boosts up to 6.5 V. The TPS61299 and TLV61070 stop at 5.5 V,
+  which leaves the LDO no headroom. Its footprint has a new name in the KiCad 10.0.8 library
+  ([`h09`](h09_footprint_master_table.md#power)).
+- **Symbols** are the stock `Regulator_Linear:TPS73633DBV`, `Regulator_Switching:TPS61252DSG` and
+  `Regulator_Linear:ADP7142AUJZ-5.0`.
 
 ## Step 1 — Sheet ports and power symbols
 
-The sheet has three hierarchical labels:
-
 | Label | Direction | Root sheet |
 |-------|-----------|------------|
-| `+5V_IN` | in | from `HAT_5V0` of the `hat_plus` sheet (Pi header pins 2, 4) |
-| `GND_IN` | in | from `HAT_GND` of the `hat_plus` sheet. Joined to `DGND` at the sheet entry |
-| `ALDO1_SENSE` | out | to the `emg` sheet, where it meets `+5VA` at the ADS1299 (Step 3) |
+| `+5V_IN` | in | from `HAT_5V0` of the `hat_plus` sheet |
+| `GND_IN` | in | from `HAT_GND` of the `hat_plus` sheet, joined to `DGND` at the sheet entry |
+| `ALDO1_SENSE` | out | to the `emg` sheet, where it meets `+5VA` at the ADS1299 |
 
-The rails are global power symbols of the project library (`jtsmm:+5V_IN`, `jtsmm:+3V3D`,
-`jtsmm:+6.5V`, `jtsmm:+5VA`, `jtsmm:AGND`, `jtsmm:DGND`), not sheet ports. The other sheets
-use the same symbols. `PWR_FLAG` sits on `+5V_IN`, on `GND_IN`/`DGND` and on `AGND`. The
-regulator outputs drive `+3V3D`, `+6.5V` and `+5VA`.
+The rails are global power symbols of the project library (`jtsmm:+3V3D` and alike), not sheet
+ports. `PWR_FLAG` sits on `+5V_IN`, on `GND_IN`/`DGND` and on `AGND`.
 
 ## Step 2 — Digital 3.3 V rail (`U_DLDO1`, TPS73633)
 
 | Pin | Name | Connect to |
 |-----|------|------------|
-| 1 | IN | `+5V_IN` |
+| 1 | IN | `+5V_IN`, with `C24`, `C29` (10 µF) and `C25` (100 nF) to `DGND` |
 | 2 | GND | `DGND` |
-| 3 | EN | `+5V_IN`. The LDO runs whenever 5 V is present. TI allows EN = IN ([TPS736](https://www.ti.com/lit/ds/symlink/tps736.pdf)) |
-| 4 | NR | `C28` (10 nF) to `DGND`. Lowers the output noise. Do not tie it to OUT or leave it open |
+| 3 | EN | `+5V_IN`, so the LDO runs whenever 5 V is present |
+| 4 | NR | `C28` (10 nF) to `DGND`. Do not tie it to OUT or leave it open |
 | 5 | OUT | `+3V3D`, with `C26` (10 µF) and `C27` (100 nF) to `DGND` |
 
-The input shares `C24`, `C29` (10 µF) and `C25` (100 nF) with the boost. The load is about
-100 mA, at most 160 mA (estimate, [design note](h07_power_grounding_safety.md) §1.1).
-
-`+3V3D` also feeds `VREG_VIN` of the RP2350A. Its 1.1 V core switcher (`L2`, 3.3 µH, symbol
-`jtsmm:AOTA-B201610S3R3-101-T`, 4.7 µF on DVDD, `R39` 33 Ω with `C40` 4.7 µF on
-`VREG_AVDD`) is on the `mcu` sheet ([`h05` MCU sheet](h05_mcu_schematic_build_guide.md) §1.1).
+The load is about 100 mA, at most 160 mA (estimate, [design note](h07_power_grounding_safety.md) §1.1).
 
 ## Step 3 — Boost and analog 5 V rail
 
-An LDO cannot make 5.0 V from a 5 V input. The boost first raises it to about 6.45 V, the
-ADP7142 then makes 5.0 V from that. The circuit follows Figure 9 and Table 3 of the TPS61252
-datasheet, with the feedback divider changed from 5 V to 6.5 V.
+The boost raises 5 V to about 6.45 V, and the LDO makes a clean 5.0 V from it. The boost circuit
+follows Figure 9 and Table 3 of the TPS61252 datasheet, with another feedback divider.
 
 ### TPS61252 (`U_BOOST1`)
 
 | Pin | Name | Connect to |
 |-----|------|------------|
 | 1 | GND | `DGND` |
-| 2 | VOUT | `+6.5V`, with `C30`, `C31` (22 µF) to `DGND`, `R13`, `C32` and `R32` |
-| 3 | FB | `R13` (787 kΩ) from `+6.5V`, `R14` (180 kΩ) to `DGND`, `C32` (100 pF) from `+6.5V` |
+| 2 | VOUT | `+6.5V`, with `C30`, `C31` (22 µF) to `DGND` |
+| 3 | FB | `R13` (787 kΩ) and `C32` (100 pF) from `+6.5V`, `R14` (180 kΩ) to `DGND` |
 | 4 | ILIM | `R15` (20 kΩ) to `DGND`, a valley current limit of 500 mA ±20 % |
-| 5 | PG | open drain, `R32` (1 MΩ) to `+6.5V` and `R33` (15 kΩ) to `+5V_IN`, plus the panel LED (Step 8) |
+| 5 | PG | open drain, `R32` (1 MΩ) to `+6.5V`, `R33` (15 kΩ) to `+5V_IN`, LED (Step 8) |
 | 6 | EN | `+5V_IN` |
 | 7 | SW | `L1` to `+5V_IN` |
 | 8 | VIN | `+5V_IN` |
 | 9 (EP) | GND | `DGND`, must be soldered |
 
-`+5V_IN` and VIN are one node. `L1` goes from that node to SW only. A second wire from
-`+5V_IN` to SW would short `L1`.
-
-Output voltage (TPS61252 datasheet, V_FB = 1.2 V):
+The converter regulates until its feedback pin sees 1.2 V (V_FB). The divider therefore sets the
+output voltage:
 
 ```text
 V_OUT = V_FB × (1 + R13 / R14) = 1.2 V × (1 + 787 kΩ / 180 kΩ) ≈ 6.45 V
 ```
 
-787 kΩ is an E96 value. Earlier notes name 795 kΩ, the exact value for 6.5 V.
+- `L1` is the only connection between `+5V_IN` and SW. A second wire would short it.
+- All returns of the boost go to `DGND`, never to `AGND`.
 
-All returns of the boost (pin 1, the pad, `C30`, `C31`, `R14`, `R15`) go to `DGND`, never to
-`AGND`.
+Parts with other values than in the datasheet circuit:
 
-Names in the TI datasheet and on the board:
+| Datasheet | On the board |
+|-----------|--------------|
+| C1 4.7 µF (input) | `C24`, `C29` 10 µF, `C25` 100 nF |
+| R1 768 kΩ, R2 243 kΩ (5 V output) | `R13` 787 kΩ, `R14` 180 kΩ |
 
-| TI Figure 9 / Table 3 | Value | On the board |
-|-----------------------|-------|--------------|
-| C1 (input) | 4.7 µF | `C24`, `C29` (10 µF) and `C25` (100 nF), shared with `U_DLDO1` |
-| C2 (feed-forward) | 100 pF | `C32` |
-| C3 (output) | 2 × 22 µF | `C30`, `C31` |
-| L1 | 1.0 µH | `L1` |
-| R1, R2 (feedback) | 768 kΩ, 243 kΩ for 5 V | `R13` 787 kΩ, `R14` 180 kΩ for 6.45 V |
-| R3 (ILIM) | 20 kΩ | `R15` |
-| R4 (PG pull-up) | 1 MΩ | `R32` |
+C2 is `C32`, C3 is `C30` and `C31`, R3 is `R15`, R4 is `R32`.
 
 ### ADP7142 (`U_ALDO1`)
 
@@ -158,62 +139,53 @@ Names in the TI datasheet and on the board:
 | 1 | VIN | `+6.5V`, with `C34` (10 µF), `C35` (2.2 µF), `C33` (100 nF) to `AGND` |
 | 2 | GND | `AGND` |
 | 3 | EN | `+6.5V`, so the LDO starts with the boost |
-| 4 | SENSE/ADJ | `ALDO1_SENSE`, which is `+5VA` at the ADS1299 on the `emg` sheet. No divider, the 5.0 V version is fixed |
+| 4 | SENSE/ADJ | `ALDO1_SENSE`, which is `+5VA` at the ADS1299. No divider, the output is fixed |
 | 5 | VOUT | `+5VA`, with `C36` (2.2 µF), `C37` (10 µF), `C38` (100 nF) to `AGND` |
 
-The ADP7142 (datasheet Rev. K) accepts 2.7 to 40 V at its input. The specifications are given at
-V_IN = V_OUT + 1 V, which the 6.45 V provides. Input and output capacitors of at least 2.2 µF ceramic X5R or X7R,
-the input capacitance at least as large as the output capacitance (both 12.3 µF here). Initial
-accuracy ±0.8 % typical. The TSOT package has no soft-start pin.
+| Property (datasheet Rev. K) | Value |
+|-----------------------------|-------|
+| Input range | 2.7 to 40 V, specified at 1 V above the output |
+| Capacitors | X5R or X7R, at least 2.2 µF each, input at least as large as output (12.3 µF each here) |
+| Initial accuracy | ±0.8 % typical |
 
-There is no LC filter between boost and LDO. The boost output capacitors return to `DGND`, the
-LDO input capacitors to `AGND` on the same `+6.5V` net. The LDO is the boundary into the analog
-domain.
+There is no LC filter between boost and LDO. The LDO is the boundary into the analog domain.
 
 ## Step 4 — `AGND` and `DGND`
 
-`AGND` and `DGND` are separate nets. Their only connection is the net tie `NT_GND_TIE1`
-(`Device:NetTie_2`, footprint `NetTie:NetTie-2_SMD_Pad0.5mm`) on the `emg` sheet, pin 1 to
-`AGND`, pin 2 to `DGND`. On the PCB it sits between pads 32 and 31 of `U_ADS1`
-([design note](h07_power_grounding_safety.md) §2.2,
-[`h03` sEMG sheet](h03_emg_schematic_build_guide.md)). Do not add a second tie.
+The only connection of the two nets is the net tie `NT_GND_TIE1` on the `emg` sheet
+(`Device:NetTie_2`, footprint `NetTie:NetTie-2_SMD_Pad0.5mm`), pin 1 on `AGND` and pin 2 on `DGND`.
+Do not add a second tie ([design note](h07_power_grounding_safety.md) §2.2).
 
-```text
-DGND ◄── U_BOOST1, U_DLDO1, RP2350A, panel LED cathodes, Pi ground (GND_IN)
-AGND ◄── U_ALDO1 and its capacitors, ADS1299 analog side, pin 7 of the IMU connectors
-(PCB) AGND ──NT_GND_TIE1── DGND at the ADS1299
-```
-
-There is no `IMU_SHLD` net. Pin 7 of the IMU connectors is `AGND` directly.
+| Ground | Parts of this sheet |
+|--------|---------------------|
+| `DGND` | `U_BOOST1`, `U_DLDO1`, panel LEDs, `GND_IN` |
+| `AGND` | `U_ALDO1` and `C33` to `C38` |
 
 ## Step 5 — Bench test points
 
-Four test pads on the `power` sheet, next to the panel LEDs. Their place among all test pads is
-in [`h02`](h02_custom_hat_shield.md) §6.1.
+Measure with a multimeter against `TP_DGND_PWR1`. The pads sit next to the panel LEDs. All test pads
+of the board are in [`h02`](h02_custom_hat_shield.md) §6.1.
 
-| Ref | Net | Use | Accept (DMM) |
-|-----|-----|-----|--------------|
+| Ref | Net | Use | Accept |
+|-----|-----|-----|--------|
 | `TP_5VIN1` | `+5V_IN` | 5 V from the Pi under load | 4.8 to 5.2 V |
-| `TP_3V3D1` | `+3V3D` | check before the first SWD flash ([`h08`](h08_rp2350_flashing.md)) | 3.135 to 3.465 V |
+| `TP_3V3D1` | `+3V3D` | check before the first flash ([`h08`](h08_rp2350_flashing.md)) | 3.135 to 3.465 V |
 | `TP_5VA1` | `+5VA` | ADS1299 AVDD | 4.75 to 5.25 V |
 | `TP_DGND_PWR1` | `DGND` | meter and scope ground | |
 
-Other probe points are Pi header pins 2 or 4 (`+5V_IN`), pin 1 of `J_IMU_MTA1` against pin 2
-(`+3V3D`) and the rail side of `R31` (`+5VA`). `+6.5V` has no pad, `LED_6V5D_PG1` shows its
-state. The RP2350A core (DVDD, 1.1 V) has no pad either
-([`h05` MCU sheet](h05_mcu_schematic_build_guide.md) §1.6b).
+`+6.5V` has no pad, but `LED_6V5D_PG1` shows its state.
 
 ## Step 8 — Power panel LEDs
 
-Four green LEDs (LTST-C190KGKT) show the chain from the Pi 5 V to `+5VA`. They use no GPIO.
-All cathodes go to `DGND`. The currents below assume about 2 V forward voltage.
+Four green LEDs show the chain from the Pi to `+5VA`. They light in the order of the table. All
+cathodes go to `DGND`. The currents assume about 2 V forward voltage.
 
-| LED | Value | Wiring | Current |
-|-----|-------|--------|---------|
-| `LED_5VIN1` | `LED_5VIN_Green` | `+5V_IN` ── `R29` 2.2 kΩ ── LED | about 1.4 mA |
-| `LED_3V3D_OK1` | `LED_3V3D_OK_Green` | `+3V3D` ── `R30` 470 Ω ── LED | about 3 mA |
-| `LED_6V5D_PG1` | `LED_6V5D_PG_Green` | PG of `U_BOOST1` ── `R34` 470 Ω ── LED, PG pulled up by `R33` 15 kΩ to `+5V_IN` | about 0.2 mA |
-| `LED_5VA_OK1` | `LED_5VA_OK_Green` | `+5VA` ── `R31` 2.2 kΩ ── LED | about 1.4 mA |
+| LED | Wiring | Current | Dark means |
+|-----|--------|---------|------------|
+| `LED_5VIN1` | `+5V_IN`, `R29` 2.2 kΩ | about 1.4 mA | no 5 V from the Pi |
+| `LED_3V3D_OK1` | `+3V3D`, `R30` 470 Ω | about 3 mA | `U_DLDO1` or a short on `+3V3D` |
+| `LED_6V5D_PG1` | power-good pin, `R34` 470 Ω | about 0.2 mA (dim by design) | the boost does not regulate |
+| `LED_5VA_OK1` | `+5VA`, `R31` 2.2 kΩ | about 1.4 mA | `U_ALDO1` or a short on `+5VA`, if the LED before it is on |
 
 ```text
 +6.5V ──[R32 1M]── PG (pin 5) ──[R33 15k]── +5V_IN
@@ -221,46 +193,33 @@ All cathodes go to `DGND`. The currents below assume about 2 V forward voltage.
                      └──[R34 470]──► LED_6V5D_PG1 ── DGND
 ```
 
-PG of the TPS61252 is an open drain. It is released once the feedback voltage reaches 95 % of
-its nominal value and pulls low when it falls below 90 % (datasheet §10.3.6). So
-`LED_6V5D_PG1` is on while the boost regulates and off on a fault. PG has two pull-ups.
-`R32` (1 MΩ) goes to `+6.5V` and `R33` (15 kΩ) to `+5V_IN`, and `R33` sets the LED current.
-Because `R33` sits on the input rail, PG would float high with EN low and the LED could glow with
-the boost off. On this board EN is tied to VIN.
-
-`LED_5VA_OK1` shows only that `+5VA` is present, not the margin of the regulation. If
-`LED_6V5D_PG1` is on and `LED_5VA_OK1` off, suspect `U_ALDO1` or a short on `+5VA`. The
-order at power-up is `LED_5VIN1`, `LED_3V3D_OK1`, `LED_6V5D_PG1`, `LED_5VA_OK1`.
+The power-good pin is released once the feedback voltage reaches 95 % of its nominal value and
+pulls low below 90 % (TPS61252 datasheet §10.3.6). `R33` sets the LED current. `LED_5VA_OK1` shows
+only that the voltage is present, so measure `TP_5VA1` to check its value.
 
 ## Step 9 — ERC
 
 - `PWR_FLAG` on `+5V_IN`, `GND_IN`/`DGND` and `AGND`.
-- EN of all three regulators connected (`U_DLDO1` and `U_BOOST1` to `+5V_IN`, `U_ALDO1` to
-  `+6.5V`).
+- EN of `U_DLDO1` and `U_BOOST1` on `+5V_IN`, EN of `U_ALDO1` on `+6.5V`.
 - NR of `U_DLDO1` with 10 nF to `DGND`.
 - Boost returns on `DGND`, `U_ALDO1` returns on `AGND`.
 - SENSE of `U_ALDO1` on `ALDO1_SENSE`, which ends on `+5VA` on the `emg` sheet.
 
 ## Step 10 — Layout
 
-- The boost (`U_BOOST1`, `L1`, `C30`, `C31`) and `U_DLDO1` sit on the bottom side in the
-  digital part of the board, `U_ALDO1` with its capacitors on the bottom side of the analog
-  extension.
-- Regulator capacitors directly at the IC pins
-  ([design note](h07_power_grounding_safety.md) §1.5).
-- Keep the boost switch node (`L1` to SW) small and over `DGND`.
-- The ground split and the star tie are described in the
-  [design note](h07_power_grounding_safety.md) §2 and [`h10`](h10_kicad_pcb_layout_guide.md).
+- The regulators are on the bottom side. `U_BOOST1` and `U_DLDO1` sit in the digital part, `U_ALDO1`
+  on the analog extension.
+- Place regulator capacitors directly at the pins.
+- Keep the switch node (`L1` to SW) small and over `DGND`.
 
-## Not on the board
-
-There is no infrared ring driver, no ring supply and no other 5 V load output on the `power`
-sheet ([design note](h07_power_grounding_safety.md) §1.2 and §4).
+Zones and the ground split are in [`h10`](h10_kicad_pcb_layout_guide.md).
 
 ## See also
 
-[Design note](h07_power_grounding_safety.md), [`h02` HAT design](h02_custom_hat_shield.md),
-[`h03` sEMG sheet](h03_emg_schematic_build_guide.md), [`h05` MCU sheet](h05_mcu_schematic_build_guide.md),
-[`h09` footprints](h09_footprint_master_table.md), [schematic conventions](_schematic_build_guide_conventions.md).
+- [Design note](h07_power_grounding_safety.md)
+- [`h02` HAT design](h02_custom_hat_shield.md)
+- [`h05` MCU sheet](h05_mcu_schematic_build_guide.md)
+- [Footprint table](h09_footprint_master_table.md)
+- [Schematic conventions](_schematic_build_guide_conventions.md)
 
-<!-- docs-reviewed: 2026-12-17 -->
+<!-- docs-reviewed: 2026-12-30 -->

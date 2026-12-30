@@ -6,85 +6,82 @@ SPDX-License-Identifier: CC-BY-4.0
 
 # Mechanical parts (3D-printed hardware)
 
-The 3D-printed parts of JTS-MM in every version, with the FreeCAD models, the print records and
-the design analyses behind the teeth attachment.
+The 3D-printed parts of JTS-MM in every version, with their FreeCAD models and print records. To
+build the system, you only need the first section. Why the parts look as they do is in
+[`h11`](../../docs/hardware/h11_mechanical_parts.md).
 
 <picture>
 <source media="(prefers-color-scheme: dark)" srcset="../../docs/media/parts_dark.png">
 <img src="../../docs/media/parts.png" alt="The printed parts of the dataset study and of the systems study, with size and printed mass">
 </picture>
 
-The parts are the teeth attachment, the mouth and head markers (the jaw and head arrays), the
-calibration tool (pointer), the CT calibrater (pivot cup), the teeth protector and the trueness
-ladder and array. One manifest, [`parts.yaml`](parts.yaml), lists all of them and states which
-version each study used. The paper figures, the gallery, the 3D viewer and the figure above
-read it through [`biomech/hwparts.py`](../../software/biomech/biomech/hwparts.py). Design
-reasons, masses and results are in
-[`h11_mechanical_parts.md`](../../docs/hardware/h11_mechanical_parts.md).
+*The printed parts of both studies, with size and printed mass.*
 
 ## Which version to print
 
-Two studies used these parts. In the files they have short ids. `icorr2027` is the dataset
-study (the name of its result store, kept from its first paper). `jtsmm_validation` is the
-systems study, the comparison with the Qualisys and Delsys reference systems. T1 and T2 are its
-two comparison participants. To build JTS-MM without a Qualisys system, print the dataset-study
-versions and the pivot cup, which the tip calibration of the pointer needs. The Qualisys + ArUco
-versions add sockets for the reflective markers of the reference (see
-[Known issues](#known-issues)).
+Print the parts in the column "Dataset study". The versions of the systems study add sockets for the
+reflective markers of a Qualisys system. You need them only for a comparison with such a system.
 
-| Part | Dataset study (`icorr2027`) | Systems study (`jtsmm_validation`) |
+| Part | Dataset study | Systems study (with Qualisys) |
 |---|---|---|
-| Teeth attachment | [`parts/teeth_attachment/v5_print_2026-10-03.stl`](parts/teeth_attachment/v5_print_2026-10-03.stl) (Version 5, inner-arc separation 5 mm) | the same |
-| Mouth marker (jaw array) | [`parts/mouth_marker/aruco.stl`](parts/mouth_marker/aruco.stl) (ArUco + IMU) | [`parts/mouth_marker/qualisys_aruco.stl`](parts/mouth_marker/qualisys_aruco.stl) |
-| Head marker (head array) | [`parts/head_marker/aruco_2026-08-18.stl`](parts/head_marker/aruco_2026-08-18.stl) (ArUco + IMU) | [`parts/head_marker/qualisys_aruco.stl`](parts/head_marker/qualisys_aruco.stl) for T2. T1 wore the dataset head marker with reflective markers stuck on |
-| Calibration tool (pointer) | [`parts/calibration_tool/aruco.stl`](parts/calibration_tool/aruco.stl) | [`parts/calibration_tool/qualisys_aruco.stl`](parts/calibration_tool/qualisys_aruco.stl) |
-| CT calibrater (pivot cup) | [`parts/ct_calibrater/cad_2026-10-09.stl`](parts/ct_calibrater/cad_2026-10-09.stl) (CAD state of 9 Oct 2026) | [`parts/ct_calibrater/v1.stl`](parts/ct_calibrater/v1.stl) |
-| Trueness ladder and array | – | [`parts/trueness_ladder/v1.stl`](parts/trueness_ladder/v1.stl), [`parts/trueness_array/v1.stl`](parts/trueness_array/v1.stl) |
+| Teeth attachment | [`v5_print_2026-10-03.stl`](parts/teeth_attachment/v5_print_2026-10-03.stl) | the same |
+| Jaw array (mouth marker) | [`aruco.stl`](parts/mouth_marker/aruco.stl) | [`qualisys_aruco.stl`](parts/mouth_marker/qualisys_aruco.stl) |
+| Head array (head marker) | [`aruco_2026-08-18.stl`](parts/head_marker/aruco_2026-08-18.stl) | [`qualisys_aruco.stl`](parts/head_marker/qualisys_aruco.stl) |
+| Pointer (calibration tool) | [`aruco.stl`](parts/calibration_tool/aruco.stl) | [`qualisys_aruco.stl`](parts/calibration_tool/qualisys_aruco.stl) |
+| Pivot cup (CT calibrater) | [`cad_2026-10-09.stl`](parts/ct_calibrater/cad_2026-10-09.stl) | [`v1.stl`](parts/ct_calibrater/v1.stl) |
+| Trueness ladder and array | not needed | [`ladder`](parts/trueness_ladder/v1.stl), [`array`](parts/trueness_array/v1.stl) |
 
-- **ArUco tags.** The tags (`DICT_4X4_50`, ids in [`parts.yaml`](parts.yaml), sizes in
-  [`optical.yaml`](../../software/optical/etc/optical.yaml)) are printed as part of the arrays
-  in white and black PLA. They are not separate bodies or STL files. In the print record of the
-  head marker ([`print/head_marker_2026-08-18.3mf`](print/head_marker_2026-08-18.3mf), Bambu
-  Studio) the part is white and the black cells of the tags are painted onto its faces with the
-  second filament. For a new print, paint the black cells in the slicer from the tag image of
-  each id.
-- **IMU breakouts.** Each is held in its seat on the array by two cable ties through the four
-  corner mounting holes of the board and four holes drilled by hand into the seat.
+Print one teeth attachment for each participant, because it is glued to the teeth.
 
-## How to use
+**Settings of the recorded prints** (Bambu Studio, records in [`print/`](print/)):
+
+| Setting | Teeth attachment | Head array |
+|---|---|---|
+| Material | PETG | PLA, white and black |
+| Nozzle, layer height | 0.4 mm, 0.16 mm | 0.4 mm, 0.2 mm |
+| Walls, infill | 2, 15 % honeycomb | 2, 15 % grid |
+| Supports | on | off |
+
+There is no print record for the other parts. They were printed in PLA. Use filaments that are
+biocompatible for skin contact, and for the teeth attachment one that is approved for contact with
+the mouth.
+
+**Tags.** The tags are printed as part of the arrays and the pointer. The STL files do not contain
+the black cells.
+
+1. Get the image of each tag you need ([`opt01`](../../docs/optical/01_marker_setup.md)).
+
+   | Part | Tag IDs | Position, seen from the front with both tags upright |
+   |---|---|---|
+   | Head array | 1 and 8 | 1 on the left, 8 on the right |
+   | Jaw array | 17 and 13 | 17 on the left, 13 on the right |
+   | Pointer | 20 and 22 | turned against each other, the tip calibration `jtsmm ct-calibrate` finds the right mounting |
+
+2. Load the STL in the slicer in white. For an example, open
+   [`print/head_marker_2026-08-18.3mf`](print/head_marker_2026-08-18.3mf).
+3. Paint the black cells onto the tag faces with a second, black filament.
+4. After the print, measure each tag. It must be 30 mm wide.
+
+A tag that is turned or swapped gives a wrong pose. If it happened, correct the entry in
+[`optical.yaml`](../../software/optical/etc/optical.yaml) instead of the print
+([`opt01`](../../docs/optical/01_marker_setup.md) §5). Paper tags also work.
+
+How to finish the parts (pointer tip, head strap, holes for the IMUs) is in
+[`h00`](../../docs/hardware/h00_build_guide.md) §7.
+
+## Look at the parts in 3D
 
 ```bash
 cd hardware/mechanical
-make venv          # once: tools environment (.venv) from tools/requirements.txt
-make all           # parts, renders, analyses, viewer data, README tables, check
 make serve         # then open http://127.0.0.1:8072/hardware/mechanical/viewer/
 ```
 
-`make all` needs FreeCAD 1.1 (`freecad.cmd`, the snap) for its first step (`make parts`).
-Without FreeCAD run `make renders analyses viewer docs check`, which work from the committed
-STLs. A second `make all` changes no file.
-
 ## Which version a study used
 
-`usage` at the end of [`parts.yaml`](parts.yaml) names the variant of each part that each study
-used. `usage.overrides` holds the per-participant exceptions. In the override below, `s10` is
-the participant code of T1 in the configuration of the systems study.
-
-```yaml
-usage:
-  <study>:
-    teeth_attachment: <variant id>
-    mouth_marker: <variant id>
-  overrides:
-    <study>: {<pid>: {head_marker: <variant id>}}
-```
-
-After an edit run `make docs`, which rewrites the table below. The setup figures of both papers
-(`icorr_setup`, `val_setup`) then show the used head marker, mouth marker and calibration tool,
-the supplement items (`hw_parts`, `hw_table`, `val_hw_parts`, `val_hw_table`) list the used
-versions, and `biomech check-outputs` stops warning that the part versions are not specified.
-While a study's usage is `null`, the figures keep the original JTS renders and the supplement
-items show each part's `candidate` version, marked "(candidate)".
+The block `usage` at the end of [`parts.yaml`](parts.yaml) names the version of each part per study.
+`icorr2027` is the dataset study and `jtsmm_validation` the systems study. In the exception below,
+`s10` is participant T1 of the systems study, who wore the dataset head array with reflective markers
+stuck on.
 
 <!-- usage:begin -->
 | Study | Teeth attachment | Mouth marker | Head marker | Calibration tool | CT calibrater | Trueness ladder | Trueness array |
@@ -95,16 +92,82 @@ items show each part's `candidate` version, marked "(candidate)".
 Per-participant overrides: jtsmm_validation s10: head_marker=aruco_2026-08-18
 <!-- usage:end -->
 
+## Known issues
+
+The three reflective-marker sockets of the Qualisys + ArUco arrays lie close to a line. Markers on
+one line do not show a rotation about this line. The rotation about the long axis of the array is
+therefore poorly defined. Spread the sockets in a new print. ArUco tags and IMUs are not affected.
+
+| Array | Smallest height of the marker triangle |
+|---|---|
+| Head array with sockets (T2) | 6.4 mm |
+| Reflective markers stuck onto the dataset head array (T1) | 37.5 mm |
+| Jaw array (T1 and T2) | about 22 mm, long axis 67 mm |
+
+Further planned changes are in [`IMPROVEMENTS.md`](../../IMPROVEMENTS.md#printed-parts).
+
+## Contents
+
+| Path | Contents |
+|---|---|
+| [`parts.yaml`](parts.yaml) | manifest of all parts, versions and studies ([fields](../../docs/hardware/h11_mechanical_parts.md#7-partsyaml-fields)) |
+| `parts/<part>/` | one FreeCAD project per part and one STL per version |
+| [`print/`](print/) | slicer projects (3MF) and their settings (JSON) |
+| [`legacy/`](legacy/README.md) | parts of the first-generation JTS |
+| [`scan/teeth_02.stl`](scan/teeth_02.stl) | scan of a lower dental arch, used for the design |
+| [`analyses/incisor_attachment/`](analyses/incisor_attachment/README.md) | why flat jaws slip off a front tooth |
+| [`analyses/molar_clamp_concepts/`](analyses/molar_clamp_concepts/README.md) | five clamp concepts for the molars |
+| [`renders/`](renders/), [`figures/`](figures/), [`tables/`](tables/) | generated images, figures and tables |
+| [`viewer/`](viewer/) | 3D viewer for the browser |
+| [`tools/`](tools/) | scripts behind `make` |
+
+## Change a part
+
+These steps need FreeCAD 1.1 (`freecad.cmd`). Work in `hardware/mechanical/`.
+
+1. Run `make venv` once. It creates the tool environment `.venv`.
+2. Open `parts/<part>/<part>.FCStd` and change the part. The dimensions are in the `Params*` sheets.
+3. For a new version, make a new body and add a variant with `stl:` and `fcstd_body:` to
+   `parts.yaml`. The printed version then stays reproducible.
+4. Run `make parts UPDATE=1`. It exports the STL files.
+5. Run `make renders analyses viewer docs check`. The check must report no error.
+
+- **STL without a model.** Give the variant `stl:` and `cad_pending: true`. When you add the model
+  later, `make parts` accepts it only if it matches the STL within 0.01 mm.
+- **Print record.** Save the slicer project as `print/<part>_<variant>_<date>.3mf` and set `print:`
+  of the variant.
+
+| Command | What it does |
+|---|---|
+| `make all` | all steps below, a second run changes no file |
+| `make parts` | exports every CAD version and compares it with its STL. `UPDATE=1` replaces the STL |
+| `make renders` | renders new or changed versions |
+| `make analyses` | figures and tables of [`h11`](../../docs/hardware/h11_mechanical_parts.md) |
+| `make viewer` | data of the 3D viewer |
+| `make docs` | the generated tables of this page |
+| `make check` | checks manifest, files, renders and exports |
+| `make concepts` | repeats the molar-clamp study, about 3 min |
+| `make split` | makes the part files again from the original CAD file, which is not in the repository |
+| `make clean` | removes `build/` |
+
+Without FreeCAD, run `make renders analyses viewer docs check`. The options of the scripts are in
+[`h11` §8](../../docs/hardware/h11_mechanical_parts.md#8-tool-scripts-and-their-options). The paper
+exports read the same manifest, and
+`pytest -q software/biomech/tests/test_hwparts.py` checks it.
+
 ## Parts and versions
 
-Generated from `parts.yaml` by `make docs`. In the status column, `printed` has a slicer
-record, `used` is a version that a study recorded with although a later design exists, `variant`
-is a candidate version, and `superseded` was replaced by a later design and used by no study.
-Which version each study used is in the table [above](#which-version-a-study-used). The
-millimetres in the version-5 titles are the inner-arc separation (`Params.ta_separation`,
-[`h11` §2](../../docs/hardware/h11_mechanical_parts.md#2-teeth-attachment-design-history)).
-*CAD pending* means the STL is the authoritative geometry and the FreeCAD model is still to be
-added (see [Workflows](#workflows)).
+This table is generated from `parts.yaml`. The millimetres in the version-5 titles are the inner-arc
+separation ([`h11` §2](../../docs/hardware/h11_mechanical_parts.md#2-teeth-attachment-design-history)).
+
+| Status | Meaning |
+|---|---|
+| `printed` | has a print record |
+| `used` | a study recorded with it, a later design exists |
+| `variant` | another version, not superseded |
+| `superseded` | replaced by a later design, used by no study |
+
+`pending` in the CAD column means that only the STL exists.
 
 <!-- parts:begin -->
 | Part | Variant | Status | CAD | Size (mm) | Volume (cm³) | Date | Render |
@@ -137,111 +200,9 @@ added (see [Workflows](#workflows)).
 | Trueness array | [Version 1](parts/trueness_array/v1.stl) (`v1`) | variant | pending | 100 × 65 × 10 | 43.09 | 2026-10-02 | [iso](renders/trueness_array__v1__iso.png) |
 <!-- parts:end -->
 
-### Known issues
-
-**Reflective-marker sockets of the Qualisys + ArUco markers (`qualisys_aruco`, head and
-mouth).** Each marker carries three sockets for reflective markers, and they lie close to a
-line. A rigid body with nearly collinear markers fixes its rotation about the long axis poorly.
-In the comparison with Qualisys, the head body of T2 had a smallest triangle height of 6.4 mm,
-against 37.5 mm for the reflective markers that T1 wore stuck onto the dataset head marker. The
-mouth body measured about 22 mm across a 67 mm long axis in both participants. The analysis
-reports these geometries (`ref_quality:marker_geometry`). The ArUco tags and the IMU mounts are
-not affected.
-
-## Layout
-
-| Path | Contents |
-|---|---|
-| [`parts.yaml`](parts.yaml) | the manifest of parts, variants, candidates, analyses, render cameras and usage ([fields](../../docs/hardware/h11_mechanical_parts.md#7-partsyaml-fields)) |
-| `parts/<part>/` | `<part>.FCStd` (one FreeCAD project per part, all its versions as bodies) and one STL per variant |
-| [`legacy/`](legacy/README.md) | the first-generation JTS parts (the `jts` variants) |
-| [`scan/teeth_02.stl`](scan/teeth_02.stl) | lower-arch scan used by the concept study and the viewer (also hidden in `teeth_attachment.FCStd`) |
-| [`print/`](print/) | slicer records (Bambu Studio 3MF) and their settings (`*.json`, written by `make parts`) |
-| `source/` | local only (git-ignored): the original combined FreeCAD file, for `make split` |
-| [`renders/`](renders/) | one render per variant (2000 × 1600 px, palette PNG) and `index.json` (size, volume, area, material, solid and printed mass) |
-| [`figures/`](figures/), [`tables/`](tables/) | analysis figures (PDF, SVG, 300-dpi PNG) and tables (CSV, LaTeX, `crosscheck.json` with the measured geometry) |
-| [`viewer/`](viewer/) | interactive 3D viewer (three.js r160 from `software/jtsmm/viewer_web/vendor/`), `manifest.json`, decimated meshes in `models/` (scan 40 000, concepts 5000 faces) |
-| [`analyses/incisor_attachment/`](analyses/incisor_attachment/README.md) | why flat jaws slip off a lower incisor, arch against straight wings |
-| [`analyses/molar_clamp_concepts/`](analyses/molar_clamp_concepts/README.md) | molar-clamp concept study (scripts, report, CAD reference geometry) |
-| [`tools/`](tools/) | the scripts behind `make` (shared helpers in `tools/common.py`) |
-
-Part renders are 2000 × 1600 px, figures embed their images at 300 dpi, and the concept renders
-keep their native 1600 × 1230 px. All 3D renders are 256-colour palette PNGs (about six times
-smaller, no visible loss). The 45 MB voxel concept STLs, `build/`, `.venv/` and `source/` are
-git-ignored.
-
-## Commands
-
-From `hardware/mechanical/` unless noted.
-
-| Target | What it does |
-|---|---|
-| `make venv` | creates `.venv` with `tools/requirements.txt` (once) |
-| `make all` | `parts renders analyses viewer docs check` |
-| `make parts` | reads the print records (`tools/print_records.py`), exports every CAD-backed variant with FreeCAD (`tools/export_variants.py` to `build/regen/`, log `build/export.log`) and compares it with the committed STL (symmetric Hausdorff distance ≤ 0.01 mm, `tools/check.py`). `UPDATE=1` replaces committed STLs after an intentional CAD edit |
-| `make renders` | renders new or changed variants (`tools/render.py`) and refreshes `renders/index.json` |
-| `make analyses` | lineage and marker figures, version-5 variant distances, parts and cross-check tables (`tools/analyses.py`) |
-| `make viewer` | `viewer/manifest.json` and the decimated meshes (`tools/viewer_export.py`) |
-| `make docs` | the generated tables of this README (`tools/docs.py`) |
-| `make check` | manifest, files, renders, CAD exports (`tools/check.py`, exit 1 on errors) |
-| `make concepts` | re-runs the molar-clamp concept study (about 3 min), shrinks its renders, builds its report |
-| `make split` | re-creates the part files from `source/JTS_Models_simple_aruco.FCStd`. `FORCE=1` overwrites part files, which may hold later edits |
-| `make serve` | serves the repository on port 8072 for the viewer |
-| `make clean` | removes `build/` |
-
-The tool scripts and their options are in
-[`h11` §8](../../docs/hardware/h11_mechanical_parts.md#8-tool-scripts-and-their-options).
-
-The commands of the concept study are in its
-[README](analyses/molar_clamp_concepts/README.md). From the repository root:
-
-| Command | What it does |
-|---|---|
-| `biomech export --config experiments/dataset_study/study.yaml --paper experiments/dataset_study/paper_dataset.yaml [--gallery]` | dataset paper with `hw_parts` and `hw_table`. `--gallery` adds every form and the part renders |
-| `biomech export --config experiments/jtsmm_validation/study.yaml --paper experiments/jtsmm_validation/paper_systems.yaml [--gallery]` | systems paper with `val_hw_parts` and `val_hw_table` |
-| `biomech check-outputs --config experiments/dataset_study/study.yaml` | includes the hardware checks (manifest valid, part versions specified) |
-| `pytest -q software/biomech/tests/test_hwparts.py` | manifest, renders, CAD bodies, usage and candidates, titles against the reader text, every form |
-
-## Workflows
-
-- **Edit a part.** Open `parts/<part>/<part>.FCStd` in FreeCAD, change it (dimensions live in
-  the `Params*` spreadsheets) and save. Then run `make parts UPDATE=1 renders analyses viewer
-  docs`. Make a new version a new body plus a new variant in `parts.yaml`, so the printed
-  version stays reproducible.
-- **Add a variant.** Add it under the part's `variants` with `stl:`, `fcstd_body:` and, for a
-  parametric variant, `params:`. `make parts` exports and installs it, `make renders` renders
-  it. An STL-only variant needs only `stl:` and `cad_pending: true`. Give it a title like
-  "Version 6", not "V6".
-- **Add a CAD model for a *CAD pending* variant.** Save the model as `parts/<part>/<part>.FCStd`
-  (or add a body) and set `fcstd_body:`. `make parts` requires the export to match the
-  committed STL within 0.01 mm, so a stale model never replaces the printed geometry silently.
-  On a mismatch fix the model, or re-run with `UPDATE=1` if the model is the newer truth. Then
-  remove `cad_pending: true`.
-- **Add a print record.** Save the slicer project as `print/<part>_<variant>_<date>.3mf` and
-  set `print:` of the variant. `make parts` writes its settings (printer, filament, layer
-  height, infill, walls, supports) to `print/*.json`.
-- **Seat the teeth attachment on the scan.** The scan and the attachment are not in one frame.
-  Place the attachment on `Teeth_02` in `teeth_attachment.FCStd` and copy its placement to
-  `seat_on_scan` (already set).
-
-## Not implemented
-
-The planned changes of the printed parts (holes for the IMU cable ties, spread reflective-marker
-sockets, a fit map of the teeth-attachment variants) are in
-[`IMPROVEMENTS.md`](../../IMPROVEMENTS.md#printed-parts).
-
-## Provenance
-
-The part files were split on 2026-10-29 by `tools/split_fcstd.py` from
-`JTS_Models_simple_aruco.FCStd` (FreeCAD 1.1, last saved 2026-10-09), a CAD working file
-outside the repository that the part files fully contain. Every body recomputes to the source
-volume and box. The exported STLs, the 3MF records, the incisor analysis figures and the
-molar-clamp concept study came from the same folder. The original JTS parts are copied into
-[`legacy/`](legacy/README.md) and are listed here as the `jts` variants.
-
 ## See also
 
-Up: [`hardware/`](../README.md). Next: [mechanical parts design note](../../docs/hardware/h11_mechanical_parts.md),
-[legacy parts](legacy/README.md), [build guide](../../docs/hardware/h00_build_guide.md).
+Up: [`hardware/`](../README.md). Next: [design of the parts](../../docs/hardware/h11_mechanical_parts.md),
+[build guide](../../docs/hardware/h00_build_guide.md), [legacy parts](legacy/README.md).
 
-<!-- docs-reviewed: 2026-12-17 -->
+<!-- docs-reviewed: 2026-12-30 -->

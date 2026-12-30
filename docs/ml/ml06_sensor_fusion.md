@@ -6,87 +6,101 @@ SPDX-License-Identifier: CC-BY-4.0
 
 # ml06 — IMU path and sensor fusion
 
-How EMG and IMU are decoded together, with the IMU signals and features and the early and late
-fusion of the two. Code: `ml/core/signals.py`, `ml/core/features.py`, `ml/fusion/early.py`,
-`ml/fusion/late.py`. The dataset study uses early fusion with LDA, SVM and MLP, and an SVM late
-fusion as an exploratory variant ([`ml05`](ml05_evaluation.md) §6.1).
+Muscle activity and motion can be used together in two ways. Early fusion joins the features and
+trains one model. Late fusion trains one model per sensor and joins their decisions. This page
+describes both, and the IMU features they need. The dataset study uses early fusion, with late fusion
+as an exploratory variant ([`ml05`](ml05_evaluation.md) §6.1).
 
 ## 1. Question
 
-Does adding the mandible and cranium IMUs improve decoding over EMG alone, and does early or late
-fusion do it better? Windows, labels, folds, scorer and metrics stay the same, so the comparisons
-are paired.
+Does EMG add something to the two motion sensors, and which way of joining works better? Windows,
+labels, folds and scores are the same for all combinations, so the comparisons are paired.
+
+> [!NOTE]
+> The labels come from the measured jaw motion, and the IMUs measure motion too. An advantage of the
+> IMU over the EMG is therefore expected. Read every fusion result next to the EMG-only and IMU-only
+> results.
 
 ## 2. IMU signals and features
 
-The input is `quat` (game rotation vector) and `accel` (raw, with gravity) of `/imu_mta` and
-`/imu_cra`, each with its own time vector. There is no gyroscope stream. Samples with accuracy 0
-are dropped, and each stream is sorted with repeated stamps removed, in `ml dataset` as in the
-`biomech` loader.
+The input is the orientation (game rotation vector) and the acceleration with gravity of the jaw
+and the head IMU.
 
-| Signal (12) | Definition |
+| Signals | Definition |
 |-------------|------------|
-| `w_mta_*`, `w_cra_*` | angular velocity in the chip frame of each IMU, without the mounting rotation (deg/s), from the backward difference q[k−1]⁻¹ q[k] on a 200 Hz grid (SLERP resampling) |
-| `a_mta_*`, `a_cra_*` | gravity-free acceleration in the same chip frame, accel − Rᵀ g with R from the same quaternion |
+| Angular velocity, 3 axes per IMU | from the change of orientation between two samples, $q_{k-1}^{-1} q_k$, in deg/s |
+| Acceleration without gravity, 3 axes per IMU | $a - R^{T} g$ with $R$ from the same orientation |
 
-Per window there are 25 features, the mean and SD of the 12 signals plus the mean angular speed
-of the mandible. The GRU sub-frames hold the mean of each signal (`seq_imu`). No calibration
-against the optical setup is needed. The IMU measures the kinematics from which the labels are
-derived, so an IMU advantage is expected, and any fusion gain must be read against the EMG-only
-and IMU-only rows.
+The accelerometer measures motion and gravity together. The orientation tells where down is, so
+gravity can be subtracted. An error in the orientation leaves a part of gravity in the result.
+
+Both are given in the chip frame of each IMU, on a common 200 Hz grid. Samples that the sensor marks
+as unreliable (accuracy 0) are dropped.
+
+Each window gives 25 features. These are the mean and SD of the 12 signals and the mean angular speed
+of the jaw. The GRU gets the mean of each signal per sub-frame. No calibration against the cameras is
+needed.
 
 ## 3. Early fusion
 
-A feature set with several blocks (`emg+imu`, `seq+seq_imu`) is concatenated. `BlockScaler`
-standardizes every column on the training rows and weights block b by `sqrt(D / (B · d_b))`
-(D columns, B blocks, d_b columns of block b). Each block then carries the same total variance.
-Otherwise the 66 EMG columns would dominate the 25 IMU columns in an RBF distance by their number
-alone. A single block is plainly standardized.
+One model sees all features at once and can learn combinations, for example an active digastric
+together with a jaw that starts to turn.
+
+The feature blocks are placed side by side, for example `emg+imu`. Every column is standardized on
+the training rows. Block $b$ is then weighted by
+
+$$\sqrt{D / (B \cdot d_b)}$$
+
+with $D$ columns in total, $B$ blocks and $d_b$ columns in block $b$. Each sensor then has the same
+total variance. Without the weight the 66 EMG columns would dominate the 25 IMU columns by their
+number alone.
 
 ## 4. Late fusion
 
-One base model per block, with the posteriors combined (`late_<method>:<model>`, for example
-`late_stack:lda`).
+Each sensor first makes its own guess, and the guesses are then weighed. This is easier to
+inspect, but the model cannot learn combinations of single features.
 
-| Method | Combiner |
+One model per sensor is trained, and their class probabilities are combined. The name is
+`late_<method>:<model>`, for example `late_stack:lda`.
+
+| Method | How the probabilities are combined |
 |--------|----------|
-| `mean` | mean of the block posteriors |
-| `weighted` | convex weights chosen by macro-F1 on grouped out-of-fold posteriors, on a simplex grid with step `step` (default 0.1). Ties go to the first grid point, which puts most weight on the last block. `block_params` gives each block model its own hyper-parameters (used by the `late_fusion` variant, [`ml05`](ml05_evaluation.md) §6.1) |
-| `stack` | multinomial logistic regression on grouped out-of-fold posteriors |
+| `mean` | plain mean |
+| `weighted` | weights on a grid (step 0.1) that maximize the macro-F1. On a tie the last block gets the most weight |
+| `stack` | logistic regression on the probabilities |
 
-The out-of-fold posteriors use `GroupKFold` over the inner groups of the fold (at most 3 splits,
-at least 2 groups for `weighted` and `stack`), so the meta level never sees in-fold predictions.
-Every base model is built with `probability=True` ([`ml04`](ml04_models_and_training.md) §1).
-Every block is required at prediction.
+Weights and regression are fitted on predictions for held-out groups of the training rows (at most 3
+splits, at least 2 groups). All sensors must be present at prediction time.
 
-## 5. Comparison table
+## 5. Combinations
 
 | Configuration | Feature set and model |
 |---------------|-----------------------|
-| EMG only | `emg` |
-| IMU only | `imu` |
-| Early fusion | `emg+imu` (also `emg_nodig+imu`, in the stages `emg_imu`, `emg_nodig_imu`) |
-| Early fusion, sequences | `seq+seq_imu` with `gru` |
-| Late fusion | `emg+imu` with `late_mean:`, `late_weighted:`, `late_stack:` |
-
-Report differences against EMG only under the same protocol and seed. The `fusion_diagnostics`
-table of `ml_eval` shows how much each EMG feature encodes the participant
-([`ml05`](ml05_evaluation.md) §6).
+| EMG only, IMU only | `emg`, `imu` |
+| Early fusion | `emg+imu`, or `emg_nodig+imu` without the digastrics |
+| Early fusion of sequences | `seq+seq_imu` with `gru` |
+| Late fusion | `emg+imu` with `late_mean:`, `late_weighted:` or `late_stack:` |
 
 ## 6. Not implemented
 
-- A fallback to one modality when the other drops out. Late fusion could do it in principle, but
-  the code requires every block.
-- Intermediate fusion with a shared encoder.
-- Correcting IMU drift against the optical pose before feature extraction
-  ([`s05`](../software/s05_imu_processing.md) §5 describes the correction for the IMU path).
-- Optical data as a model input. It stays out on purpose, because it is the label source.
+- Decoding with one sensor when the other drops out.
+- A shared encoder for both sensors.
+- Correction of the IMU drift with the optical pose before the features are computed
+  ([`s05`](../software/s05_imu_processing.md) §5).
+
+## Where it is in the code
+
+| Step | File |
+|------|------|
+| IMU signals and features | `ml/core/signals.py`, `ml/core/features.py` |
+| Early fusion (`BlockScaler`) | `ml/fusion/early.py` |
+| Late fusion | `ml/fusion/late.py` |
 
 ## See also
 
 [`ml03` features](ml03_feature_extraction.md), [`ml04` models](ml04_models_and_training.md),
 [`ml05` evaluation](ml05_evaluation.md),
 [`s05` IMU processing](../software/s05_imu_processing.md),
-[`an05` §5](../analysis/an05_timing_and_onsets.md) (IMU features and scaling as formulas).
+[`an05`](../analysis/an05_timing_and_onsets.md) (§5, formulas).
 
-<!-- docs-reviewed: 2026-12-17 -->
+<!-- docs-reviewed: 2026-12-30 -->

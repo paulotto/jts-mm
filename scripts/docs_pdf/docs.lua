@@ -168,6 +168,11 @@ function RawBlock(b)
     end
   end
   if #imgs == 1 then imgs[1].attributes.width = nil end
+  if #imgs > 1 then                    -- a tall picture must not fill the page beside a small one
+    for _, im in ipairs(imgs) do
+      if im.t == "Image" then im.attributes.height = "33%" end
+    end
+  end
   if #imgs > 0 then return pandoc.Para(imgs) end
   local summary = t:match("<summary>(.-)</summary>")
   if summary then return pandoc.Para({pandoc.Strong(pandoc.Str(summary))}) end
@@ -208,7 +213,13 @@ function Link(l)
   end
   if r.file then
     if not r.exists then note("broken-link", docpath .. ": " .. l.target) end
-    -- a repository file: the text, or the path when the text is the path anyway
+    -- a repository file outside the book: on GitHub (book of a release), else only the text
+    local repo = os.getenv("DOCS_PDF_REPO") or ""
+    if repo ~= "" and r.exists then
+      local frag = l.target:match("#.*$") or ""
+      l.target = repo .. r.file:gsub("/$", ""):gsub(" ", "%%20") .. frag
+      return l
+    end
     return pandoc.Span(l.content)
   end
 end
@@ -235,6 +246,12 @@ function BlockQuote(q)
   p.content:insert(1, pandoc.Space())
   p.content:insert(1, pandoc.Strong({pandoc.Str(title .. ".")}))
   q.content[1] = p
+  if (title == "Warning" or title == "Caution") and FORMAT:match("latex") then
+    local out = pandoc.List({pandoc.RawBlock("latex", "\\begin{docswarning}")})
+    out:extend(q.content)
+    out:insert(pandoc.RawBlock("latex", "\\end{docswarning}"))
+    return out
+  end
   return q
 end
 
@@ -464,6 +481,7 @@ end
 -- math: GitHub/MathJax accepts "N_\mathcal T"; LaTeX needs the subscript in braces ----------
 function Math(m)
   m.text = m.text:gsub("µ", "\\upmu ")        -- the micro sign is not in the math font
+  m.text = m.text:gsub("\\Omega%f[%A]", "\\upOmega ")   -- ohm is upright, the font has no slanted one
   if m.mathtype == "DisplayMath" and FORMAT:match("latex") then
     local txt = m.text:gsub("([_^])%s*\\(%a+)%f[%A]%s*([%w])", function(op, cmd, arg)
       if cmd:match("^math") or cmd == "boldsymbol" or cmd == "bm" then
@@ -498,10 +516,16 @@ function Pandoc(doc)
     shift = 2 - (minlevel == 9 and 2 or minlevel)
     out:insert(pandoc.Header(1, pandoc.Str(title), {id = "chapter"}))
   end
-  for _, b in ipairs(blocks) do
+  for i, b in ipairs(blocks) do
     if b.t == "Header" then
       b.level = math.min(b.level + shift, 6)
       b.identifier = prefixed(b.identifier)
+      -- room for the heading with the first rows of what follows (a table or code would
+      -- otherwise move to the next page and leave the heading behind)
+      local nxt = blocks[i + 1]
+      if b.level > 1 and nxt and nxt.t ~= "Para" and nxt.t ~= "Header" then
+        out:insert(pandoc.RawBlock("latex", "\\needspace{9\\baselineskip}"))
+      end
     end
     out:insert(b)
   end

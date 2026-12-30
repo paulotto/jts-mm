@@ -7,255 +7,225 @@ SPDX-License-Identifier: CC-BY-4.0
 
 # cv02 — IMU calibration
 
-How the IMUs are calibrated: the rotation between each IMU and its tracked array (mounting
-calibration), and the calibration that the BNO085 runs on its own chip. Read it before the first
-recording and whenever an IMU is mounted or re-mounted.
+Each IMU needs one calibration by the operator, the rotation between the sensor chip and the array
+it is fixed to. Everything else is corrected by the BNO085 on its own chip. Read this page before
+the first recording and whenever an IMU is mounted again.
 
 ## At a glance
 
-- **Mounting calibration** (§6): `jtsmm imu calibrate --mode record`, once after each gluing or
-  re-mounting of an IMU. It fits the rotation from the IMU chip to its array from the optical
-  poses and the IMU orientations of a slow tumble. Every later take stores this rotation in its
-  `session.h5`.
-- **On-chip calibration** (§7): the BNO085 corrects its own gyroscope, accelerometer and
-  magnetometer biases while it runs. It is on by default, as in the recordings (§7.2).
-- **Not implemented:** an offline calibration of the sensor biases, scale factors, magnetometer
-  or noise model (§2 to §5). The analysis uses the orientations as the BNO085 delivers them.
+| Calibration | When | How |
+|-------------|------|-----|
+| Mounting rotation (§6) | once after each mounting of an IMU | `jtsmm imu calibrate --mode record` |
+| Sensor calibration on the chip (§7) | runs continuously, on by default | nothing to do |
+| Saved chip calibration for new studies (§7.2) | once per session day | movements, then `imu_savecal` |
 
-## 1. What gets calibrated
+## 1. When to calibrate again
 
-| Quantity | How | Stored where |
-|----------|-----|--------------|
-| Mounting rotation, IMU chip to array | hand-eye fit on a tumble (§6) | `/calibration/imu_mta/mounting_transform` and `imu_cra` (4 × 4, translation zero) in each `session.h5` |
-| Gyroscope, accelerometer and magnetometer biases | BNO085 on the chip, continuously (§7) | inside the sensor. The accuracy flags are stored with each report |
-| Lever arm of the IMU on the array | not fitted. From the CAD where needed ([`h11`](../hardware/h11_mechanical_parts.md)) | |
+| Trigger | What to repeat |
+|---------|----------------|
+| IMU re-mounted or replaced by another unit | mounting calibration |
+| Array reprinted or its shape changed | mounting calibration |
+| Constant offset above 5° between IMU and optical orientation at the start of a session | mounting calibration |
+| Chip calibration switched off, and a new session day or low accuracy in `imu_status` | saved chip calibration (§7.2) |
 
-## 2. Gyroscope bias offline (not implemented)
+The mounting calibration belongs to the pair of IMU and array, not to a participant.
 
-Planned: 60 s at rest, the mean rate as bias, stored per session. The BNO085 estimates this bias
-on the chip (§7), so the recordings do without.
+## 2. Offline sensor calibration (§2 to §5, not implemented)
 
-## 3. Accelerometer bias and scale offline (not implemented)
+The analysis uses the orientations as the BNO085 delivers them. Four calibrations of the design
+phase were not needed.
 
-Planned: six static positions, a least-squares fit of bias and scale per axis (Tedaldi et al.,
-2014). Not done. The BNO085 calibrates its accelerometer on the chip.
+| Section | Planned calibration | Why it is not needed |
+|---------|---------------------|----------------------|
+| §2 | gyroscope bias from 60 s at rest | estimated on the chip |
+| §3 | accelerometer bias and scale from several static positions | estimated on the chip |
+| §4 | magnetometer | the game rotation vector ignores the magnetometer |
+| §5 | noise model (Allan variance) | measured noise in [`an20`](../analysis/an20_acquisition_quality.md) |
 
-## 4. Magnetometer (not used)
+<a id="6-mounting-transform-rotation-now-translation-later"></a>
 
-The recordings use the game rotation vector, which ignores the magnetometer, so no magnetometer
-calibration is needed.
+## 6. Mounting calibration
 
-## 5. Noise model (not implemented)
+The IMU measures how its own chip turns, but the analysis needs to know how the array turns. The chip
+sits on the array at an unknown angle. The calibration finds this angle by turning array and chip
+together in front of the cameras, which measure the array while the chip measures itself. The result is
+the rotation `R_mount` (array ← chip). An error in it appears as a constant offset between IMU and
+optical orientation.
 
-Planned: an Allan-variance analysis of a long static recording per IMU. Not done. The measured
-noise of the recorded orientations is in [`an20`](../analysis/an20_acquisition_quality.md).
+### 6.1 Record and fit
 
-## 6. Mounting transform (rotation now; translation later)
+**Before you start**, you need a valid camera calibration ([`cv01`](cv01_camera_calibration.md)), both
+IMUs fixed in their arrays and connected to the HAT, and clean, visible tags. After a boot of the Pi,
+set the cameras to external trigger ([`op01`](../operations/op01_setup_checklist.md)).
 
-This calibration aligns each IMU chip frame to the corresponding optical array body (`MP` / MTA, `HP` / CRA). Errors here show up as a constant rotation offset between IMU and optical attitude.
+1. Stop `jtsmm view`. Only one program can use the USB link of the HAT.
+2. Start the calibration on the Pi. It tracks the tags, records no sEMG and guides through two phases.
 
-**Implemented now: rotation `R_mount = body←chip` via Park–Martin hand-eye (`AX = XB`) on relative motions. Stored as `/calibration/imu_mta|cra/mounting_transform` (4×4) with translation zero**.
+   ```bash
+   jtsmm imu calibrate --mode record
+   ```
 
-**Optional later: lever-arm `r` (chip position in the body frame) from optical origin acceleration vs IMU linear accel + gyro, or from CAD. Not required for mandible-vs-cranium attitude** (`q_rel`). Classic SE(3) hand-eye is the wrong estimator for `r` because the IMU quaternion has no chip position.
+3. **Jaw array** (`imu_mount_mta`, 20 to 30 s). Hold the array in the hand and turn it in slow
+   figure-eights about three axes. Keep its tags in view.
+4. **Head array** (`imu_mount_cra`, 20 to 30 s). A person wears the array on the forehead band and
+   moves the whole head about three axes. Nodding alone is not enough. Before a participant
+   arrives, the operator wears it.
+5. Press SPACE to start and to end each phase. The prompt names the phase that comes next.
+6. Read the report. The fit runs by itself at the end and prints one line per IMU. It worked when the
+   line says `ok` with a residual (`RMS`) of at most 3°, and `axes 3/3`.
 
-Do not fit absolute `R_optical(t)` vs `R(q_imu(t))` in a shared world (Wahba / Kabsch on orientations). Game rotation vector lives in a gravity-aligned, yaw-unreferenced earth frame; optical pose lives in the camera world. Relative motions cancel that unknown world-to-world yaw.
+| Output | What to do |
+|--------|------------|
+| `REJECTED` or a residual above 3° | repeat with a slower movement, and check that the IMU is not loose |
+| `axes 2/3` | repeat with turns about all three axes. The fit is still accepted if its residual is good |
+| Large residual again (10 to 20°) with fixed IMUs | frames and triggers do not match, see [`op03`](../operations/op03_troubleshooting.md#5-sync-issues) |
 
-### 6.1 Data
+To repeat only the fit, run `jtsmm imu calibrate --mode fit SESSION.h5`, with `--imu mta` or
+`--imu cra` for one array.
 
-One session HDF5, one array at a time (or both in one take with two SPACE phases):
+### 6.2 Acceptance
 
-- `/optical/pose_mta` or `pose_cra` plus `t_master_us` (only R is used)
-- `/imu_mta/quat` or `/imu_cra/quat` (game RV) plus `t_master_us_quat`
-- Valid optical rows (finite SE(3)); tags visible
+| Check | Limit |
+|-------|-------|
+| Residual of the fit (RMS) | at most 3° |
+| Paired optical frames | at least 12 |
+| Pairs of relative rotations above 8° | at least 8 |
+| Motion about more than one axis | $s_1/s_0 \ge 0.12$ |
+| Motion about three axes (information only) | $s_2/s_0 \ge 0.28$ for optical and IMU |
 
-Gyro, linear accel, mag, and landmarks are not required for rotation.
+Here $s_0 \ge s_1 \ge s_2$ are the singular values of the relative rotation vectors. The residual
+should not grow over the take, since growth means gyroscope drift and not a mounting error.
 
-### 6.2 Capture pipeline (figure-eight)
+### 6.3 Method
 
-Use `jtsmm imu calibrate --mode record`, not a plain `jtsmm record`. Record mode forces optical tracking on, skips `ads_start` (no EMG), ignores `session.ct_calibration` / `session.experiment` / `session.use_experiment_plan`, and walks the phase plan `software/jtsmm/etc/imu_mounting.json` (the two phases below). Three files carry similar names. The phase plan in `software/jtsmm/etc/imu_mounting.json` says what to record, the fit result `imu_mounting.json` is written next to each archived calibration take, and the stable file `imu_mounting_calibration.json` holds the accepted mounting that later takes embed.
+The cameras describe the array in the frame of the camera. The IMU describes its chip in a frame that
+follows gravity but has an arbitrary heading. The two orientations therefore cannot be compared
+directly. A turn from one moment to another has the same size in both, whatever the frames are. Only
+the axis of the turn looks different, and this difference is the mounting rotation. In robotics this
+is known as the hand-eye problem.
 
-SPACE-bound two motion phases (cameras stay on; landmark digitization is skipped for `imu_mount_*` plans):
+For two times $i$ and $j$, $A_{ij}$ is the turn of the array from the cameras, $B_{ij}$ the turn of the
+chip from the IMU, and $X$ the mounting rotation.
 
-1. **`imu_mount_mta`** (~20–30 s). Hold the jaw array in the hand (IMU already fixed in its seat with the cable ties). Slow figure-eight tumble about ~3 axes. Not chewing. Keep MTA tags in view.
-2. **`imu_mount_cra`** (~20–30 s). A person wears the head array on the forehead band and moves the whole head in space. Before a participant arrives, this is the operator. Nodding only is degenerate.
+$$
+A_{ij} X = X B_{ij}, \qquad
+A_{ij} = R_{\mathrm{opt},i}^{\top} R_{\mathrm{opt},j}, \qquad
+B_{ij} = R_{\mathrm{imu},i}^{\top} R_{\mathrm{imu},j}, \qquad
+X = R_{\mathrm{mount}}
+$$
 
-Then (already run at the end of `--mode record` unless `--no-fit`):
+1. The IMU orientations are interpolated to the times of the optical poses.
+2. Frames with poor tracking or jumps are removed. Turning rates of 10 to 80°/s are preferred.
+3. 40 orientations that lie far apart are selected.
+4. The equation is solved for $X$ with the method of Park and Martin (1994).
 
-```bash
-jtsmm imu calibrate --mode fit SESSION.h5
-# or: jtsmm imu calibrate --mode fit SESSION.h5 --imu mta
-```
+One axis is not enough. If the array turns about a single axis only, any extra rotation about this axis
+fits equally well, and the result is wrong without a large residual. This is why the movement must cover
+three axes.
 
-The fit SLERPs IMU quats onto optical times, gates frames (stereo `n_cameras` / `n_tags` / Kabsch-or-PnP RMS from `/optical/quality`, drop orientation glitches, prefer ~10–80°/s tumble), farthest-point samples 40 poses on SO(3), builds relative pairs `A_ij = R_opt(i)^T R_opt(j)`, `B_ij = R_imu(i)^T R_imu(j)`, solves `A X = X B` for `X = R_mount` (Park & Martin 1994), and writes `/calibration/imu_*/mounting_transform`. After the fit, the operator report prints whether optical and IMU relative motions covered three axes (SVD $s_2/s_0 \ge 0.28$ on both). This is a recap after the take, not a live print during capture.
-
-With `session.persist_imu_calibration: true` (the default; `--no-persist-imu-calibration` skips it) the take is also copied to `session.imu_calibration_recordings_dir` (default `~/experiments/5_2_2_imu_optical_handeye/recordings/imu_mounting_{N}_{timestamp}/`, a folder on the recorder Pi, not in the repository) as `imu_mounting.json` + `session.h5` + `meta.json`. Extra takes of the same rigid pair are the repeatability study (`experiments/system_checks/imu_optical_handeye`) — not a per-subject cal. Operatively one take after each remount is enough. Eval: `eval_handeye.py` (alias `eval_repeatability.py`).
-
-**Every take carries its mounting.** An accepted fit also updates the stable file `session.imu_mounting_calibration` (default `software/jtsmm/etc/imu_mounting_calibration.json`); every later recording copies it into its own `session.h5` as `/calibration/imu_*/mounting_transform` (attrs `embedded=True`, `source`, `source_session`, calibration `date`, `rms_deg`). Analyses read it with `jtsmm.imu.mounting.load_mounting_rotation`. Takes recorded before had no mounting in the file.
-
-Once per rigid IMU–array pair. Redo it when the IMU is re-mounted, the array is reprinted, or optical and IMU orientation show a constant offset above 5° at the start of a session. Not per participant. The analysis uses, for each take, the latest mounting calibration made before it (dataset change log, D37).
-
-### 6.3 Acceptance
-
-- After applying `R_mount`, the AX=XB geodesic residual is ≤3° RMS on the calibration take.
-- At least 12 valid paired optical frames (`n_samples`) and 8 relative-rotation pairs above 8° (`n_pairs`).
-- Relative-motion SVD not collinear ($s_1/s_0 \ge 0.12$). The end-of-fit report flags 3-axis coverage when $s_2/s_0 \ge 0.28$ on both optical and IMU pairs (informational; not a reject).
-- Residual should not grow linearly with time (that is gyro bias / fusion drift, not mount).
-
-### 6.4 CLI
-
-```bash
-jtsmm imu calibrate --mode record --persist-imu-calibration
-jtsmm imu calibrate --mode fit SESSION.h5 [--imu mta|cra|both]
-```
+The position of the chip on the array is not fitted. Relative orientations of jaw and head do not
+need it, and it comes from the CAD where it is needed ([`h11`](../hardware/h11_mechanical_parts.md)).
 
 ## 7. Per-session calibration
 
-Before each recording session:
+Check both IMUs before each session.
 
 ```bash
-jtsmm doctor imu-rates                         # stream rates and drops per slot
-picocom -b 115200 --echo /dev/jtsmm_hat        # serial terminal, then: imu_status
+jtsmm doctor imu-rates                         # rates and drops of each stream
+picocom -b 115200 --echo /dev/jtsmm_hat        # serial terminal, then type: imu_status
 ```
 
-What to verify:
-
-- The IMU streams run without drops (`jtsmm doctor imu-rates`, below 0.5 %). The command marks
-  a report whose rate is more than 2 % off its request ("rate off by"). With the template the
-  orientation report (390 Hz requested) and the accelerometer (250 Hz) share the sensor hub and
-  both run below their requests ([`s08`](../software/s08_runtime_configuration.md#mcuimu_mta--mcuimu_cra)),
-  so these two notes are expected. A new study at 200 Hz
-  ([`op01`](../operations/op01_setup_checklist.md) §1) meets its request.
-- The accuracy bits of the BNO085's on-chip calibration reach the expected level (§7.1).
-  `imu_status` is a text command on the HAT's serial port (`/dev/jtsmm_hat`, 115200 baud,
-  [firmware README](../../firmware/jtsmm/README.md#bench-verification)) and answers only while
-  no take runs.
+- Drops must stay below 0.5 %.
+- With the template, two notes `rate off by` and the result `case: FAIL` are expected. The orientation report and the
+  accelerometer share the sensor and both run below their requested rates
+  ([`s08`](../software/s08_runtime_configuration.md#mcuimu_mta--mcuimu_cra)).
+- `imu_status` answers only while no take runs. The orientation accuracy (`quat`) should be `high`.
 
 ### 7.1 On-chip (BNO085) dynamic calibration
 
-The BNO085 runs a background motion-engine (ME) calibration for the accelerometer, gyroscope, and magnetometer. It is *automatic* — there is no blocking "calibration mode" to enter; accuracy improves as the sensor experiences motion. Every SH-2 input report carries a 2-bit accuracy / calibration status in its status byte: `0=unreliable, 1=low, 2=medium, 3=high`.
+A gyroscope at rest shows a small turning rate that is not real (bias). Added up over time, it turns the
+orientation away from the truth. The BNO085 estimates this bias whenever it is still, and it corrects its
+accelerometer and magnetometer in a similar way while it moves. No operator step is needed. The firmware applies the switches `mcu.imu_<slot>.dynamic_calibration` (`accel`, `gyro`,
+`mag`, all on by default) with each configuration and after each sensor reset.
 
-**What the firmware does (no reflash needed to use):**
+Each report carries an accuracy level, and `imu_status` prints the last ones.
 
-1. **Sets the ME calibration on every `config apply` (and after a device reset).** `imu_config_apply_slot()` issues an SH-2 *ME Calibration* command (`0xF2` cmd `0x07`) for each populated slot while the bus is idle, with the per-sensor flags of `mcu.imu_<slot>.dynamic_calibration` (`accel`, `gyro`, `mag`; [s08](../software/s08_runtime_configuration.md)). Default: all three on, the behaviour of every recording up to 2026-11-02 (pilot dataset and validation study); before 2026-11-02 the firmware always enabled all three, there was no switch. See §7.2 for when to switch it off.
-2. **Surfaces the live accuracy** of each streaming report. The MCU parses the per-report accuracy bits (`bno085.c`) and `imu_status` prints them per slot:
+```text
+cal quat=high accel=med gyro=high mag=unreliable (0=unreliable..3=high)
+```
 
-   ```text
-   imu_mta: enabled=1 streaming=1 int=0 reports=3
-     i2c_hz=400000 (cfg=400000) read_us last=852 max=6162 len=21
-     cal quat=high accel=med gyro=high mag=unreliable (0=unreliable..3=high)
-   ```
+| Value | Expected at rest | How to reach `high` |
+|-------|------------------|---------------------|
+| `quat` (orientation) | `high` after about 2 s | rest |
+| `gyro` | `high` | rest for 1 to 2 s |
+| `accel` | `med` | hold 4 to 6 different orientations |
+| `mag` | `unreliable`, harmless | slow figure-eight, only for a fusion with magnetometer |
 
-   `quat` is the fusion (game/geomag/absolute rotation vector) accuracy; `accel`/`gyro`/`mag` reflect the raw motion-vector reports. `n/a` means that report is not currently streaming (accuracy is per-report).
-3. **Persists calibration on demand** with `imu_savecal`, which issues an SH-2 *Save DCD* command (`0xF2` cmd `0x06`) so the Dynamic Calibration Data survives a power cycle. Save while the slot is idle (not streaming) — the sensor core owns the I²C bus during streaming:
-
-   ```text
-   imu_stream mta off
-   imu_stream cra off
-   imu_savecal            # -> "imu_<slot>: save DCD sent"
-   ```
-
-**Do we need to run it manually? No. For jaw tracking we default to the game rotation vector** (accel+gyro, no magnetometer), whose orientation accuracy reaches `high` within a couple of seconds of a resting sensor — the gyro zero-rate bias converges quickly when still. Verified on hardware (both slots, static): `quat=high` within ~2 s.
-
-**Expected static behavior of the raw sensors** (matches the datasheet, verified on hardware with an accel+gyro+mag report set at rest):
-
-| Sensor | Static accuracy | To reach `high` |
-|--------|-----------------|-----------------|
-| Gyro   | `high` (fast)   | Rest still for ~1–2 s (zero-rate cal) |
-| Accel  | `med`           | Tumble through several orientations (≈ the 6-position pose set in §3) |
-| Mag    | `unreliable`    | Slow figure-eight covering the unit sphere (§4) — only needed for 9-DoF/absolute heading |
-
-Because the default fusion is magnetometer-free, `mag=unreliable` at rest is expected and harmless. If you switch to the absolute rotation vector (9-DoF), perform the figure-eight motion until `mag` reaches at least `med`, then `imu_savecal`.
+A report that is not streaming shows `n/a`. The command `imu_savecal` stores the calibration in the
+sensor, so it survives a power cycle. It works only while the IMU does not stream.
 
 ### 7.2 Dynamic calibration on or off during takes
 
-**Default and the current dataset: on.** `etc/jtsmm.yaml` keeps all three flags `true`. Recordings
-that add participants to the existing pilot dataset (or repeat validation takes) keep this
-setting, so the whole dataset is recorded the same way. The audit of its effect on those
-recordings is in [an04 §1](../analysis/an04_imu_processing.md) (no stillness-aligned step above
-about 0.3–0.5°). That audit holds with the per-take mounting fit of the submitted papers: the residual jumps
-after ≥ 2 s stillness and at the other transitions did not differ clearly (0.48 vs 0.34°,
-p 0.20). With the dated hand-eye mountings of the later analysis runs and the revised papers,
-the difference is larger (0.62 vs 0.31°,
-p 0.06), but the IMU data are the same in both runs and only the mounting changed, so the
-larger difference comes from the mounting rule (a posture-dependent residual that changes most
-when movement resumes after rest), not from a recalibration inside the sensor, which would
-appear under both rules.
+| Recording | Setting |
+|-----------|---------|
+| Additions to the existing dataset | on, as in every recording so far |
+| New studies | off during takes, with a saved calibration |
 
-**New studies: off during takes, with a saved calibration.** The manufacturer recommends
-disabling gyroscope and magnetometer dynamic calibration during application use, because new
-calibrations created mid-use can cause motion artefacts; the gyroscope zero-rate offset is still
-corrected automatically whenever the sensor is stable. The accelerometer calibration needs
-4–6 held orientations, which jaw and head movements rarely provide, so it is also better fixed
-during a take (the analysis estimates the accelerometer bias itself: position filter, lever fit).
-Pros of leaving it on: no operator step can be forgotten, and slow temperature-driven bias
-changes are followed. Cons: silent updates mid-take (steps or drift-rate changes the per-take
-analysis cannot see).
+The manufacturer recommends switching the gyroscope and magnetometer calibration off during use,
+because an update in the middle of a take can cause a step. The gyroscope offset is still corrected
+at rest. An audit of the existing recordings found no step tied to rest periods
+([`an04`](../analysis/an04_imu_processing.md)). The analysis is the same for both settings.
 
-Procedure with dynamic calibration off (once per IMU and session day, and whenever `imu_status`
-shows degraded accuracy):
-1. Apply a config with all three flags `true` (the default) and stream the reports **through a
-   host program that reads them**, i.e. `jtsmm view` (it applies the config and drains the binary
-   USB endpoint). Do not start the streams from a serial terminal (`imu_stream … on` in picocom):
-   nobody reads the binary endpoint, the IMU ring fills within seconds, and the firmware's IMU
-   watchdog reads the stopped ring pushes as a stalled sensor ("IMU WATCHDOG: mta stalled 3s,
-   recovery attempt 1/6") and resets healthy IMUs (firmware 1.1.0 reports
-   "ring full -- the host is not reading the data endpoint" instead and leaves the IMUs alone).
-2. Rest the IMU still for 2–3 s (gyroscope), then hold it in 4–6 distinct orientations for a
-   few seconds each (accelerometer, ≈ the poses of §3); magnetometer figure-eight only if a
-   magnetometer-based fusion is used (§4).
-3. Stop the viewer (Ctrl-C; streams off), then in a serial terminal `imu_status` (the last
-   accuracy per slot: quat should be `high`, accel at least `med`) and `imu_savecal` (Save DCD;
-   survives power cycles). The accel accuracy comes only from the raw `accelerometer` report,
-   which the template (`kinematics_accel`, the profile of every recorded take) enables; a config
-   with `linear_acceleration` instead (`kinematics_default`) reads `n/a`. Make the off
-   configuration of step 4 in the file in effect, kept up to date with the template
-   ([`s08`](../software/s08_runtime_configuration.md#which-file-is-loaded)). A copy of an old
-   `~/jtsmm.yaml` with `kinematics_default` showed accel `n/a` and would have recorded without
-   the raw accelerometer.
-4. Set `mcu.imu_mta|imu_cra.dynamic_calibration: {accel: false, gyro: false, mag: false}` for the
-   takes; every take then stores the setting in `/meta/mcu_config_json`.
+**Procedure for new studies**, once per IMU and session day:
 
-**Analysis pipeline.** No IMU calibration step is needed in the analysis in either mode: the
-mounting transform (§6, embedded in each take) and the per-take fits (an04) are unchanged.
-Takes recorded before 2026-11-02 have no `dynamic_calibration` key in `/meta/mcu_config_json`;
-they ran with all three on.
+1. Set all three switches to `true` and start `jtsmm view`. Do not start the streams from a serial
+   terminal, because the IMU buffer then fills and the streams stop.
+2. Rest the IMU for 2 to 3 s, then hold it in 4 to 6 different orientations for a few seconds each.
+3. Stop `jtsmm view` with Ctrl-C.
+4. Run `imu_status` in the serial terminal. `quat` should be `high` and `accel` at least `med`.
+5. Run `imu_savecal`.
+6. Set the switches of both IMUs to `false` for the takes. Each take stores the setting in
+   `/meta/mcu_config_json`.
 
-*Firmware state:* the switch is implemented and host-tested (firmware unit tests, config schema
-and golden payload), flashed and hardware-checked with the procedure
-above: after the calibration movements with the switch on, `imu_status` quat / accel MTA high /
-high, CRA high / high; `imu_savecal`; off config applied (`config dump`: all three flags `false`
-on both slots); after a power cycle with the switch off MTA high / high, CRA high / med, i.e. the
-saved calibration is loaded. It may be used for new studies; additions to the current dataset
-keep it on.
+   ```yaml
+   dynamic_calibration: {accel: false, gyro: false, mag: false}
+   ```
+
+> [!NOTE]
+> If `accel` shows `n/a` in step 4, the configuration does not record the raw accelerometer.
+> Compare it with the template, which uses the report set `kinematics_accel`
+> ([`s08`](../software/s08_runtime_configuration.md#which-file-is-loaded)).
 
 ## 8. Where the calibration is stored
 
-- `imu_mounting.json` next to the archived calibration take (the fit result, not the phase plan of the same name in `software/jtsmm/etc/`): `R_mount`, number of pairs, residual, run number.
-- `software/jtsmm/etc/imu_mounting_calibration.json`: the latest accepted fit
-  (`session.imu_mounting_calibration`). Every take copies it into its `session.h5`.
-- In each `session.h5`: `/calibration/imu_mta/mounting_transform` and `imu_cra`, with the
-  attributes `embedded`, `source`, `source_session`, `date` and `rms_deg`.
+Every take carries its mounting, so a session file can be analysed alone. The analysis uses for each
+take the latest mounting calibration made before it.
 
-## 9. Recalibration triggers
+| Place | Content |
+|-------|---------|
+| `/calibration/imu_mta/mounting_transform` and `imu_cra` in `session.h5` | 4 × 4 matrix, translation zero, with source, date and residual as attributes |
+| `software/jtsmm/etc/imu_mounting_calibration.json` | latest accepted fit, copied into each new take |
+| `imu_mounting.json` next to the archived calibration take | result of that fit |
+| `software/jtsmm/etc/imu_mounting.json` | not a result, the phase plan of the recording |
 
-| Trigger | What to re-calibrate |
-|---------|----------------------|
-| IMU re-mounted | Mounting transform |
-| MTA or CRA modified (geometry changed) | Mounting transform |
-| New IMU unit (different chip) | Mounting transform |
-| Operator notices >5° offset between IMU and optical pose at session start | Mounting transform |
-| Dynamic calibration off (§7.2): new session day, or `imu_status` accuracy below `high` (quat) / `med` (accel) | On-chip calibration + `imu_savecal` (§7.2) |
+The calibration takes are archived on the Pi in the folder `session.imu_calibration_recordings_dir`.
+The option `--no-persist-imu-calibration` skips this. Repeated takes of one mounting give its
+[repeatability](../../experiments/system_checks/imu_optical_handeye/README.md).
 
-## 10. References
+## Where it is in the code
 
-- CEVA BNO08x datasheet and SH-2 reference manual.
-- Tedaldi D., Pretto A., Menegatti E. — *"A robust and easy to implement method for IMU calibration without external equipments"*, ICRA 2014.
-- Markley F. L. — *"Attitude determination using vector observations: a fast optimal matrix algorithm"*, J. Astronautical Sciences 36(3) 1988 (Wahba / Davenport on a shared world — not used for mounting; game-RV and optical worlds differ).
-- Park F. C., Martin B. J. — *"Robot Sensor Calibration: Solving AX = XB on the Euclidean Group"*, IEEE Trans. Robotics and Automation 10(5) 1994.
+| Step | File |
+|------|------|
+| Fit, limits and reading of the mounting | `software/jtsmm/jtsmm/imu/mounting.py` |
+| Commands | `software/jtsmm/jtsmm/cli/imu_cmd.py` |
+| Chip calibration | `firmware/jtsmm/src/domain/imu_config.c` |
 
 ## See also
 
-[`h04` IMU subsystem](../hardware/h04_imu_subsystem.md), [`an04` IMU processing](../analysis/an04_imu_processing.md),
-[`op01` setup checklist](../operations/op01_setup_checklist.md).
+- [`h04` IMU subsystem](../hardware/h04_imu_subsystem.md)
+- [`an04` IMU processing](../analysis/an04_imu_processing.md)
+- [`op01` setup checklist](../operations/op01_setup_checklist.md)
+- Park F. C., Martin B. J., *Robot sensor calibration: solving AX = XB on the Euclidean group*,
+  IEEE Trans. Robotics and Automation 10(5), 1994
 
-<!-- docs-reviewed: 2026-12-17 -->
+<!-- docs-reviewed: 2026-12-30 -->

@@ -7,54 +7,50 @@ SPDX-License-Identifier: MIT
 
 # Trigger–frame association statistics
 
-How robustly camera frames are assigned to their trigger pulses in real sessions. The
-association is by cadence. The cursor advances by as many trigger periods as have passed in the
-camera's own SensorTimestamps. Predict-then-match is only the fallback when that interval is not
-a plausible drop burst
-([s06 §4.1](../../../docs/software/s06_time_synchronization.md#41-camera-to-trigger-association)).
-The validation study replays the association with injected faults (VD26,
-[an14 §11e](../../../docs/analysis/an14_system_validation.md#11e-frame-trigger-association-under-injected-faults)).
+Each camera frame must get the time of the trigger pulse that exposed it. The camera does not tell which pulse that was, so the recorder counts. This check
+shows how often the normal way of counting was enough in real recordings, and how often a fallback was needed.
 
-## Data
+## Method
 
-Every motion take with cameras and a sync report in the data directory
-(`biomech.io.inventory.scan`). MVC takes are left out. The script does not write into
-`session.h5`. The live counters of `ClockAligner.sync_report` exist only as the end snapshot in
-`session.h5:/sync.attrs.report_json`
-([s06 §5](../../../docs/software/s06_time_synchronization.md#5-counters-in-the-sync-report)).
-There are no per-frame labels, so every share below is derived from counters.
+**Idea.** The time between two frames, divided by the trigger period, tells how many pulses have passed. One period means the next pulse. Two periods mean
+that one frame was lost. This is the *cadence*. Only when the time between frames makes no sense does the recorder predict the pulse from the clock fit.
+The method is in [`s06`](../../../docs/software/s06_time_synchronization.md).
 
-## Shares
+The recorder stores counters at the end of a take. The shares are computed from them, there is no label per frame.
 
-| Mode | Definition |
+| Share | Definition |
 |---|---|
-| cadence | `cadence_advance / n_written` (trigger periods the camera skipped) |
-| missing trigger | `cadence_missing_trigger / n_written` (predicted id whose `TRIGGER_EVENT` is missing) |
-| predict-then-match | `max(0, camera_drop_recovered − cadence_advance) / n_written`. Cadence adds to the same counter, so the rest is the fit fallback. |
-| slip | `slip_count / n_written` (id jumps, as in the aligner) |
-| hold | `waiting_for_trigger / attempts`, with `attempts = written + drops + leftover` (poll events, no frame label) |
-| nominal | `clip(1 − cadence − predict − slip, 0, 1)` on written frames (a lower bound) |
-| reject, fit reset | `validation_fail_count`, `validation_relock_count` (`validation_relock_after = 8`) |
-| unstamped | `drops / (written + drops)`. Written frames without a master time (zero in an integer column, NaN or ≤ 0 in a float column) are a separate share (`share_zero_stamp`), and `optical_nan_frac` is the share of `/optical` rows without a master time. |
+| Cadence | skipped trigger periods, `cadence_advance / n_written` |
+| Missing trigger | pulses whose record is missing, `cadence_missing_trigger / n_written` |
+| Predict-then-match | fallback, `max(0, camera_drop_recovered − cadence_advance) / n_written` |
+| Slip | jumps of the trigger number, `slip_count / n_written` |
+| Hold | waiting for a trigger record, `waiting_for_trigger / attempts` |
+| Nominal | the rest, `1 − cadence − predict − slip`, a lower bound |
+| Unstamped | frames without a trigger, `drops / (written + drops)` |
+
+Here `attempts` is written + drops + leftover. The table also holds the rejected fits, the fit resets (after 8 rejections in a row), the
+written frames without a time (`share_zero_stamp`) and the poses without a time (`optical_nan_frac`).
 
 ## How to use
 
-Shared conventions (data paths, `--subject`, `--out-dir`, provenance) are in
-[Running an evaluation script](../../README.md#running-an-evaluation-script). The path is
-relative to the repository root.
+You need the recordings and the options explained in
+[Running an evaluation script](../../README.md#running-an-evaluation-script). Run from the repository root.
 
 ```bash
-python experiments/system_checks/trigger_frame_association/eval_assoc_stats.py --subject s03 --no-plot
+python experiments/system_checks/trigger_frame_association/eval_assoc_stats.py --subject s03
 ```
 
-Outputs in `5_3_1_trigger_frame_assoc_stats/results/` below the results root
-(`$BIOMECH_RESULTS_DIR`, else `~/experiments`): `assoc_sessions.csv`, `assoc_summary.json`,
-`assoc_shares.png`, and `derived/assoc_sessions.json` and `derived/provenance.json`.
+All motion takes with cameras are used. MVC takes are left out, and nothing is written into a recording.
+
+| Output in `5_3_1_trigger_frame_assoc_stats/results/` | Content |
+|---|---|
+| `assoc_shares.png` | shares per session |
+| `assoc_sessions.csv`, `assoc_summary.json` | all values |
 
 ## See also
 
-Up: [`experiments/`](../../README.md). Frame drops per take in the dataset study:
-[an20 §1](../../../docs/analysis/an20_acquisition_quality.md#1-frame-drops-and-the-frame-trigger-association).
-Camera time base: [`timing_residuals`](../timing_residuals/README.md).
+[`experiments/`](../../README.md), [`timing_residuals`](../timing_residuals/README.md),
+[`an20` lost frames in the dataset study](../../../docs/analysis/an20_acquisition_quality.md),
+[`an14` test with injected faults](../../../docs/analysis/an14_system_validation.md).
 
-<!-- docs-reviewed: 2026-12-17 -->
+<!-- docs-reviewed: 2026-12-30 -->

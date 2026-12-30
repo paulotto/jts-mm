@@ -37,6 +37,7 @@
 \definecolor{quotebg}{HTML}{F4F8FB}
 \definecolor{diagbg}{HTML}{FBF7F2}
 \definecolor{diagbar}{HTML}{E69F00}
+\definecolor{warnbar}{HTML}{D55E00}
 \color{ink}
 
 % -- headings (KOMA) --------------------------------------------------------------------------
@@ -127,6 +128,11 @@
   colframe=quotebg, borderline west={2.2pt}{0pt}{quotebar}, boxrule=0pt, arc=0pt, left=8pt,
   right=6pt, top=3pt, bottom=3pt, before skip=.8ex, after skip=1.1ex]}{\end{tcolorbox}}
 
+% warnings: the same box with the palette's vermilion bar
+\newtcolorbox{docswarning}{breakable, enhanced, colback=diagbg, colframe=diagbg,
+  borderline west={2.2pt}{0pt}{warnbar}, boxrule=0pt, arc=0pt, left=8pt, right=6pt, top=3pt,
+  bottom=3pt, before skip=.8ex, after skip=1.1ex}
+
 % -- tables ----------------------------------------------------------------------------------------------
 \usepackage{longtable, booktabs, array, calc}
 \usepackage{etoolbox}
@@ -135,6 +141,13 @@
 \makeatother
 \IfFileExists{footnotehyper.sty}{\usepackage{footnotehyper}}{\usepackage{footnote}}
 \makesavenoteenv{longtable}
+\setlength{\LTleft}{0pt}               % narrow tables start at the left margin, like the text
+\setlength{\LTright}{\fill}
+\makeatletter
+\newcommand{\needspace}[1]{\par\penalty-100\begingroup % a new page unless #1 is left on this one
+  \setlength{\dimen@}{#1}\dimen@ii\pagegoal\advance\dimen@ii-\pagetotal
+  \ifdim\dimen@>\dimen@ii\ifdim\dimen@ii>\z@\vfil\fi\break\fi\endgroup}
+\makeatother
 \setlength{\LTpre}{.9ex}
 \setlength{\LTpost}{1.1ex}
 \setlength{\tabcolsep}{4.5pt}

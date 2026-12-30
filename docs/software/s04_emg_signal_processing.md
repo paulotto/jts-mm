@@ -7,27 +7,31 @@ SPDX-License-Identifier: CC-BY-4.0
 
 # s04 — EMG signal processing
 
-How the recorded surface EMG (sEMG) becomes a cleaned signal, an envelope and onset times. Read
-it before you filter `/emg` yourself or change the viewer filter. There are two chains. The
-offline chain is zero-phase and gives every result of the papers. The causal chain uses only past
-samples and runs in the live viewer, the machine-learning (ML) pipeline and the causal timing
-analysis. Details are in [`an03`](../analysis/an03_emg_processing.md) (analysis),
-[`an05`](../analysis/an05_timing_and_onsets.md) (onsets) and
-[`ml02`](../ml/ml02_emg_preprocessing.md) (ML).
+This page shows how the recorded surface EMG (sEMG) becomes a clean signal, an envelope and onset
+times. It gives an overview of the two processing chains and their parameters. The methods of the
+papers are in [`an03`](../analysis/an03_emg_processing.md) (signal) and
+[`an05`](../analysis/an05_timing_and_onsets.md) (onsets).
 
-## At a glance
+## What the signal is
 
-| Step | Offline chain (analysis, papers) | Causal chain (viewer, ML, causal timing) |
-|------|----------------------------------|------------------------------------------|
-| Input | `/emg/samples_uv` and `/emg/t_master_us`, 4000 SPS | same |
-| Line frequency | measured per take, refined per phase | ML training and causal timing use the offline value. The online replay measures it before the stream start ([`ml08`](../ml/ml08_online.md) §2). The viewer starts at `host.emg_check.line_hz` (50 Hz) and locks within ±0.5 Hz |
-| Mains removal | least-squares fit of 9 harmonics (up to 450 Hz) in 1 s blocks, subtracted | 1 Hz first-order DC block, then a tracking canceller for 8 harmonics (50 to 400 Hz) |
-| Band-pass | 20 to 450 Hz, 4th-order Butterworth, forward and backward | 2nd-order Butterworth high-pass at 20 Hz and low-pass at 450 Hz, single pass |
-| Envelope | centred 150 ms moving RMS of the unmasked samples | viewer 5 Hz low-pass of the rectified signal. ML references use a trailing 150 ms RMS |
-| Onsets | TKEO (primary), Hodges and Bui, envelope | causal twins of the same detectors |
-| Code | `biomech.emg.pipeline.clean`, `biomech.emg.prepare.EmgPrep` | `jtsmm.viewer.processing.CausalEmgFilter` |
+A contracting muscle fibre produces a small electric pulse. An electrode on the skin adds up the
+pulses of many fibres. The result looks like noise whose strength grows with the contraction. It is
+disturbed by mains hum, by motion of the skin and cables, and by the noise of the amplifier.
+Processing reduces these disturbances and then answers two questions, how strongly and from when on
+a muscle is active.
 
-## 1. Pipeline overview
+## 1. Two processing chains
+
+The offline chain gives every result of the papers. It looks at the whole phase and does not shift
+the signal in time. The causal chain uses only past samples, as a controller would. It runs in the
+live viewer, in the machine-learning (ML) pipeline and in the causal timing analysis.
+
+| Step | Offline chain | Causal chain |
+|---|---|---|
+| Mains hum | fit of 9 harmonics in 1 s blocks, subtracted | DC block (1 Hz), then tracking of 8 harmonics |
+| Band-pass | 20 to 450 Hz, 4th order, forward and backward | 20 to 450 Hz, 2nd-order high-pass and low-pass, forward only |
+| Envelope | centred 150 ms RMS | viewer 5 Hz low-pass, ML trailing 150 ms RMS |
+| Onsets | three detectors | causal versions of the same detectors |
 
 ```mermaid
 flowchart LR
@@ -45,141 +49,135 @@ flowchart LR
     Mask --> Onset --> Out
 ```
 
-`EmgPrep` fixes the order, so every analysis stage sees the same signal. Each protocol phase is
-processed on its own. The parameters are `signals.emg.*` in
-`software/biomech/biomech/etc/biomech.yaml`. The building blocks are pure functions in
-`software/jtsmm/jtsmm/emg/` (`mains.py`, `onset.py`, `outliers.py`), shared by both chains.
+The diagram shows the offline chain. Each protocol phase is processed on its own. The parameters are
+under `signals.emg` in [`biomech.yaml`](../../software/biomech/biomech/etc/biomech.yaml).
 
 ## 2. Calibration to microvolts
 
-The ADS1299 delivers 24-bit signed counts. One count (LSB) is
+The converter delivers 24-bit signed counts. One count is
 
-```
-LSB_uV = (V_ref / gain) / 2^23 * 1e6
-```
+$$
+\mathrm{LSB} = \frac{V_\mathrm{ref}}{G \cdot 2^{23}}
+$$
 
-With the internal reference of 4.5 V and gain 6 this is about 0.0894 µV. The writer stores
-`samples_uv` (float32) next to the counts, with the factors in the `/emg` attribute
-`lsb_uv_per_channel` (`jtsmm.config.catalog.channel_lsb_uv`). CH1 to CH6 use the muscle gain.
-CH7 (bias debug) and CH8 (DRL readback) always use gain 24, set by fixed firmware register values.
+with the reference voltage $V_\mathrm{ref} = 4.5$ V and the gain $G$. At gain 6 this is about 0.0894
+µV. The recorder stores the converted signal as `samples_uv` and the factors as
+`lsb_uv_per_channel`. The muscle channels CH1 to CH6 use the configured gain. CH7 (bias debug) and
+CH8 (DRL readback) always use gain 24.
 
 ## 3. Line frequency
 
-The grid is never exactly 50.000 Hz. `biomech.emg.pipeline.take_line_hz` measures it on the
-loudest channel over the first 60 s of the take. It tries 60 Hz when no 50 Hz tone is found and
-falls back to 50 Hz when neither is clearly present. `refine_line_hz` measures each phase and
-keeps the take value unless the phase value is clearly measurable and within 0.1 Hz of it.
+The hum can only be fitted well when its frequency is known. The grid is never at exactly 50 Hz, so
+the code measures it. The offline chain measures it on the loudest channel over the first 60 s of
+the recording. It then refines the value per phase, by at most 0.1 Hz. It tries 60 Hz when there is
+no 50 Hz tone.
 
 ## 4. Mains removal (50 Hz + harmonics)
 
-Mains pickup is the largest non-EMG signal in a lab, even with the common-mode rejection of the
-ADS1299 and the DRL electrode. The code fits the interference and subtracts it instead of
-notching a band out.
-
-- **Offline.** `jtsmm.emg.mains.remove_mains` fits sine and cosine at the line frequency and its
-  harmonics at the real sample times (`t_us`). An offset and a linear trend are fitted too but
-  not subtracted. The analysis calls it with `robust=True`, which down-weights EMG bursts, and
-  `amp_order="auto"`, which lets the hum amplitude vary within a block.
-- **Causal.** `jtsmm.viewer.processing.HarmonicCanceller` tracks each harmonic with a 0.5 Hz
-  quadrature tracker and locks to the real grid frequency. `host.emg_filter.mains_mode` selects
-  `track` (default), `notch` (older biquad bank, about 5 Hz per harmonic) or `off`.
-
-Method, measured effect and limits are in [`s09` mains removal](s09_mains_removal.md).
+Power lines induce a hum of 50 Hz and its multiples (harmonics), often the largest disturbance in a
+lab. A narrow filter at 50 Hz would remove the hum but also the sEMG at that frequency. Hum is a
+steady sine, sEMG is not. The code therefore fits sine waves to the signal and subtracts them.
+Method, effect and limits are in [`s09`](s09_mains_removal.md). For the live view,
+`host.emg_filter.mains_mode` selects the method.
 
 ## 5. Band-pass filter (20–450 Hz)
 
-`biomech.emg.pipeline.bandpass` designs `butter(4, [20, 450], btype="band", output="sos")` and
-applies it with `sosfiltfilt`. The upper edge is clipped to 0.98 of the Nyquist frequency. Below
-20 Hz are electrode offset and movement artifacts, above 450 Hz mostly amplifier noise. Running
-forward and backward gives zero phase, so onsets are not shifted. Because this needs the whole
-phase, the live viewer uses the causal chain of §10.
+Surface EMG has most of its energy between 20 and 450 Hz. Below are electrode offset and movement
+artifacts, above mostly amplifier noise. The band-pass keeps only this range.
+
+Every filter that uses only past samples delays the signal. The offline filter runs once forward and
+once backward over the recording, and the two delays cancel. This is called zero phase and keeps the
+onsets in place. A live system cannot do this, because it would need the future.
 
 ## 6. Artifact mask and envelope
 
-Artifacts are masked, never zeroed or replaced (`biomech.emg.artifacts`). The analysis mask holds
-samples near the ADC rail, samples with the lead-off bit set and samples whose envelope exceeds 3
-times the 95th percentile of the channel's reference contraction, widened by 0.1 s on both sides.
-The envelope is the centred 150 ms moving RMS of the unmasked samples (601 samples at 4000 SPS),
-undefined where less than half of the window is valid. Rules and values are in
-[`an03`](../analysis/an03_emg_processing.md) §2.4 and §2.5.
+The cleaned signal swings around zero, so its mean says nothing about strength. The envelope is the
+moving RMS, the root of the mean square over a window $W$ of $N$ samples (150 ms):
+
+$$
+\mathrm{RMS}(n) = \sqrt{\frac{1}{N} \sum_{k \in W(n)} x_k^2}
+$$
+
+A longer window gives a smoother but slower curve. The offline window is centred on each sample, the
+causal one ends there.
+
+Artifacts are masked, never replaced. The mask covers samples near the limit of the converter,
+samples with a lead-off bit, and bursts far above the reference contraction. The envelope uses only
+unmasked samples and is undefined where less than half of the window is valid. Limits and values are
+in [`an03`](../analysis/an03_emg_processing.md) §2.4 and §2.5.
 
 ## 7. Normalization
 
-The MVC take (`jtsmm record --mvc`, protocol in
-[`cv03`](../calibration_validation/cv03_emg_setup_mvc.md)) has two phases. A clench in
-`mvc_closing` gives the maximal voluntary contraction (MVC) of masseter and temporalis. Opening the
-mouth as hard as possible without resistance in `mvc_opening` gives the reference voluntary contraction (RVC) of the
-digastric, which is not a true maximum. The papers normalize each channel to the largest
-envelope value recorded for it, in these phases or in any task (`signals.emg.reference:
-max_recorded`). Take references only from mains-removed EMG, because hum inflates them
-([`s09`](s09_mains_removal.md)).
+Microvolts cannot be compared between people, because skin, fat and electrode position change them.
+The signal is therefore divided by a reference of the same channel. The papers express each channel
+in percent of the largest envelope value recorded for it, in the reference contractions or in any
+task.
+
+| Phase of the `--mvc` recording | Muscles | Reference |
+|---|---|---|
+| `mvc_closing`, clench | masseter, temporalis | maximal voluntary contraction (MVC) |
+| `mvc_opening`, hard opening without resistance | digastric | reference contraction (RVC), not a true maximum |
+
+Compute references only after the mains removal, because hum makes them too large. The protocol is
+in [`cv03`](../calibration_validation/cv03_emg_setup_mvc.md).
 
 ## 8. Onset detection
 
-`jtsmm.emg.onset` has three detectors, each offline and causal:
+The onset is the moment when activity rises clearly above rest. The detector first turns the signal
+into a smooth curve, then compares it with a threshold. A short spike must not count, so the curve
+has to stay above for 25 ms. The threshold is the mean plus 3 SD of a quiet window, in the analysis
+the rest phase of the same channel.
 
-| Detector | Signal that is thresholded |
-|----------|----------------------------|
-| `tkeo` (primary) | Teager-Kaiser energy `x[n]² − x[n−1]·x[n+1]`, rectified, 20 ms moving mean |
-| `hodges_bui` | rectified signal through a 2nd-order 50 Hz low-pass |
+| Detector | Signal compared with the threshold |
+|---|---|
+| `tkeo` (primary) | Teager-Kaiser energy $x_n^2 - x_{n-1}x_{n+1}$, rectified, 20 ms mean |
+| `hodges_bui` | rectified signal after a 50 Hz low-pass |
 | `envelope` | 50 ms moving RMS |
 
-The threshold is the mean plus 3 SD of the detector signal in a quiet window, in the analysis the
-rest phase of the same channel. An onset needs 25 ms above threshold. The causal variant reports
-the sample at which the decision is made, so its difference to the offline onset is the delay a
-controller would have. See [`an05`](../analysis/an05_timing_and_onsets.md) §1.
+The Teager-Kaiser energy grows with the amplitude and with the frequency of the signal. A
+contraction raises both, so its start stands out more clearly than in the amplitude alone. All
+detectors fail when the rest window is not quiet, because the threshold is then too high.
 
-## 9. Features
+The causal version reports the time of the decision. Its difference to the offline onset is the
+delay a controller would see ([`an05`](../analysis/an05_timing_and_onsets.md) §1).
 
-Decoder features (mean absolute value, RMS, waveform length, zero crossings, slope sign changes,
-Willison amplitude, band powers, mean frequency) come from `software/ml/ml/core/features.py` on
-the causally cleaned signal ([`ml03`](../ml/ml03_feature_extraction.md)). The exploratory spectra
-of the analysis are in `biomech/spectral.py` ([`an03`](../analysis/an03_emg_processing.md) §5).
-Neither is written into `session.h5`.
+## 9. Using the causal filter
 
-## 10. Online vs. offline
+- Feed recorded data through `process_timed(t_us, samples)`, so the filter also advances over gaps.
+- Mains removal runs before the high-pass, because the high-pass rings after a gap.
+- The viewer shows 500 samples per second. Its low-pass is therefore at 225 Hz.
+- The causal timing analysis starts the filter 2 s before a phase and discards this warm-up.
 
-`CausalEmgFilter` is pure NumPy, because the recorder venv on the Pi has no SciPy, and keeps its
-state across blocks. The canceller runs ahead of the high-pass, because a second-order high-pass
-rings near 20 Hz when the mains tone jumps phase at a dropped-sample gap. Feed recorded data
-through `process_timed(t_us, samples)` so the canceller advances over gaps
-([`s09`](s09_mains_removal.md)). The viewer filters at the native rate and decimates to 500 Hz
-for display, with its low-pass at min(450 Hz, 0.9 × 250 Hz) = 225 Hz.
+Features for the decoders are described in [`ml03`](../ml/ml03_feature_extraction.md). The recorder
+writes no features, envelopes or onsets into `session.h5`.
 
-The ML pipeline (`ml.core.signals.causal_emg`) and the causal timing analysis
-(`biomech.emg.causal`) use the same class in `track` mode at the measured line frequency. The
-timing analysis starts it 2 s before the phase and discards that warm-up.
+## Where it is in the code
 
-## 11. Performance acceptance criteria
+| Step | File |
+|---|---|
+| offline chain | [`biomech/emg/`](../../software/biomech/biomech/emg/) (`pipeline.py`, `prepare.py`, `artifacts.py`) |
+| mains fit, onset detectors | [`jtsmm/emg/`](../../software/jtsmm/jtsmm/emg/) (`mains.py`, `onset.py`) |
+| causal chain | [`jtsmm/viewer/processing.py`](../../software/jtsmm/jtsmm/viewer/processing.py) |
 
-The acceptance criteria set before the pipeline was built (band power on synthetic data,
-envelope with shorted inputs, onset accuracy, feature run time on the Pi 5) have not been checked
-as written and are open items in [`IMPROVEMENTS.md`](../../IMPROVEMENTS.md).
+## References
 
-## 12. Not implemented
-
-- HDF5 groups `/emg/features` and `/emg/onsets`. Features and onsets live in the analysis and ML tables.
-- A Bayesian change-point (two-state hidden Markov) onset detector.
-- Hilbert, rectify-and-low-pass or Hann-weighted envelopes in the analysis.
-- One `Pipeline(causal=…)` class for both chains, and `jtsmm.io.feature_matrix`.
-
-## 13. References
-
-- De Luca CJ. *"The Use of Surface Electromyography in Biomechanics"*, J Appl Biomech 1997.
-- SENIAM project, recommendations for sensor placement and signal processing: <http://www.seniam.org/>.
-- de Cheveigné A. *"ZapLine: a simple and effective method to remove power line artifacts"*, NeuroImage 2020.
-- Solnik S. et al., *"Teager-Kaiser energy operator signal conditioning improves EMG onset detection"*, Eur J Appl Physiol 2010.
-- Hodges PW, Bui BH. *"A comparison of computer-based methods for the determination of onset of muscle contraction using electromyography"*, Electroencephalogr Clin Neurophysiol 1996.
-- Castroflorio T. et al., *"Surface EMG of jaw-elevator muscles: effect of electrode location and inter-electrode distance"*, J Oral Rehabil 2005.
+- De Luca CJ. "The use of surface electromyography in biomechanics", J Appl Biomech 1997.
+- SENIAM project, sensor placement and signal processing, <http://www.seniam.org/>.
+- de Cheveigné A. "ZapLine: a simple and effective method to remove power line artifacts",
+  NeuroImage 2020.
+- Solnik S. et al. "Teager-Kaiser energy operator signal conditioning improves EMG onset detection",
+  Eur J Appl Physiol 2010.
+- Hodges PW, Bui BH. "A comparison of computer-based methods for the determination of onset of muscle
+  contraction using electromyography", Electroencephalogr Clin Neurophysiol 1996.
+- Castroflorio T. et al. "Surface EMG of jaw-elevator muscles: effect of electrode location and
+  inter-electrode distance", J Oral Rehabil 2005.
 
 ## See also
 
+[Theory](../05_theory.md),
 [`s09` mains removal](s09_mains_removal.md),
 [`an03` sEMG processing](../analysis/an03_emg_processing.md),
 [`an05` timing and onsets](../analysis/an05_timing_and_onsets.md),
-[`ml02` EMG conditioning](../ml/ml02_emg_preprocessing.md),
-[`ml03` feature extraction](../ml/ml03_feature_extraction.md),
-[`h03` EMG front end](../hardware/h03_emg_frontend.md),
-[`cv03` EMG setup and MVC](../calibration_validation/cv03_emg_setup_mvc.md).
+[`h03` EMG front end](../hardware/h03_emg_frontend.md).
 
-<!-- docs-reviewed: 2026-12-17 -->
+<!-- docs-reviewed: 2026-12-30 -->

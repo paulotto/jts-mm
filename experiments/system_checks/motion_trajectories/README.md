@@ -7,59 +7,47 @@ SPDX-License-Identifier: MIT
 
 # Motion trajectory analysis
 
-Movement amplitude and repetition-to-repetition consistency from the kinematics of every
-motion take. The cycles it writes are the input of
-[`inter_subject_variability`](../inter_subject_variability/README.md).
+How large are the jaw movements, and how similar are the repetitions? This check splits every motion take into cycles and compares them. The cycles are
+also the input of [`inter_subject_variability`](../inter_subject_variability/README.md).
 
 ## Method
 
-The trajectory is taken from the first source that exists.
+1. **Path.** The position $p$ of the jaw array relative to the head array, in mm. When a JTS result (`jaw_motion.h5`) exists, its path is used
+   instead.
+2. **Opening.** The distance from the rest position, $\|p - p_{\mathrm{rest}}\|$.
+3. **Cycles.** Each runs from one maximum of the opening to the next and is stretched to 0 to 100 % (101 points).
 
-1. `jaw_motion.h5` of the JTS analysis next to the session, or under
-   `<out-dir>/derived/<session>/` after `--run-jts`. `--run-jts` runs
-   `jtsmm.tools.run_jts_analysis` with the same Python (`sys.executable`) and never writes into
-   the raw take (no `--append-session`).
-2. Else the optical relative pose, the origin of the jaw array in the head-array frame,
-   `R_craᵀ (t_mta − t_cra)` in mm. The suffixes are the short names of the arrays in the code,
-   `cra` for the head array (cranial reference array) and `mta` for the jaw array (mandibular
-   tracking array, see the [naming table](../../../docs/README.md#naming-and-the-hardware-stack)).
+| Value | Meaning |
+|---|---|
+| Range of motion (ROM) | size of the movement |
+| RMS to the mean cycle | difference of the repetitions in mm |
+| Coefficient of variation | spread of the cycle amplitudes, relative to their mean |
 
-The opening is `‖p − p_rest‖` (`biomech.kinematics.traces`). Cycles run from peak to peak
-(`biomech.kinematics.peak_cycles.peak_to_peak_cycles`). This simpler definition of the earlier
-evaluation is kept for comparability. The dataset study detects cycles with
-`biomech.kinematics.cycles.detect` instead
-([an02 §4](../../../docs/analysis/an02_frames_and_kinematics.md#4-cycles-and-clinical-metrics-kinematicscyclespy-clinicalpy)).
-Each cycle is time-normalized to 0 to 100 % (101 samples, `cycles.time_normalize`). Metrics are
-the range of motion (ROM), the RMS of the cycles against the mean cycle and the coefficient of
-variation of the cycle amplitudes.
-
-Gaps (NaN) are bridged linearly for the peak search, and a peak inside a gap does not count. The
-time normalization interpolates over inner gaps. `n_cycles_gappy` (CSV) and `cycle_nan_frac`
-(JSON) mark cycles with more than 10 % missing samples instead of discarding them.
+Missing samples inside a cycle are interpolated. Cycles with more than 10 % missing samples are kept and counted in `n_cycles_gappy`. The dataset study
+uses a stricter cycle detection ([`an02`](../../../docs/analysis/an02_frames_and_kinematics.md)).
 
 ## How to use
 
-Shared conventions (data paths, `--subject`, `--out-dir`, provenance) are in
-[Running an evaluation script](../../README.md#running-an-evaluation-script). The path is
-relative to the repository root.
+You need the recordings and the options explained in
+[Running an evaluation script](../../README.md#running-an-evaluation-script). Run from the repository root.
 
 ```bash
 python experiments/system_checks/motion_trajectories/eval_motion_trajectories.py
-python experiments/system_checks/motion_trajectories/eval_motion_trajectories.py --run-jts   # slow
+python experiments/system_checks/motion_trajectories/eval_motion_trajectories.py --run-jts   # with JTS, slow
 ```
 
-Outputs in `5_4_2_motion_trajectory_analysis/results/` below the results root
-(`$BIOMECH_RESULTS_DIR`, else `~/experiments`):
+`--run-jts` never writes into the recording.
 
-- `trajectory_metrics.csv`, `amplitude_bars.png`, `cycle_overlays.png`
-- `cycle_xy_paths.png` (2D path with coloured cycles, in the plane of the two axes with the
-  largest ROM) and `cycle_xy_example.png` (one session, 2 × 2 panels)
-- `derived/cycles_<session>.json`, the input of `inter_subject_variability`
+| Output in `5_4_2_motion_trajectory_analysis/results/` | Content |
+|---|---|
+| `trajectory_metrics.csv`, `amplitude_bars.png` | the values above |
+| `cycle_overlays.png` | all cycles on top of each other |
+| `cycle_xy_paths.png`, `cycle_xy_example.png` | paths in the plane of the largest movement |
+| `derived/cycles_<session>.json` | cycles for the SPM check |
 
 ## See also
 
-Up: [`experiments/`](../../README.md). Next:
-[`inter_subject_variability`](../inter_subject_variability/README.md). Kinematics of the
-dataset study: [`an02_frames_and_kinematics.md`](../../../docs/analysis/an02_frames_and_kinematics.md).
+[`experiments/`](../../README.md), [`inter_subject_variability`](../inter_subject_variability/README.md),
+[`an02` kinematics](../../../docs/analysis/an02_frames_and_kinematics.md).
 
-<!-- docs-reviewed: 2026-12-17 -->
+<!-- docs-reviewed: 2026-12-30 -->

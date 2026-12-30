@@ -6,19 +6,19 @@ SPDX-License-Identifier: MIT
 
 # platform/
 
-RP2350 system configuration (clocks, SPI, I2C, USB, PIO, interrupts, buffers).
+This folder sets up the chip itself, with its clocks, buses, interrupts, buffers and USB.
 
 | File | Role |
 |---|---|
-| `platform_config.c` | platform settings, applied before the domain blocks |
-| `spi_dma.c` | ADS1299 SPI with DMA |
-| `i2c_dma.c` | BNO085 I2C and SHTP reads with DMA |
-| `dma_irq.c`, `gpio_irq.c` | shared interrupt dispatch |
-| `usb/usb_descriptors.c` | USB descriptors (CDC and vendor bulk) |
+| `platform_config.c` | system settings, applied first |
+| `spi_dma.c` | fast reads of the sEMG converter |
+| `i2c_dma.c` | fast reads of the IMUs |
+| `dma_irq.c`, `gpio_irq.c` | shared interrupts |
+| `usb/usb_descriptors.c` | USB description of the HAT (serial port and data stream) |
 
 ## See also
 
 Up: [`firmware/jtsmm/`](../../README.md). Build and tests: [Build](../../README.md#build),
 [Tests](../../README.md#tests), [`tests/`](../../tests/README.md).
 
-<!-- docs-reviewed: 2026-12-17 -->
+<!-- docs-reviewed: 2026-12-30 -->

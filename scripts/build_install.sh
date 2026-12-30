@@ -40,6 +40,7 @@ PREFIX=""
 VENV=""
 DATA_DIR=""
 CONFIG_DST=""
+CONFIG_BACKUP=""     # set when an existing operator file was kept under another name
 PREFIX_SET=0
 VENV_SET=0
 DATA_DIR_SET=0
@@ -118,6 +119,7 @@ Host (default on):
                      (install_pi.sh passes this; --no-analysis skips it)
   --no-analysis      Skip the analysis stack
   --config           Copy etc/jtsmm.yaml -> ${CONFIG_DST} (and set host.paths.data_dir)
+                     An existing file with other content is kept as <file>.<date>
   --config-path PATH Operator YAML file (default: ~/jtsmm.yaml). If a directory is
                      given, <dir>/jtsmm.yaml is used instead.
   --data-dir DIR     Session output directory (default: ~/jtsmm_data)
@@ -499,6 +501,24 @@ patch_yaml_data_dir() {
   "${PY}" "${ROOT}/scripts/set_config_value.py" "${dst}" host.storage.base_dir "${base}" --if-present
 }
 
+# Copy an existing operator file to <file>.<date> before the template replaces it, so the settings
+# of a study are never lost. $1 = the new file; the words after it (sudo) prefix each command.
+backup_config() {
+  local new="$1"; shift
+  if [[ ! -f "${CONFIG_DST}" ]] || "$@" cmp -s "${new}" "${CONFIG_DST}"; then
+    return 0
+  fi
+  local stem n=1
+  stem="${CONFIG_DST}.$(date +%Y-%m-%d)"
+  CONFIG_BACKUP="${stem}"
+  while "$@" test -e "${CONFIG_BACKUP}"; do
+    n=$((n + 1))
+    CONFIG_BACKUP="${stem}-${n}"
+  done
+  "$@" cp -p "${CONFIG_DST}" "${CONFIG_BACKUP}"
+  log "your previous settings are kept in ${CONFIG_BACKUP}"
+}
+
 install_config() {
   if [[ "${DO_CONFIG}" -ne 1 ]]; then
     return 0
@@ -508,21 +528,24 @@ install_config() {
     echo "ERROR: --config-path must be a YAML file, not: ${CONFIG_DST}" >&2
     exit 1
   fi
-  local src="${SW}/etc/jtsmm.yaml"
+  local new
+  new="$(mktemp)"
+  cp "${SW}/etc/jtsmm.yaml" "${new}"
+  patch_yaml_data_dir "${new}" "${DATA_DIR}"
   log "operator config -> ${CONFIG_DST}"
   if [[ "$(id -u)" -ne 0 && ! -w "$(dirname "${CONFIG_DST}")" ]]; then
     sudo mkdir -p "$(dirname "${CONFIG_DST}")"
-    sudo cp "${src}" "${CONFIG_DST}"
-    sudo chown "$(id -un):" "${CONFIG_DST}"
-    patch_yaml_data_dir "${CONFIG_DST}" "${DATA_DIR}"
+    backup_config "${new}" sudo
+    sudo cp "${new}" "${CONFIG_DST}"
     sudo chmod 644 "${CONFIG_DST}"
     sudo chown "${USER_NAME}:${USER_NAME}" "${CONFIG_DST}" 2>/dev/null || true
   else
     mkdir -p "$(dirname "${CONFIG_DST}")"
-    cp "${src}" "${CONFIG_DST}"
-    patch_yaml_data_dir "${CONFIG_DST}" "${DATA_DIR}"
+    backup_config "${new}"
+    cp "${new}" "${CONFIG_DST}"
     chmod 644 "${CONFIG_DST}"
   fi
+  rm -f "${new}"
 }
 
 pi_tune() {
@@ -572,6 +595,15 @@ Capture tuning (optional):
   export JTSMM_SETTLE_MS=500      # USB drain after stream start (default 500)
   export JTSMM_STREAM_RESTART=1   # stop/start MCU streams after settle (default on)
 EOF
+  if [[ -n "${CONFIG_BACKUP}" ]]; then
+    cat <<EOF
+
+NOTE: ${CONFIG_DST} is new from the template. Your previous settings are in
+  ${CONFIG_BACKUP}
+To see what differs:  diff ${CONFIG_BACKUP} ${CONFIG_DST}
+To use them again:    cp ${CONFIG_BACKUP} ${CONFIG_DST}
+EOF
+  fi
   if [[ "${DO_ANALYSIS}" -eq 1 ]]; then
     cat <<EOF
 

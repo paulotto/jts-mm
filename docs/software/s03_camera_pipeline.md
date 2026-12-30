@@ -7,34 +7,26 @@ SPDX-License-Identifier: CC-BY-4.0
 
 # s03 — Camera pipeline
 
-How `jtsmm record` turns the frames of the two triggered cameras into the head, jaw and pointer
-poses in `/optical` of `session.h5`. Read it before you change the camera settings, the tag
-tracking during a recording or the `/optical` output. Tags, calibration and the pose solvers are
-explained in the optical pages [`opt01`](../optical/01_marker_setup.md) to
-[`opt03`](../optical/03_pose_estimation_and_output.md). The camera hardware is in
-[`h01`](../hardware/h01_camera_subsystem.md).
+Two triggered cameras track the head, the jaw and the pointer by printed tags. This page explains
+how a recording turns their images into poses in `session.h5`, and what to do when poses are
+missing. Tags, calibration and the pose method in detail are in the optical pages
+([`opt01`](../optical/01_marker_setup.md) to [`opt03`](../optical/03_pose_estimation_and_output.md)).
 
 ## At a glance
 
 | Item | As recorded |
-|------|-------------|
-| Cameras | two InnoMaker IMX296 global-shutter modules, `cam0` and `cam1`, 1456 × 1088, YUV420 |
-| Trigger | 40 Hz from the HAT, exposure = trigger low time of 12 ms, auto exposure and white balance off ([`h06`](../hardware/h06_synchronization.md)) |
-| Pixels for tracking | `lores` stream, 728 × 544, luminance plane only, turned 180° in software |
-| Tags | ArUco `DICT_4X4_50`, 30 mm, two per body: head array `HP` (IDs 1, 8), jaw array `MP` (13, 17), pointer `CT` (20, 22) |
-| Pose | two-camera profile: tag corners triangulated from both cameras and a trimmed Kabsch fit per body |
-| Calibration | ChArUco board of 7 × 5 squares of 37.51 mm, bundle `data/optical/calibrations/rig_pi5_lab_v1/calibration_bundle_2cams.h5`, world frame = `cam0`, expected baseline 450 mm |
-| Time | each pose carries the trigger time of its frame pair ([`s06`](s06_time_synchronization.md) §4.1) |
-| Output | `/optical` (poses, quality, corners) and `/cameras/camN` (frame timing) in `session.h5` |
-| Images | no video is stored. Only small preview JPEGs (`preview/`, `preview_index.jsonl`) |
+|---|---|
+| Cameras | two IMX296 global-shutter modules, 1456 × 1088 |
+| Trigger | 40 Hz from the HAT, 12 ms exposure, automatic exposure and white balance off |
+| Images for tracking | half size, 728 × 544, brightness only |
+| Tags | ArUco `DICT_4X4_50`, 30 mm, two per body |
+| World frame | camera `cam0`, expected distance to `cam1` 450 mm |
+| Output | `/optical` (poses) and `/cameras` (frame times) in `session.h5` |
+| Stored images | small preview JPEGs only |
 
-The tag settings and the two pose profiles are in
-[`software/optical/etc/optical.yaml`](../../software/optical/etc/optical.yaml), loaded from
-`session.optical_config`. The optical package names the bodies `HP`, `MP` and `CT` as the
-first-generation JTS did. `session.h5` stores them as `pose_cra` (head array, CRA),
-`pose_mta` (jaw array, MTA) and `pose_ct`.
+## 1. From image to pose
 
-## 1. Stage overview
+Tracking runs next to the recording, so a slow detection never delays the capture.
 
 ```mermaid
 flowchart LR
@@ -51,120 +43,127 @@ flowchart LR
   align -. t_master_us .-> pair
 ```
 
-1. **Capture.** [`capture_cam.py`](../../software/jtsmm/jtsmm/capture/capture_cam.py) runs
-   picamera2 with a full-resolution `main` stream for metadata only and a half-resolution
-   `lores` stream for the pixels. Six buffers per camera keep the image processor from running
-   dry when the loop stalls for a few frames.
-2. **Timing.** Each frame's `SensorTimestamp` is paired with a `TRIGGER_EVENT` of the HAT
-   ([`s06`](s06_time_synchronization.md) §4.1). `/cameras/camN` stores `frame_idx`,
-   `sensor_timestamp_ns`, `t_master_us` and `trigger_id` for every frame.
-3. **Stereo pairing.** [`OpticalTrackBridge`](../../software/jtsmm/jtsmm/capture/optical_bridge.py)
-   pairs the `lores` images of the two cameras whose `SensorTimestamp` values lie within half a
-   frame period. A pair gets the `t_master_us` of the reference camera. Single-camera frames are
-   never triangulated.
-4. **Tracking.** A worker thread runs `ArucoJawTracker` from the optical package on each pair,
-   with the intrinsics scaled to the `lores` size. `session.optical_track_hz` can thin the pairs
-   (`null` = every pair at 40 Hz, as recorded). If the worker falls behind, pairs are dropped
-   and counted (`queue_dropped` in the sync report).
-5. **Writing.** One `/optical` row per tracked pair.
+1. **Capture.** Each camera delivers a full image, used only for its time stamp, and a half-size
+   image for the tracking.
+2. **Time.** Each frame is paired with the trigger pulse that exposed it
+   ([`s06`](s06_time_synchronization.md) §4.1).
+3. **Pairs.** Images of both cameras form a pair when their time stamps differ by less than half a
+   frame period. A single image is never triangulated.
+4. **Tracking.** A separate thread finds the tags and computes the poses. When it falls behind, it
+   drops pairs and counts them in `queue_dropped`.
+5. **Writing.** Each tracked pair gives one row in `/optical`.
 
-Copying the full-resolution `main` buffer and running ArUco on the capture thread starved the
-small picamera2 request queue and lowered the camera and optical rates. That is why metadata
-stays on `main`, the pixels come from `lores` and detection runs off the capture thread. Before
-you change the `lores` size, check the effect of tag size and resolution with
-`optical eval-quality`.
+Tracking uses the half-size image because full images lowered the camera rate. Test a new size with
+`optical eval-quality` before you record with it.
 
-## 2. Marker detection
+## 2. Tags and bodies
 
-[`opt01`](../optical/01_marker_setup.md) describes tag choice, IDs, body frames and mounting. In
-short:
+Three bodies carry two tags each. The settings are in
+[`optical.yaml`](../../software/optical/etc/optical.yaml), which `session.optical_config` selects.
 
-- `markers.detector` in `optical.yaml` sets ArUco `DICT_4X4_50`, 30 mm tags and sub-pixel
-  corner refinement. `markers.id_ranges` assigns IDs to bodies, `markers.mounts_T_body_tag` gives
-  each tag's pose on its body.
-- `host.cameras.marker_detector` in `jtsmm.yaml` is a leftover key without effect. No code reads
-  it. `validate.py` accepts only its old value `apriltag` and points to `optical.yaml`. The tags
-  are ArUco, whatever the key says.
-- Lighting is diffuse visible light with the exposure fixed by the trigger. No infrared ring
-  and no retroreflective markers are used.
+| Body | Name in `optical.yaml` | Tag IDs | Name in `session.h5` |
+|---|---|---|---|
+| head array | `HP` | 1, 8 | `pose_cra` |
+| jaw array | `MP` | 13, 17 | `pose_mta` |
+| pointer | `CT` | 20, 22 | `pose_ct` |
+
+> [!NOTE]
+> The key `host.cameras.marker_detector` in `jtsmm.yaml` has no effect. It accepts only the old
+> value `apriltag`, but the tags are ArUco.
 
 ## 3. Pose estimation
 
-The tracker resolves a profile from `optical.yaml` by the number of active cameras
-([`opt03`](../optical/03_pose_estimation_and_output.md)):
+**Question.** Where is an array in space, and how is it turned, when all we have are the corners of
+its tags in two images?
 
-| Profile | Used when | Method |
-|---------|-----------|--------|
-| `"2"` (recordings) | both cameras active | each tag corner seen by both cameras is triangulated by linear least squares (DLT). A view whose reprojection error exceeds 2 px is dropped. A trimmed Kabsch fit of the known corner geometry gives the body pose. A fit residual above 5 mm rejects the pose |
-| `"1"` | one camera | PnP per body and camera with flip resolution, then fusion of the cameras. The worst tag above 8 px reprojection RMS is dropped |
+**Idea with two cameras.** Each image tells only the direction to a corner, not its distance. Two
+cameras at known places give two directions, and the corner lies where they meet (triangulation).
+This yields eight points in space for the two tags of an array. The shape of the array is known, so
+the pose is the rotation and shift that puts the known shape onto the measured points. The
+least-squares solution is the Kabsch method:
 
-A pose that is not a valid rigid transform is stored as NaN, so `/optical` has a row for every
-tracked pair. `/optical/quality/<body>` stores `n_tags`, `n_cameras` and `reprojection_rms`.
-For the two-camera profile the latter is the Kabsch residual in mm (attribute `rms_kind`).
-`/optical/corners` keeps the detected tag corners in pixels, together with the camera model the
-tracker used. The CT pose is reported at the pointer tip when a tip calibration is loaded
-(`session.ct_tip_calibration`).
+$$
+\min_{R,\,t} \sum_i \bigl\lVert p_i - (R\,m_i + t) \bigr\rVert^2
+$$
 
-Code: [`software/optical/optical/tracking/`](../../software/optical/optical/tracking/)
-(`triangulation.py`, `pose_estimation.py`, `tracker.py`).
+$m_i$ is corner $i$ on the array, $p_i$ the measured point, $R$ the rotation and $t$ the position of
+the array. The remaining distance is the fit residual. A large residual means that a corner was wrong.
+
+**With one camera.** The distance follows from the apparent size and distortion of the tag, because its
+true size is known (perspective-n-point, PnP). Small errors of a corner then change the distance and
+the tilt much more, so this is only the fallback.
+
+The number of active cameras selects the method. All study recordings used both.
+
+| Cameras | Method | What is rejected |
+|---|---|---|
+| two | triangulation, then a rigid fit per body | corner views above 2 px error, poses above 5 mm residual |
+| one | PnP per body | the worst tag above 8 px error |
+
+The full derivation is in [`opt03`](../optical/03_pose_estimation_and_output.md).
+
+- An invalid pose is stored as NaN, so every tracked pair keeps its row.
+- `/optical/quality` holds the number of tags and cameras and the fit residual. With two cameras
+  the residual is in mm.
+- `/optical/corners` holds the tag corners in pixels and the camera model, so poses can be computed
+  again later.
+- The pointer pose is given at its tip when a tip calibration is loaded
+  (`session.ct_tip_calibration`).
 
 ## 4. Calibration files
 
-The calibration bundle is one HDF5 file per rig, written by `optical calibrate`
-([`cv01`](../calibration_validation/cv01_camera_calibration.md),
-[`opt02`](../optical/02_calibration_and_frames.md) §1.3). It holds, per camera, the intrinsics
-(`K`, `dist`, `image_size`, `rms_px`) and the extrinsics (`T_world_cam`, `cross_view_rms_px`).
-The world frame is `cam0`. The tracker in a recording reads the bundle named by the active
-profile, `calibration_bundle_2cams.h5` for two cameras.
+Tracking needs one calibration file per camera setup. `optical calibrate` writes it from images of
+a ChArUco board with 7 × 5 squares of 37.51 mm
+([`cv01`](../calibration_validation/cv01_camera_calibration.md)). It holds the lens model and the
+position of each camera.
 
-The world frame of the cameras is not an anatomical frame. The analysis builds the maxillary
-frame from the digitized landmarks and expresses the jaw pose in it, as the first-generation JTS
-did.
+The recordings used
+`data/optical/calibrations/rig_pi5_lab_v1/calibration_bundle_2cams.h5`. The world frame of the
+cameras is not anatomical. The analysis builds the maxillary frame from the digitized landmarks
+([`an02`](../analysis/an02_frames_and_kinematics.md)).
 
 ## 5. Failure modes
 
 | Symptom | Likely cause | What to do |
-|---------|--------------|------------|
-| NaN poses for a body | tags occluded, blurred or seen by one camera only | keep both tags of each array in view of both cameras. Check `/optical/quality` |
-| Many `queue_dropped` pairs | tracking slower than the trigger rate | set `session.optical_track_hz`, or check CPU load |
-| Optical rate below the camera rate | full-resolution copies or detection on the capture thread | keep `lores` tracking as in §1 |
-| Poses shifted in time by whole frames | wrong frame-to-trigger pairing | see [`s06`](s06_time_synchronization.md) §4.4 and [`op03`](../operations/op03_troubleshooting.md) |
-| Motion blur or glare | light or tag placement | diffuse light, larger tags. The exposure is fixed by the pulse width |
+|---|---|---|
+| NaN poses of a body | tags hidden, blurred or seen by one camera | keep both tags in view of both cameras |
+| many pairs in `queue_dropped` | tracking slower than the trigger | set `session.optical_track_hz`, check the CPU load |
+| poses late or early by whole frames | wrong frame-to-trigger pairing | [`s06`](s06_time_synchronization.md) §4.4, [`op03`](../operations/op03_troubleshooting.md) |
+| blur or glare | light or tag placement | diffuse light, larger tags |
+
+The exposure is set by the pulse width of the trigger. The light is diffuse visible light, without
+infrared lamps.
 
 ## 6. Commands
 
 | Command | Purpose |
-|---------|---------|
-| `jtsmm record --optical-track --optical-config …` | multimodal session with `/optical` (on by default through `session.optical_track`) |
-| `jtsmm integrity check --strict SESSION.h5` | checks sEMG, IMUs and cameras, including optical lock rate, SE(3) validity and drop budgets |
-| `python -m jtsmm.tools.eval_optical_session SESSION.h5 --strict` | optical-only report (lock rates, stereo overlap, working volume) with a plot |
-| `jtsmm view`, `jtsmm record --viewer` | live web viewer. During a recording it reuses the `lores` images |
-| `optical calibrate …` | intrinsics, extrinsics and calibration bundle |
-| `optical track …` | standalone tracking session with its own tracking HDF5 (`--record-frames` or `--persist-frames` also saves the frames) |
-| `optical replay --frames DIR` | offline tracking of frames saved by `optical track` (`meta.json` and `frames/`). A `jtsmm record` session stores no frames, so its poses come only from the tracking at record time (`--optical-track`) |
-| `optical eval …`, `optical eval-quality …` | tag size and image quality studies |
-| `optical markers …` | printable ArUco and ChArUco images |
+|---|---|
+| `jtsmm record` | recording with tracking, on by default |
+| `jtsmm integrity check --strict SESSION.h5` | checks of all streams, with the share of valid poses |
+| `python -m jtsmm.tools.eval_optical_session SESSION.h5 --strict` | report on the poses with a plot |
+| `jtsmm view` | live view in the browser |
+| `optical calibrate` | camera calibration |
+| `optical track` | tracking alone, with its own output file. The HAT gives the trigger, only `--backend v4l2` runs without it |
+| `optical replay --frames DIR` | tracking of images saved by `optical track` |
+| `optical eval`, `optical eval-quality` | studies of tag size and image quality |
+| `optical markers` | printable tags and boards |
 
-## 7. Use by the first-generation JTS
+A `jtsmm record` session stores no images, so its tags cannot be detected again later.
 
-[JTS](https://github.com/paulotto/jaw_tracking_system) (package `jts`) reads the standalone
-tracking HDF5 of `optical track` with [`jts/aruco_camera.py`](https://github.com/paulotto/jaw_tracking_system/blob/v1.2.0/jts/aruco_camera.py) (since JTS 1.2.0). `/optical` in
-`session.h5` uses the same body names in the form `pose_mta` (`MP`) and `pose_cra` (`HP`).
+## Where it is in the code
 
-## 8. Not implemented
-
-- The C++ HDF5 writer does not support `/optical`. Takes with tag tracking use the Python
-  writer.
-- No video file. `jtsmm/capture/video_encoder.py` exists but is not called by the recorder.
-- No check of extrinsic drift during a session and no bundle adjustment from recorded data.
+| Step | File |
+|---|---|
+| capture | [`capture_cam.py`](../../software/jtsmm/jtsmm/capture/capture_cam.py) |
+| pairs and tracking thread | [`optical_bridge.py`](../../software/jtsmm/jtsmm/capture/optical_bridge.py) |
+| tag detection and pose | [`software/optical/optical/tracking/`](../../software/optical/optical/tracking/) |
 
 ## See also
 
+[Theory](../05_theory.md),
 [`opt01` marker setup](../optical/01_marker_setup.md),
 [`opt02` calibration and frames](../optical/02_calibration_and_frames.md),
 [`opt03` pose estimation and output](../optical/03_pose_estimation_and_output.md),
-[`cv01` camera calibration](../calibration_validation/cv01_camera_calibration.md),
-[`s02` data pipeline](s02_data_pipeline.md),
 [`s06` time synchronization](s06_time_synchronization.md).
 
-<!-- docs-reviewed: 2026-12-17 -->
+<!-- docs-reviewed: 2026-12-30 -->

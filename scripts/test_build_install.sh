@@ -25,6 +25,39 @@ PREFIX="${TEST_HOME}/jtsmm"
 DATA_DIR="${TEST_HOME}/jtsmm_data"
 CONFIG_PATH="${TEST_HOME}/jtsmm.yaml"
 
+# The settings file of a second install, with the functions of the installer itself. This part needs
+# no camera packages, so it also runs on a laptop.
+echo "==> settings file: a changed file is kept, an unchanged one is not copied"
+(
+  eval "$(sed -n '/^log()/p; /^normalize_config_dst()/,/^}/p; /^patch_yaml_data_dir()/,/^}/p; /^backup_config()/,/^}/p; /^install_config()/,/^}/p' "${ROOT}/scripts/build_install.sh")"
+  SW="${ROOT}/software/jtsmm"; PY="$(command -v python3)"; USER_NAME="${USER}"; DO_CONFIG=1
+  fail() { echo "ERROR: $*" >&2; exit 1; }
+  dir="${TEST_HOME}/config test"     # a space in the path must work
+  # sudo of the second round: the folder is writable only through it
+  sudo() { chmod u+w "${dir}"; local rc=0; "$@" || rc=$?; chmod u-w "${dir}"; return "${rc}"; }
+  for round in plain sudo; do
+    mkdir -p "${dir}"
+    if [[ "${round}" == sudo ]]; then chmod u-w "${dir}"; fi
+    CONFIG_DST="${dir}/jtsmm.yaml"; CONFIG_BACKUP=""
+    first="${CONFIG_DST}.$(date +%Y-%m-%d)"
+    install_config
+    grep -Fq "${DATA_DIR}" "${CONFIG_DST}" || fail "${round}: data folder not set"
+    install_config
+    [[ -z "${CONFIG_BACKUP}" && ! -e "${first}" ]] || fail "${round}: unchanged file was copied"
+    chmod u+w "${CONFIG_DST}"; echo "# study A" >> "${CONFIG_DST}"
+    install_config
+    [[ "${CONFIG_BACKUP}" == "${first}" ]] || fail "${round}: backup is '${CONFIG_BACKUP}'"
+    grep -q "study A" "${first}" || fail "${round}: settings lost"
+    if grep -q "study A" "${CONFIG_DST}"; then fail "${round}: template not installed"; fi
+    echo "# study B" >> "${CONFIG_DST}"
+    install_config
+    grep -q "study B" "${first}-2" || fail "${round}: second backup missing"
+    grep -q "study A" "${first}" || fail "${round}: first backup overwritten"
+    chmod u+w "${dir}"; rm -rf "${dir}"
+  done
+)
+echo "OK: settings file"
+
 apt_args=(--no-apt)
 use_apt="${JTSMM_INSTALL_TEST_USE_APT:-auto}"
 if [[ "${use_apt}" == "1" ]]; then

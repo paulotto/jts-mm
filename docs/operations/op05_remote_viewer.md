@@ -6,12 +6,12 @@ SPDX-License-Identifier: CC-BY-4.0
 
 # op05 — Remote viewer over the network
 
-Operator guide for live EMG/IMU viewing from a laptop while the Pi owns the HAT USB connection.
-During a participant session the laptop reaches the Pi over Wi-Fi only
-([`op04`](op04_emg_study_safety_sop.md) E1). Ethernet is for installing and bench work without
-electrodes.
+The viewer shows the live signals of a recording in the browser of a laptop. The Pi keeps the USB link to
+the HAT and sends the picture over the network. The laptop needs no software except a browser.
 
-## Architecture
+> [!WARNING]
+> With electrodes on a participant, the laptop reaches the Pi over Wi-Fi only. Use Ethernet only for
+> installing and for bench work without electrodes ([`op04`](op04_emg_study_safety_sop.md)).
 
 ```mermaid
 flowchart LR
@@ -30,119 +30,77 @@ flowchart LR
   laptop -->|SSH_optional| pi
 ```
 
-| Role | USB | Network |
-|------|-----|---------|
-| **Pi (production)** | HAT → Pi USB | Serves viewer on `0.0.0.0:8770` |
-| **Laptop** | Not required | Opens `http://<pi-ip>:8770/` |
-| **Dev PC** | HAT → PC USB | Viewer on localhost |
+## 1. In each session
 
-**Important:** only one process may own the HAT USB bulk endpoint. During recording use `jtsmm record` (with `host.viewer.enabled: true` or `--viewer`), not a separate `jtsmm view` in parallel.
+You need the installed recorder ([`h00`](../hardware/h00_build_guide.md)) and a laptop on the same Wi-Fi as the
+Pi.
 
-## One-time Pi setup
+1. Log in to the Pi from the laptop.
 
-```bash
-# Wi-Fi rig (needed for participant sessions) — prefer running WITHOUT sudo (privileged steps use sudo internally).
-# sudo strips exported JTSMM_WIFI_* unless you use sudo -E or ~/.jtsmm/wifi.env
-export JTSMM_WIFI_SSID='LabNet'
-export JTSMM_WIFI_PSK='secret'
-./scripts/install_pi.sh
+   ```bash
+   ssh pi@jtsmm.local
+   source ~/jtsmm/venv/bin/activate
+   ```
 
-# Or credentials file (works with sudo ./scripts/install_pi.sh):
-mkdir -p ~/.jtsmm
-printf '%s\n' "JTSMM_WIFI_SSID='LabNet'" "JTSMM_WIFI_PSK='secret'" > ~/.jtsmm/wifi.env
-chmod 600 ~/.jtsmm/wifi.env
-sudo ./scripts/install_pi.sh
+2. Start one of the programs below. The terminal prints the address of the viewer.
+3. Open `http://jtsmm.local:8770/` in the browser. If the name is not found, use the IP address of the Pi,
+   `http://<pi-ip>:8770/`.
+4. The curves run. If not, see §5.
 
-# Re-install on same network: SSID only (password optional)
-./scripts/install_pi.sh --wifi-ssid 'LabNet'
+| Goal | Command on the Pi |
+|------|-------------------|
+| Record with live view (default) | `jtsmm record` |
+| Record without viewer | `jtsmm record --no-viewer` |
+| Look at the signals without recording | `jtsmm view` |
+| Replay a finished session | `jtsmm replay ~/jtsmm_data/.../session.h5` |
 
-# Ethernet-only rig, for installing and bench work without electrodes (no Wi-Fi profile):
-./scripts/install_pi.sh --skip-wifi
-```
+> [!NOTE]
+> Never run `jtsmm view` next to `jtsmm record`. Only one program can use the USB link of the HAT, and the
+> recording already contains the viewer.
 
-The installer sets hostname **`jtsmm`**, mDNS (`jtsmm.local`), `ufw` (SSH + port 8770), and Wi-Fi profiles when configured. Default: **dual profiles** per SSID (`jtsmm-wifi-<ssid>-5` and `-24`); **5 GHz autoconnect priority 100**, 2.4 GHz **50**.
-
-Manual Wi-Fi re-run when the password is already stored:
-
-```bash
-# Each SSID gets dual profiles: jtsmm-wifi-<ssid>-5 (preferred) and -24
-sudo ./scripts/pi_network.sh --wifi-ssid LabNet --wifi-psk 'secret'
-sudo ./scripts/pi_network.sh --wifi-ssid OtherNet --wifi-psk 'secret'   # both bands if visible
-sudo ./scripts/pi_network.sh --wifi-ssid LabNet --wifi-band 5      # 5 GHz only
-# pass --wifi-psk only for a new SSID or password rotation
-```
-
-Optional `~/.jtsmm/wifi.env` keys: `JTSMM_WIFI_BAND=both|5|2.4`, `JTSMM_WIFI_CHANNEL=36`.
-
-List profiles: `nmcli connection show | grep jtsmm-wifi-`  
-Active profile is tracked in `/var/lib/jtsmm/wifi_active_profile` (used by `pi_wifi enable`).
-
-## Each session
-
-**On the Pi (SSH):**
-
-```bash
-source ~/jtsmm/venv/bin/activate
-jtsmm doctor
-jtsmm record
-# stderr prints LAN viewer URLs when host.viewer.enabled is true
-```
-
-The commands load the configuration file of the recommended setup
-([`s08`](../software/s08_runtime_configuration.md#which-file-is-loaded)). The full checklist of a
-session is [`op01`](op01_setup_checklist.md).
-
-**On the laptop (on the Wi-Fi network of the Pi):**
-
-```
-http://jtsmm.local:8770/
-# or http://<pi-ip>:8770/
-```
-
-**SSH tunnel fallback:**
+If the network blocks the port, use an SSH tunnel and open `http://localhost:8770/`.
 
 ```bash
 ssh -L 8770:127.0.0.1:8770 pi@jtsmm.local
-# laptop browser: http://localhost:8770/
 ```
 
-## Modes
+## 2. Notes during a take
 
-| Goal | Pi command | Laptop |
-|------|------------|--------|
-| Record + live view | `jtsmm record` (viewer on by default in Pi template) | Browser → `:8770` |
-| Record without viewer | `jtsmm record --no-viewer` | — |
-| Live monitor only | `jtsmm view` | Browser → `:8770` |
-| Replay finished session | `jtsmm replay ~/jtsmm_data/.../session.h5` | Browser → `:8770` |
+Type into the note bar at the bottom and press Enter. During `jtsmm record` the viewer shows "note saved
+to session file". The note is stored in `/events` with the time of its arrival on the Pi, a few
+milliseconds after you typed it. The summary at the end prints how many notes were saved.
 
-## Operator notes
+In `jtsmm view` and `jtsmm replay`, notes are not saved to a file.
 
-Type into the note bar at the bottom and press Enter (or **mark**).
+## 3. Set up the network once
 
-During `jtsmm record` each note is written to `/events` of the session file (`kind = "note"`).
-It carries the master-clock time of its arrival on the Pi, a few milliseconds after it was typed.
-The viewer flashes "note saved to session file", and the summary at the end of the take prints
-`viewer notes: N saved to /events`.
-
-In `jtsmm view` and `jtsmm replay` the notes stay in the memory of the viewer only. Check the
-stored notes afterwards with `jtsmm integrity check` (row "viewer notes") or
-`Session.open(path).notes()`.
-
-## Wi-Fi off during capture (RF quiet)
-
-On the bench over Ethernet, without electrodes on a person, Wi-Fi can be switched off near the
-sEMG rig. During a participant session Wi-Fi stays on, because it is the only link to the Pi
-([`op04`](op04_emg_study_safety_sop.md) E1).
+The installer sets the name `jtsmm`, opens the firewall for SSH and port 8770, and creates the Wi-Fi
+profiles. It is part of the build ([`h00`](../hardware/h00_build_guide.md)). To set or change the Wi-Fi later,
+run these commands in the repository on the Pi.
 
 ```bash
-pi_wifi disable --duration 3h
-jtsmm record ...
-pi_wifi enable   # or auto after duration
+export JTSMM_WIFI_SSID='<network>' JTSMM_WIFI_PSK='<password>'
+./scripts/pi_network.sh          # without sudo, which would drop the two variables
 ```
 
-State persists across reboot via `jtsmm-wifi-guard.service` + timer.
+It worked when `nmcli connection show | grep jtsmm-wifi-` lists the profiles. Each network gets one profile
+for 5 GHz (preferred) and one for 2.4 GHz.
 
-## Configuration (`host.viewer`)
+| Goal | Command |
+|------|---------|
+| Install without Wi-Fi, for the bench | `./scripts/install_pi.sh --skip-wifi` |
+| Add another network | `sudo ./scripts/pi_network.sh --wifi-ssid <network> --wifi-psk '<password>'` |
+| Use only one band | add `--wifi-band 5` or `--wifi-band 2.4` |
+
+To keep the password out of the terminal history, put both variables into `~/.jtsmm/wifi.env` and protect the
+file with `chmod 600`. The installer reads it, also with `sudo`.
+
+Optional entries are `JTSMM_WIFI_BAND` (both, 5 or 2.4) and `JTSMM_WIFI_CHANNEL`.
+
+## 4. Settings
+
+The viewer is set in the configuration file. The options `--viewer`, `--no-viewer`, `--viewer-host` and
+`--viewer-port` override it for one run.
 
 ```yaml
 host:
@@ -152,21 +110,29 @@ host:
     port: 8770
 ```
 
-CLI flags (`--viewer`, `--no-viewer`, `--viewer-host`, `--viewer-port`) override YAML.
+**Wi-Fi off on the bench.** Without electrodes on a person and with an Ethernet connection, the Wi-Fi radio can
+be switched off to keep it away from the sEMG. The setting survives a reboot. During a session with a
+participant Wi-Fi stays on, because it is the only link to the Pi.
 
-## Troubleshooting
+```bash
+pi_wifi disable --duration 3h
+pi_wifi enable                   # or automatic after the time
+```
 
-| Symptom | Likely cause | Fix |
-|---------|--------------|-----|
-| Connection refused on laptop | Viewer not running, wrong port, or `ufw` | `jtsmm record`; check `sudo ufw status` for `8770/tcp` |
-| `ImportError: fastapi` on Pi | Viewer extra not installed | Re-run `install_pi.sh` or `pip install 'jtsmm[viewer]'` |
-| USB conflict / garbled capture | `jtsmm view` + `jtsmm record` together | Use in-recording tap only (`record`, not parallel `view`) |
-| Wi-Fi install fails / no `jtsmm-wifi-*` profile | AP not visible on scanned band, or script exited before Wi-Fi step | `git pull`; for 2.4-only SSID use `--wifi-band 2.4`; for lab 5 GHz use `--wifi-band 5 --wifi-channel 36` |
-| Script stops after first line | `set -e` exit (bad `wifi.env`, sudo, nmcli) | Re-run with `bash -x ./scripts/pi_network.sh ...`; check `~/.jtsmm/wifi.env` syntax |
+## 5. Troubleshooting
+
+| Symptom | Cause | Fix |
+|---------|-------|-----|
+| Browser reports "connection refused" | viewer not running, wrong port or firewall | start `jtsmm record`, check `sudo ufw status` for `8770/tcp` |
+| `ImportError: fastapi` | viewer package missing | run `./scripts/install_pi.sh` again |
+| USB conflict or broken signals | `jtsmm view` and `jtsmm record` at the same time | stop `jtsmm view` |
+| No `jtsmm-wifi-` profile | network not visible on the band | add `--wifi-band 2.4`, or `--wifi-band 5 --wifi-channel 36` |
+| Script stops at once | error in `wifi.env` or missing rights | check the file, run `bash -x ./scripts/pi_network.sh ...` |
 
 ## See also
 
-[`op01` setup checklist](op01_setup_checklist.md),
-[`s07` live view and storage](../software/s07_visualization_storage.md).
+- [`op01` setup checklist](op01_setup_checklist.md)
+- [`op03` troubleshooting](op03_troubleshooting.md)
+- [`s07` live view and storage](../software/s07_visualization_storage.md)
 
-<!-- docs-reviewed: 2026-12-17 -->
+<!-- docs-reviewed: 2026-12-30 -->

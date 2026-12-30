@@ -6,233 +6,205 @@ SPDX-License-Identifier: CC-BY-4.0
 
 # ml08 — Pseudo-online evaluation
 
-How well would the intent decoder and the causal closer-release detector work in real time? No
-exoskeleton exists, so the stage `ml_online` replays recorded takes chunk by chunk through a
-strictly causal chain and evaluates intent detection only. It is an exploratory analysis (X4 in
-the analysis plan).
+Would the decoder work during a recording, and would it be fast enough? No exoskeleton exists yet, so
+the stage `ml_online` replays recorded takes in small pieces, as if the data arrived live. The decoder
+may use only what has arrived so far. This is an exploratory analysis (X4 in the analysis plan).
+
+```mermaid
+flowchart LR
+  take["recorded take"] --> chunk["20 ms chunks"] --> chain["causal chain"]
+  chain --> dec["decoder"] --> smooth["smoothing"] --> score["compare with the labels"]
+  chain --> rel["release detector"] --> score
+```
+
+**Main result.** The replay reaches the same accuracy as the offline decoder. A chunk of 20 ms needs
+less than 20 ms of computing time on a desktop computer.
 
 ```bash
 biomech run --config experiments/dataset_study/study.yaml --stage ml_online
 ```
 
-## At a glance
+## 1. What this shows, and what not
 
-| Item | As built |
-|------|----------|
-| What runs | the cohort stage `ml_online` (version 1, depends on `ml_windows`, `ml_eval`, `timing`, `labels`). Code in `ml/online/` (`stream`, `decoder`, `release`, `metrics`, `stage`), tests in `software/ml/tests/test_online.py` |
-| Input | each participant's `session.h5`, replayed in 20 ms chunks |
-| Decoder | the fold SVM of `ml_eval`, optionally refit with calibration windows of the held-out participant |
-| Outputs | tables `summary`, `decisions`, `release`, `feature_deviation`, arrays and views on the viewer's Results page (`online_accuracy`, `online_timeline`, `online_compute`, `online_release`, `online_feature_deviation`) |
-| Status | built and evaluated on the dataset study as a replay (results §8). Nothing runs on the Pi or a device (§7) |
+It shows the decisions that a live decoder would have made at each moment, and the computing time. It
+does not show the following points.
 
-## 1. What is shown, and what is not
+- **No closed loop.** Nobody wore an actuated device. The latencies are those of the decision, not of
+  an assistance.
+- **No transport delay.** Samples arrive at their time stamp. Delays of USB and sensor are not
+  simulated.
+- **No waiting for calibration.** Refitting the model counts as instantaneous. Its time is reported.
+- **No embedded hardware.** The times come from the analysis computer, not from a Raspberry Pi.
 
-Shown are the decisions that an online decoder would have made with the information it had at
-each moment, and the compute time per chunk on the analysis computer.
+## 2. The causal chain
 
-Not shown:
+The offline analysis may look at the whole take. A live decoder cannot. The replay therefore gets the
+EMG in chunks of 20 ms (80 samples), each with the IMU samples up to that moment, and never sees the
+rest of the file.
 
-- **Closed loop.** Nobody wore an actuated device. There is no feedback, actuation delay or user
-  adaptation. The latencies are those of the decision, not of an assistance.
-- **Transport.** Samples arrive at their master-clock stamp. USB delays and the BNO085 report
-  jitter are not simulated, and the IMU streams are sanitized as offline.
-- **Refit time.** Calibration refits count as instantaneous. Their fit time is reported
-  (`cal_fit_s`).
-- **Embedded hardware.** Compute times are from the analysis computer (one thread). They give the
-  order of magnitude, not the time on a Raspberry Pi.
+1. **Start.** The stream starts 2 s before the rest phase. The mains frequency is measured before that
+   point, on up to 60 s.
+2. **Filter.** One causal filter runs through the whole take.
+3. **Mask.** Overloaded and lead-off samples are masked, together with the next 0.1 s.
+4. **Calibrate.** At the end of the rest phase the rest statistics and thresholds of the features are
+   set ([`ml03`](ml03_feature_extraction.md) §4.1). Before that no window can be decoded.
+5. **Window.** A window is ready when its EMG has arrived and both IMUs have delivered up to its end.
+   It waits at most 0.1 s for the IMUs.
+6. **Decode and score.** Labels are attached afterwards.
 
-## 2. The causal chain (`ml.online.stream`)
+### Differences from the offline chain
 
-The take is cut into chunks of `chunk_s` of EMG (20 ms, 80 samples at 4 kHz), each with the IMU
-samples stamped at or before its last EMG sample. The processor (`OnlineProcessor`) only receives
-chunks and never holds the stored arrays.
+| Step | Replay | Offline |
+|------|--------|---------|
+| Mains frequency | measured before the stream | measured on the first 60 s of the phases |
+| EMG filter | one filter from the start | restarted 2 s before each phase |
+| Masks | widened forward only | widened on both sides |
+| Reference | RMS of the rest phase | MVC and task data, no effect on rest-relative features |
 
-| Step | Online | Offline (`ml_windows`) |
-|------|--------|------------------------|
-| Stream | starts `warmup_s` (2 s) before the rest phase and runs to the end of the last windowed phase | per phase, from `warmup_s` before it |
-| Mains frequency | measured on up to 60 s before the stream start (`line_hz: preroll`, nominal if less than 1 s) | measured on the first 60 s of the take's phases (`offline`) |
-| EMG filter | one stateful `CausalEmgFilter` (tracking mains canceller, 20 to 450 Hz) from the stream start (`filter_mode: continuous`) | a fresh filter per phase, 2 s warm-up discarded |
-| Canceller re-lock | at recording gaps only, so the output does not depend on the chunk size | same |
-| Masks | rail (`\|x\| >= 0.99` full scale, non-finite) and lead-off, pointwise, grown causally by `dilate_s` (a masked sample masks the next 0.1 s, never earlier ones) | grown on both sides |
-| Masked raw samples | held at the last valid value before filtering, NaN after | same |
-| Calibration | at the end of the rest phase, with the rest RMS (the % reference), ZC/SSC/WAMP thresholds, rest-relative statistics from the rest windows, and the closer rest level of the release detector. The stage checks that the rest phase ends before every task starts (`rest_precedes_tasks`) | same statistics from the rest phase. The reference comes from the MVC and task data, which the rest-relative features do not depend on |
-| Windows | trailing, on the offline grid. A window is emitted once its EMG has arrived and every IMU stream has a sample at or after its last IMU grid point, waiting at most `imu_max_wait_s` (then `imu_late`) | all at once |
-| Features | `emg_window_features`, `imu_signals` (phase-anchored 200 Hz grid), `imu_window_features`, `apply_rest_relative`, the offline functions on the same samples | same |
-| Labels | attached afterwards for scoring (end-of-window rule). Never an input, except for the calibration windows | same |
+The features therefore differ slightly at the start of a phase and where samples are masked. The table
+`feature_deviation` gives the size of the difference. With the offline settings
+(`filter_mode: phase_warmup`, `line_hz: offline`) both chains agree to below 1e-9 in the tests, so they
+are the same computation.
 
-The rest windows are produced, and decoded, when the rest phase ends, because their
-normalization does not exist before. They are marked `retro` and serve only the false activations
-at rest, which are therefore in-sample, as offline. Task windows without a calibration yet are
-emitted as undecodable (`n_uncalibrated_task`).
+The windows of the rest phase can only be decoded when it is over. They count for the false
+activations at rest only.
 
-`filter_mode: phase_warmup` adds a filter per phase from `warmup_s` before it. It knows the phase
-schedule 2 s ahead and is not causal. With it and the offline mains frequency the stream windows
-equal `build_windows` to below 1e-9 (test), which shows that both are the same computation.
+## 3. Decoder
 
-With `continuous` the features differ from the offline ones in a transient at phase starts. The
-offline filter restarts 2 s before every phase, and its mains tracker has not fully converged by
-then. The difference is largest in the spectral and count features. The rest phase starts
-identically, and the IMU features agree. `line_hz: preroll` adds a small lasting difference, and
-the masks differ where rail or lead-off events occur. The table `feature_deviation` gives the
-difference per block in offline SDs.
+For each person the replay uses the SVM of `ml_eval` that never saw this person. Accuracy differs from
+the offline value only through the feature differences above. The model may then be refitted with the
+first windows of the person.
 
-## 3. Decoder (`ml.online.decoder`)
+| Mode | Calibration | Scored windows |
+|------|------|------|
+| `none` | none | all guided phases |
+| `first` | the first 100 labelled windows after the rest phase (5 s) | from 0.35 s after them |
+| `per_phase` | the first 20 labelled windows of each phase (1 s), refit after every phase | of each phase from 0.35 s after them |
 
-Per held-out participant the model is the fold model of `ml_eval`, trained on the other
-participants' `ml_windows` windows with the fold's `best_params` (`hyper` = `main_loso`), the
-same training subsample (`stages.ml_eval.max_train`) and seed. Without a choice a grouped inner
-search runs (`hyper` = `inner_search`). Setting `max_train` under `ml_online` is a config error.
-`ba_raw` of mode `none` therefore differs from `balanced_accuracy_offline` only through the
-feature differences of §2.
+Calibration windows are weighted as in the few-shot variant ([`ml05`](ml05_evaluation.md) §6.1). That
+variant uses all phases at once. A stream cannot, so `per_phase` grows from phase to phase.
 
-The primary feature set's model decodes inside the replay loop, so its cost is in the chunk time.
-All modes are then decoded from the stored stream windows with the model in force at each window,
-with the same decisions (`inloop_equal_batch`).
+**Smoothing.** Single wrong windows would switch a device on and off. The decision is therefore a vote
+over the last 3 windows.
 
-| Mode | Calibration windows (stream features, optical labels) | Model in force | Scored windows |
-|------|------|------|------|
-| `none` | none | fold model | all structured phases (every phase except `free_motion`, the rest phase included) |
-| `first` | the first `first_k` (100 = 5 s) decodable labelled windows after the rest block | fold model, refit with them from `guard_s` after the last one | after that |
-| `per_phase` | progressive guided calibration, the first `per_phase_k` (20 = 1 s) decodable labelled windows of every structured phase (a phase with fewer is skipped) | refit after each phase's k-th window with the calibration windows of that and all earlier phases | each phase from `guard_s` after its k-th window |
+- A movement starts when at least 2 of the 3 windows show it and it has more votes than the current
+  class.
+- It continues while at least 1 of them does. Otherwise the state is `REST`.
+- The state returns to `REST` at every phase start.
 
-Refits add the calibration windows to the fold's training subsample with the few-shot weights
-(`weight: balanced`, [`ml05`](ml05_evaluation.md) §6.1). The few-shot variant of `ml_eval` uses
-all phases at once, which a stream cannot, hence the progressive form. A mode without enough
-calibration windows has `applicable = false` and no scores.
+## 4. Release detector
 
-Smoothing (`smoothing: {n: 3, enter: 2, hold: 1}`) takes the majority over the last 3 decodable
-windows with hysteresis. A movement class is entered with at least 2 of them and more than the
-current class, and held with at least 1, else REST. Undecodable windows hold the state, which
-resets to REST at every phase start. Onset events are the entries into a movement class.
+The closing muscles hold the jaw up. Before the mouth opens they let go, so a drop of their activity
+announces the opening. The detector looks for this drop without any training (X3,
+[`an05`](../analysis/an05_timing_and_onsets.md) §3.2).
 
-## 4. Release detector (`ml.online.release`)
+1. Take the RMS of each closer over the last 50 ms, in dB relative to its rest level, and average the
+   closers. Call it $E(t)$.
+2. Take the baseline $B(t)$, the median of $E$ between 0.6 and 0.3 s ago.
+3. Report a release when $E(t) \le B(t) - 3\,\mathrm{dB}$ holds for 30 ms.
+4. Wait at least 0.3 s before the next one.
 
-The causal closer-release detector (X3, [`an05`](../analysis/an05_timing_and_onsets.md) §3.2,
-`biomech.timing.release`, frozen parameters of `timing.release`) is fed block by block
-(`StreamRelease`) from the causal chain of the stream. It takes the trailing RMS per closer
-(50 ms) in dB re its rest level and the mean over the closers. The baseline is the trailing median
-of the envelope, decimated to 10 ms, over [t − 0.6, t − 0.3] s. A release is called when the
-envelope stays at least 3 dB below the baseline for 30 ms, with 0.3 s refractory time.
+A release is compared with the mechanical onset of each opening. The chance level comes from randomly
+shifted releases, because a detector that fires often also hits by accident. The detector fails when
+the closers are already relaxed, because then nothing can drop.
 
-NaN envelope values (all closers masked) are handled as offline. Fed from its first sample, the
-stream detector equals `detect(causal_db(...))` on the same samples, also with masked stretches
-(test). The offline detector runs on a causal chain too, so two differences remain. The stream
-detector runs on one filter from the stream start (mains frequency from the pre-roll), the offline
-one per task from a 2 s warm-up, so the stream baseline at a task start is not padded. And the
-stream rest level is the median of the trailing 50 ms RMS of the stream's rest phase, the offline
-one that of the centred 50 ms envelope of the cleaned rest.
+## 5. Metrics
 
-Releases are scored against the mechanical opening onsets of `timing.onsets`. The chance level
-uses the participant seed and the same rules as offline (circular shift of the decision train in
-the rhythmic tasks, random pseudo-onsets otherwise).
+**Latency.** For each onset from rest to a movement, the detection is the first time the smoothed
+decision enters the right class, from 0.5 s before the onset to the end of the movement. The latency is
+the time of this decision minus the onset. A state left over from the previous movement does not count.
 
-## 5. Metrics (`ml.online.metrics`, table `summary` per participant, feature set and mode)
+Main columns of the table `summary`, one row per person, feature set and mode:
 
-| Column | Definition |
+| Column | Meaning |
 |--------|------------|
-| `ba_raw`, `ba` | balanced accuracy of the raw and the smoothed window decisions over the scored windows (decodable, labelled) |
-| `ba_free_raw`, `ba_free` | the same on `free_motion`, which is never trained on |
-| `ba_k0_same_rows` | mode `none` on the same rows (paired calibration gain) |
-| `latency_ms_median` (`_q1`, `_q3`), `detected_frac` | decision latency per REST→class onset of the label track and the share of onsets detected (rule below the table) |
-| `frac_le_150ms`, `frac_anticipatory` | detected onsets with latency ≤ `latency.budget_ms` (150 ms, literature budget) and ≤ 0 |
-| `latency_win_ms_median` | the latency rule of `ml_eval` (`evaluate.latency`, raw decisions, 2 consecutive windows, window-end times) on the stream. Compare `latency_ms_median_offline` |
-| `fa_per_min_free` (`fa_free_n`, `fa_free_minutes`) | smoothed onsets in `free_motion` at a REST-labelled window without a labelled onset in the next `fa_guard_s` (0.5 s), per minute of REST-labelled free motion |
-| `fa_per_min_rest` (`_raw`) | `evaluate.false_activations` on the smoothed (raw) decisions in the scored part of the rest phase (NaN for `first`). Compare `fa_per_min_offline` |
-| `x3_*` | release detector on the first timing task (`open_close`), with detected share, chance level, median anticipation, false releases per minute, and the offline values. All tasks are in the `release` table |
-| `chunk_ms_median`, `chunk_ms_p99`, `chunk_ms_max`, `realtime_factor` | processing time per chunk (one BLAS thread) of the whole chain, in-loop decoding and release detector included, without the calibration chunk (`calibration_ms`). Real-time factor = compute time / stream time |
-| `emit_delay_ms_median`, `_max` | decision time − window end (chunk quantization and the IMU wait) |
-| info | mains frequency, stream span and calibration facts of the replay (listed below the table) |
-| bookkeeping | `n_chunks`, `replay_wall_s`, `n_windows`, `n_decodable`, `n_imu_late`, `n_uncalibrated_task`, `applicable`, `hyper`, `params`, `fit0_s` (fold-model fit), `n_cal` (calibration windows of the last refit), `n_models` (1 + refits), `cal_fit_s`, `n_eval`, `n_onsets`, `inloop_equal_batch` (mode `none`, primary feature set) |
-| offline | `balanced_accuracy_offline`, `latency_ms_median_offline`, `fa_per_min_offline`, `free_balanced_accuracy_offline` from the participant's `loso` row of `ml_eval` (same model and feature set) |
+| `ba_raw`, `ba` | balanced accuracy before and after smoothing |
+| `ba_free` | the same in `free_motion`, which is never trained on |
+| `ba_k0_same_rows` | without calibration, on the same windows |
+| `latency_ms_median`, `detected_frac` | median latency and share of detected onsets |
+| `frac_le_150ms`, `frac_anticipatory` | detections within 150 ms, and before the onset |
+| `fa_per_min_rest`, `fa_per_min_free` | false starts per minute in the rest phase and in free motion |
+| `x3_*` | release detector in the open and close task |
+| `chunk_ms_median`, `chunk_ms_p99`, `chunk_ms_max` | computing time per chunk |
+| `realtime_factor` | computing time divided by recorded time. Below 1 keeps up |
+| `emit_delay_ms_median` | waiting time between window end and decision |
+| `*_offline` | the same person in `ml_eval` |
 
-**Latency rule.** For each REST→class onset of the label track at `t_on`, the detection is the
-first window ending in `[max(t_on − 0.5 s, t_rest), t_off]` at which the smoothed decision enters
-that class. The latency is its decision time minus `t_on`, negative when early. The decision time
-is that of the emitting chunk, for EMG-only feature sets the chunk in which the EMG part was
-complete. A state held over from the previous movement is no detection.
+A false start in free motion is a start at a window labelled rest without a labelled onset in the next
+0.5 s. `latency_win_ms_median` repeats the latency with the rule of `ml_eval` and is the one to compare
+with `latency_ms_median_offline`.
 
-**Info columns.** `line_hz`, `line_source` (`preroll`, `nominal` or `offline`),
-`line_hz_preroll`, `line_hz_offline`, `stream_start_us`, `stream_s`, `ref_source`
-(`rest_rms`), `rest_precedes_tasks`, `calibration_error`, `mvc_precedes_motion` (from the take
-stamps, the MVC take is not used), `calibrated_after_rest_ms` and `c2_lead_ms`. The last is the
-opening lead of EMG over motion (C2, rule `timing.onset_rule`) for the latency budget.
+| Other table | Content |
+|---|---|
+| `decisions` | every decision to start a movement, with time, class, hit or false |
+| `release` | release detector per task |
+| `feature_deviation` | difference of the features from the offline ones, in offline SDs |
 
-Other tables:
+The viewer shows the results on its page Results.
 
-- `decisions` lists every onset event per feature set and mode with the decision time `t_us`, the
-  window end, class, phase, true label, `kind` (hit, false or other), `scored` (inside the mode's
-  scored portion or in free motion) and the latency of hits.
-- `release` holds the release detector per task.
-- `feature_deviation` holds |Δ| between stream and stored `ml_windows` features per block, in
-  offline SDs (§2).
+## 6. Parameters
 
-Arrays per participant for the viewer are `online__{pid}__t_us` (decision times), `__t_end_us`,
-`__y`, `__yhat` (smoothed, primary feature set, mode `none`), `__yhat_raw`, `__phase` (index
-into the phase list) and `__release_us` (release decisions of the stream).
-
-## 6. Parameters (`stages.ml_online`, `software/biomech/biomech/etc/biomech.yaml`)
+Section `stages.ml_online` of `software/biomech/biomech/etc/biomech.yaml`. Unknown keys are errors.
 
 | Key | Default | Meaning |
 |-----|---------|---------|
-| `chunk_s` | 0.02 | EMG time per chunk |
-| `model` | `svm` | model of the fold models |
-| `feature_sets`, `primary_feature_set` | `[emg_imu, imu]`, `emg_imu` | the primary set decodes in the loop and feeds the viewer arrays |
-| `line_hz` | `preroll` | `preroll` or `offline` (§2) |
-| `filter_mode` | `continuous` | `phase_warmup` for the equivalence test only |
-| `imu_max_wait_s` | 0.1 | longest wait of a window for its IMU samples |
-| `smoothing` | `{n: 3, enter: 2, hold: 1}` | must satisfy 1 ≤ `hold` ≤ `enter` ≤ `n` |
-| `calibration` | `{modes: [none, first, per_phase], first_k: 100, per_phase_k: 20, guard_s: 0.35, weight: balanced}` | §3 |
+| `chunk_s` | 0.02 | length of a chunk |
+| `model` | `svm` | model from `ml_eval` |
+| `feature_sets` | `[emg_imu, imu]` | decoded feature sets |
+| `primary_feature_set` | `emg_imu` | the one that decodes inside the timed loop |
+| `line_hz` | `preroll` | or `offline` (§2) |
+| `filter_mode` | `continuous` | `phase_warmup` is for the test only |
+| `imu_max_wait_s` | 0.1 | longest wait for the IMUs |
+| `smoothing` | `{n: 3, enter: 2, hold: 1}` | §3, with hold ≤ enter ≤ n |
+| `calibration` | `modes`, `first_k: 100`, `per_phase_k: 20`, `guard_s: 0.35`, `weight: balanced` | §3 |
 | `latency` | `{pre_s: 0.5, budget_ms: 150}` | §5 |
 | `fa_guard_s` | 0.5 | §5 |
-| `pids` | `[]` | subset of participants (empty = all) |
-| `n_jobs` | 0 | workers for the model fits (0 = every core, `evaluate.resolve_jobs`) |
-| `replay_overlap` | `true` | replays run in their own process on one reserved core while the other cores fit calibration models. `false` runs them one after another. The decisions are the same. The environment variable `ML_ONLINE_REPLAY_OVERLAP=0` or `1` overrides it |
+| `pids` | `[]` | only these people (empty = all) |
+| `n_jobs` | 0 | processes for the model fits (0 = every core) |
+| `replay_overlap` | `true` | replay on one core while others fit models. Same decisions |
 
-Unknown keys are errors. The windows follow `stages.ml_windows.window`, the masks
-`signals.emg.mask`, the nominal mains frequency `signals.emg.nominal_line_hz`, the inner folds and
-subsample `stages.ml_eval`, and the release parameters, tasks and onset rule `stages.timing`.
-
-Each replay runs on one thread, so the stage does not inflate its own chunk times. Per participant
-and feature set there is one fold model (loaded from the model cache when `ml_eval` fitted it)
-plus 1 (`first`) and up to 5 (`per_phase`) refits. Restrict `pids` or `calibration.modes` to
-shorten a run.
+Windows, masks and release parameters come from `stages.ml_windows`, `signals.emg.mask` and
+`stages.timing`. To shorten a run, limit `pids` or `calibration.modes`.
 
 ## 7. Not implemented
 
-- Decoding on the Pi during a recording, on any embedded target, or in a closed loop with a device.
-- Replay into the live viewer. `jtsmm.viewer.sources.ReplaySource` and `Hub` can replay a take on
-  the wall clock, and `OnlineProcessor` could subscribe to the hub's blocks, but this is not
-  wired. The stage replays as fast as possible, which gives the same decisions because the chain
-  depends on sample order and time stamps, not on wall time.
-- Simulated transport delays and refit times (§1).
+- Decoding on the Raspberry Pi during a recording, on other embedded hardware or in a closed loop.
+- Decoding inside the live viewer. The viewer can replay a take, but the decoder is not connected to
+  it.
 
 ## 8. Results in the dataset study
 
-The values come from the `\num…` macros of the paper export, as medians over the participants,
-model SVM, mode `none`. They are orientation values of the current run.
+Medians over the participants for the SVM without calibration, from the current run.
 
 | Quantity | EMG + IMU | IMU |
 |----------|-----------|-----|
-| Balanced accuracy, stream (`ba_raw`) | `\numXFourBaEmgImu` (0.61) | `\numXFourBaImu` (0.62) |
-| Balanced accuracy, offline decoder (`ml_eval`) | `\numXFourBaOfflineEmgImu` (0.61) | `\numXFourBaOfflineImu` (0.62) |
-| Decision latency (`latency_ms_median`, smoothed) | `\numXFourLatencyEmgImu` (145 ms) | `\numXFourLatencyImu` (135 ms) |
-| False activations at rest (`fa_per_min_rest`) | `\numXFourFalseRestEmgImu` (0.0 per min) | `\numXFourFalseRestImu` (0.0 per min) |
+| Balanced accuracy, replay | 0.61<!-- \numXFourBaEmgImu --> | 0.62<!-- \numXFourBaImu --> |
+| Balanced accuracy, offline | 0.61<!-- \numXFourBaOfflineEmgImu --> | 0.62<!-- \numXFourBaOfflineImu --> |
+| Decision latency | 145 ms<!-- \numXFourLatencyEmgImu --> | 135 ms<!-- \numXFourLatencyImu --> |
+| False activations at rest | 0.0 per min<!-- \numXFourFalseRestEmgImu --> | 0.0 per min<!-- \numXFourFalseRestImu --> |
 
-The stream decoder reproduces the offline accuracy. The compute time per 20 ms chunk has a P99
-of `\numXFourChunkPNinetyNine` (4.5 ms), and the real-time factor is `\numXFourRealtimeFactor`
-(0.081). These are wall-clock times of one run on the analysis computer (8 cores, CPU only, other
-jobs of the same run in parallel). They vary with the load between runs with identical decisions.
-Report them as below the 20 ms chunk budget on a desktop CPU, not as a property of the decoder.
+99 % of the chunks need less than 4.5 ms<!-- \numXFourChunkPNinetyNine -->, and the real-time factor
+is 0.081<!-- \numXFourRealtimeFactor -->. These times are from one run on 8 cores without a graphics
+card, with other jobs running, and vary from run to run. Report them as below the 20 ms budget on a
+desktop processor.
 
-The per-participant values, the release detector per task and the compute times are in `online`,
-`release` and `suppCompute` of
-[`experiments/dataset_study/supplementary_results/`](../../experiments/dataset_study/supplementary_results/README.md).
-No exoskeleton and no closed loop are involved.
+Values per person are in `online`, `release` and `suppCompute` of the
+[supplementary results](../../experiments/dataset_study/supplementary_results/README.md).
+
+## Where it is in the code
+
+| Step | File in `software/ml/ml/online/` |
+|------|------|
+| Chunks, filter, windows (§2) | `stream.py` |
+| Models, calibration, smoothing (§3) | `decoder.py` |
+| Release detector (§4) | `release.py` |
+| Metrics (§5) | `metrics.py` |
+| Stage | `stage.py` |
 
 ## See also
 
-[`ml05` evaluation](ml05_evaluation.md) (few-shot variant), [`ml07` analysis stages](ml07_array_pipeline.md),
-[`an05` §3.2 and §5](../analysis/an05_timing_and_onsets.md) (release detector, replay formulas),
+[`ml05` evaluation](ml05_evaluation.md), [`ml07` analysis stages](ml07_array_pipeline.md),
+[`an05`](../analysis/an05_timing_and_onsets.md) (§3.2 release detector, §5 formulas),
 [`s04` EMG signal processing](../software/s04_emg_signal_processing.md).
 
-<!-- docs-reviewed: 2026-12-17 -->
+<!-- docs-reviewed: 2026-12-30 -->

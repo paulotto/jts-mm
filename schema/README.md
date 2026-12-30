@@ -6,53 +6,46 @@ SPDX-License-Identifier: MIT
 
 # schema/
 
-The configuration contract shared by the recorder software and the firmware. Every runtime
-configuration key of JTS-MM is defined here once.
+This folder defines the settings file of JTS-MM. The recorder and the firmware both follow it, so a key
+means the same on both sides. To change a setting you do not need this folder, only
+[`s08`](../docs/software/s08_runtime_configuration.md), which explains every key.
 
 ## Contents
 
-```
-schema/v1/
-├── jtsmm.schema.json       JSON Schema, used for validation
-├── jtsmm.schema.yaml       field documentation and defaults, for people
-├── mcu_config.h.in         C struct template (optional code generation)
-├── config_coverage.yaml    every tunable key and where it is consumed
-├── optical.schema.yaml     field outline of software/optical/etc/optical.yaml
-├── golden/                 mcu_apply_template.json (MCU apply payload), frames.json
-└── profiles/               composable profile fragments
-    ├── platform_default.yaml
-    ├── emg_acquisition.yaml
-    ├── imu_kinematics_default.yaml
-    └── trigger_imx296_dual_csi.yaml
-```
-
-| Consumer | How it uses the schema |
+| File in `schema/v1/` | Content |
 |---|---|
-| Recorder | `software/jtsmm/jtsmm/config/` loads the YAML and validates it against `jtsmm.schema.json`. The profile fragments are merged only by `jtsmm doctor imu-rates --preset`, never on load. |
-| Firmware | `firmware/jtsmm/include/jtsmm/config.h` mirrors the MCU part as C structs, kept in sync by hand. `config_json.c` parses the apply payload. |
-| Tests | `software/jtsmm/tests/test_config_json_roundtrip.py` and the firmware tests `test_config_apply*.c`, `test_config_json.c` check host and firmware against the files in `golden/`. A schema key without an entry in `config_coverage.yaml` fails the coverage test. |
+| `jtsmm.schema.json` | allowed keys and values, used by the check |
+| `jtsmm.schema.yaml` | the same with explanations and defaults, for people |
+| `config_coverage.yaml` | where each key is used. The tests need an entry for every key |
+| `optical.schema.yaml` | outline of `software/optical/etc/optical.yaml` |
+| `mcu_config.h.in` | template for C code, optional |
+| `golden/` | example data that recorder and firmware must both read correctly |
+| `profiles/` | presets, used only by `jtsmm doctor imu-rates --preset` |
+
+| Used by | Where |
+|---|---|
+| recorder | [`software/jtsmm/jtsmm/config/`](../software/jtsmm/jtsmm/config/) checks the file against the schema |
+| firmware | [`config.h`](../firmware/jtsmm/include/jtsmm/config.h) and `config_json.c`, kept equal by hand |
+| tests | `test_config_json_roundtrip.py` and the firmware tests `test_config_*` |
 
 ## How to use
 
-The operator template is [`software/jtsmm/etc/jtsmm.yaml`](../software/jtsmm/etc/jtsmm.yaml).
-Which file a command loads, and the recommended own copy `~/jtsmm.yaml` with `JTSMM_CONFIG` set
-in `~/.bashrc`, are described in
-[`s08`](../docs/software/s08_runtime_configuration.md#which-file-is-loaded).
-
 ```bash
 jtsmm config init                     # write ~/jtsmm.yaml from the template
-jtsmm config validate                 # strict check, prints the file it loaded
+jtsmm config validate                 # check, prints the file it loaded
 ```
 
-A regular (non-editable) install cannot see this directory. The build hook of
-`software/jtsmm/setup.py` therefore copies `schema/v1/` and the template into `jtsmm/_data/`.
-The loader prefers the checkout copy. Nothing under `_data/` is committed.
+The template is [`jtsmm.yaml`](../software/jtsmm/etc/jtsmm.yaml). Which file a command loads is explained in
+[`s08`](../docs/software/s08_runtime_configuration.md#which-file-is-loaded).
+
+**To add a key**, enter it in the schema, in `config_coverage.yaml` and in the template. If the HAT needs it,
+add it to the firmware too. Then run `python scripts/sync_config_template.py --check`.
+
+A normal installation without a checkout carries a copy of the schema and the template inside the package.
 
 ## See also
 
-Up: [repository overview](../README.md). Keys and profiles:
-[`s08` runtime configuration](../docs/software/s08_runtime_configuration.md). Recorder:
-[`software/jtsmm/`](../software/jtsmm/README.md). Firmware:
-[`firmware/jtsmm/`](../firmware/jtsmm/README.md).
+Up: [repository overview](../README.md). Recorder: [`software/jtsmm/`](../software/jtsmm/README.md).
+Firmware: [`firmware/jtsmm/`](../firmware/jtsmm/README.md).
 
-<!-- docs-reviewed: 2026-12-17 -->
+<!-- docs-reviewed: 2026-12-30 -->

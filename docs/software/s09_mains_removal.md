@@ -6,84 +6,88 @@ SPDX-License-Identifier: CC-BY-4.0
 
 # s09 — Mains removal in the EMG (method note)
 
-How the software removes mains interference from the surface EMG, how well that works, and what
-it cannot do. Read it before you filter a recording yourself or change `host.emg_filter.mains_mode`.
-Where this step sits in the whole EMG chain is on [`s04`](s04_emg_signal_processing.md).
-
-Surface EMG is a few microvolts, the mains field around the body is millivolts. Where the two
-electrodes of a pair differ in impedance, the common-mode field turns into a differential signal
-that the amplifier cannot reject. It lands in the 20–450 Hz EMG band.
+Power lines disturb the surface EMG (sEMG) with a hum of 50 Hz. This page explains where the hum comes
+from, how the software removes it, how well that works and when it cannot work. Read it before you filter
+a recording yourself.
 
 ## At a glance
 
-| | Offline (`jtsmm.emg.mains`) | Live (`jtsmm.viewer.processing`) |
+| | Offline (all paper results) | Live (viewer, decoders) |
 |---|---|---|
-| Method | least-squares fit of sine and cosine per block, subtracted | quadrature tracker per harmonic with frequency lock |
-| Harmonics | 9 by default, up to 450 Hz | up to 8 below 450 Hz (50 to 400 Hz on a 50 Hz grid) |
-| Line frequency | measured from the data | viewer `host.emg_check.line_hz` (50 Hz), ML and causal timing the measured value. Pulled onto the grid within ±0.5 Hz (`lock_hz`) |
-| Causal | no, fits whole 1 s blocks | yes, state carries across blocks |
-| Timestamps | `remove_mains(..., t_us=...)` | `CausalEmgFilter.process_timed(t_us, samples)` |
-| Used by | the analysis (`biomech.emg.pipeline.clean`), `plot_emg` default, `jtsmm emg check` noise | the viewer (`mains_mode: track`, default), ML, causal timing, `plot_emg --mains track` |
+| Method | fit of sine waves in 1 s blocks | tracker for each harmonic |
+| Harmonics | 9, up to 450 Hz | up to 8, below 450 Hz |
+| Line frequency | measured in the data | locks to the grid within ±0.5 Hz |
+| Needs future samples | yes, a whole block | no |
 
-Both fit and subtract the interference rather than notching a band out. The older biquad notch
-bank (still `mains_mode: notch`) removes a 5 Hz band around each of 8 harmonics, 40 Hz of the
-EMG band. A fit removes only the coherent tone and leaves broadband EMG at the same frequencies.
+## The idea
+
+**Where the hum comes from.** The body acts as an antenna for the mains field and carries millivolts of
+hum. The sEMG is a few microvolts. The amplifier takes the difference of two electrodes, so hum that is
+equal at both cancels. When the electrodes have different contact resistance, a part of the hum
+remains. It has 50 Hz and multiples of it (harmonics), in the middle of the sEMG band of 20 to 450 Hz.
+
+**Why not a filter.** A notch filter cuts out a narrow band around 50 Hz and every harmonic. With a width
+of 5 Hz and 8 harmonics this removes 40 Hz of the sEMG as well.
+
+**What we do.** Hum is a steady sine wave, while sEMG looks like noise. The software finds the sine waves
+that fit the signal best and subtracts only them. The sEMG at the same frequencies stays.
 
 ## 1. What it cannot do
 
-Filtering is **salvage, not a fix**. Two failure modes survive any filter.
+Filtering repairs a recording only in part. Good electrode contact comes first.
 
-- **Interference that is too large.** Removal is proportional. On a pilot recording a
-  channel with 3.2 mV of hum on a 61 kΩ contact came down 19 times and still carried
-  168 µV, against 5–20 µV of normal resting EMG. The fit also follows the interference only as
-  fast as its block length allows (§6).
-- **Clipping.** Once the front end has railed, the samples no longer contain the EMG.
+- **Too much hum.** The method reduces hum by a factor, not to zero. In a pilot recording 3.2 mV of hum
+  at a contact of 61 kΩ became 19 times smaller. The remaining 168 µV were still far above the 5 to
+  20 µV of a resting muscle.
+- **Changing hum.** When the hum changes faster than the fit can follow, a part remains (§6).
+- **Saturation.** When the amplifier was at its limit, the sEMG is lost.
 
-Treat a large `mains_share` (§5) as a hardware finding first. `jtsmm emg check` reports the AC
-level of the bias amplifier (n/a while CH8 is railed). Tens of mV there mean the coupling needs
-fixing ([`op03`](../operations/op03_troubleshooting.md)).
+> [!TIP]
+> A high share of hum (§5) is a hardware problem first. Run `jtsmm emg check` and see
+> [`op03`](../operations/op03_troubleshooting.md).
 
 ## 2. Offline fit
 
-`remove_mains(x, fs_hz, t_us=...)` splits the signal into abutting 1 s blocks (`block_s`). In
-each block it fits sine and cosine at `k × f0` for every harmonic below 450 Hz plus a 2 Hz margin,
-together with an offset and a linear trend. Only the sinusoids are subtracted. A remainder shorter
-than one block is merged into the block before it. The function returns the cleaned array in the
-input shape and the line frequency it used.
+The signal is cut into blocks of 1 s. In each block the hum is modelled as
 
-Two options are on in the analysis (`signals.emg.robust_mains`, `signals.emg.mains_amp_order` in
-`biomech.yaml`).
+$$
+h(t) = \sum_{k=1}^{K} \bigl( a_k \cos 2\pi k f_0 t + b_k \sin 2\pi k f_0 t \bigr)
+$$
 
-- `robust=True` repeats the fit with weights `1 / env²`, where `env` is the local RMS of the
-  first residual. An ordinary fit explains part of an EMG burst as hum and then subtracts that
-  error over the whole block, which puts a residual hum into the quiet samples next to the burst.
-- `amp_order="auto"` lets the amplitude of each harmonic vary within a block as a Legendre
-  polynomial of order 0 to 3, chosen per block and channel by the Bayesian information
-  criterion. Hum that is modulated by movement then leaves less residual.
+$f_0$ is the measured line frequency, $k$ the harmonic, and $a_k$, $b_k$ set its strength and phase. The
+fit chooses them so that the squared difference to the signal is smallest (least squares). It also fits
+an offset and a linear trend, because a constant electrode voltage would otherwise leak into the sines.
+Only $h(t)$ is subtracted.
+
+The analysis uses two refinements.
+
+| Option | Problem it solves | How |
+|---|---|---|
+| `robust=True` | a strong contraction pulls the fit away from the hum | loud samples get a lower weight |
+| `amp_order="auto"` | the hum becomes stronger or weaker within a block | the strength may vary as a polynomial of order 0 to 3 |
+
+The weight is one over the squared local RMS of a first fit. The order is chosen per block and channel
+by the Bayesian information criterion, which accepts a higher order only when it clearly helps.
 
 ## 3. Why the frequency has to be measured
 
-The grid is never exactly 50.000 Hz. Two sessions an hour apart measured 50.016 Hz and
-49.986 Hz. A fixed 50.000 Hz model degrades as the grid wanders. At a 50.2 Hz excursion a notch
-left 8.4 % of the tone, the tracker 0.02 %.
+A sine wave with a slightly wrong frequency runs out of step with the hum, and the subtraction fails. The
+grid is never at exactly 50 Hz. Two recordings one hour apart had 50.016 Hz and 49.986 Hz.
 
-- Offline, `estimate_line_hz` refines the periodogram peak with a parabola through the log power
-  of the three top bins, to about 0.002 Hz from 5 s of data. `measure_line_hz` wraps it and
-  returns None when the tone is not clearly present. The analysis measures per take and refines
-  per phase ([`s04`](s04_emg_signal_processing.md) §3).
-- Live, `HarmonicCanceller` reads the rotation of its own I/Q phasor, which is the frequency
-  error, and pulls its oscillators onto the grid. The correction is clamped to `lock_hz` so it
-  cannot walk onto the EMG band. It re-locks every 0.25 s of data, so the result does not depend
-  on how the stream is chunked.
+- **Offline**, the frequency is the peak of the spectrum, refined between its points to about 0.002 Hz
+  from 5 s of data. The analysis measures it per recording and refines it per phase.
+- **Live**, the tracker compares its own sine with the hum. When the phase between them turns, the
+  frequency is wrong and is corrected, by at most ±0.5 Hz. At a grid of 50.2 Hz it left 0.02 % of the
+  hum, a fixed notch filter 8.4 %.
 
 ## 4. The dropout trap
 
-**Warning: row index is not time.** A stream with dropped samples is packed contiguously. Every
-filter assumes uniform sampling, so a gap compresses time. On an early pilot take, 2.92 % of the
-samples were missing, and index-as-time put the line at 50.224 Hz against a true 50.020 Hz. The
-gaps were uneven, so the apparent frequency wandered and no single correction fixed it.
+> [!WARNING]
+> The row number is not time. When samples are missing, the rows after the gap move closer together.
+> Always pass the time stamps, otherwise the hum seems to have the wrong frequency.
 
-Always pass the timestamps.
+In an early pilot recording 2.92 % of the samples were missing. Counted by rows, the hum appeared at
+50.224 Hz instead of 50.020 Hz, and the removal failed.
 
 ```python
 from jtsmm.emg.mains import remove_mains
@@ -91,42 +95,27 @@ from jtsmm.emg.mains import remove_mains
 cleaned, f0 = remove_mains(uv, fs_hz, t_us=t_master_us)   # t_us, always
 ```
 
-With `t_us` the fit and the subtraction run at the real sample times. Least squares does not
-need uniform sampling, so no interpolation touches the data. Only the frequency estimate, an FFT,
-uses a uniform grid (`uniform_grid`). Fitting on an interpolated grid instead added energy on a
-pilot MVC (274 µV instead of 147 µV). Without `t_us` the samples are taken as uniform.
+With `t_us` the sine waves are computed at the real sample times. Do not fill the gaps by interpolation,
+which adds errors. The live filter needs the times too. Use `CausalEmgFilter.process_timed(t_us, samples)`,
+which moves the tracker on over each gap.
 
-The live tracker assumes that consecutive samples are consecutive in time. At every gap the mains
-moves on and the oscillator does not. A median 11 ms gap is 198° of 50 Hz, and with 2.2 gaps per
-second the tracker never re-converged. On take 1 it removed nothing (rest 402 µV against 403 µV
-raw), while the same tracker on a gap-free copy reached 19–65 µV. The viewer hub therefore feeds
-the filter through `process_timed`, which splits a block at every gap and advances the oscillator
-phase over the missing samples. Two details of the chain follow from this.
+The live chain has a fixed order, DC block at 1 Hz, tracker, high-pass at 20 Hz, low-pass. The high-pass
+comes after the tracker, because it rings after a gap and the tracker cannot follow that.
 
-- The canceller runs ahead of the 20 Hz high-pass. A second-order high-pass rings at about
-  20 Hz for about 50 ms when the tone jumps phase at a gap, and that ringing is not a sinusoid the
-  canceller can model (20 µV residual on a 300 µV tone with 3 % dropouts, 7 µV with the canceller
-  first).
-- A first-order DC block at 1 Hz runs before the canceller. A 25 mV electrode offset times a
-  reference whose phase skips at every gap leaked about 600 µV of phantom tone. A first-order
-  block cannot ring at a phase jump.
-
-The live chain is DC block → canceller → high-pass → low-pass. The cause of the gaps is fixed
-(`drain_records(limit=…)`), so new recordings should have none. Check with
-`jtsmm integrity check` rather than assume, and keep passing `t_us`.
+New recordings should have no gaps. `jtsmm integrity check` shows them.
 
 ## 5. Using it
 
-Plots with the existing tool:
+Plot a recording and compare the methods:
 
 ```bash
-python -m jtsmm.tools.plot_emg session.h5 --mains offline    # default, the fit at the recorded timestamps
-python -m jtsmm.tools.plot_emg session.h5 --mains track      # what the live viewer shows
-python -m jtsmm.tools.plot_emg session.h5 --mains notch      # the old biquad bank
+python -m jtsmm.tools.plot_emg session.h5 --mains offline    # default, as in the analysis
+python -m jtsmm.tools.plot_emg session.h5 --mains track      # as in the live viewer
+python -m jtsmm.tools.plot_emg session.h5 --mains notch      # old notch filters
 python -m jtsmm.tools.plot_emg session.h5 --mains off        # band-pass only
 ```
 
-In your own analysis:
+Clean a recording in Python:
 
 ```python
 import h5py, numpy as np
@@ -137,27 +126,32 @@ with h5py.File("session.h5") as f:
     t_us = np.asarray(f["emg/t_master_us"])
     fs = float(f["emg"].attrs["sample_rate_sps"])
 
-clean, f0 = remove_mains(uv, fs, t_us=t_us, robust=True, amp_order="auto")   # options of the analysis (§2)
+clean, f0 = remove_mains(uv, fs, t_us=t_us, robust=True, amp_order="auto")   # options of the analysis
 print(f"grid {f0:.3f} Hz, share {mains_share(uv[:, 0], fs, f0):.2f} "
       f"-> {mains_share(clean[:, 0], fs, f0):.2f}")
 ```
 
-`mains_share()` is the fraction of the 20–450 Hz power that sits within ±1.5 Hz of the line
-harmonics. Report it before and after removal. Above about 0.5 the channel is interference with
-EMG buried in it, below about 0.1 it is clean. A share that stays high after `remove_mains`
-means modulated interference that no filter fixes. The viewer needs no change, since `track` is
-the default. To go back, set `host.emg_filter.mains_mode` to `notch` or `off`
-([`s08`](s08_runtime_configuration.md)).
+The **mains share** is the part of the signal power between 20 and 450 Hz that lies within ±1.5 Hz of a
+harmonic. Report it before and after the removal.
+
+| Mains share | Meaning |
+|---|---|
+| below about 0.1 | clean |
+| above about 0.5 | mostly hum |
+| still high after the removal | the hum changes too fast, no filter helps |
+
+The viewer uses the tracker by default. `host.emg_filter.mains_mode` selects `track`, `notch` or `off`.
 
 ## 6. Judging the result
 
-A falling RMS is no proof that filtering worked, because destroying the signal lowers the RMS
-too. Judge by rest versus activity on the same channel, since both contain the same
-interference (`clean[chewing].std() / clean[rest].std()`).
+A smaller signal is no proof of success, because a filter that destroys the sEMG also makes it smaller.
+Compare activity with rest on the same channel. Both contain the same hum, so their ratio rises only when
+the hum goes and the sEMG stays.
 
-Resting RMS on that pilot take, `rest` phase, grid at 50.018 Hz, 1073 gaps handled via `t_us`:
+This pilot recording shows the effect. Before the removal, five of six channels had the same level in
+chewing and rest (ratio 0.99 to 1.06).
 
-| Channel | Before | After | Residual mains share | Chewing / rest |
+| Channel | Rest before | Rest after | Mains share after | Chewing / rest after |
 |---|---|---|---|---|
 | `masseter_l` | 139 µV | 5 µV | 0.13 | 7.3 |
 | `temporalis_l` | 126 µV | 7 µV | 0.06 | 6.5 |
@@ -166,74 +160,48 @@ Resting RMS on that pilot take, `rest` phase, grid at 50.018 Hz, 1073 gaps handl
 | `digastric_l` | 132 µV | 36 µV | 0.27 | 6.9 |
 | `temporalis_r` | 3232 µV | 168 µV | 0.16 | 3.3 |
 
-Before removal, chewing was indistinguishable from rest on five of six channels (ratio 0.99 to
-1.06). After it, three channels sit in the normal resting band and two more are close.
-`temporalis_r` is 19 times better and still not usable. The live chain gives nearly the same
-resting RMS (152 µV instead of 168 µV on `temporalis_r`, within 2 µV elsewhere).
+`temporalis_r` is much better but still not usable. The live tracker gives nearly the same values.
 
-**Cost.** Injecting a known 30 µV band-limited signal shows that 1 s blocks remove about 2 % of
-the broadband EMG energy (18 sinusoid parameters per 2000 samples, measured at 2000 SPS).
+**Block length.** Short blocks follow changing hum better but take away more sEMG, because the fit has
+fewer samples per parameter.
 
-| `block_s` | Tracks modulation up to | EMG energy removed | Rest RMS (median) |
+| Block | Follows changes up to | sEMG energy removed | Rest RMS (median) |
 |---|---|---|---|
-| 1.0 s (default) | about 0.5 Hz | about 2 % | 29 µV |
+| 1 s (default) | about 0.5 Hz | about 2 % | 29 µV |
 | 0.25 s | about 2 Hz | about 8 % | 15 µV |
-
-Shorter blocks follow a swinging bias loop better and cost more EMG. 1 s is the default because
-the residual already reaches the resting floor on most channels.
-
-### 6.1 Design history
-
-- **Missing intercept.** An earlier fit had no constant column, and the in-band RMS rose on two
-  channels (132 to 288 µV). An Ag/AgCl pair sits at 10–25 mV of DC offset. With dropped samples a
-  sinusoid is no longer orthogonal to a constant, and about 2 % of the offset leaked into the
-  fitted tone. With offset and trend columns the in-band RMS falls in every block at the same
-  EMG cost. When a linear method makes a signal worse, suspect the model before the data.
-- **Tried and not shipped.** A Wiener filter on the bias readback (CH8) kept 96 % of the EMG but
-  cancelled only 2.7 times. Spatial common-mode removal mixed EMG between channels. A zero-phase
-  tracker matched the block fit but added nothing. Overlapping Hann blocks weakened the
-  subtraction, because neighbouring blocks fit slightly different phases.
-
-On synthetic data with 2561 µV of hum over 6.55 µV of EMG and 3 % of the samples dropped, the
-shipped fit recovers 6.50 µV, also with a 25 mV offset added. Both cases are tests in
-`software/jtsmm/tests/test_emg_mains.py`.
 
 ## 7. What `jtsmm emg check` does with it
 
-| Reading | Mains removed first? | Why |
+| Reading | Hum removed first? | Why |
 |---|---|---|
-| impedance (`\|Z\|`) | no | the 31.25 Hz lead-off tone is fitted jointly with the mains harmonics, so hum cannot leak into it |
-| line peak (`line_peak_uv`) | no | it is the mains measurement |
-| baseline noise (`noise_rms_uv`) | yes | the limit (10 µV, 15 µV for the digastric) asks whether the electrode is quiet enough for 5–20 µV of resting EMG |
+| Impedance | no | the hum is fitted together with the 31.25 Hz test tone |
+| Line peak | no | it measures the hum itself |
+| Noise, limit 10 µV, digastric 15 µV | yes | it asks whether the electrode is quiet enough for a resting muscle |
 
-`noise_total_uv` reports the raw in-band RMS for context. A channel can fail the noise check, the
-line check or both, and they have different fixes (prepare the electrode again, or deal with the
-coupling). The `floating_open` rule needs broadband noise and hum together, so a connected
-electrode in a humming room no longer trips it.
+A channel can fail the noise check or the line check. The first needs a new preparation of the skin, the
+second less coupling of the mains field ([`op03`](../operations/op03_troubleshooting.md) §2).
 
 ## 8. Normalization
 
-An MVC reference recorded under the same interference is inflated, and every %MVC from it is too
-low. On the pilot session the digastric MVC amplitudes fell by 87 % once the mains was removed.
-**Remove the mains from the MVC with the same settings before taking any reference amplitude.**
+Remove the hum from the reference contraction with the same settings before you compute its amplitude.
+Hum makes the reference too large, and all percentages become too small. In a pilot recording the
+reference of the digastric fell by 87 % once the hum was gone.
 
-## 9. Where things live
+## Where it is in the code
 
-| Item | Path |
+| Part | File |
 |---|---|
-| offline fit, `estimate_line_hz`, `measure_line_hz`, `uniform_grid`, `mains_share` | `software/jtsmm/jtsmm/emg/mains.py` |
-| live canceller, `CausalEmgFilter(mains_mode=…)` | `software/jtsmm/jtsmm/viewer/processing.py` |
-| analysis chain (`take_line_hz`, `refine_line_hz`, `clean`) | `software/biomech/biomech/emg/pipeline.py` |
-| plot tool `--mains` | `software/jtsmm/jtsmm/tools/plot_emg.py` |
-| config key | `host.emg_filter.mains_mode` |
-| tests | `software/jtsmm/tests/test_emg_mains.py` |
+| offline fit, line frequency, mains share | [`emg/mains.py`](../../software/jtsmm/jtsmm/emg/mains.py) |
+| live tracker | [`viewer/processing.py`](../../software/jtsmm/jtsmm/viewer/processing.py) |
+| use in the analysis | [`biomech/emg/pipeline.py`](../../software/biomech/biomech/emg/pipeline.py) |
+| tests with known hum | [`tests/test_emg_mains.py`](../../software/jtsmm/tests/test_emg_mains.py) |
 
 ## See also
 
+[Theory](../05_theory.md),
 [`s04` EMG signal processing](s04_emg_signal_processing.md),
-[`an03` sEMG processing](../analysis/an03_emg_processing.md) §2.2,
-[`s08` runtime configuration](s08_runtime_configuration.md),
+[`an03` sEMG processing](../analysis/an03_emg_processing.md),
 [`op03` troubleshooting](../operations/op03_troubleshooting.md),
 [`h03` EMG front end](../hardware/h03_emg_frontend.md).
 
-<!-- docs-reviewed: 2026-12-17 -->
+<!-- docs-reviewed: 2026-12-30 -->

@@ -6,80 +6,82 @@ SPDX-License-Identifier: CC-BY-4.0
 
 # ml04 — Models, protocols and training
 
-The model registry, the evaluation protocols and what `ml train` does. The stage `ml_eval` runs
-the same functions ([`ml07`](ml07_array_pipeline.md)). Code: `ml/models/registry.py`,
-`ml/models/gru.py`, `ml/protocols/`, `ml/training/run.py`.
+This page lists the classifiers, explains how the data is split into training and test, and shows
+what `ml train` does. The analysis stage `ml_eval` runs the same functions. In the dataset study
+the SVM is the primary model, next to LDA and MLP.
 
-The dataset study uses LDA, SVM (primary model) and MLP in `ml_eval`. The GRU and the late fusion
-with mean or stacking are implemented and tested on synthetic data but are not in its
-configuration.
+## 1. Models
 
-## 1. Model registry
-
-`ml/models/registry.py` is the only place that names models.
-
-| Name | Model | Default inner grid |
+| Name | Model | Values tried in the inner search |
 |------|-------|--------------------|
-| `lda` | shrinkage LDA (`lsqr`, `shrinkage="auto"`) with uniform priors over the training classes (`priors: uniform`, or `empirical` = class frequencies) | none |
-| `svm` | RBF SVC, `class_weight="balanced"` | `C ∈ {0.01, 0.1, 1, 10}` × `gamma_mult ∈ {0.25, 1, 4}` (same in `ml.yaml`) |
-| `mlp` | scikit-learn MLP (64, 32) | `alpha ∈ {1e-4, 1e-2}` (`ml.yaml` adds `learning_rate_init ∈ {1e-3}`) |
-| `gru` | PyTorch GRU on `(n, S, d)` sub-frame sequences | none (`ml.yaml`: `hidden_size ∈ {32, 64}`) |
-| `late_mean:<m>`, `late_weighted:<m>`, `late_stack:<m>` | late fusion of one `<m>` per block ([`ml06`](ml06_sensor_fusion.md) §4) | none |
+| `lda` | linear discriminant analysis with shrinkage and equal class priors | none |
+| `svm` | support vector machine, RBF kernel, balanced class weights | `C` 0.01, 0.1, 1, 10 and `gamma_mult` 0.25, 1, 4 |
+| `mlp` | neural network with 64 and 32 hidden units | `alpha` 1e-4, 1e-2 |
+| `gru` | recurrent network on the sub-frames (PyTorch) | `hidden_size` 32, 64 (`ml.yaml` only) |
+| `late_mean:<m>`, `late_weighted:<m>`, `late_stack:<m>` | one model `<m>` per sensor block, joined afterwards ([`ml06`](ml06_sensor_fusion.md) §4) | none |
 
-Every model has `fit(X, y, groups)`, `predict` and `predict_proba` on the 7-class axis. The first
-step is a scaler per block, fit on the training rows, and `groups` drive every internal split.
+How they work, in short:
 
-- **SVM probabilities** (`train.probability`). Sigmoid calibration on grouped out-of-fold
-  decision values. With fewer than two groups a softmax of the decision function is used
-  (`proba_method`).
-- **SVM gamma.** `gamma_ = gamma_mult / (n_features · Var(X_scaled))` on the fold's training
-  rows after the block scaler, so `gamma_mult = 1` is scikit-learn's `"scale"`.
-- **LDA priors.** Windows are mostly REST, and empirical priors shift every decision towards REST.
-  Uniform priors are the LDA counterpart of the SVM's balanced class weights.
-- **MLP and GRU early stopping.** Validation rows are whole groups, scored by macro-F1, and the
-  best weights are restored. scikit-learn's `early_stopping` (random window split) is not used.
-- **GRU.** AdamW, class-weighted cross-entropy, gradient clipping, mean-pooled (or last) hidden
-  state, unidirectional by default (a bidirectional GRU reads the future). Without PyTorch the
-  registry lists it as unavailable.
+- **LDA** describes each class by its mean and one common spread, and separates the classes by
+  straight boundaries. It is fast and robust. It fails when the boundary is curved.
+- **SVM** looks for the boundary with the widest margin between the classes. The RBF kernel lets the
+  boundary bend. `C` sets how strongly errors count, `gamma` how much the boundary may bend.
+- **MLP** is a small neural network that learns its own combinations of features.
+- **GRU** reads the ten parts of a window in order and can use the course over time.
 
-An earlier SVM grid (`C ∈ {1, 10}`, no gamma search) chose its lowest value in 59 of 60
-leave-one-subject-out folds, and LDA used empirical priors. Both were corrected on 2026-10-16.
+Every model first scales the features with statistics of the training rows.
 
-`ml train` takes parameters and grids from `train.models.<name>.{params, grid}` in `ml.yaml`, else
-the registry grid. `ml_eval` always uses the registry grids and default parameters.
+- **SVM kernel width.** It is `gamma = gamma_mult / (n_features · Var(X))` on the scaled
+  training rows. A value of `gamma_mult = 1` equals the setting `"scale"` of scikit-learn.
+- **Class priors.** Most windows are rest. Equal priors and balanced weights keep the models from
+  preferring it.
+- **SVM probabilities.** They come from a sigmoid calibration on held-out groups of the training
+  rows.
+- **Early stopping.** MLP and GRU stop on the macro-F1 of whole held-out groups and restore the
+  best weights.
+- **GRU.** It reads forward only by default. A bidirectional GRU would look into the future.
+
+Parameters and search values can be changed under `train.models` in `ml.yaml`. The stage `ml_eval`
+always uses the built-in values of the table.
 
 ## 2. Inner search
 
-`GroupKFold` (`inner_folds`, default 3) runs over the inner groups of the training rows. Every
-grid point is scored with the one scorer, macro-F1 over the classes present in the true labels.
-The first best point in grid order wins and is refit on all training rows. `--no-search` uses the
-defaults. `max_train` subsamples the training windows per fold for speed (`default_rng(seed)`,
-sorted, `evaluate.subsample`). `ml_eval`, its variants and `ml_online` share this subsample.
+Parameters such as `C` must be chosen, but not on the test data, because the score would then be too
+good. The search therefore splits the training data again. This is called nested cross-validation.
+
+1. The training rows are split into 3 folds by group (`inner_folds`).
+2. Every combination is scored with the macro-F1 over the classes present in the true labels.
+3. The best combination is fitted again on all training rows. On a tie the first one wins.
+
+`--no-search` uses the default parameters. `--max-train` limits the training windows per fold with a
+fixed random subsample, to save time.
 
 ## 3. Protocols
 
-| Protocol | Outer folds | Inner groups | Claim |
-|----------|-------------|--------------|-------|
-| `loso_subject` | one per subject | subjects | across people (headline) |
-| `loso_session` | one per take | sessions | across sessions. With several subjects their other takes stay in training (warning) |
-| `blocked` | per subject, `k` (5) contiguous time blocks cut inside every phase. Block b of all phases is tested together | blocks | within a person |
+Windows of one person resemble each other. A random split would put near copies of the test windows
+into the training. The data is therefore split by whole units, and the unit decides which question
+the score answers.
 
-- Training uses the structured phases. The `free_motion` windows of the held-out unit are scored
-  separately (`free_*` metrics).
-- `blocked` drops training windows closer than `guard_s` (0.35 s) to a test window of the same
-  take, because overlapping windows share samples. Blocks are cut inside each phase because each
-  class is confined to its task.
-- Every unit is tested exactly once by its outer fold. There is no hidden hold-out.
-- `loso` alone is rejected as ambiguous, and `groupkfold` with a pointer to `blocked`.
-  `leave_one_subject_out`, `losubo` and `leave_one_session_out` are aliases.
+| Protocol | Test data of one fold | Question |
+|----------|-------------|-------|
+| `loso_subject` | one person (leave-one-subject-out) | Does it work for a new person? Main result |
+| `loso_session` | one take | Does it work for a new take? |
+| `blocked` | one of 5 time blocks per phase, one person at a time | Does it work within a person? |
+
+- Inner folds use the same unit as the outer ones (persons, takes or blocks).
+- Training uses the guided phases. The `free_motion` phase of the held-out unit is scored
+  separately.
+- `blocked` cuts the blocks inside each phase, because every movement has its own phase. Training
+  windows closer than 0.35 s to a test window are dropped, because overlapping windows share
+  samples.
+- With several people, `loso_session` keeps other takes of the same person in training and warns
+  about it.
 
 ## 4. Leakage rules
 
-- Scaling, search, calibration and early stopping see only the fold's training rows, split by
-  groups.
-- Feature thresholds and normalization references are label-free and fixed per take
-  ([`ml02`](ml02_emg_preprocessing.md) §6). There is no standardization at build time.
-- Predictions are stored with their dataset row indices.
+Scaling, search, calibration and early stopping see only the training rows of the fold, split by
+groups. Thresholds and references of the features use no labels and are fixed per take
+([`ml02`](ml02_emg_preprocessing.md) §6).
 
 ## 5. `ml train`
 
@@ -89,22 +91,27 @@ ml train --dataset DIR_OR_NPZ [--model NAME] [--feature-set SET] [--protocol P]
 ml train --compare RUNS_DIR
 ```
 
-Defaults come from `train:` in `ml.yaml` (`lda`, `emg`, `loso_subject`). `--n-jobs` (default 1,
-0 = every core) runs the outer folds in parallel, one BLAS thread each, without changing the
-results. The run folder is
-`<runs_dir>/<UTC stamp>_<model>_<feature set>_<protocol>_<config hash>/`
-([`ml05`](ml05_evaluation.md) §3). The console shows the fold mean ± SD (ddof = 1).
+The defaults are `lda`, `emg` and `loso_subject`. `--n-jobs` runs the outer folds in parallel
+(0 = every core) without changing the results. The console shows the mean and SD over the folds.
+The run folder is described in [`ml05`](ml05_evaluation.md) §3.
 
 ## 6. Reproducibility
 
-One `seed` drives NumPy, Python, scikit-learn and PyTorch. Each run writes the effective config
-and its source file, `seeds.json`, the dataset reference (path, summary, build config hash), the
-package versions and the git commit with a dirty flag.
+One `seed` drives all random choices. Each run stores its full configuration, the seeds, the
+dataset with its settings hash, the package versions and the git commit.
+
+## Where it is in the code
+
+| Step | File |
+|------|------|
+| Models and search values | `ml/models/registry.py`, `ml/models/gru.py` |
+| Folds, search, scoring | `ml/protocols/folds.py`, `ml/protocols/evaluate.py` |
+| Run folder | `ml/training/run.py`, `ml/training/artifacts.py` |
 
 ## See also
 
 [`ml05` evaluation](ml05_evaluation.md), [`ml06` fusion](ml06_sensor_fusion.md),
 [`ml07` analysis stages](ml07_array_pipeline.md),
-[`an05` §5](../analysis/an05_timing_and_onsets.md) (SVM, protocols and metrics as formulas).
+[`an05`](../analysis/an05_timing_and_onsets.md) (§5, formulas).
 
-<!-- docs-reviewed: 2026-12-17 -->
+<!-- docs-reviewed: 2026-12-30 -->

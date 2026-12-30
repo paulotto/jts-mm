@@ -390,7 +390,7 @@ Rig network:
   ssh:       ssh pi@${JTSMM_HOSTNAME}.local
   wifi:      ${wifi_line}
   note:      each --wifi-ssid creates jtsmm-wifi-<ssid>-5 and -24 (unless --wifi-band limits band)
-  note:      NetworkManager prefers 5 GHz when both APs are visible; disable Wi-Fi during EMG capture
+  note:      NetworkManager prefers 5 GHz when both APs are visible; with electrodes on a person, reach the Pi over Wi-Fi only
 Reboot recommended if hostname or Wi-Fi changed.
 EOF
 }

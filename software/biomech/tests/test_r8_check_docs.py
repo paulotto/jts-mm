@@ -113,3 +113,18 @@ def test_file_of_another_repository_and_withheld_file_are_not_missing(tmp_path):
         "Run with `--cohort experiments/nowhere_study/cohort.yaml`.\n", encoding="utf-8")
     rep = D.check_doc(doc, MACROS, set(), strict=False)
     assert rep.bad_refs == ["x.md:1: pkg_elsewhere/loader_y.py not found"]
+
+
+def test_values_with_macro_comment(tmp_path):
+    """The macro names stand in a comment after the values, so the reader sees only the values."""
+    macros = {"numA": r"\qty{7}{\milli\second}", "numB": r"\num{6.5}"}
+    p = tmp_path / "x.md"
+    p.write_text("a 7 / 6.5 ms<!-- \\numA \\numB --> and 8 ms<!-- \\numA -->, 2 of 7\n<!-- \\numA -->\n")
+    rep = D.check_doc(p, macros, set(), strict=False)
+    assert len(rep.mismatched) == 1 and "8.0" in rep.mismatched[0] and not rep.undefined
+    assert D.fill_doc(p, macros) == (1, [])
+    assert "7 ms<!-- \\numA -->, 2 of 7" in p.read_text()
+    assert not D.check_doc(p, macros, set(), strict=False).mismatched
+    p.write_text("lag 7 ms<!-- \\numA --> and 3 mm\n")
+    rep = D.check_doc(p, macros, set(), strict=True)
+    assert [x.split(": ")[1] for x in rep.hand_typed] == ["3 mm"]

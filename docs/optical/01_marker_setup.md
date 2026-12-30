@@ -6,118 +6,146 @@ SPDX-License-Identifier: CC-BY-4.0
 
 # opt01 — ArUco tags and marker arrays
 
-Which ArUco tags the system uses, where they sit on the head array, the jaw array and the
-pointer, and how a detected tag becomes the pose of its array. Read it before you print or
-redesign an array or change the `markers:` section of
-[`optical.yaml`](../../software/optical/etc/optical.yaml).
+The cameras follow the head and the jaw by printed square tags (ArUco tags). This page tells which
+tags the system uses, where they sit, and how the pose of a tag becomes the pose of the part that
+carries it. Read it before you print or change an array.
+
+An ArUco tag is a black square with a pattern of black and white cells. The pattern is its number, so
+the software knows which tag it sees. The four corners of the square can be located very precisely, and
+their size is known. That is enough to compute where the tag is.
 
 ## At a glance
 
-| Item | As built (both studies) | Key in `optical.yaml` |
-|------|-------------------------|-----------------------|
-| Dictionary | ArUco `DICT_4X4_50` | `markers.detector.dictionary` |
-| Tag size | 30 mm, the outer black square | `markers.detector.tag_size_mm` |
-| Corner refinement | sub-pixel, half window 3 px | `markers.detector.corner_refinement`, `corner_refine_win_px` |
-| Head array (`HP`) | IDs 1 and 8, centres 81.0 mm apart | `markers.mounts_T_body_tag` |
-| Jaw array (`MP`) | IDs 13 and 17, centres 40.0 mm apart | same |
-| Pointer (`CT`) | IDs 20 and 22, centres 84.23 mm apart, each turned 66.8° in its plane | same |
-| Trueness array (`eval_array`, bench only) | IDs 35 and 41, centres 59.90 mm apart (measured) | same |
-| Making the tags | printed into the arrays in black and white filament as part of the 3-D print | none |
+| Body | Name in the files | Tags | Distance of the tag centres |
+|------|------|------|------|
+| Head array | `HP` | 1 and 8 | 81.0 mm |
+| Jaw array | `MP` | 13 and 17 | 40.0 mm |
+| Pointer | `CT` | 20 and 22, each turned by 66.8° in its plane | 84.23 mm |
+| Bench array for the trueness test | `eval_array` | 35 and 41 | 59.90 mm (measured) |
 
-The names `HP`, `MP` and `CT` come from the first-generation JTS and are the head array, the
-jaw array and the pointer of the [naming table](../README.md#naming-and-the-hardware-stack).
-The print geometry of the arrays is checked against these values in
-[`h11` §4](../hardware/h11_mechanical_parts.md#4-print-geometry-against-the-configuration).
+All tags come from the dictionary `DICT_4X4_50` and are 30 mm wide. They are printed into the arrays in
+black and white filament. The values are set in [`optical.yaml`](../../software/optical/etc/optical.yaml)
+under `markers:`.
 
 ## 1. Dictionary and tag size
 
-`DICT_4X4_50` has 4 × 4 data cells and 50 IDs. With its black border a tag is six cells wide.
-On the half-resolution `lores` stream (728 × 544 pixels) that the tracker sees, a 30 mm tag
-spans about 30 pixels at the working distance of about 600 mm (§4), so one cell is about
-5 pixels. The sub-pixel corner search keeps its
-half window below one cell. The design notes started from 25 mm tags. The arrays were drawn
-for 30 mm.
+The dictionary `DICT_4X4_50` has 4 × 4 data cells and 50 numbers. With its black border a tag is six
+cells wide.
 
-The tag size is the edge of the outer black square. It sets the metric scale of the pose
-from one camera (PnP) and the model points of the triangulation fit, so it must match the
-print. `optical calibrate` copies dictionary and size into the calibration bundle
-(`fiducials/`, [`opt02` §1.3](02_calibration_and_frames.md#13-versioned-bundle-file)).
+**Size.** The tag size is the edge of the outer black square, and it must match the print. With one
+camera it sets the scale. A tag that is 1 % larger than configured then makes every distance 1 % too
+short. With two cameras the scale comes from the camera calibration, and a wrong tag size makes the fit
+of the array worse. There is one `tag_size_mm` for all tags.
 
-Paper tags work as well. Print them with `optical markers --ids 13 --ids 17` (all IDs of the
-configured ranges without `--ids`) at exactly 30 mm on matte stock, and glue them flat into the
-tag seats ([`h00`](../hardware/h00_build_guide.md)). Glare, reflective parts next to a tag and
-bent tags break the detection. The code has one `tag_size_mm` for all tags.
+**Resolution.** The tracker works on images of 728 × 544 pixels. At the working distance of about
+600 mm a tag is about 30 pixels wide, so one cell has about 5 pixels. The corners are refined to
+fractions of a pixel. In lab tests 30 mm tags stayed reliable at this resolution. At a quarter of the
+camera resolution they were marginal.
 
-To weigh tag size against image resolution, `optical eval` measures live and
-`optical eval-quality` degrades recorded frames step by step (`eval:` and `eval_quality:` in
-`optical.yaml`). Lab measurements with 30 mm tags remained reliable down to about VGA or half
-resolution. Quarter resolution is marginal.
+To test other sizes or resolutions, use `optical eval` (live) or `optical eval-quality` (recorded
+frames).
+
+### Paper tags instead of printed ones
+
+Paper tags work when you have no two-colour printer.
+
+1. Create the images, one PNG per tag.
+
+   ```bash
+   optical markers --out-dir markers_out --ids 1 --ids 8 --ids 13 --ids 17 --ids 20 --ids 22
+   ```
+
+2. Place them in a document so that the black square is 30 mm wide, and print it at 100 % scale on
+   matte paper.
+3. Measure the black square with a calliper. It must be 30 mm wide.
+4. Cut the tags out with a white margin and glue them flat into their seats ([`h00`](../hardware/h00_build_guide.md)).
+
+Bent tags, glare and shiny parts next to a tag break the detection.
 
 ## 2. Assign IDs to the bodies
 
-A detected ID belongs to the body whose range in `markers.id_ranges` contains it, `HP` 0 to 9,
-`MP` 10 to 19, `CT` 20 to 29 and `eval_array` 35 to 41. A tag counts only if it also has a
-mount in `markers.mounts_T_body_tag`. Other IDs in a range
-are ignored, and so is a second detection of the same ID in one image. The loader rejects
-overlapping ranges and a mount outside every range (`validate_marker_config` in
-`optical/markers/config.py`). `markers.rigid_bodies` lists the IDs for the reader. The code
-does not read it.
+The number of a tag decides to which body it belongs.
+
+| Body | Range in `markers.id_ranges` |
+|------|------|
+| `HP` | 0 to 9 |
+| `MP` | 10 to 19 |
+| `CT` | 20 to 29 |
+| `eval_array` | 35 to 41 |
+
+A tag counts only when it also has an entry in `markers.mounts_T_body_tag`, which states where it sits on
+the body. Other tags in the range are ignored. The loader rejects overlapping ranges and mounts outside a
+range. `markers.rigid_bodies` is a list for the reader and has no effect.
 
 ## 3. Define the rigid-body frames
 
-- **Tag frame.** Corners at $(-\frac{s}{2}, +\frac{s}{2}, 0)$, $(+\frac{s}{2}, +\frac{s}{2}, 0)$,
-  $(+\frac{s}{2}, -\frac{s}{2}, 0)$, $(-\frac{s}{2}, -\frac{s}{2}, 0)$ for the OpenCV corner
-  order 0 to 3 (top left, top right, bottom right, bottom left). $s$ is the tag size. $x$
-  points right, $y$ up, $z$ out of the tag towards the viewer (`tag_object_points` in
-  `optical/tracking/pose.py`).
-- **Body frame** (`HP`, `MP`, `CT`). Set by the mounts. On the head and jaw arrays both tags
-  lie in the plane $z = 0$ with unrotated axes, and the origin is the midpoint between the two
-  tag centres, $x$ along the line through them. The pointer's two tags are turned by ±66.8°
-  and the origin lies 8.38 mm off the line through their centres. With a tip calibration the
-  stored pointer pose is the tip ([`opt03` §3.1](03_pose_estimation_and_output.md#31-tracking-session-hdf5-layout)).
-- **Camera frame.** OpenCV convention, $z$ forward, $x$ right, $y$ down in the image.
-- **World frame.** Camera `cam0` ([`opt02`](02_calibration_and_frames.md)).
+A frame is an origin with three axes. The pose of one frame in another says how the part is placed and
+turned.
 
-The pose of a body follows from
+| Frame | Definition |
+|-------|------------|
+| Tag | origin in the centre, $x$ to the right, $y$ up, $z$ out of the tag towards the viewer |
+| `HP`, `MP` | origin midway between the two tag centres, axes parallel to the tags, $x$ along the line through the centres |
+| `CT` | origin 8.38 mm beside the line through the tag centres, tags turned by ±66.8° |
+| Camera | $z$ forward, $x$ right, $y$ down in the image |
+| World | camera `cam0` ([`opt02`](02_calibration_and_frames.md)) |
+
+With tag size $s$ the corners lie at $(\pm s/2, \pm s/2, 0)$ in the tag frame. Their order is top left, top
+right, bottom right, bottom left.
+
+The pose of a body follows from three known steps, from the world to the camera, to the tag and to the
+body.
 
 $$
 {}^{\text{world}}T_{\text{body}} =
 {}^{\text{world}}T_{\text{cam}}
 \; {}^{\text{cam}}T_{\text{tag}}
-\; {}^{\text{tag}}T_{\text{body}},
-\qquad {}^{\text{tag}}T_{\text{body}} = ({}^{\text{body}}T_{\text{tag}})^{-1},
+\; ({}^{\text{body}}T_{\text{tag}})^{-1}
 $$
 
-with ${}^{\text{body}}T_{\text{tag}}$ from `mounts_T_body_tag` (mm). How the tracker
-evaluates it is in [`opt03`](03_pose_estimation_and_output.md).
+Here ${}^{A}T_{B}$ is the pose of frame B in frame A. The first factor comes from the camera
+calibration, the second from the image and the third from the configuration (`mounts_T_body_tag`, in mm).
+[`opt03`](03_pose_estimation_and_output.md) explains how the tracker solves this for all tags at once.
+
+With a tip calibration the stored pointer pose is that of its tip
+([`opt03` §3.1](03_pose_estimation_and_output.md#31-tracking-session-hdf5-layout)).
 
 ## 4. How many tags per array?
 
-Two per body. A single 30 mm tag at about 600 mm has two PnP solutions with nearly the same
-error, the planar flip ([`opt03` §1.4](03_pose_estimation_and_output.md#14-fuse-multiple-tags-robustness)).
-Two tags in one solve remove most of that ambiguity, and with two cameras they give eight
-triangulated corners for the rigid fit. The design notes recommended three tags per array.
+Two. A single small tag looks almost the same when it is tilted a little towards or away from the camera,
+so the computed pose can jump between two solutions
+([`opt03` §1.4](03_pose_estimation_and_output.md#14-fuse-multiple-tags-robustness)). A second tag removes
+most of this ambiguity. With two cameras it also gives eight corners in space instead of four.
 
 ## 5. How to get the tag-to-body transforms
 
-The mounts come from the CAD of the arrays. [`h11` §4](../hardware/h11_mechanical_parts.md#4-print-geometry-against-the-configuration)
-compares them with the STLs. They agree to 0.01 mm and 0.1°.
+For the arrays of this repository nothing is needed. The values come from the CAD files and agree with
+the print files to 0.01 mm and 0.1°
+([`h11` §4](../hardware/h11_mechanical_parts.md#4-print-geometry-against-the-configuration)).
 
-A square tag fits its seat in eight ways (four turns about its normal, normal in or out). CAD
-fixes the seat, not which of the eight the tag ended up in. A wrong choice keeps the tag size
-right but raises the rigid-fit residual to about one tag edge. The library function
-`fit_body_mount_corrections` in `optical.tracking.mount_fit` tries all eight per tag on the
-triangulated corners of one body and returns the corrected transforms. Their `yaml_snippet()`
-is ready to paste into `optical.yaml`. It has no command of its own. `jtsmm ct-calibrate` runs
-it for the pointer and prints the result. For the head and jaw arrays it has to be called from
-Python on triangulated corners (`triangulate_tag_corners` in `optical.tracking.triangulation`).
+For an array of your own, take position and direction of each tag seat from the CAD and enter them in
+`markers.mounts_T_body_tag`. A square tag fits its seat in eight ways, and the CAD does not tell which one
+you used. With a wrong choice the fit residual rises to about the size of a tag. Then find the right one:
+
+- **Pointer.** Run `jtsmm ct-calibrate`. It tries all eight ways per tag and prints the lines for
+  `optical.yaml`.
+- **Head and jaw array.** Call `fit_body_mount_corrections` from Python on triangulated tag corners.
+  There is no command for it.
+
+## Where it is in the code
+
+| Step | File in `software/optical/optical/` |
+|------|------|
+| Tag ranges and mounts, checks | `markers/config.py` |
+| Tag corners in the tag frame | `tracking/pose.py` |
+| Test of the eight mounting ways | `tracking/mount_fit.py` |
 
 ## See also
 
 [`opt02` calibration and frames](02_calibration_and_frames.md),
-[`opt03` pose estimation and output](03_pose_estimation_and_output.md),
+[`opt03` pose estimation](03_pose_estimation_and_output.md),
 [`h11` mechanical parts](../hardware/h11_mechanical_parts.md),
 [`h01` cameras](../hardware/h01_camera_subsystem.md),
 [`hardware/markers/`](../../hardware/markers/).
 
-<!-- docs-reviewed: 2026-12-17 -->
+<!-- docs-reviewed: 2026-12-30 -->

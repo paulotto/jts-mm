@@ -7,218 +7,162 @@ SPDX-License-Identifier: MIT
 
 # jtsmm: the recorder on the Raspberry Pi 5
 
-The production host package of JTS-MM. It reads the HAT over USB, runs the two triggered
-cameras, writes one HDF5 session per take and checks the configuration from
-[`schema/v1/`](../../schema/v1/). The names of the arrays (`MP`, `HP`, `CT`) and terms such as
-PnP, Kabsch or ZUPT are explained in the [docs index](../../docs/README.md#naming-and-the-hardware-stack).
-
-```bash
-jtsmm config validate                  # strict check of the loaded configuration
-jtsmm doctor                           # host pre-flight checks
-jtsmm record --optical-track --optical-config software/optical/etc/optical.yaml
-jtsmm integrity check --strict session.h5
-```
-
-| Package | Role |
-|---------|------|
-| `jtsmm/config/` | Load monolithic YAML, strict validate, registry accessors, MCU `config apply` JSON |
-| `jtsmm/protocol/` | `0x55 0xAA` frame encode/decode |
-| `jtsmm/capture/` | MCU reader, cameras, [`OpticalTrackBridge`](jtsmm/capture/optical_bridge.py) for `--optical-track` |
-| `jtsmm/native/` | C++/libusb capture + libhdf5 writer (required for real, non-mock recording) |
-| `jtsmm/sync/` | Clock alignment (`t_master_us`) |
-| `jtsmm/io/` | HDF5 writer, session open/close |
-| `jtsmm/cli/` | `jtsmm record`, `ct-calibrate`, `trigger`, `config {init,validate,audit,show,apply}`, `emg {check,impedance}`, `imu calibrate`, `doctor`, `info`, `integrity`, `view`/`replay` |
-| `jtsmm/viewer/` | Live/replay/mock web viewer (EMG + IMU kinematics + cameras) |
-| `jtsmm/imu/` | BNO085 int16→SI units and derived jaw kinematics |
-
-## Live viewer / replay
-
-`jtsmm view` (live), `jtsmm replay <session.h5>`, or the mock source serve a web
-UI with EMG traces, per-IMU orientation (fusion quaternion) and
-accelerometer / gyroscope / magnetometer / linear-acceleration strips, and a
-shared 3D dual-body (cranium + mandible) scene. [`op05`](../../docs/operations/op05_remote_viewer.md)
-explains how to open it from a laptop.
-
-> **The 3D "estimated translation" trail is a drift-prone IMU estimate, not
-> optical ground truth.** IMUs give orientation directly but not position.
-> The relative translation is a short-term ZUPT-bounded double-integration of
-> linear acceleration (auto-resets, labeled "est."). Use the optical/camera
-> pipeline for measured position.
-
-## Camera trigger only
-
-Arm/disarm the MCU PIO trigger **without** applying config or starting EMG/IMU:
-
-```bash
-jtsmm trigger                 # trig_start using MCU's last-applied rate/pulse
-jtsmm trigger --rate 30       # override rate for this start
-jtsmm trigger --rate 100 --width-us 2000
-jtsmm trigger --status
-jtsmm trigger --stop
-```
-
-## IMU sample-rate validation
-
-```bash
-# apply a preset over J_USB1, capture, and report measured-vs-configured Hz + drops
-jtsmm doctor --port /dev/jtsmm_hat imu-rates --all-presets --duration 10 \
-    --report imu_rates_$(date +%F).md
-# offline fallback from a recorded session:
-python -m jtsmm.tools.imu_rate_report session.h5
-
-# MP world-frame X/Y/Z from /optical (or bodies/MP):
-python -m jtsmm.tools.plot_mp_trajectory session.h5
-python -m jtsmm.tools.plot_mp_trajectory session.h5 --save mp_xyz.png --no-show
-python -m jtsmm.tools.plot_mp_trajectory session.h5 --no-cycles --save mp_xyz.png --no-show
-
-# Optical lock timeline and working volume:
-python -m jtsmm.tools.eval_optical_session session.h5 --no-show
-# Same lock / SE(3) / drop budgets as jtsmm integrity (exit 2 on errors or warnings):
-python -m jtsmm.tools.eval_optical_session session.h5 --no-show --strict
-jtsmm integrity check --strict session.h5   # EMG + IMU + cameras + /optical
-```
+This package records a session. It reads the HAT, runs the two cameras, shows the signals live and writes
+one `session.h5` per recording. It also checks the settings before and the data after each recording.
 
 ## Install
 
-Rig (Pi 5): [`scripts/install_pi.sh`](../../scripts/install_pi.sh). Development (repo root, in a venv):
+- **On the Raspberry Pi**, follow the
+  [software setup](../../docs/software/s01_pi5_software_stack.md#9-install-procedure). It includes the
+  camera packages and the native capture backend.
+- **On a PC**, for replay, checks and development, follow [`software/`](../README.md#install).
+
+## Record
+
+Start the Python environment first, `source ~/jtsmm/venv/bin/activate`.
 
 ```bash
-pip install -e software/jtsmm -e software/optical
-python -c "import jtsmm; print(jtsmm.__version__)"
+jtsmm config validate      # checks the settings and prints the file it used
+jtsmm doctor               # checks HAT, cameras and system
+jtsmm record               # records with the protocol of the settings file
+jtsmm integrity check --strict ~/jtsmm_data/<session_dir>/session.h5
 ```
 
-Operator config: one file with every tunable parameter, the template
-[`etc/jtsmm.yaml`](etc/jtsmm.yaml). [`scripts/install_pi.sh`](../../scripts/install_pi.sh) (or
-`build_install.sh --config`) writes a copy to `~/jtsmm.yaml`.
-[`s08`](../../docs/software/s08_runtime_configuration.md#which-file-is-loaded) says which file
-a command loads and gives the recommended setup with that copy.
+The settings are explained in
+[`s08`](../../docs/software/s08_runtime_configuration.md#which-file-is-loaded), a full session with a
+participant in the [setup checklist](../../docs/operations/op01_setup_checklist.md).
 
-```bash
-jtsmm config validate          # strict check before sessions
-jtsmm config audit --strict    # parameter coverage gate
-jtsmm config show --mcu-json   # inspect MCU apply payload
-```
+| Command | Purpose |
+|---|---|
+| `jtsmm record` | record a session |
+| `jtsmm view`, `jtsmm replay` | live view without recording, view of a stored session |
+| `jtsmm emg check`, `jtsmm emg impedance` | electrode contact and noise |
+| `jtsmm ct-calibrate` | position of the pointer tip (below) |
+| `jtsmm imu calibrate` | mounting rotation of the IMUs (below) |
+| `jtsmm trigger` | camera trigger alone, `--rate 30`, `--status`, `--stop` |
+| `jtsmm doctor imu-rates` | delivered rates of the IMUs |
+| `jtsmm integrity check` | data check of a stored session |
+| `jtsmm config`, `jtsmm info` | settings, firmware version |
 
-See [`docs/software/s08_runtime_configuration.md`](../../docs/software/s08_runtime_configuration.md) and [`docs/operations/op06_config_hardware_validation.md`](../../docs/operations/op06_config_hardware_validation.md).
+## Experiment phases
 
-## Native capture backend
+The recorder guides the operator through the protocol. SPACE starts and ends each phase, and the recording
+runs on in between.
 
-"Native" means compiled code that runs directly on the CPU, as opposed to Python code run by
-the interpreter. The native capture backend is a C++ extension module, built with CMake and
-pybind11 from [`native/`](native/) and loaded by the Python package. It keeps several USB
-transfers in flight and parses outside Python's global interpreter lock, so the 4-kHz sEMG
-stream arrives without the jitter of the former Python reader
-([`s01`](../../docs/software/s01_pi5_software_stack.md) §3.3). [`scripts/install_pi.sh`](../../scripts/install_pi.sh)
-builds it. The commands below do the same by hand, for a development computer or after a change
-in `native/`.
+1. The landmarks of the head and jaw are marked with the pointer.
+2. The motion phases of `session.experiment` follow. The template has rest, opening and closing, protrusion
+   and retrusion, left and right, chewing, and free motion.
+3. The times of the phases are stored in `/events` and `/phases`.
 
-Real recording always uses the C++/libusb USB capture (`NativeCapture`) and errors without the build.
-HDF5 goes through the native **libhdf5** writer (`NativeWriter`) unless `--optical-track`, CT
-calibration or an experiment plan is active (then the Python `Hdf5Writer`). `host.capture.native_prefer: false`
-only selects the Python writer. `JTSMM_NATIVE=0` works for `--mock` only. A real recording then errors.
+The reference contractions of the sEMG are a separate recording without cameras, `jtsmm record --mvc`.
+`--no-use-experiment-plan` records without phases for `--duration` seconds.
 
-```bash
-# system build deps (Debian/Ubuntu/Pi OS)
-sudo apt install build-essential cmake ninja-build pkg-config python3-dev libusb-1.0-0-dev libhdf5-dev
+## Live viewer / replay
 
-# build the extension into software/jtsmm/jtsmm/native/ (start at the repository root)
-cd software/jtsmm
-pip install -e ".[native]"        # pulls pybind11
-./native/build.sh --python "$(command -v python)"
+`jtsmm record` prints an address. Open it in the browser of the laptop
+([`op05`](../../docs/operations/op05_remote_viewer.md)).
 
-python -c "from jtsmm import native; print('native available:', native.is_available())"
-```
+> [!NOTE]
+> The "estimated translation" in the 3D view comes from the IMUs alone and drifts. It is only a visual aid.
+> The measured position comes from the cameras.
 
 ## Optical tracking in a multimodal session
 
+Tag tracking is on by default. The poses are in `/optical` of the session, invalid ones as NaN
+([`s03`](../../docs/software/s03_camera_pipeline.md)). It needs a camera calibration
+([`cv01`](../../docs/calibration_validation/cv01_camera_calibration.md)).
+
 ```bash
-jtsmm record --optical-track \
-  --optical-config software/optical/etc/optical.yaml
+python -m jtsmm.tools.eval_optical_session session.h5 --no-show   # report on the poses
+python -m jtsmm.tools.plot_mp_trajectory session.h5               # path of the jaw array
 ```
-
-Or set `optical_track` and `optical_config` under `session:`
-([`s08`](../../docs/software/s08_runtime_configuration.md#session) lists every `session` key).
-
-ArUco runs on a half-res picamera2 **lores** stream so camera metadata and `/optical/` stay near trigger rate.
-Poses that fail PnP RMS / Kabsch / SE(3) are stored as NaN. Per-row `n_tags` / RMS live under `/optical/quality/`.
-See [`docs/software/s03_camera_pipeline.md`](../../docs/software/s03_camera_pipeline.md), [`docs/software/s02_data_pipeline.md`](../../docs/software/s02_data_pipeline.md) §8.5, and [`software/optical/README.md`](../optical/README.md).
 
 ## CT tip pivot calibration
 
-The tip of the pointer (calibration tool, CT) is removable, so its offset in the pointer's body
-frame changes whenever the tip is refitted. Calibrate it after the camera calibration, with the
-tip in the pivot cup (`hardware/mechanical/parts/ct_calibrater/`):
+The pointer (CT) touches the landmarks with its tip, but the cameras see only its tags. This calibration
+finds where the tip is relative to the tags. When the tip stays at one point and the pointer tilts, only
+one position of the tip fits all poses. The calibration computes it by least squares.
 
-1. Run `jtsmm ct-calibrate` on the Pi. It serves the live picture with the detected tags on
-   port 5000. Open it on the laptop through `ssh -L 5000:127.0.0.1:5000 pi@jtsmm.local` at
-   `http://localhost:5000/`. The status bar shows `CT=OK` while the pointer is tracked.
-2. Seat the tip in the cup. Tilt the pointer to a new orientation, hold still and press SPACE
-   in the terminal. The terminal prints the pose (at most 3 s later) or `CT not visible`, then
-   SPACE again. Tilt in two directions. The terminal warns when the poses are too similar.
-   Q or ESC aborts.
-3. After `ct_calibration_n_poses` poses (20 by default, at least 3) the tip is fitted by least
-   squares. The worst pose is dropped while its residual exceeds 4 mm, keeping at least half of
-   the poses. With an RMS of at most 5 mm the tip goes to the reusable file
-   `ct_tip_calibration`. A larger RMS keeps it only in this session folder, so repeat the
-   calibration.
+Do it on first use, after the camera calibration, and whenever the tip was refitted.
 
-`jtsmm ct-calibrate --persist-ct-calibration` also keeps the poses and frames. In a recording,
-`session.ct_calibration: true` (or `--ct-calibration`) runs the same steps before the take
-(keys in [`s08`](../../docs/software/s08_runtime_configuration.md#session)).
+**You need** the calibrated cameras, the pointer with its tip, and the pivot cup
+(`hardware/mechanical/parts/ct_calibrater/`), fixed on the table.
 
-Later takes (no re-calib): set `ct_calibration: false` and keep the same
-`ct_tip_calibration` path. The tip offset is loaded and applied to
-`/optical/pose_ct`. Each calib also writes a copy into the session dir as
-`ct_tip_calibration.json`. With `persist_ct_calibration: true` (or
-`--persist-ct-calibration`), SPACE poses and camera frames are also written
-under `ct_calibration_recordings_dir` (default
-`~/experiments/5_2_1_pivot_calibration_repeatability/recordings`, leaf folder
-`{experiment_slug}_{timestamp}`).
+1. Run `jtsmm ct-calibrate` on the Pi.
+2. On the laptop, run `ssh -L 5000:127.0.0.1:5000 pi@jtsmm.local` and open `http://localhost:5000/`. You see
+   the camera image with the detected tags. The status shows `CT=OK` while the pointer is tracked.
+3. Put the tip into the cup.
+4. Tilt the pointer to a new direction, hold it still and press SPACE in the terminal of the Pi. The
+   terminal prints the pose. If it prints `CT not visible`, turn the tags to the cameras and press SPACE
+   again.
+5. Repeat step 4 until all 20 poses are taken. Tilt in two directions. The terminal warns when the poses
+   are too similar. Q or ESC aborts.
 
-The default folders under `~/experiments/` on the recorder Pi keep the earlier names of the
-method studies (`5_2_1_pivot_calibration_repeatability` is now
-[`experiments/system_checks/pivot_calibration_repeatability/`](../../experiments/system_checks/pivot_calibration_repeatability/README.md),
-`5_2_2_imu_optical_handeye` is
-[`experiments/system_checks/imu_optical_handeye/`](../../experiments/system_checks/imu_optical_handeye/README.md)),
-so recordings outside the repository stay where they were before the folders moved to
-`system_checks/` ([`docs/MOVED.md`](../../docs/MOVED.md)).
+**Check.** The terminal prints the residual (RMS). Up to 5 mm the result is saved in `ct_tip_calibration`
+and used from then on. Above 5 mm it is kept only with this session, so repeat the calibration.
+
+The fit drops the worst pose while its residual is above 4 mm and keeps at least half of the poses. The
+settings are in [`s08`](../../docs/software/s08_runtime_configuration.md#session).
 
 ## IMU mounting calibration (hand-eye)
 
-`jtsmm imu calibrate --mode record` captures optical + IMU figure-eights (EMG
-off) and fits `R_mount`. With `persist_imu_calibration: true` (the template default, or
-`--persist-imu-calibration`), the session plus `imu_mounting.json` (`R_mount`,
-`n_pairs`, RMS, `run`) are copied under `imu_calibration_recordings_dir`
-(default `~/experiments/5_2_2_imu_optical_handeye/recordings`). Extra takes of
-the same rigid pair feed the **repeatability** eval. One operational
-cal after each remount is enough. Eval:
-`python experiments/system_checks/imu_optical_handeye/eval_handeye.py` (from the repository root).
-
-## Experiment phases (interactive SPACE)
-
-`session.use_experiment_plan: true` walks the phases of `session.experiment.phases` in the
-loaded configuration (the template lists rest, open_close, protrusion_retrusion, left_right,
-chewing and free_motion). `session.mvc: true` (or `--mvc`) records the sEMG MVC take instead.
-Keys: [`s08`](../../docs/software/s08_runtime_configuration.md#session).
+This calibration finds how each IMU is turned on its array. Do it once and again after an IMU was
+remounted. The idea is explained in [`s05` §3](../../docs/software/s05_imu_processing.md#3-mounting-transform), the
+steps and limits in [`cv02` §6](../../docs/calibration_validation/cv02_imu_calibration.md).
 
 ```bash
-# Motion battery + landmark calibration
-jtsmm record --use-experiment-plan \
-  --optical-track \
-  --optical-config software/optical/etc/optical.yaml
-
-# Separate EMG MVC take (opening then closing SPACE)
-jtsmm record --mvc
+jtsmm imu calibrate --mode record     # move each array in figure eights in front of the cameras
 ```
 
-Or `--no-use-experiment-plan` to record without walking phases even if the YAML switch is on. Optional `--experiment-plan <json>` overrides `session.experiment`. `--mvc` cannot be combined with `--use-experiment-plan`.
+The command also computes the rotation and prints whether it was accepted. An accepted result is used from
+then on.
 
-Capture **keeps running** between SPACE presses on a motion plan. Landmark digitization is inserted before motion. MVC is a **separate** `--mvc` recording (EMG only: cameras and ArUco off). Edges are stamped onto MCU `t_master_us` under `/events` and `/phases`. The default 10 s timed-capture duration does **not** apply while walking phases. Optional `--duration` is a safety timeout only. Optional JTS sidecar: `<session>/<slug>_jts_config.json` (motion/optical takes).
+Every recording is also copied to `~/experiments/5_2_2_imu_optical_handeye/recordings`. Keep these copies,
+because the analysis reads the mounting of each date from them.
+[`imu_optical_handeye/`](../../experiments/system_checks/imu_optical_handeye/README.md) evaluates how well
+repeated calibrations agree.
 
-C/C++ layout and Doxygen comment conventions: [`docs/software/s09_c_cpp_api_comments.md`](../../docs/software/s09_c_cpp_api_comments.md) (`cd native && doxygen Doxyfile`).
+## Native capture backend
+
+The HAT sends 4000 sEMG samples per second and channel. Python alone reads them too unevenly, so a
+compiled C++ module reads the USB stream. A real recording does not start without it. The installer of the
+Pi builds it. Build it by hand on another computer or after a change in [`native/`](native/).
+
+1. Install the build tools.
+
+   ```bash
+   sudo apt install build-essential cmake ninja-build pkg-config python3-dev libusb-1.0-0-dev libhdf5-dev
+   ```
+
+2. Build the module, from the repository root with the Python environment started.
+
+   ```bash
+   pip install -e "software/jtsmm[native]"
+   software/jtsmm/native/build.sh --python "$(command -v python)"
+   ```
+
+3. Check it. The command prints `native available: True`.
+
+   ```bash
+   python -c "from jtsmm import native; print('native available:', native.is_available())"
+   ```
+
+## Where it is in the code
+
+| Folder in `jtsmm/` | Content |
+|---|---|
+| `cli/` | commands |
+| `config/` | settings file, checks, transfer to the HAT |
+| `capture/`, `native/` | HAT, cameras, tag tracking |
+| `protocol/` | format of the USB records |
+| `sync/` | time of the camera frames |
+| `io/` | writer and reader of `session.h5` |
+| `integrity/`, `doctor/` | checks after and before a recording |
+| `viewer/` | live viewer |
+| `emg/`, `imu/` | signal functions |
 
 ## See also
 
 Up: [`software/`](../README.md). Firmware: [`firmware/jtsmm/`](../../firmware/jtsmm/README.md).
-Operations: [`op01_setup_checklist.md`](../../docs/operations/op01_setup_checklist.md). Data format:
-[`s02_data_pipeline.md`](../../docs/software/s02_data_pipeline.md).
+Data format: [`s02`](../../docs/software/s02_data_pipeline.md#8-hdf5-schema). Help:
+[`op03`](../../docs/operations/op03_troubleshooting.md).

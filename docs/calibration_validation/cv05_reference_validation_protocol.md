@@ -6,262 +6,347 @@ SPDX-License-Identifier: CC-BY-4.0
 
 # cv05 — Reference validation protocol (Qualisys, Delsys, step ladder)
 
-This is the executable protocol for validating JTS-MM against commercial reference instruments. It defines how to set up, synchronize, and run the session, and exactly what to record so that every metric in the IEEE Sensors Journal paper (Sec. V-C/V-D, Tab. *protocol*) can be computed offline without returning to the lab.
+This is the protocol for comparing JTS-MM with laboratory reference instruments. It says what to
+prepare, how to run a session, and what to record so that every result can be computed later without
+going back to the lab. The instruments are not wired to JTS-MM. Their clocks are matched afterwards
+from shared movements.
 
-It supersedes §2 of [`cv04`](cv04_phantom_and_qualisys_validation.md) (Qualisys side-by-side). The cv04 phantom rig (§3) is still future work, needed for *dynamic* trueness.
+## At a glance
 
-> **As run (systems study, October 2026).** The study followed this protocol with these
-> differences, fixed in its [analysis plan](../../experiments/jtsmm_validation/analysis_plan.md):
-> - two participants (s10, s14), one comparison take each with JTS-MM, Qualisys and Delsys
->   recording at once;
-> - the clocks were registered from the on/off bursts and the motion of the pointer inside
->   `mand_point_1` and the last `free_motion`, not from the impacts of §3;
-> - the sEMG comparison is across sessions. During the comparison take only the Delsys sensors
->   were on the skin, and JTS-MM's sEMG comes from the dataset take of the same participant;
-> - trueness from static 10 s takes on the step ladder, precision from 30 s takes.
->
-> The results are in [`an14`](../analysis/an14_system_validation.md).
+| Reference | What it checks | Quality (ISO 5725) |
+|-----------|----------------|--------------------|
+| 3D-printed step ladder with measured hole spacings | position error of JTS-MM and of Qualisys, static | trueness, precision |
+| Qualisys Oqus camera system | optical and IMU motion, link between frames and triggers | agreement |
+| Delsys Trigno wireless sEMG next to the JTS-MM electrodes | envelope, RMS, median frequency, onsets | agreement |
 
-| Reference | What it validates | Metrology term (ISO 5725) |
-|---|---|---|
-| 3D-printed step ladder with independently measured hole spacings | JTS-MM optical trueness (static, translational) and precision. The Qualisys system is measured on the same artifact. | trueness, precision |
-| Qualisys Oqus, time-registered offline (§3) | optical and inertial agreement, and an independent check of the JTS-MM frame-to-trigger association | agreement |
-| Delsys Trigno wireless sEMG, sensors adjacent to the JTS-MM electrodes | sEMG agreement of derived measures (envelope, RMS, MDF, onsets) | agreement |
+> [!WARNING]
+> The participant is connected to the JTS-MM HAT, which runs on battery only, and to the wireless
+> Delsys sensors. Make no signal or ground connection between JTS-MM and the Qualisys or Delsys
+> equipment. JTS-MM is neither galvanically isolated nor certified
+> ([`h07`](../hardware/h07_power_grounding_safety.md)). The ethics approval must cover the reference
+> instruments.
 
-> **Rule of thumb:** If a quantity can only be recovered by being in the lab (a distance, a photo, a GUI setting, which take belongs to which file), it goes into the session folder during the session. Everything else can be recomputed later.
+**As run in October 2026.** The differences are fixed in the
+[analysis plan](../../experiments/jtsmm_validation/analysis_plan.md).
 
-> **No wiring between JTS-MM and the reference instruments.** The JTS-MM cameras stay on their trigger cables from `J_TRIG_CSI1/2`. Qualisys and Delsys are registered to the JTS-MM master clock offline, from shared mechanical events and motion (§3). Qualisys and Delsys may or may not be hardware-synchronized with each other; both cases are covered.
+- Two participants (s10, s14) had one comparison take each, with all three systems recording.
+- The clocks were matched from the on/off bursts and the pointer motion in `mand_point_1` and from
+  the last `free_motion`, not from the impacts of §3.
+- The sEMG comparison is across sessions. Only the Delsys sensors were on the skin, and the JTS-MM
+  signal comes from the dataset take of the same participant.
+- Trueness comes from static 10 s takes on the step ladder, precision from 30 s takes.
 
----
+**Rule for the session.** If something can only be found out in the lab, such as a distance, a photo,
+a program setting or which file belongs to which take, write it into the session folder at once.
 
 ## 1. Items to settle before the first session
 
-Settle these in the pilot (§9), then record them in `manifest.yaml`.
+Settle these in the pilot (§9) and write them into `manifest.yaml` (§10).
 
-| # | Item | Where it bites |
-|---|---|---|
-| 1 | Trigger rate `f_trig` (30 or 40 Hz) | exposure, blur, comparison rate |
-| 2 | Marker family | which detector the session uses |
-| 3 | Tag-to-body transforms of MTA, CRA, ladder array, sync wand | every pose |
-| 4 | Landmark phase count (6 vs. 8) | registration |
-| 5 | Qualisys ↔ Delsys hardware sync available? (trigger module / QTM integration) | case A vs. B in §3 |
-| 6 | Qualisys model / camera count / QTM version; timestamp convention (exposure start or centre) | sub-ms bias |
-| 7 | Delsys model (Trigno classic / Avanti / Avanti mini); does the sync sensor have a gyroscope? | sync signals, rates |
-| 8 | sEMG cabling variant (bring-up vs. shielded harness) | noise results |
-
----
+| Item | Why it matters |
+|------|----------------|
+| Trigger rate, 30 or 40 Hz | exposure, motion blur, comparison rate |
+| Marker family | detector of the session |
+| Tag positions on both arrays, the ladder array and the wand | every pose |
+| Number of landmark phases, 6 or 8 | registration |
+| Hardware link between Qualisys and Delsys | case A or B (§3.5, §3.6) |
+| Qualisys model, cameras, software version, meaning of its time stamp | bias below 1 ms |
+| Delsys model, gyroscope in the sync sensor | signals for the clock match |
+| sEMG cables, unshielded or shielded | noise results |
 
 ## 2. Equipment list
 
-**JTS-MM**
-- Pi 5 + HAT, 2× IMX296 GS cameras on tripods, triggered via their external-trigger pins (baseline per `optical.yaml`, configured 450 mm), MTA/CRA with IMUs, electrode kit (cv03).
+**JTS-MM.** Raspberry Pi 5 with HAT, two cameras on tripods on external trigger (configured distance
+450 mm), both arrays with IMUs, electrode kit ([`cv03`](cv03_emg_setup_mvc.md)).
 
-**Qualisys**
-- Oqus cameras + QTM PC, wand calibration kit (L-frame + wand).
-- Retroreflective spheres (Ø 4–6.4 mm, pick by camera distance), mounted on the same rigid bodies as the fiducial tags: MTA, CRA, ladder array, co-registration object, sync wand.
-- Case A only: Delsys trigger module, or the QTM Delsys integration (§3.5).
+**Qualisys.** Oqus cameras, computer with the software QTM, calibration frame and wand,
+retroreflective spheres (4 to 6.4 mm). Case A also needs the Delsys trigger module or the Delsys
+integration of QTM.
 
-**Delsys**
-- Trigno base station + EMGworks / Trigno Discover / QTM integration; ≥ 4–6 EMG sensors (masseter L/R, temporalis L/R, digastric L/R if space allows).
-- **One extra sensor with an inertial unit** (Avanti-class: accelerometer, ideally gyroscope). It is the "sync sensor" and stays on the sync wand.
+**Delsys.** Base station with software, at least 4 to 6 sEMG sensors, and one extra sensor with an
+accelerometer and, if possible, a gyroscope. This is the sync sensor.
 
-**Ground truth and fixtures**
-- **Step ladder** (3D-printed) with holes and the insertable marker array. The array carries the fiducial tag(s) and ≥ 4 retroreflective spheres in a non-symmetric layout, and has a keyed pin that reproduces its orientation in every hole.
-- **Gauge pins** (h6, matching the hole diameter) + calibrated calliper or access to a CMM (§5.1).
-- **Co-registration object**: a rigid plate with ≥ 2 tags + ≥ 4 spheres at CAD-known positions.
-- **Sync wand** (§3.3): a rigid, hand-held body with tags + ≥ 4 spheres + the Delsys sync sensor taped or clipped on rigidly. The ladder array or the co-registration object can double as the wand if it is light enough to swing. In the subject-free blocks, use the MTA (it carries a JTS-MM IMU) with the Delsys sync sensor taped to it.
-- **Dual digitizing pointer**: the JTS-MM pointer with ≥ 4 retroreflective spheres added (or the Qualisys pointer with tags added), so that one placement of the tip is measured by both systems at the same time (§8.2).
-- **Impact pad**: a hard, flat surface (e.g. an aluminium plate on the table) on which the wand is struck. A hard stop gives a sharper event than a soft one.
-- **Clamp / stand** holding an MTA array rigidly for the static precision block (B3).
-- Thermometer (room temperature, for the ladder: PLA ≈ 70 µm m⁻¹ K⁻¹).
-- Camera or phone for photos, measuring tape, and a ruler for the electrode offsets.
+| Fixture | Requirement |
+|---------|-------------|
+| Step ladder | printed. Its array plugs into each hole in the same orientation and has tags and at least 4 spheres |
+| Gauge pins (h6) and calliper, or a CMM | to measure the hole spacings (§5.1) |
+| Co-registration object | rigid plate with at least 2 tags and 4 spheres at known positions |
+| Sync wand | rigid hand-held body with tags, at least 4 spheres and the sync sensor |
+| Dual pointer | JTS-MM pointer with at least 4 spheres, seen by both systems |
+| Impact pad | hard and flat, for example an aluminium plate |
+| Clamp or stand | holds the jaw array still |
+| Small items | thermometer (PLA grows by about 70 µm per metre and kelvin), camera, measuring tape, ruler |
 
----
+Without a participant, use the jaw array as wand, because it carries an IMU. Tape the sync sensor to it.
 
 ## 3. Synchronization without a common clock
 
+Two instruments that start by hand never share the same time. Their clocks also run at slightly
+different speeds. If both record the same irregular movement, the two curves fit on top of each other at
+exactly one time shift. The shift at the start and at the end of a take gives the offset and the speed
+difference of the clocks.
+
 ### 3.1 Model
 
-JTS-MM is the reference time base (`t_master_us`, one µs counter for EMG, IMU, and trigger latches). Each reference instrument `X ∈ {Q (Qualisys), D (Delsys)}` keeps its own clock, modelled per take as affine:
+The JTS-MM master clock $t_M$ is the reference. Each other instrument $X$ (Qualisys $Q$, Delsys $D$)
+has its own clock with an offset $\theta_X$ and a drift $\varepsilon_X$ per take.
 
-```
-t_X = (1 + ε_X) · t_M + θ_X          θ_X: offset,  ε_X: drift (ppm)
-```
+$$
+t_X = (1 + \varepsilon_X)\, t_M + \theta_X
+$$
 
-The drift is not negligible. Crystal tolerances are tens of ppm, and 50 ppm over a 10 min take is 30 ms, i.e. 3 mm of apparent error at 100 mm/s jaw speed (δx = v·δt). Therefore:
+Drift matters. A drift of 50 ppm adds 30 ms over 10 minutes, which is 3 mm at a jaw speed of
+100 mm/s. Every take therefore starts and ends with a synchronization sequence (§3.3).
 
-- **Every take** starts and ends with the synchronization sequence S (§3.3). The two brackets give `θ_X` and `ε_X`.
-- Between the brackets, lags estimated in hold-out windows of the motion (jaw, head) quantify the registration uncertainty and catch any change of the JTS-MM frame association during the take. They are diagnostics only and are never fed back into the fit (circularity rule, §3.4).
+| Target of the clock match | Limit |
+|---------------------------|-------|
+| Motion | at most 1 ms (0.1 mm at 100 mm/s, 0.1° at 100°/s) |
+| sEMG | at most 2 ms |
 
-**Target:** registration uncertainty ≤ 1 ms for kinematics (≤ 0.1 mm at 100 mm/s, ≤ 0.1° at 100°/s) and ≤ 2 ms for sEMG. It is reported as part of the comparison overhead, not as an instrument property.
+The uncertainty of the match is reported as part of the comparison and not as a property of the
+instrument.
 
-### 3.2 Why the paper-cover (occlusion) event is only a coarse anchor
+### 3.2 Why covering the markers is not enough
 
-Uncovering the markers is detected at the first frame in which the target is visible. That introduces two errors:
+Uncovering the markers with a sheet of paper gives only a coarse time. Each system sees the markers
+at its next frame, and JTS-MM needs the whole tag while Qualisys needs three of four spheres. The
+[Monte Carlo simulation](cv05_sync_montecarlo.py) gives a bias of about 26 ms and a scatter of 8 ms
+per event, or 2 to 3 mm at 100 mm/s. The start of a movement is a better coarse time, because the
+target stays visible.
 
-1. **Quantization.** The reveal falls uniformly within one frame period. Each system adds an error uniform on `[0, T]`, with mean `T/2` and SD `T/√12`: 25 ms → 7.2 ms at 40 Hz (9.6 ms at 30 Hz), but only 5 ms → 1.4 ms for Qualisys at 200 Hz. The different frame rates therefore produce both a bias (`(T_J − T_Q)/2` ≈ 10 ms) and random scatter.
-2. **Threshold bias.** A sheet pulled away uncovers the target over 10–40 ms. JTS-MM needs the *whole* tag including its border, while Qualisys solves the body once 3 of 4 spheres are visible. The two systems therefore "see" the event at different moments, and this bias depends on how fast the sheet moves. It cannot be calibrated away.
+### 3.3 Synchronization sequences
 
-Monte Carlo ([`cv05_sync_montecarlo.py`](cv05_sync_montecarlo.py); 40 Hz / 12 ms vs. 200 Hz) gives ≈ 26 ms bias and 8 ms SD per event, and 3.7 ms SD for the mean of 5 events (the bias stays). At 100 mm/s that is 2–3 mm of apparent error. So use the reveal at most as a coarse anchor (it is not needed if S is recorded). A motion onset (wand at rest, then moved) is a better coarse anchor than an appearance, because the target is visible to both systems throughout.
+Do one sequence at the start and one at the end of every take, where both camera systems see it. The
+rest phases mark the movement, and the irregular timing makes the match unique.
 
-### 3.3 Synchronization sequences S
+**Without participant (S-wand, about 20 s)**
 
-S is done at the start and end of every take, in the overlapping field of view of both optical systems. The rest phases matter: they bound the motion, so each system sees a unique, aperiodic event, and they provide a reference pose that is the same physical pose in both systems without knowing the lag.
+1. Rest for 2 s.
+2. Strike the impact pad three times at about 0.2 to 0.5 m/s. Hold still for 1 s after each impact.
+   Keep the tags facing the cameras.
+3. Turn the wand for 10 s about all three axes without a rhythm, up to ±30°, at 0.3 to 3 Hz and at
+   most about 100°/s. Faster motion blurs the tags.
+4. Rest for 2 s.
 
-**S-wand (subject-free blocks; MTA + taped-on Delsys sync sensor as wand), ≈ 20 s**
+**With participant (S-jaw, about 12 s)**
 
-1. **Rest** 2 s (wand held still, or lying on the impact pad).
-2. **Three impacts.** Move the wand down at ~0.2–0.5 m/s onto the impact pad, hold still for 1 s, lift, and repeat. Keep the tags facing the cameras.
-3. **Aperiodic rotation, 10 s.** Rotate about all three axes with irregular timing (no rhythm), ±30° amplitude, about 0.3–3 Hz, and peak angular speed ≲ 100°/s. Faster motion blurs the 12 ms exposure and can lose the tags.
-4. **Rest** 2 s.
+1. Rest for 2 s with the teeth together and the head still.
+2. Move the jaw for about 5 s, fast and in random order (open, close, left, right, forward). Do not
+   chew rhythmically, because a periodic movement fits at several times.
+3. Rest for 2 s with the teeth together.
+4. Clench as hard as possible for 1 s, then relax.
 
-**S-jaw (subject blocks), ≈ 12 s**
-
-1. **Rest** 2 s, teeth in occlusion, head still.
-2. **Irregular jaw movements, ~5 s.** Fast, in random order and with uneven timing: open, close, left, right, protrude. Not rhythmic chewing; periodic motion makes the correlation ambiguous at the cycle period.
-3. **Rest** 2 s in occlusion.
-4. **One short maximal clench** (1 s), then relax. This links the two sEMG systems.
-
-What each instrument sees:
-
-| Instrument | Impacts (S-wand) | Rotation (S-wand: wand; S-jaw: R_CRAᵀ R_MTA) | Clench (S-jaw, B4) |
-|---|---|---|---|
-| JTS-MM optical | wand height: velocity drops to 0 (kink) | geodesic angle `φ(t)`, `‖ω‖` | — |
-| JTS-MM IMU | acceleration spike (MTA as wand) | gyro `‖ω‖` | — |
-| Qualisys | kink in height | `φ(t)`, `‖ω‖` | — |
-| Delsys sync sensor | acceleration spike | gyro `‖ω‖` (if available) | — |
-| JTS-MM / Delsys sEMG | — | — | envelope bursts on adjacent sites |
+| Instrument | Impacts | Rotation | Clench |
+|------------|---------|----------|--------|
+| JTS-MM cameras, Qualisys | kink in the wand height | angle and angular speed | |
+| JTS-MM IMU, Delsys sync sensor | spike in the acceleration | angular speed (gyroscope) | |
+| JTS-MM and Delsys sEMG | | | envelope burst |
 
 ### 3.4 Estimators (offline)
 
-**Frame-invariant signals first.** For the same rigid body, `R_Q(t) = A · R_J(t) · B`, with an unknown world-frame rotation `A` and an unknown tag-to-sphere body offset `B`. The geodesic angle from a reference instant,
+**Idea.** The two camera systems use different coordinate frames, so their positions cannot be compared
+yet. The angle by which a body has turned since the rest phase is the same number in every frame. This
+angle is computed from both recordings, and one curve is shifted in time until both agree. Because the
+whole curve is fitted and not a single event, the shift is found much finer than one camera frame.
 
-```
-φ(t) = angle( R(t) · R(t0)ᵀ )   →   R_Q(t) R_Q(t0)ᵀ = A · R_J(t) R_J(t0)ᵀ · Aᵀ
-```
+**Formula.** For the same rigid body the two systems measure $R_Q(t) = A\, R_J(t)\, B$ with unknown
+constant rotations $A$ (between the frames) and $B$ (between spheres and tags). The angle from a
+reference time $t_0$ does not depend on them, and neither does the angular speed
+$\lVert\omega\rVert$.
 
-is identical in both systems, and so is `‖ω(t)‖`. The time lag can therefore be estimated before any spatial registration or hand–eye calibration. The same holds for the relative mandibular rotation `R_CRAᵀ R_MTA`, so the motion battery itself can be used to track drift.
+$$
+\varphi(t) = \mathrm{angle}\!\left(R(t)\, R(t_0)^{\top}\right)
+$$
 
-1. **Motion cross-correlation (fine).** Minimize over `τ` the squared difference between JTS-MM `φ` at its exposure centroids (`t_trig + τ_exp/2`) and Qualisys `φ`, which is first box-filtered over τ_exp (to emulate the same blur) and then interpolated. The result is sub-frame even though the frame periods differ (25 ms vs. 5 ms), because a continuous signal is interpolated rather than an event detected. The Cramér–Rao bound is
-   `σ_τ ≈ σ_φ / (rms(φ̇) · √N)`. With σ_φ = 0.1°, rms(φ̇) ≈ 250°/s, and N = 400 frames (10 s at 40 Hz), σ_τ ≈ 20 µs; the Monte Carlo gives 15–25 µs. In practice, model errors (outliers, interpolation, nonlinear blur, each system's timestamp convention) dominate, so expect sub-millisecond. The search window comes from the impacts, so the correlation peak is unambiguous; this is why the motion must be aperiodic.
-2. **Impact (hinge) fit.** Per system, fit `h(t) = v · max(t_i − t, 0) + h0` to the wand height around each impact. For JTS-MM, the model is averaged over the exposure window. Monte Carlo (σ_p 0.2 mm / 0.05 mm): σ(t_i) ≈ 0.46 ms for JTS-MM and 0.07 ms for Qualisys per impact; three impacts → ≈ 0.3 ms. In the IMUs (JTS-MM, Delsys sync sensor) the impact is an acceleration spike: take the onset by threshold plus interpolation. Its precision is ~1 sample at the Delsys IMU rate, which is coarser than the gyro cross-correlation.
-3. **Angular-speed cross-correlation (IMU ↔ optical).** Correlate `‖ω‖` from the Delsys sync-sensor gyro (or JTS-MM IMU) with `‖ω‖` from Qualisys or JTS-MM optical. This is invariant to the sensor mounting.
-4. **sEMG–sEMG.** Cross-correlate the clench-burst envelopes (adjacent sites, same muscle). This links Delsys to JTS-MM directly. The lag includes the Delsys on-sensor filter and RF delay, which is exactly what onset comparisons need.
-5. **Frame-association check (independent of the camera stack).** In the subject-free blocks, the MTA carries both tags and a JTS-MM IMU. The lag of JTS-MM optical vs. Qualisys minus the lag of JTS-MM IMU vs. Qualisys isolates the camera exposure/association offset. It must be the calibrated constant (≈ τ_exp/2 handled by the centroid convention), with no whole-frame component (25 or 33 ms). Compare the start and end brackets as well.
+The same holds for the rotation of the jaw relative to the head,
+$R_{\mathrm{rel}} = R_{\mathrm{CRA}}^{\top} R_{\mathrm{MTA}}$ (CRA is the head array, MTA the jaw array).
 
-**Computation per take.** This is the recipe implemented and tested in [`cv05_sync_estimation.py`](cv05_sync_estimation.py) (`register_take`, `envelope_lag`, `clock_model`).
+**Computation per take**, implemented and tested in
+[`cv05_sync_estimation.py`](cv05_sync_estimation.py):
 
-1. **Signal.** Use `R_rel = R_CRAᵀ R_MTA` for S-jaw, or the wand rotation for S-wand, in both systems. Compute `φ(t) = angle(R(t) · R̄_restᵀ)`, where `R̄_rest` is the chordal mean over the rest phase that precedes the motion. Rest is static, so any instant in it is the same pose in both systems, even before the lag is known.
-2. **Windows.** Detect rest → motion → rest independently in each stream from the smoothed angular speed (`find_sync_windows`; threshold ≈ 8°/s, 0.3 s smoothing, short pauses bridged).
-3. **Coarse lag.** Normalized cross-correlation of `‖ω‖` on a 1 kHz grid within the wall-clock search range (e.g. ±1–2 s). The *peak ratio* compares the main peak with the best peak outside the main lobe; a ratio near 1 means ambiguous (redo, or check the wall clock).
-4. **Fine lag.**
-   `τ̂ = argmin_τ Σ_k [ φ_J(t_k) − φ̄_Q(t_k + τ) ]²`, with `t_k = t_trig,k + τ_exp/2` (JTS-MM exposure centroids) and
-   `φ̄_Q(t) = (1/τ_exp) ∫_{t−τ_exp/2}^{t+τ_exp/2} φ_Q`. This is the blur-matched reference, computed exactly from the cumulative integral of the linear interpolant. Use a grid of 20 µs plus a parabolic refinement; the standard error comes from Gauss–Newton.
-5. **Clock model.** With lags `τ̂_s`, `τ̂_e` at master times `t_s`, `t_e` (motion centres):
-   `ε̂ = (τ̂_e − τ̂_s) / (t_e − t_s)`, `θ̂ = τ̂_s − ε̂ t_s`, and `σ_ε = √(σ_s² + σ_e²) / (t_e − t_s)` (0.15 ms over 300 s → 0.7 ppm). Then map with `t_Q = (1 + ε̂) t_M + θ̂`. With more than two windows, use a weighted least-squares line (`clock_model`).
-   **Plausibility:** |ε̂| ≲ 100 ppm. A `|τ̂_e − τ̂_s|` close to a whole JTS-MM frame period (25/33 ms) is a frame-association change, not drift: check the IMU-vs-optical lag.
-6. **sEMG.** Moving-RMS envelope (50 ms) of the clench on adjacent sites, cross-correlation with parabolic peak interpolation (`envelope_lag`). Use the same clock model, either per pair (case B) or as a check (case A).
-7. **Uncertainty (hold-out).** Estimate lags in a few windows *inside* the take (e.g. 10 s of the motion battery, with the reference pose at a turning point of the motion) against the fitted model. The spread of these residuals is the reported registration uncertainty. The Gauss–Newton standard error was optimistic by about 2× in simulation.
+1. **Signal.** Compute $\varphi(t)$ from $R_{\mathrm{rel}}$ (S-jaw) or the wand (S-wand). The reference
+   is the mean rotation of the rest phase before the movement.
+2. **Windows.** Find rest, movement and rest in each recording from the smoothed angular speed
+   (threshold about 8°/s, smoothing 0.3 s).
+3. **Coarse lag.** Cross-correlate the angular speeds on a 1 kHz grid within ±1 to 2 s of the wall
+   clock. The peak ratio compares the best peak with the second best. Near 1 the match is ambiguous, so
+   check the wall clock or repeat the take.
+4. **Fine lag.** Minimize the squared difference between both angles.
 
-Synthetic self-test (`python3 cv05_sync_estimation.py`): 300 s take, JTS-MM 40 Hz / 12 ms against Qualisys 200 Hz, 40 ppm drift, unknown tag-to-sphere offsets. Results:
-- drift recovered to 0.4 ppm;
-- mapping error ≤ 0.14 ms over the take;
-- hold-out spread ≈ 0.15 ms;
-- sEMG clench lag within 1 ms.
+   $$
+   \hat\tau = \arg\min_\tau \sum_k \left[\varphi_J(t_k) - \bar\varphi_Q(t_k + \tau)\right]^2,
+   \qquad t_k = t_{\mathrm{trig},k} + \tfrac{1}{2}\tau_{\mathrm{exp}}
+   $$
 
-**Circularity rule.** The lag is fitted to data that are also evaluated.
-- With one offset and one drift per take (`p = 2` against thousands of samples), the optimism of the residual is negligible: `E[RSS] = (N − p) σ²`.
-- However, a global offset absorbs any constant timing error of JTS-MM, and per-window lags would also absorb dynamic errors (e.g. blur-related lag).
-- Therefore: fit only `θ`, `ε` per take, and only on the S sequences.
-- Hold-out windows are diagnostics and are **never fed back**.
-- The frame association is checked independently by the IMU-vs-optical lag difference (item 5 above).
+   The time $t_k$ is the middle of the exposure $\tau_{\mathrm{exp}}$. The Qualisys angle is averaged
+   over the same exposure so that both signals carry the same blur.
 
-### 3.5 Case A — Qualisys and Delsys hardware-synchronized
+   $$
+   \bar\varphi_Q(t) = \frac{1}{\tau_{\mathrm{exp}}}
+   \int_{t-\tau_{\mathrm{exp}}/2}^{t+\tau_{\mathrm{exp}}/2} \varphi_Q(u)\, du
+   $$
 
-Options, in order of preference:
-- **QTM integration of the Delsys Trigno** (QTM records EMG and IMU of the Trigno sensors in the same `.qtm`). Check that your QTM and Trigno versions support it, and how QTM aligns the streams (start trigger and/or continuous sync).
-- **Trigno trigger module** wired to the Qualisys sync/trigger I/O for start and stop (both instruments are mains-side; there is no subject connection on this link). Start + stop gives both offset and drift between Q and D.
+   The search grid is 20 µs with a parabolic refinement.
+5. **Clock model.** The lags $\hat\tau_s$ and $\hat\tau_e$ at the times $t_s$ and $t_e$ of the two
+   sequences give drift and offset. More than two sequences are fitted with a weighted line.
 
-Then only the JTS-MM ↔ Qualisys registration is needed (motion + impacts), and Delsys inherits it: `t_D = f_QD(t_Q)`. The sEMG–sEMG lag (B4) and the sync-sensor IMU then serve as an independent closure check of the whole chain.
+   $$
+   \hat\varepsilon = \frac{\hat\tau_e - \hat\tau_s}{t_e - t_s}, \qquad
+   \hat\theta = \hat\tau_s - \hat\varepsilon\, t_s
+   $$
 
-### 3.6 Case B — no link between Qualisys and Delsys
+6. **Plausibility.** The drift should stay below about 100 ppm. A lag change close to one camera
+   frame (25 or 33 ms) is a frame matched to the wrong trigger and not drift.
+7. **sEMG.** Cross-correlate the envelopes of the clench (moving RMS, 50 ms) of adjacent sensors.
+   This lag includes the filter and radio delay of the Delsys sensor, as onset comparisons need.
+8. **Uncertainty.** Estimate lags in a few 10 s windows inside the take and compare them with the
+   clock model. The spread of these differences is the reported uncertainty. The standard error of
+   the fit itself was too small by a factor of about 2 in simulation.
 
-Estimate the three pairwise lags independently in each bracket:
+**When it fails.** A slow or rhythmic movement gives a flat or repeated minimum. Lost tags remove the
+movement from the curve.
 
-| Pair | Signals | Expected σ |
-|---|---|---|
-| δ_JQ (JTS-MM → Qualisys) | wand `φ` cross-correlation + impacts | ≤ 0.5 ms |
-| δ_JD (JTS-MM → Delsys) | sEMG–sEMG clenches (B4), JTS-MM IMU vs. sync-sensor IMU (subject-free blocks) | 1–2 ms |
-| δ_QD (Qualisys → Delsys) | sync-sensor `‖ω‖` / acceleration vs. Qualisys `‖ω‖` / impacts | ≤ 1 ms |
+**Rule against circular results.** Fit only $\theta$ and $\varepsilon$ per take, and only on the
+synchronization sequences. The windows inside the take are checks and are never fed back. A constant
+timing error of JTS-MM would be hidden in the offset, so the next check is needed.
 
-Three equations, two unknown offsets → weighted least squares. The closure residual `δ_JQ + δ_QD − δ_JD` is reported as the registration uncertainty. Do the same for the end bracket to get the drifts. Case B is fully sufficient for the paper; case A only makes it more convenient and adds redundancy.
+**Check of the frame link.** The jaw array carries tags and an IMU. The lag of the JTS-MM cameras
+minus the lag of the JTS-MM IMU, both against Qualisys, must be constant and must not contain a whole
+camera frame. Compare the start and the end of the take as well.
 
-### 3.7 Timestamp conventions (sub-ms biases)
+**Cross-check with impacts.** Fit $h(t) = v\,\max(t_i - t, 0) + h_0$ to the wand height around each
+impact time $t_i$, with the falling speed $v$ and the rest height $h_0$. For JTS-MM the model is averaged
+over the exposure. In the IMUs the impact is the start of the acceleration spike.
 
-JTS-MM stamps exposure start (`t_trig`), and the exposure lasts ≈ `width_us` + 14.26 µs. Find out whether QTM stamps frame start or exposure centre (Oqus marker exposure is ~0.1–1 ms), and what delay the Delsys software applies per sensor type. In the simulation, ignoring the Qualisys exposure centre alone gave a 0.25 ms bias. The motion-based lag absorbs all constant conventions into `θ_X`, which is fine for agreement metrics. Still, write the conventions in the manifest so that the estimated offsets can be explained.
+| Expected precision | Value |
+|--------------------|-------|
+| Fine lag, simulation | 15 to 25 µs. In practice below 1 ms, limited by outliers, blur and time stamps |
+| One impact, simulation | 0.46 ms for JTS-MM, 0.07 ms for Qualisys |
+| Self-test, 300 s take with 40 ppm drift | drift within 0.4 ppm, time error at most 0.14 ms, sEMG lag within about 1 ms |
 
-### 3.8 Safety
+### 3.5 Case A, Qualisys and Delsys linked by hardware
 
-- Subject-connected: the JTS-MM HAT, on battery only ([`h07`](../hardware/h07_power_grounding_safety.md) §3), and the Delsys sensors (battery, wireless).
-- **No signal or ground connection** between JTS-MM and the Qualisys/Delsys equipment. The case-A link (Delsys trigger module ↔ Qualisys) connects only mains-side instruments.
-- See [`h07`](../hardware/h07_power_grounding_safety.md). The system is neither galvanically isolated nor certified. The ethics approval must cover the reference instruments.
+QTM records the Trigno sensors in the same file, or the Trigno trigger module gives start and stop.
+Both instruments are mains-side, so the link does not touch the participant. Only JTS-MM and Qualisys
+then need a match, and Delsys inherits it. The sEMG lag and the sync sensor check the whole chain.
 
----
+### 3.6 Case B, no link between Qualisys and Delsys
 
-## 4. Marker preparation (once per rig, re-check per session)
+Estimate three lags in each sequence and combine them by weighted least squares. Two lags would be
+enough, so the third one shows how well they agree.
 
-1. **Spheres on the arrays.** Each rigid body (MTA, CRA, ladder array, co-registration object) gets ≥ 4 spheres in a non-symmetric layout, without occluding the tags. Define the body in QTM (*6DOF body*) from a static capture, and export the definition (`.xml`) into the session folder.
-2. **Tag-to-body transforms.** Take them from CAD and check them by measurement. Write them into `optical.yaml`; these are the placeholders flagged in §1.
-3. **Sphere-to-tag offsets `B`.** These are the constant transforms between the QTM body frame and the JTS-MM body frame of the same rigid body (MTA: `B_M`, CRA: `B_C`, pointer). Their CAD values are stored as priors; they are re-estimated offline from static poses in ≥ 3 orientations per body (B1, *before* the arrays are attached to the subject), see §8.2.
-4. **Dual pointer.** Pivot-calibrate the tip once, from one pivot recording seen by both systems (offline: least-squares pivot on each system's 6DOF stream). Record the tip offsets and both pivot residuals.
-5. **IR interference.** Strobes reflect off glossy prints and the spheres. Use matte tag prints, angle or baffle the Oqus away from the Pi lenses, and confirm in a pilot capture that the tag detection rate is unchanged with the strobes on versus off.
+| Pair | Signals | Expected spread |
+|------|---------|-----------------|
+| JTS-MM to Qualisys, $\delta_{JQ}$ | wand angle, impacts | at most 0.5 ms |
+| JTS-MM to Delsys, $\delta_{JD}$ | clenches, IMU against sync sensor | 1 to 2 ms |
+| Qualisys to Delsys, $\delta_{QD}$ | angular speed, impacts | at most 1 ms |
 
----
+The closure residual $\delta_{JQ} + \delta_{QD} - \delta_{JD}$ would be zero for perfect lags. It is
+the reported uncertainty. Case B is sufficient. Case A is more convenient and adds a check.
+
+### 3.7 Meaning of the time stamps
+
+JTS-MM stamps the start of the exposure, which lasts the pulse width plus 14.26 µs. Find out whether
+QTM stamps the start or the middle of its exposure, and which delay the Delsys software applies per
+sensor. The offset $\theta_X$ absorbs such constants, but write them down so that the offsets can be
+explained.
+
+## 4. Marker preparation
+
+Do this once per rig and check it before each session.
+
+1. **Spheres.** Put at least 4 spheres in an asymmetric layout on each body without covering the tags.
+   Define the body in QTM from a static recording and export the definition.
+2. **Tag positions.** Take the tag positions on each body from the CAD, check them by measurement and
+   enter them in `optical.yaml`.
+3. **Offsets between spheres and tags.** Store the CAD values. The final offsets are computed later
+   from static poses in at least 3 orientations per body (block B1), recorded before the arrays are on
+   the participant.
+4. **Dual pointer.** Calibrate the tip once from one pivot recording seen by both systems. Note both
+   tip offsets and residuals.
+5. **Infrared flashes.** Use matte tag prints and point the Oqus cameras away from the Pi cameras. The
+   tag detection rate must be the same with the flashes on and off.
 
 ## 5. Step ladder
 
-### 5.1 Ground truth: measure the actual hole spacings (once, before the first session)
+### 5.1 Measure the hole spacings
 
-The printed nominal pitch is not the ground truth (print tolerance ≈ 0.1–0.2 mm).
+The nominal spacing is not the true one, because prints deviate by about 0.1 to 0.2 mm. Measure once
+before the first session, after any drop, and at least once a year.
 
-- **CMM (best):** measure each hole axis (centre at a defined depth), giving the hole centres `c_i` and all spacings `d*_ij`, with the CMM uncertainty.
-- **Gauge-pin method (good):** insert gauge pins of the hole diameter into holes *i* and *j* and measure over the pins with the calliper: `d*_ij = L_over − d_pin`. Do ≥ 3 repetitions per pair, at the same depth as the array's reference point. Uncertainty ≈ calliper uncertainty plus the pin–hole fit.
-- Record: instrument, its uncertainty, temperature, the full `d*_ij` table (CSV), hole numbering (photo with labels), the array's pin-axis point in the array CAD frame (`o`), and whether the key reproduces the orientation.
-- Re-measure after any drop or deformation, and at least yearly.
+| Method | How |
+|--------|-----|
+| CMM (best) | centre of each hole at a defined depth, all spacings $d^*_{ij}$ with uncertainty |
+| Gauge pins (good) | $d^*_{ij} = L_{\mathrm{over}} - d_{\mathrm{pin}}$, at least 3 times per pair, at the depth of the array |
+
+$L_{\mathrm{over}}$ is the outer distance over two pins of diameter $d_{\mathrm{pin}}$ in holes $i$ and
+$j$. Record the instrument and its uncertainty, the temperature, the table of spacings (CSV), a photo
+with hole numbers, the pin axis point in the array frame, and whether the key reproduces the
+orientation.
 
 ### 5.2 Recording procedure (block B2)
 
-- Fix the ladder to a rigid base so it cannot move while you insert the array.
-- **Placements:** ≥ 3 per session, more if time allows: along the camera x axis (horizontal), along the y axis (vertical), along depth (z, toward the cameras), diagonally, and at the centre and edges of the working volume. Both systems must see the array in every hole.
-- **Per placement:** insert the array in hole 1 → hold ≥ 3 s static (hands off) → move to hole 2 → … → last hole. Then repeat the full sequence 3×, with re-insertion each time.
-- Log each insertion as a phase. Press SPACE in `jtsmm record` (the `/phases` interval). Alternatively, the hold intervals are segmented offline from the pose velocity, so a missed key press is recoverable. Note the hole order on the sheet.
-- Write down the placement label and a photo for each placement.
+1. Fix the ladder to a rigid base.
+2. Choose at least 3 placements: along the camera x axis, along y, along depth, diagonal, centre and
+   edge of the volume. Both systems must see the array in every hole.
+3. Photograph and label the placement.
+4. Insert the array in hole 1 and hold it still for at least 3 s with hands off. Continue to the last
+   hole.
+5. Repeat the whole row 3 times with new insertions.
+6. Press SPACE for each insertion. A missed press can be recovered from the pose speed. Note the order
+   of the holes.
 
-### 5.3 What it yields
+### 5.3 Result
 
-For each hole `i` and system, the mean position `p̄_i` of the array point `T_i·o`. Using the pin-axis point makes the result robust to residual orientation play. Then
-`e_ij = ‖p̄_i − p̄_j‖ − d*_ij` for all pairs (mean = trueness, plus SD, RMS, max), the scale error (slope of measured vs. true distance), the dependence on position, the re-insertion repeatability, and the relative rotation between holes (nominally 0; a rotation-trueness check). The same statistics are computed for Qualisys, giving the uncertainty of the reference.
+The camera frame is not aligned with the ladder, but the distance between two holes is the same in every
+frame. The error is therefore computed from distances. With the mean position $\bar p_i$ of the pin
+axis point in hole $i$, the error of each pair of holes is
 
----
+$$
+e_{ij} = \lVert \bar p_i - \bar p_j \rVert - d^*_{ij}
+$$
+
+Report the mean (trueness), SD, RMS and maximum, the slope of measured against true distance, the
+dependence on position, the repeatability after new insertions, and the rotation between holes
+(nominally zero). A slope other than 1 is a scale error, for example from a wrong board size in the
+camera calibration. Compute the same for Qualisys, which gives the uncertainty of the reference.
 
 ## 6. Session plan (blocks)
 
-Every block is one `jtsmm record` take, recorded simultaneously by all instruments and bracketed by S (start and end): S-wand without the subject, S-jaw with the subject. QTM and Delsys may record one file per block or one continuous file; the S brackets identify the takes either way. Log the wall-clock start time of each take on each PC as a coarse anchor (NTP on both PCs if possible).
+Each block is at least one `jtsmm record` take that all instruments record at the same time, with a
+synchronization sequence at both ends. Keep takes at 5 minutes or less, so that a linear drift is a
+safe model. Note the start time of each take on each computer (NTP on both if possible).
 
-| Block | Subject? | Content | Duration (+ 2 × S ≈ 40 s) | Purpose |
-|---|---|---|---|---|
-| B0 | no | JTS-MM extrinsics check (cv01 static board, cross-view gate); QTM wand calibration; IMU mounting tumble if the arrays were re-glued (cv02). One take with the MTA + Delsys sync sensor as wand: 5× S | 10–15 min | valid calibrations; JTS-MM IMU ↔ optical ↔ Qualisys ↔ Delsys lags, and the frame-association check (§3.4 item 5) |
-| B1 | no | Co-registration object static, 10 s; each body (MTA, CRA, ladder array, pointer) static, 10 s, in ≥ 3 orientations; dual-pointer pivot, 20 s | 4 min | world-frame registration, offsets `B_M`, `B_C`, pointer tip in both systems |
-| B2 | no | Step ladder, ≥ 3 placements × all holes × 3 re-insertions, ≥ 3 s per hole | 20–30 min | trueness of both systems |
-| B3 | no | MTA array clamped at nominal working distance, static, 120 s (+ 2 further distances/angles if time allows) | 3–6 min | static precision of both systems |
-| B4 | yes, after electrode prep | 3 short maximal clenches (1 s on / 2 s off) | 1 min | sEMG–sEMG registration with the subject in place |
-| B5 | yes | Landmark digitization with the dual pointer (6/8 phases, both systems record the same placement); `jtsmm record --mvc` (`mvc_opening`, then `mvc_closing`), recorded by Delsys too; motion battery: opening/closing, laterotrusion L/R, protrusion/retrusion, cyclic chewing (30 s × 3 each); graded opening at 3 speeds; gum chewing 30 s. Every take starts and ends with S-jaw | 30–40 min | kinematic, inertial, and sEMG agreement |
-| B5s | yes | Subset (opening/closing + chewing) with the short-exposure profile (100 Hz / 2 ms) | 5 min | motion-blur share of the dynamic error |
-| B6 | yes, then no | Repeat B4; remove subject; repeat B1 and one B0-style wand take with the MTA | 3 min | stability of timing and registration over the session |
+| Block | Participant | Content | Duration |
+|-------|-------------|---------|----------|
+| B0 | no | calibrations, then 5 × S-wand with jaw array and sync sensor | 10 to 15 min |
+| B1 | no | static bodies and pointer pivot | 4 min |
+| B2 | no | step ladder, at least 3 placements × all holes × 3 insertions | 20 to 30 min |
+| B3 | no | clamped jaw array, still for 120 s at the working distance | 3 to 6 min |
+| B4 | yes, electrodes on | 3 short maximal clenches, 1 s on, 2 s off | 1 min |
+| B5 | yes | landmarks, MVC take, movements | 30 to 40 min |
+| B5s | yes | opening and closing and chewing with short exposure (100 Hz, 2 ms) | 5 min |
+| B6 | yes, then no | B4 again, remove the sensors, B1 and one wand take again | 3 min |
 
-The order matters. MVC comes before the motion battery, and B0/B4 and B6 bracket the subject blocks. Keep takes ≤ 5 min, so that a linear drift model per take is safe.
+| Block | Purpose and details |
+|-------|---------------------|
+| B0 | [Camera calibration](cv01_camera_calibration.md), QTM wand calibration, [IMU mounting](cv02_imu_calibration.md) if an IMU was remounted. Gives the check of the frame link |
+| B1 | Co-registration object 10 s, each body and the pointer 10 s in at least 3 orientations, pivot 20 s. Gives the offsets (§8.2) |
+| B3 | Static precision. Add 2 more distances or angles if time allows |
+| B4 | Links both sEMG systems with the participant in place |
+| B5s | Share of motion blur in the error |
+| B6 | Shows whether timing and registration stayed stable |
 
----
+**Block B5 in order**
+
+1. Landmarks with the dual pointer, 6 or 8 phases. Both systems record the same placement.
+2. MVC take (`mvc_opening`, then `mvc_closing`), recorded by Delsys too.
+3. Opening and closing, laterotrusion left and right, protrusion and retrusion, cyclic chewing, each
+   3 × 30 s.
+4. Opening at 3 speeds.
+5. Gum chewing for 30 s.
+
+The MVC take comes before the movements. Every take starts and ends with S-jaw.
 
 ## 7. Settings and commands per instrument
 
@@ -270,14 +355,14 @@ The order matters. MVC comes before the motion battery, and B0/B4 and B6 bracket
 ```bash
 # once per session
 jtsmm doctor
-jtsmm emg check                         # lead-off, |Z|, baseline noise (cv03)
+jtsmm emg check
 
-# artifact / wand blocks (no subject; EMG still runs, which is harmless)
+# blocks without participant
 jtsmm record --optical-track --optical-config software/optical/etc/optical.yaml \
   --protocol cv05_B2 --meta block=B2 --meta placement=x_axis --meta qtm_file=<name> \
   --meta delsys_file=<name> --meta operator=<id>
 
-# subject blocks
+# blocks with participant
 jtsmm record --mvc --subject <hash> --protocol cv05_B5_mvc --meta block=B5 ...
 jtsmm record --optical-track --optical-config ... --use-experiment-plan \
   --subject <hash> --protocol cv05_B5 --meta block=B5 ...
@@ -286,97 +371,131 @@ jtsmm record --optical-track --optical-config ... --use-experiment-plan \
 jtsmm integrity check --strict <session_dir>
 ```
 
-- The wand needs a tag ID and body definition known to the tracker. Add it as an extra body in `optical.yaml` (or reuse the ladder-array body).
-- Mark each S as a phase (SPACE), or segment it offline from the rest/motion pattern.
-- Keep `trigger_after_cameras: true` and the period compensation as shipped.
-- **Keep the raw camera frames** for B0–B3 at least, so detection can be rerun offline. `jtsmm record` keeps only small previews. Record these blocks with `optical track --persist-frames`. That option exists only in `optical track`, which records the cameras alone, without the HAT's sEMG and IMU streams.
-- Do not change the camera exposure, gain, focus, or camera holder position after B0. If anything moves, repeat B0 and B1 and note it.
-- Gain 6 (default). Note the sEMG cabling variant in `--meta cabling=<bringup|shielded>`.
+- Add the wand as an extra body in `optical.yaml`, or use the body of the ladder array.
+- Mark each synchronization sequence with SPACE, or find it later from rest and movement.
+- Keep `trigger_after_cameras: true`, the period compensation and gain 6 as shipped.
+- Keep the raw camera images at least for B0 to B3, so that tags can be detected again. Record these
+  with `optical track --persist-frames`, which records the cameras alone.
+- `jtsmm record` keeps only small previews.
+- After B0, do not change exposure, gain, focus or camera position. If something moves, repeat B0 and
+  B1 and note it.
+- Note the cable type with `--meta cabling=<bringup|shielded>`.
 
 ### 7.2 Qualisys (QTM)
 
-- Free-running at a fixed rate (e.g. 200 Hz); short marker exposure. No external timebase is needed.
-- Save the raw `.qtm` (keeps 2D data for re-tracking), the calibration (`.qca` + calibration report), the 6DOF body definitions (incl. the wand), and the project settings export.
-- Export per take: TSV of 6DOF bodies (position, rotation matrix, residual, *with frame number and time column*), TSV/C3D of 3D markers, and, in case A, the Delsys data. Disable gap filling and smoothing in the export, or export raw and filled separately.
-- Note the QTM version, the frame rate, the marker exposure, the timestamp convention, the camera serials and positions, and the wand-calibration residual.
+- Record free-running at a fixed rate, for example 200 Hz, with a short marker exposure.
+- Save the raw `.qtm`, the calibration (`.qca` and report), the body definitions and the project
+  settings.
+- Export per take the bodies as TSV with frame number, time, position, rotation matrix and residual,
+  and the markers as TSV or C3D. In case A also export the Delsys data.
+- Switch gap filling and smoothing off in the export, or export raw and filled data separately.
+- Note the software version, rate, exposure, meaning of the time stamp, camera serial numbers and
+  positions, and the residual of the calibration.
 
 ### 7.3 Delsys
 
-- EMG sensors: one per muscle, immediately adjacent to the JTS-MM electrode pair, along the fibre direction. Measure and photograph the centre-to-centre offset per site (mm, direction). Skip the digastric if the two sensors do not fit, and write down that you did.
-- **Sync sensor**: rigidly on the wand, IMU enabled at its highest rate (accelerometer, gyroscope if available).
-- Native EMG rate (model-dependent, ≈ 2 kHz) and on-board filter setting.
-- Save the native file and a CSV export with per-channel time columns (EMG and IMU channels have different rates), sensor serials, the channel-to-muscle map, and the software version. Note the per-sensor-type delay the software applies, if documented.
+- Put one sensor per muscle directly next to the JTS-MM electrodes, along the fibres. Measure and
+  photograph the offset (mm and direction).
+- Skip the digastric if both sensors do not fit, and write it down.
+- Fix the sync sensor rigidly to the wand, with its IMU at the highest rate.
+- Record at the native sEMG rate (about 2 kHz) and note the filter setting.
+- Save the native file and a CSV with a time column per channel. Note the serial numbers, the muscle
+  per channel, the software version and the documented delay per sensor type.
 
----
-
-## 8. Offline evaluation (what the recorded data must allow)
+## 8. Offline evaluation
 
 ### 8.1 Time registration
 
-1. **JTS-MM internal:** `t_master_us` for EMG, IMU, and frames. The frame association is checked with `jtsmm integrity check` (gate: |median| < 1.5 frames, |slope| < 50 µs/s).
-2. **Per take, per reference instrument:** run the computation of §3.4 (steps 1–7) on the start and end S. This gives `θ`, `ε`, the hold-out spread, and the peak ratios. Keep the impact hinge fits (S-wand) as a cross-check of the coarse lag.
-3. **Case A:** apply the hardware Q↔D link; the sEMG clench lag is the closure check. Case B: weighted least squares over δ_JQ, δ_JD, δ_QD, plus the closure residual.
-4. **Frame-association check** (B0, B6, S-wand with the MTA): lag(optical, Q) − lag(IMU, Q) = constant, with no whole-frame component.
-5. **Map and compare:** evaluate Qualisys at `t_Q = (1 + ε̂) t_M + θ̂` for every JTS-MM exposure centroid, after the box filter over τ_exp (SLERP for rotations). Report static and dynamic phases separately, and report the registration uncertainty (hold-out spread) next to every dynamic agreement number.
-6. Store per take in `sync/`: window times, coarse/fine lags, standard errors, peak ratios, `θ`, `ε`, hold-out residuals, closure residual.
+1. Check the JTS-MM frame link with `jtsmm integrity check`. The median offset must stay below 1.5
+   frames and the slope below 50 µs/s.
+2. Run the computation of §3.4 for both sequences of each take and each instrument.
+3. In case A apply the hardware link, and use the clench lag as check. In case B solve the three lags
+   and report the closure residual.
+4. Run the check of the frame link with the wand takes of B0 and B6.
+5. Evaluate Qualisys at the middle of each JTS-MM exposure with
+   $t_Q = (1 + \hat\varepsilon)\, t_M + \hat\theta$, after averaging over the exposure. Rotations are
+   interpolated on the sphere (SLERP).
+6. Report static and moving phases separately, with the clock uncertainty next to each result in
+   motion.
+7. Store windows, lags, errors, peak ratios, clock model and residuals per take in `sync/`.
 
 ### 8.2 Spatial registration
 
-The aim is to keep registration error and tracking error apart.
+Both systems see the same arrays, but one follows the tags and the other the spheres. Before their poses
+can be compared, the constant offset between tags and spheres must be known. Errors in this
+registration must not look like tracking errors, so both systems share one set of anatomical frames.
 
-- **Main comparison quantity:** the relative pose `^CRA T_MTA`. It is independent of both world frames and of the camera placement. The relative poses of the two systems differ by the marker-set offsets: `T_Q = B_C⁻¹ · T_J · B_M`.
-- **Offsets `B_C`, `B_M`:** solve from the static B1 poses of each array (≥ 3 orientations; `T_Q,i = A · T_J,i · B` with the world-frame transform `A` and the offset `B`, solved jointly or via AX = XB). Report the residuals.
-- **One anatomical frame for both systems.** Digitize the six dental landmarks once with the dual pointer (both systems record the same placement, so the operator's placement error is common-mode and cancels). Derive one set of anatomical frames, e.g. from the Qualisys digitization or from the mean of the two, and apply it to both systems through `B_C`, `B_M`. The registration is then identical by construction; the remaining difference is tracking error.
-- **Cross-check:** the landmarks as digitized by each system, mapped through `B`, should agree within ~0.1–0.3 mm. Report this. Do not build separate frames per system: three points with spread `L` give an orientation error of `δθ ≈ σ_p / L` (0.1 mm / 35 mm ≈ 0.16° → 0.14 mm at 50 mm excursion). That would appear as a fixed or proportional bias in the regression, but it is registration, not tracking.
-- **World frames** (ladder, absolute plots only): Procrustes (Kabsch) on the co-registration object (B1), cross-checked with the ladder hole centres (B2, both systems) and with B6. Report all three residuals and their differences.
+**Main quantity.** The pose of the jaw array relative to the head array depends on neither camera
+frame. With $T_J$ from JTS-MM and $T_Q$ from Qualisys, the two differ only by the offsets of the spheres
+on the head array ($B_C$) and on the jaw array ($B_M$).
 
-### 8.3 Metrics (paper Tab. *reference-agreement* / *emg-agreement*)
+$$
+T_Q = B_C^{-1}\, T_J\, B_M
+$$
 
-- Kinematics: RMSE, bias, and 95th percentile per axis and norm; geodesic rotation error; Bland–Altman 95 % LoA; ICC (form stated); least-products regression with CIs (as Mostashiri 2018); error vs. incisal velocity, B5 vs. B5s; clinical measures (max. opening, laterotrusion, protrusion, chewing envelope); per participant or mixed model.
-- Inertial: geodesic error of the IMU relative orientation vs. Qualisys, yaw drift rate, angular-speed lag.
-- sEMG: envelope r and concordance ρc, Bland–Altman on the %MVC envelope, RMS (%MVC), MDF/MNF, TKEO onset difference, coherence 20–450 Hz, and resting noise on adjacent sites. Both signals go through the identical filter chain (s09 fit-and-subtract) after resampling.
-- Multimodal: sEMG onset → motion onset lead, computed with JTS-MM alone and with Delsys + Qualisys as a cross-check.
+1. Solve $B_C$ and $B_M$ from the static poses of block B1 and report the residuals.
+2. Digitize the six dental landmarks once with the dual pointer. Derive one set of anatomical frames and
+   apply it to both systems through the offsets. The placement error of the operator then cancels.
+3. Check that the landmarks of both systems agree within about 0.1 to 0.3 mm.
+4. For the ladder and absolute plots, align the camera frames with the co-registration object (Kabsch
+   method). Check with the ladder holes and with B6, and report all residuals.
 
-Tooling: the sync estimators exist as a tested reference implementation in [`cv05_sync_estimation.py`](cv05_sync_estimation.py). The import of the reference recordings (QTM and Delsys exports) and the agreement metrics are stages of the analysis pipeline (`software/biomech/biomech/validation/`, [an14](../analysis/an14_system_validation.md)). The Monte Carlo used for the numbers in §3 is a starting point for the sync estimators.
+Do not build separate frames per system. An error of 0.1 mm over 35 mm turns the frame by 0.16°, which
+looks like a tracking error of 0.14 mm at 50 mm.
 
----
+### 8.3 Metrics
 
-## 9. Pilot session (no subject) — do this first
+| Domain | Measures |
+|--------|----------|
+| Motion | RMSE, bias and 95th percentile per axis and norm, rotation angle error, Bland–Altman 95 % limits, ICC with its form, least-products regression with confidence intervals |
+| Motion, dependence | error against incisal speed, B5 against B5s |
+| Clinical | maximum opening, laterotrusion, protrusion, chewing envelope, per participant or mixed model |
+| IMU | rotation angle error against Qualisys, heading drift rate, lag of the angular speed |
+| sEMG | envelope correlation and concordance, Bland–Altman and RMS in % MVC, median and mean frequency, onset difference, coherence 20 to 450 Hz, resting noise |
+| Combined | time from sEMG onset to motion onset, with JTS-MM alone and with both references |
 
-- [ ] Wand (MTA) and dual pointer defined in both systems; tags are detected during the S rotation at ≤ 100°/s (no blur losses).
-- [ ] Dual-pointer pivot in both systems; tip residuals noted.
-- [ ] Impacts are visible as clean kinks in both optical systems and as spikes in the Delsys sync sensor (and the JTS-MM IMU with the MTA as wand).
-- [ ] Run `cv05_sync_estimation.register_take` on 3 pilot takes (one with a volunteer doing S-jaw): peak ratio clearly > 1, drift plausible (tens of ppm), hold-out spread ≤ 1 ms, case-B closure residual ≤ 1 ms.
-- [ ] Frame-association check: lag(optical, Q) − lag(IMU, Q) is constant across takes, with no whole-frame steps.
-- [ ] Case A: verify the Q↔D link (start/stop or QTM integration) against the sync-sensor estimate.
-- [ ] Find out the QTM and Delsys timestamp conventions and per-sensor delays (§3.7).
-- [ ] Tag detection rate with the Oqus strobes on equals the rate with them off.
-- [ ] One ladder placement end-to-end, analysed with a quick script (does `e_ij` come out sensibly for both systems?).
-- [ ] Fill in the open items in §1 and freeze `jtsmm.yaml` / `optical.yaml`; record their hashes.
+Both sEMG signals pass the same filters after resampling
+([mains removal](../software/s09_mains_removal.md)). The import of the reference recordings and the
+metrics are stages of the analysis pipeline. What each measure means is explained in
+[`an14`](../analysis/an14_system_validation.md).
 
----
+## 9. Pilot session without participant
+
+Do this first. One volunteer is needed for a take with S-jaw.
+
+- [ ] Wand and dual pointer are defined in both systems. Tags stay detected during the rotation.
+- [ ] Pointer pivot recorded in both systems, residuals noted.
+- [ ] Impacts are clean kinks in both camera systems and spikes in both IMUs.
+- [ ] Clock match on 3 pilot takes, one of them with S-jaw. Peak ratio clearly above 1, drift of tens of
+      ppm, spread inside the take at most 1 ms, closure residual (case B) at most 1 ms.
+- [ ] Check of the frame link is constant over the takes, without steps of a whole frame.
+- [ ] Case A only: hardware link agrees with the sync sensor.
+- [ ] Meaning of the QTM and Delsys time stamps and sensor delays known (§3.7).
+- [ ] Tag detection rate is the same with the Oqus flashes on and off.
+- [ ] One ladder placement analysed to the end, with sensible errors for both systems.
+- [ ] Items of §1 filled in, `jtsmm.yaml` and `optical.yaml` frozen and their hashes noted.
 
 ## 10. Session folder and manifest
 
-```
+```text
 validation/
 └── 2026-MM-DD_<subject-hash or BENCH>/
-    ├── manifest.yaml            # see template below
+    ├── manifest.yaml            # template below
     ├── notes.md                 # timeline: block, start/stop wall time, anything unusual
     ├── jtsmm/                   # one session dir per take (session.h5, frames/, integrity report)
-    ├── qtm/                     # *.qtm, *.qca, calibration report, 6DOF body xml, exports/*.tsv|*.c3d
+    ├── qtm/                     # *.qtm, *.qca, calibration report, body definitions, exports
     ├── delsys/                  # native files + CSV exports
-    ├── calib/                   # camera calibration bundle used, imu_mounting.json, optical.yaml, jtsmm.yaml
-    ├── metrology/               # ladder d*_ij CSV (+ instrument, uncertainty, temperature), hole map photo
-    ├── photos/                  # setup overview, camera positions, electrode sites (with ruler), ladder placements
-    └── sync/                    # sync-estimator outputs per take (lags, clock model, closure residual)
+    ├── calib/                   # camera bundle, imu_mounting.json, optical.yaml, jtsmm.yaml
+    ├── metrology/               # ladder spacings (CSV), instrument, uncertainty, temperature, photo
+    ├── photos/                  # setup, camera positions, electrode sites with ruler, placements
+    └── sync/                    # lags, clock model, closure residual per take
 ```
 
 ```yaml
 # manifest.yaml (template)
 session: 2026-MM-DD_S01
 operator: <id>
-subject: {id_hash: <hash>, age: , sex: , max_opening_mm: , upper_intermolar_mm: , lower_intermolar_mm: }   # anthropometrics per paper Sec. V-E
+subject: {id_hash: <hash>, age: , sex: , max_opening_mm: , upper_intermolar_mm: , lower_intermolar_mm: }
 jtsmm:
   git_commit: <hash>
   firmware: <version>
@@ -386,14 +505,23 @@ jtsmm:
   cabling: <bringup|shielded>
   camera_baseline_mm_measured:
 qualisys:
-  model: Oqus <x>, cameras: , qtm_version: , calibration_residual_mm:
-  frame_rate_hz: , marker_exposure_us: , timestamp_convention: <frame start|exposure centre|unknown>
+  model: Oqus <x>
+  cameras:
+  qtm_version:
+  calibration_residual_mm:
+  frame_rate_hz:
+  marker_exposure_us:
+  timestamp_convention: <frame start|exposure centre|unknown>
   marker_size_mm:
 delsys:
-  system: <Trigno/Avanti/...>, software: <EMGworks/Trigno Discover x.y>
-  emg_rate_hz: , imu_rate_hz: , sync_sensor: {serial: , gyro: <yes|no>}
-  per_sensor_delay_ms: , delay_source: <vendor doc|measured|unknown>
-  sites: {masseter_L: {sensor: , offset_mm: , direction: }, ...}
+  system: <Trigno/Avanti/...>
+  software: <EMGworks/Trigno Discover x.y>
+  emg_rate_hz:
+  imu_rate_hz:
+  sync_sensor: {serial: , gyro: <yes|no>}
+  per_sensor_delay_ms:
+  delay_source: <vendor doc|measured|unknown>
+  sites: {masseter_L: {sensor: , offset_mm: , direction: }}   # one entry per site
 sync:
   case: <A_hardware_QD|B_offline_only>
   qd_link: <qtm_integration|trigger_module_start_stop|none>
@@ -401,7 +529,12 @@ sync:
   wall_clock: {pi_ntp: <yes|no>, qtm_pc_ntp: , delsys_pc_ntp: }
   s_brackets_per_take: 2
 ladder:
-  id: , holes: , dstar_csv: metrology/ladder_dstar.csv, instrument: , uncertainty_um: , temperature_C:
+  id:
+  holes:
+  dstar_csv: metrology/ladder_dstar.csv
+  instrument:
+  uncertainty_um:
+  temperature_C:
   pin_axis_point_in_array_frame_mm: [x, y, z]
   placements: [x_axis, y_axis, z_axis, diagonal]
 blocks:            # take name per instrument, so files can be joined without guessing
@@ -409,32 +542,25 @@ blocks:            # take name per instrument, so files can be joined without gu
 deviations: []     # anything that differs from this protocol
 ```
 
----
-
 ## 11. Acceptance checklist (per session)
 
-- [ ] Pilot items (§9) done for this hardware configuration; manifest complete.
-- [ ] B0: JTS-MM cross-view gate passed; QTM calibration residual noted.
-- [ ] Every JTS-MM take passes `jtsmm integrity check --strict` (association gate included).
-- [ ] QTM exports contain frame number + time and 6DOF residuals; raw `.qtm` saved.
-- [ ] Every take has S at start and end, visible in all running instruments (wand tracked by both optical systems, sync-sensor IMU active).
-- [ ] Sync estimate per take: start/end lags consistent; case B closure residual ≤ 1 ms (kinematics) / ≤ 2 ms (sEMG).
-- [ ] B4/B6 head motion visible in both optical systems; clenches visible in both sEMG systems.
-- [ ] Ladder: ≥ 3 placements × all holes × 3 re-insertions, ≥ 3 s static per insertion, both systems tracking.
-- [ ] Electrode offsets measured and photographed; MVC recorded on both systems before B5.
-- [ ] Session folder backed up (NAS) with checksums.
-
----
-
-## 12. References
-
-- IEEE Sensors Journal paper: Sec. V (methodology, incl. time registration), Tab. *protocol*, Sec. VI (results structure).
-- [`cv01`](cv01_camera_calibration.md), [`cv02`](cv02_imu_calibration.md), [`cv03`](cv03_emg_setup_mvc.md), [`cv04`](cv04_phantom_and_qualisys_validation.md); [`h06`](../hardware/h06_synchronization.md), [`h06_trigger_io`](../hardware/h06_trigger_io_schematic_build_guide.md), [`h07`](../hardware/h07_power_grounding_safety.md); [`s06`](../software/s06_time_synchronization.md), [`s09`](../software/s09_mains_removal.md); [`op01`](../operations/op01_setup_checklist.md).
-- ISO 5725-1 (trueness/precision); Bland & Altman 1999; Koo & Li 2016 (ICC); Ludbrook 2010 (least-products regression); Mostashiri et al. 2018 (PFMS vs. Vicon).
-- Qualisys QTM user manual (timestamps, Delsys integration, trigger I/O); Delsys Trigno user guide (trigger module, IMU sensors, per-sensor delays). Check against the versions you use.
+- [ ] Pilot done for this hardware (§9), manifest complete.
+- [ ] B0: camera calibration passed its gates, QTM residual noted.
+- [ ] Every take passes `jtsmm integrity check --strict`.
+- [ ] QTM exports contain frame number, time and residuals. The raw `.qtm` is saved.
+- [ ] Every take has a synchronization sequence at both ends, visible in all running instruments.
+- [ ] Start and end lags are consistent. Closure residual (case B) at most 1 ms for motion and 2 ms for
+      sEMG.
+- [ ] Clenches of B4 and B6 are visible in both sEMG systems, head motion in both camera systems.
+- [ ] Ladder: at least 3 placements × all holes × 3 insertions, each still for at least 3 s, tracked by
+      both systems.
+- [ ] Electrode offsets measured and photographed. MVC recorded on both systems before the movements.
+- [ ] Session folder backed up with checksums.
 
 ## See also
 
-[`an14` system validation](../analysis/an14_system_validation.md), [validation analysis plan](../../experiments/jtsmm_validation/analysis_plan.md), [`cv01` camera calibration](cv01_camera_calibration.md).
+- [`an14` system validation](../analysis/an14_system_validation.md), the results
+- [Validation analysis plan](../../experiments/jtsmm_validation/analysis_plan.md)
+- [`h06` synchronization](../hardware/h06_synchronization.md)
 
-<!-- docs-reviewed: 2026-12-17 -->
+<!-- docs-reviewed: 2026-12-30 -->

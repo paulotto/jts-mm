@@ -6,199 +6,230 @@ SPDX-License-Identifier: CC-BY-4.0
 
 # h08 — RP2350 flashing and debugging (SWD)
 
-How to load firmware onto the RP2350A microcontroller of the HAT, over SWD with the Raspberry Pi
-Debug Probe or over USB with the UF2 bootloader. Read it before the first flash of a new board
-and when a board no longer answers over USB. The firmware build is in the
-[firmware README](../../firmware/jtsmm/README.md#build).
+A new HAT has no firmware. This page shows how to load it, over the debug port with a Raspberry Pi
+Debug Probe or over USB. Use the debug port the first time and whenever the HAT no longer answers over
+USB. Later updates go over USB without a probe.
 
 ## At a glance
 
 | Item | On revision 0.0.1 |
 |------|-------------------|
-| Debug socket | `J_SWD1`, JST-SH 3-pin, top side. Pin 1 DGND, pin 2 SWCLK, pin 3 SWDIO |
-| Probe | Raspberry Pi Debug Probe (catalog D-03) with its 3-wire JST cable |
-| Pin order | **differs from the Debug Probe cable**, swap two contacts in the cable (§2) |
-| Power | 5 V on the Pi header (the Pi, or a bench supply), not from the debug cable or the USB-C socket (§3) |
-| Script | `./scripts/flash_swd.sh` from the repository root (§6.2) |
-| Without probe | UF2 over the HAT's USB-C with `SW_BOOTSEL1` and `SW_RESET1` (§6.2) |
-| Sign of life | the production firmware blinks the green heartbeat LED `LED_HB1` |
+| Debug socket | `J_SWD1`, 3-pin JST-SH, top side |
+| Probe cable | two contacts must be **swapped** first (§2) |
+| Power | 5 V on the Pi header. Neither the probe nor the USB-C socket powers the HAT (§3) |
+| Flash with the probe | `./scripts/flash_swd.sh` (§6.2) |
+| Flash without the probe | two buttons and a file copy (§6.2) |
+| It worked when | the green LED `LED_HB1` blinks |
+
+**You need:**
+
+- the HAT on a Raspberry Pi 5, or a bench supply for 5 V,
+- a computer with Linux and this repository, for example the Raspberry Pi itself,
+- for the first flash the Raspberry Pi Debug Probe with its JST-to-JST cable and a USB cable,
+- a USB-C data cable from the HAT to the computer,
+- a multimeter, to check the supply before the first flash.
 
 ## 1. What SWD is
 
-SWD (Serial Wire Debug) is the two-wire debug interface of Arm Cortex-M cores, here the two
-Cortex-M33 cores of the RP2350. The debugger clocks SWCLK and moves data on SWDIO. With a common
-ground that makes three wires. The chip is powered by its own board while the probe writes the
-external flash. The RP2350's RISC-V debug mode is not used here.
+SWD (Serial Wire Debug) is the debug port of Arm processors. The probe sends a clock on one wire
+(SWCLK) and exchanges data on a second one (SWDIO). The third wire is ground. Through these wires the
+probe can stop the processor and write its flash memory, even when no program is on it yet. This is why
+SWD also rescues a board whose USB no longer works.
+
+The flash is a separate chip next to the microcontroller. After each reset the microcontroller runs
+the program it finds there.
 
 ## 2. Three pins vs ten pins (do not confuse them)
 
-The Raspberry Pi Debug Probe uses a 3-wire cable with GND, SWCLK and SWDIO and no supply line. It
-ships with three versions of it: JST-SH to JST-SH (for `J_SWD1`), JST-SH to 0.1″ sockets and
-JST-SH to 0.1″ pins. The 10-pin 1.27 mm Arm debug header is a different standard that the HAT
-does not have (§4.3).
+> [!WARNING]
+> The pin order of `J_SWD1` differs from the cable of the Debug Probe. Swap two contacts of the cable
+> before you use it.
 
-> **As built: the pin order of `J_SWD1` differs from the probe cable.** `J_SWD1` has
-> pin 1 = DGND, pin 2 = SWCLK, pin 3 = SWDIO. The Debug Probe's JST cable has SWCLK on pin 1
-> and GND on pin 2 (SWDIO on pin 3 in both). Swap the contacts of pins 1 and 2 in one housing
-> of the JST-to-JST cable (lift the latch, pull, swap), or use the cable with 0.1″ sockets and
-> three jumper wires to a JST-SH lead. The keyed plug cannot be turned around. A later board
-> revision swaps the pins ([`IMPROVEMENTS.md`](../../IMPROVEMENTS.md)).
+| `J_SWD1` pin | HAT | Debug Probe cable, same pin |
+|---|---|---|
+| 1 | DGND | SWCLK |
+| 2 | SWCLK | GND |
+| 3 | SWDIO | SWDIO |
+
+Do this in **one** plug of the JST-to-JST cable:
+
+1. Lift the small latch at pin 1 with a fine needle and pull the contact out by its wire.
+2. Do the same at pin 2.
+3. Push the two contacts back in the other order. Each one clicks into place.
+4. Check with the multimeter that pin 1 of one plug is now connected to pin 2 of the other, pin 2 to
+   pin 1 and pin 3 to pin 3.
+5. Label the changed plug `HAT`. It goes into `J_SWD1`, the other one into the probe.
+
+The plug fits only one way round, so turning it does not help. You can also use the probe cable with
+0.1″ sockets, three jumper wires and a JST-SH lead. The probe has no 10-pin Arm connector, and the HAT
+does not need one (§4.3). The next board revision swaps the pins
+([`IMPROVEMENTS.md`](../../IMPROVEMENTS.md)).
 
 ## 3. How +3V3D is provided (not over the debug cable)
 
+The HAT makes its 3.3 V (`+3V3D`) from the 5 V of the Pi header:
+
 ```text
-  Pi 5 V (header) → +5V_IN → U_DLDO1 (TPS73633) → +3V3D → RP2350A, flash, ...
+Pi 5 V (header) → +5V_IN → U_DLDO1 (TPS73633) → +3V3D → RP2350A, flash
 ```
 
-`+3V3D` also feeds the RP2350's on-chip switching regulator, which makes the 1.1 V core supply
-`DVDD` through the inductor `L2` ([MCU walkthrough §1.1](h05_mcu_schematic_build_guide.md)).
-There is no separate rail to supply during flashing.
-
-1. Mount the HAT on the Pi 5 and switch the Pi on. The HAT has no power input of its own. On
-   the bench, 5 V from a bench supply on header pins 2 and 4 works as well, with the HAT off
-   the Pi ([`h02`](h02_custom_hat_shield.md#12-bring-up-bench-script) §12).
-2. Check `+3V3D` ≈ 3.3 V at `TP_3V3D1` (or `J_IMU_MTA1` pin 1 against pin 2). `DVDD` has no
-   test pad ([MCU walkthrough §1.6b](h05_mcu_schematic_build_guide.md)).
-3. Connect the Debug Probe's USB to the computer and its cable (with the swapped contacts) to
-   `J_SWD1`. The probe's GND must reach the HAT's DGND.
-4. Flash (§6.2).
+1. **Power the HAT.** Put it on the Pi 5 and switch the Pi on. On the bench you can instead give 5 V to
+   header pins 2 and 4 and ground to pin 6, with the HAT off the Pi. Check the polarity first, the board
+   has no reverse-polarity protection ([`h02`](h02_custom_hat_shield.md#12-bring-up-bench-script)
+   §12).
+2. **Measure** `TP_3V3D1` against `TP_DGND_PWR1`. Expect about 3.3 V. If not, do not flash. Find the
+   fault first ([`h07`](h07_power_grounding_safety.md)).
+3. **Connect the probe.** Its USB cable goes to the computer, the changed plug into `J_SWD1`.
 
 ## 4. What is on the PCB
 
-### 4.1 Required for flash and run
+### 4.1 Parts involved
 
-| Part | Connection |
-|------|------------|
-| `U_MCU1` RP2350A, `U_FLASH1` W25Q128JVP (16 MiB) | QSPI. The program sits in the external flash |
-| `L2` 3.3 µH, `Y1` 12 MHz | core regulator inductor, crystal |
-| `SW_BOOTSEL1` | `QSPI_SS` through `R17` (1 kΩ) to ground, selects the UF2 bootloader at reset |
-| `SW_RESET1` | `RUN` |
-| `J_USB1` USB-C | USB D+ / D− through `U_USB_ESD1`. VBUS does not power the board |
-| `J_SWD1` | SWCLK (pin 24), SWDIO (pin 25), DGND |
-| `LED_HB1` | GPIO15 through `R41` (470 Ω), heartbeat of the firmware |
+| Part | Role |
+|------|------|
+| `U_MCU1` RP2350A, `U_FLASH1` W25Q128JVP | microcontroller and the 16 MiB flash with the program |
+| `L2` 3.3 µH, `Y1` 12 MHz | core supply and clock |
+| `SW_BOOTSEL1` | held at reset, starts the USB loader |
+| `SW_RESET1` | reset |
+| `J_USB1` | USB-C, data only |
+| `J_SWD1` | debug socket (SM03B-SRSS-TB) |
+| `LED_HB1` | GPIO15, blinks while the firmware runs |
 
-### 4.2 SWD breakout
+The circuit is in the [MCU walkthrough](h05_mcu_schematic_build_guide.md).
 
-The board has a JST-SH 3-pin socket (`J_SWD1`, SM03B-SRSS-TB, horizontal), which takes the
-JST-to-JST cable. Three 2.54 mm pins or sockets would take the other two cables. For a new
-design, put SWCLK on pin 1, GND on pin 2 and SWDIO on pin 3, the order of the Debug Probe cable,
-and print pin 1 and the net names on the silkscreen.
+### 4.2 For a new board design
 
-> **Erratum RP2350-E9.** An input with the internal pull-down enabled can latch at about 2.2 V.
-> The HAT does not rely on internal pull-downs
-> ([MCU walkthrough §1.4](h05_mcu_schematic_build_guide.md#14-buttons--run-bootsel-user-rp2350-minimal-pattern)).
+Put SWCLK on pin 1, GND on pin 2 and SWDIO on pin 3, as on the probe cable. Print pin 1 and the names
+on the board. Do not rely on the internal pull-downs of the RP2350 (erratum RP2350-E9).
 
 ### 4.3 Optional: 2×5 Arm debug header (10 pins)
 
-Not on the board and not needed for the Debug Probe. It only helps with a 10-pin ribbon to
-another CMSIS-DAP probe. If a later revision adds one (1.27 mm pitch), wire pin 1 VTref to
-`+3V3D` (sense only), 2 SWDIO, 4 SWCLK, 3/5/9 GND and 10 nRESET to `RUN`. Leave 6 (SWO) and 8
-open. Pin 7 is the key.
+This header is not on the board. It helps only with a debug probe that has a 10-pin ribbon. To add one
+(1.27 mm pitch), wire it like this:
+
+| Pin | Signal |
+|-----|--------|
+| 1 | VTref to `+3V3D`, sense only |
+| 2 | SWDIO |
+| 4 | SWCLK |
+| 3, 5, 9 | GND |
+| 10 | nRESET to `RUN` |
+| 6, 8 | open (6 is SWO) |
+| 7 | key, no pin |
 
 ## 5. Pinout reference
 
-| `J_SWD1` pin | Net | RP2350A pin | Debug Probe cable pin |
-|--------------|-----|-------------|-----------------------|
-| 1 | DGND | ground | 2 (GND) |
-| 2 | SWCLK | 24 | 1 (SWCLK) |
-| 3 | SWDIO | 25 | 3 (SWDIO) |
-
-SWCLK and SWDIO are dedicated pins, not GPIOs ([`h05`](h05_microcontroller_firmware.md) §1.1).
+SWCLK is package pin 24 of the RP2350A and SWDIO pin 25. Both are dedicated pins, not GPIOs. The whole
+pin map is in [`h05`](h05_microcontroller_firmware.md) §1.1.
 
 ## 6. Two ways to load firmware
 
 | Method | When | Needs |
 |--------|------|-------|
-| A. SWD | first bring-up, debugging, USB not working | powered HAT, Debug Probe, RP2350-aware OpenOCD |
-| B. UF2 | updates once USB works | powered HAT, USB-C cable, the two buttons |
-
-Both write the external flash. After a reset the RP2350A boots from it.
+| SWD | first flash, USB not working, debugging | powered HAT, Debug Probe |
+| UF2 (over USB) | updates | powered HAT, USB-C cable |
 
 ### 6.1 Build firmware
 
-Build with pico-sdk 2.2.0 as in the [firmware README](../../firmware/jtsmm/README.md#build). It
-writes `firmware/jtsmm/build/jtsmm.elf` (SWD) and `build/jtsmm.uf2` (UF2).
+Install the build tools once, as in the [firmware README](../../firmware/jtsmm/README.md#build). Then
+build from the folder of the repository:
+
+```bash
+export PICO_SDK_PATH=~/pico/pico-sdk
+cmake -S firmware/jtsmm -B firmware/jtsmm/build -DPICO_PLATFORM=rp2350
+cmake --build firmware/jtsmm/build -j"$(nproc)"
+```
+
+You get two files with the same program, `firmware/jtsmm/build/jtsmm.elf` for SWD and `jtsmm.uf2` for
+USB.
 
 ### 6.2 Flash to the HAT
 
-SWD needs an OpenOCD that knows the RP2350. The `openocd` package of the distribution is too
-old. `scripts/install_openocd.sh` installs the Raspberry Pi build (from the `pico-sdk-tools`
-releases) once to `~/pico/openocd/`. Then, from the repository root, with the HAT powered (§3)
-and the probe on `J_SWD1`:
+**With the Debug Probe (SWD)**
+
+1. Install the flashing tool once. The `openocd` package of the distribution is too old for this chip.
+
+   ```bash
+   ./scripts/install_openocd.sh
+   ```
+
+2. Power the HAT and connect the probe (§3).
+3. Flash:
+
+   ```bash
+   ./scripts/flash_swd.sh
+   ```
+
+   The script writes the program, compares it and resets the chip. It ends with `Flash OK at … kHz`.
+4. Look at `LED_HB1`. It blinks green.
+
+If the script cannot connect, it tries lower speeds by itself. If all fail, go through this list:
+
+| Check or try | How |
+|--------------|-----|
+| Power | `TP_3V3D1` reads about 3.3 V |
+| Cable | contacts of pins 1 and 2 swapped, plug marked `HAT` in `J_SWD1` (§2) |
+| Low speed | `./scripts/flash_swd.sh --speed 100` |
+| Connect under reset | hold `SW_RESET1`, start the script, release after the line "clock speed" |
+| Chip stuck | `./scripts/flash_swd.sh --rescue --speed 100` |
+| Probe | update its [firmware](https://github.com/raspberrypi/debugprobe/releases) |
+| No probe at all | use UF2 below |
+
+`--reset` only restarts the chip. The script finds another OpenOCD through `OPENOCD` and
+`OPENOCD_SCRIPTS`.
+
+**Over USB (UF2)**
+
+1. Connect the USB-C socket of the powered HAT to the computer.
+2. Hold `SW_BOOTSEL1`.
+3. Press and release `SW_RESET1`. Plugging in the USB cable does not reset the chip, because the Pi
+   header powers it.
+4. Release `SW_BOOTSEL1`. A USB drive with the name `RP2350` appears.
+5. Copy `firmware/jtsmm/build/jtsmm.uf2` onto the drive. On a desktop use the file manager. Raspberry
+   Pi OS Lite does not mount drives by itself, so type:
+
+   ```bash
+   lsblk -o NAME,LABEL,SIZE                      # shows the drive RP2350
+   sudo mount /dev/disk/by-label/RP2350 /mnt
+   sudo cp firmware/jtsmm/build/jtsmm.uf2 /mnt/ && sync
+   sudo umount /mnt                              # an error here is harmless, the drive is gone
+   ```
+
+6. The drive disappears, the HAT restarts and `LED_HB1` blinks.
+
+**Check**
+
+1. Connect the USB-C socket of the HAT to the Pi, if it is not yet.
+2. Run `jtsmm info` with the recorder environment active (`source ~/jtsmm/venv/bin/activate`). It
+   reports the firmware version.
+
+Without the recorder, open the serial port and send `info`:
 
 ```bash
-./scripts/flash_swd.sh
+sudo apt install -y picocom
+picocom -b 115200 --echo /dev/ttyACM0       # quit with Ctrl-A Ctrl-X
 ```
 
-The script programs `jtsmm.elf`, verifies it and resets the chip. It tries the SWD clock at
-1000, 500, 100 and 1000 kHz in turn. If all fail, it prints the usual fixes (power, ground, the
-swapped cable contacts, a lower speed, probe firmware, rescue, UF2).
+If the HAT does not answer, see
+[`op03`](../operations/op03_troubleshooting.md#1-boot--enumeration-issues) §1. With both IMUs
+connected, `selftest` in the same terminal tests the whole board
+([firmware README](../../firmware/jtsmm/README.md#bench-verification)).
 
-| Option | Effect |
-|--------|--------|
-| `--speed N` | SWD clock in kHz instead of the list above |
-| `--rescue` | uses `target/rp2350-rescue.cfg`, for a chip stuck in a bad flash state (try with `--speed 100`) |
-| `--reset` | only resets the chip so it boots from flash, no programming |
-| `OPENOCD` | path of the `openocd` binary (default `~/pico/openocd/openocd`) |
-| `OPENOCD_SCRIPTS` | path of its `scripts/` folder |
-| `SWD_SPEED` | one speed in kHz, same as `--speed` |
-
-If the probe does not connect, hold `SW_RESET1` while the script starts and release it after the
-"clock speed" line. The same flash by hand, from `firmware/jtsmm/`:
+**Other tools.** The VS Code extension "Raspberry Pi Pico" works with the Debug Probe. A spare
+Raspberry Pi Pico with the debugprobe firmware can replace the probe. By hand, the flash command is:
 
 ```bash
 ~/pico/openocd/openocd -s ~/pico/openocd/scripts \
   -f interface/cmsis-dap.cfg -f target/rp2350.cfg \
   -c "adapter speed 1000" \
-  -c "program build/jtsmm.elf verify reset exit"
+  -c "program firmware/jtsmm/build/jtsmm.elf verify reset exit"
 ```
-
-**UF2.** Connect the HAT's USB-C to the computer. Hold `SW_BOOTSEL1`, press and release
-`SW_RESET1` (or power-cycle the Pi), then release `SW_BOOTSEL1`. The RP2350 appears as a USB
-drive labelled `RP2350`. A desktop system mounts it by itself (for example at
-`/media/$USER/RP2350/`). Raspberry Pi OS Lite does not, so mount it by hand and copy the file,
-from `firmware/jtsmm/`:
-
-```bash
-lsblk -o NAME,LABEL,SIZE                      # the drive labelled RP2350
-sudo mount /dev/disk/by-label/RP2350 /mnt
-sudo cp build/jtsmm.uf2 /mnt/ && sync         # the RP2350 restarts into the new firmware
-sudo umount /mnt                              # an error here is harmless, the drive is gone
-```
-
-Plugging in USB-C alone does not reset the RP2350, because the board is powered from the Pi
-header.
-
-**Check.** `picocom -b 115200 --echo /dev/jtsmm_hat` (or `/dev/ttyACM0`, install it once with
-`sudo apt install -y picocom`), then `info`. The command list is in the
-[firmware README](../../firmware/jtsmm/README.md#bench-verification).
-
-Other tools work too: the VS Code extension "Raspberry Pi Pico" with the interface "Raspberry Pi
-Debug Probe", or a spare Raspberry Pi Pico 2 or Pico with the debugprobe firmware (formerly
-Picoprobe, catalog D-01) instead of the Debug Probe.
-
-## 7. Bench items (flash only)
-
-The Debug Probe ([catalog D-03](../04_component_catalog.md#12-development--bring-up-only)) with
-its cables, a USB cable from the probe to the computer, a USB-C data cable from the HAT to the
-computer for UF2, and a multimeter to check `+3V3D` before the first flash.
-
-## 8. Bring-up order (summary)
-
-1. Visual check of `U_MCU1`, `U_FLASH1` and `J_USB1` ([`h02`](h02_custom_hat_shield.md) §12).
-2. Power: Pi on, measure `+3V3D` and `+5VA` ([`h07`](h07_power_grounding_safety.md) §1).
-3. SWD: flash the firmware (§6.2). `LED_HB1` blinks.
-4. USB: the HAT appears as a USB serial device (`/dev/jtsmm_hat` with the rule of
-   `scripts/install_udev.sh`, else `/dev/ttyACM0`), and `jtsmm info` shows the firmware version
-   ([`h05`](h05_microcontroller_firmware.md)).
-5. UF2: try the button sequence once, for later updates without the probe.
 
 ## See also
 
-[firmware README](../../firmware/jtsmm/README.md),
-[`h05` firmware](h05_microcontroller_firmware.md) §7,
-[MCU walkthrough](h05_mcu_schematic_build_guide.md),
-[`h00` build guide](h00_build_guide.md),
-[`scripts/flash_swd.sh`](../../scripts/flash_swd.sh).
+- [Firmware README](../../firmware/jtsmm/README.md), build and bench tests
+- [`h05` firmware](h05_microcontroller_firmware.md), pins and commands
+- [`h02`](h02_custom_hat_shield.md#12-bring-up-bench-script) §12, the whole bring-up of a new board
+- [`h00` build guide](h00_build_guide.md)
 
-<!-- docs-reviewed: 2026-12-17 -->
+<!-- docs-reviewed: 2026-12-30 -->

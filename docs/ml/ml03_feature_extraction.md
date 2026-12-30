@@ -6,149 +6,173 @@ SPDX-License-Identifier: CC-BY-4.0
 
 # ml03 — Windows, labels and features
 
-How a take becomes the rows of a `WindowDataset` (`ml/core/windows.py`, `ml/core/features.py`,
-`ml/core/dataset.py`). `ml dataset` and the stage `ml_windows` both call `build_windows`.
+A model does not see raw signals. It sees short windows, each described by a row of numbers (the
+features) and one label. This page defines the windows, their labels, every feature and the
+dataset file that `ml dataset` writes.
+
+## At a glance
+
+| Item | Default |
+|------|---------|
+| Window | the last 200 ms, a new one every 50 ms |
+| Label | the class at the end of the window |
+| EMG features | 11 per muscle, 66 in total, relative to the person's own rest |
+| IMU features | 25 |
+| Output | `dataset.npz` and `metadata.json` |
 
 ## 1. Inputs
 
-`ml dataset` reads the take (`ml/io/session.py`) and its sidecar. It keeps the experiment phases
-with labelled samples and always the `rest` phase, which gives no training windows but sets the
-ZC/SSC/WAMP thresholds and the rest statistics (§4.1). Label value 255 becomes −1. A take
-without `/phases` is one segment over the labelled span (`full_session`). `ml_windows` selects
-the same phases.
-
-The subject id is, in this order, the sidecar's `subject_id`, `/meta/subject_id`, the participant
-id from the folder name (`session_<pid>_<sex>_<age>_...`) or `/meta/experiment_name`. Without
-one the build fails, because leave-one-subject-out needs it.
+`ml dataset` reads recordings and their label sidecars.
 
 ```bash
 ml dataset [SESSIONS...] [--labels FILE | --labels-dir DIR] [--data-dir DIR] [--mvc FILE]
            [--label-at end|majority] [--skip-errors] [--config FILE] [--output DIR]
 ```
 
-Without `SESSIONS`, `--labels-dir` pools every sidecar in the folder (`<session folder>_labels.h5`).
-With neither, the `session_*/` folders under `--data-dir` (default `paths.session_data_dir`) are
-used. The output defaults to `paths.processed_dir/<session_id or pool_...>`.
+| Given | Used takes |
+|-------|------------|
+| `SESSIONS` | these takes, sidecar beside each or in `--labels-dir` |
+| only `--labels-dir` | every sidecar in the folder |
+| neither | every labelled `session_*/` folder under `--data-dir` |
+
+`--labels` and `--mvc` work with a single take only. The output folder defaults to
+`~/ml_data/processed/<session id or pool_...>`.
+
+Windows are cut from every experiment phase with labels and from the `rest` phase. A recording
+without phases counts as one long phase. It has no `rest` phase and therefore needs
+`emg_norm: mvc`.
+
+Each take needs a subject id, because people must not be mixed between training and test. It is
+taken from the sidecar, then `/meta`, then the folder name
+`session_<pid>_<sex>_<age>_...`, then the experiment name.
 
 ## 2. Windows
 
+A single EMG sample says almost nothing, because the signal swings around zero all the time. A short
+window shows how strong and how fast it swings. Longer windows give steadier features but a later
+decision. 200 ms is a common compromise.
+
+A window covers the time up to its last sample and never crosses the edge of a phase. Its time
+stamp is that of its last EMG sample.
+
 | Setting (`dataset.window`) | Default | Meaning |
 |---|---|---|
-| `window_s` / `stride_s` | 0.2 / 0.05 | trailing window `(t − W, t]`, 75 % overlap |
-| `warmup_s` | 2.0 | causal filter warm-up before each phase |
-| `gap_factor` | 1.1 | a window whose first and last sample are more than 1.1 W apart (recording gap) is dropped |
-| `max_masked` | 0.2 | a window with more than 20 % masked samples on any channel is dropped |
-| `label_at` | `end` | `end` or `majority` (§3) |
-| `purity_min` | 0.6 | `majority` only |
-| `label_max_age_s` | 0.1 | `end` only. A label sample older than this is no label |
-| `thr_sigma` | 1.0 | ZC/SSC/WAMP threshold = 1 SD of the rest-phase sample differences (§4) |
-| `emg_norm` | `rest_relative` | EMG features relative to the rest phase (§4.1), or `mvc` (% of the reference only) |
-| `imu_hz` | 200 | IMU resampling grid |
-| `seq_subframes` | 10 | GRU sub-frames per window |
-
-Windows are generated per phase, so none crosses a phase edge. They are placed by sample count and
-admitted by duration (`gap_factor`). A window's time is the `t_master_us` of its last sample
-(`t_end_us`).
+| `window_s`, `stride_s` | 0.2, 0.05 | length and step, 75 % overlap |
+| `warmup_s` | 2.0 | filter warm-up before each phase |
+| `gap_factor` | 1.1 | drop a window that spans more than 1.1 times its length (recording gap) |
+| `max_masked` | 0.2 | drop a window with more than 20 % masked samples on any channel |
+| `label_at` | `end` | label rule (§3) |
+| `purity_min` | 0.6 | smallest label share, `majority` only |
+| `label_max_age_s` | 0.1 | oldest valid label sample, `end` only |
+| `thr_sigma` | 1.0 | threshold of the count features (§4) |
+| `emg_norm` | `rest_relative` | normalization of the features (§4.1), or `mvc` |
+| `imu_hz` | 200 | common time grid of the IMU signals |
+| `seq_subframes` | 10 | sub-frames per window for the GRU |
 
 ## 3. Window labels
 
-- `end` (default). The last label sample at or before the window end, the question an online
-  decoder answers at that instant.
-- `majority`. The label in force for the longest time inside the window (labels hold until the
-  next label sample). Dropped below `purity_min` or when any part is unlabelled.
-- `purity`, the share of the window whose label equals the assigned one, is stored per row as a
-  diagnostic.
+| Rule | Label of the window |
+|------|---------------------|
+| `end` (default) | the last label at or before the window end, which is the question an online decoder answers |
+| `majority` | the class that holds longest in the window, dropped below `purity_min` or with unlabelled parts |
 
-Rejection counters per take are `masked`, `label` (−1, unlabelled or too old), `gap` and
-`nonfinite`.
+Each row also stores its purity, the share of the window that carries the assigned label. The
+number of rejected windows is stored per reason (masked, no label, gap, not finite).
 
-## 4. Feature registry
+## 4. EMG features
 
-Configurations name keys of `ml.core.features.REGISTRY`, and an unknown key is an error. Every
-function works on `(..., L)` blocks, so the same code computes windows and GRU sub-frames. The
-computation is vectorized (one `sliding_window_view`, one FFT per window).
+The features answer three simple questions about each muscle.
+
+- **How strong is it?** Amplitude features (`mav`, `rms`, `wl`) grow with the muscle activity. The log
+  makes their spread similar at low and high activity.
+- **How busy is it?** Count features (`zc`, `ssc`, `wamp`) count direction changes. A threshold keeps
+  them from counting noise.
+- **How fast is it?** Spectral features (`band_*`, `mnf`) tell at which frequencies the power lies.
+
+The eleven default features are marked with a star. $x$ is the signal in the window, $\Delta x$ the
+difference of neighbouring samples.
 
 | Key | Definition |
 |-----|------------|
-| `mav`, `log_mav` | mean \|x\| (% reference), its log |
-| `rms`, `log_rms` | root mean square, its log |
-| `wl`, `log_wl` | mean \|Δx\| (waveform length per sample), its log |
+| `mav`, `log_mav` \* | mean of \|x\|, its log |
+| `rms`, `log_rms` \* | root mean square, its log |
+| `wl`, `log_wl` \* | mean of \|Δx\| (waveform length per sample), its log |
 | `dasdv` | RMS of Δx |
-| `log_ssi` | log Σx² |
-| `zc` | rate of sign changes `x[k]·x[k+1] < 0` with \|Δx\| ≥ thr (Hudgins) |
-| `ssc` | rate of slope-sign changes `Δx[k]·Δx[k+1] < 0` with either \|Δx\| ≥ thr |
-| `wamp` | rate of \|Δx\| ≥ thr (Willison amplitude) |
-| `band_<lo>_<hi>` | share of the 20 to 450 Hz power in [lo, hi) Hz (Hann window, one FFT) |
-| `mnf`, `mdf` | mean and median frequency in 20 to 450 Hz (in Hz/100) |
-| `log_ttp` | log total power in 20 to 450 Hz |
+| `log_ssi` | log of the sum of x² |
+| `zc` \* | rate of zero crossings with \|Δx\| ≥ threshold |
+| `ssc` \* | rate of slope sign changes with one \|Δx\| ≥ threshold |
+| `wamp` \* | rate of \|Δx\| ≥ threshold (Willison amplitude) |
+| `band_<lo>_<hi>` \* | share of the 20 to 450 Hz power in the band, for 20 to 50, 50 to 100, 100 to 200 and 200 to 450 Hz |
+| `mnf` \*, `mdf` | mean and median frequency in 20 to 450 Hz, in units of 100 Hz |
+| `log_ttp` | log of the total power in 20 to 450 Hz |
 
-The default EMG features are `log_mav, log_rms, log_wl, zc, ssc, wamp, band_20_50, band_50_100,
-band_100_200, band_200_450, mnf` (11 × 6 = 66 columns, named `<muscle>|<feature>`). The default
-sub-frame features are `log_mav, log_rms, log_wl, zc`.
+Columns are named `<muscle>|<feature>`. The spectrum uses a Hann window. The threshold of `zc`,
+`ssc` and `wamp` is one SD of $\Delta x$ in the `rest` phase, per channel. Without a `rest` phase the
+first phase sets it.
 
-The three count features threshold sample differences. The threshold per channel is `thr_sigma`
-× the SD of `np.diff` of the filtered rest phase (`features.rest_thresholds`, the first phase
-when a take has no rest phase), masked samples ignored. Until 2026-10-16 it was the amplitude
-SD, about 2.5 times larger at 4 kHz, so the count features hardly fired at rest.
+The 25 IMU features are described in [`ml06`](ml06_sensor_fusion.md) §2.
 
-The 25 IMU columns are the mean and SD of 12 signals plus the mean angular speed of the mandible
-([`ml06`](ml06_sensor_fusion.md) §2).
+### 4.1 Rest-relative normalization
 
-### 4.1 Rest-relative normalization (`emg_norm: rest_relative`)
+EMG amplitude differs between people because of skin, electrodes and the reference. By default each
+feature is therefore expressed relative to the `rest` phase of the same take. The labels are not
+needed for this.
 
-Every EMG feature is expressed relative to the take's own unlabelled `rest` phase (D13 in the
-analysis plan). The statistics use every valid rest-phase window, whatever its label. Labels are
-never read.
-
-| Kind (`features.feature_kind`) | Features | Transform |
+| Kind | Features | Transform |
 |---|---|---|
-| amplitude, already log | `log_mav`, `log_rms`, `log_wl`, `log_ssi`, `log_ttp` | `f − median_rest(f)` |
-| amplitude, linear | `mav`, `rms`, `wl`, `dasdv` | `log(f) − median_rest(log f)` |
-| count or spectral | `zc`, `ssc`, `wamp`, `mnf`, `mdf`, `band_*` | `(f − mean_rest f) / SD_rest f` (SD floored at 1e-3) |
+| Amplitude, log | `log_*` | $f - \mathrm{median}_{rest}(f)$ |
+| Amplitude, linear | `mav`, `rms`, `wl`, `dasdv` | $\log f - \mathrm{median}_{rest}(\log f)$ |
+| Count and spectrum | `zc`, `ssc`, `wamp`, `mnf`, `mdf`, `band_*` | $(f - \mathrm{mean}_{rest}) / \mathrm{SD}_{rest}$, SD at least 0.001 |
 
-Amplitude features become invariant to a gain per participant (electrode impedance, skin,
-reference), count and spectral features to the participant's rest noise. The `seq` block gets the
-same transform with rest sub-frame statistics. Centres and scales are stored per take
-(`metadata.json`, in the stage the arrays `norm_<block>_{center,scale}`). Without a rest phase
-`rest_relative` is an error. `emg_norm: mvc` keeps % of the reference for comparison. IMU
-features are not changed.
+Amplitude features then no longer depend on a constant gain. A take without a `rest` phase is an
+error in this mode. `emg_norm: mvc` keeps the features in percent of the reference. IMU features
+are not changed.
 
 ## 5. Blocks and feature sets
 
+Features are stored in blocks. A feature set joins blocks with `+`, for example `emg+imu`.
+
 | Block | Shape | Content |
 |-------|-------|---------|
-| `emg` | (n, 66) | EMG window features |
-| `imu` | (n, 25) | IMU window features |
-| `seq` | (n, 10, 24) | EMG sub-frame features (GRU) |
-| `seq_imu` | (n, 10, 12) | IMU sub-frame means (GRU early fusion) |
+| `emg` | (n, 66) | EMG features |
+| `imu` | (n, 25) | IMU features |
+| `seq` | (n, 10, 24) | `log_mav`, `log_rms`, `log_wl` and `zc` per sub-frame, for the GRU |
+| `seq_imu` | (n, 10, 12) | IMU means per sub-frame, for the GRU |
 
-A feature set joins blocks with `+` (`emg+imu`, `seq+seq_imu`). `emg_nodig` is the EMG block
-without the digastrics. The analysis stages use the aliases `emg_imu`, `emg_nodig_imu` and
-`seq_emg_imu`.
+`emg_nodig` is the EMG block without the digastrics. The analysis stages write `emg_imu`,
+`emg_nodig_imu` and `seq_emg_imu` for the joined sets.
 
 ## 6. Dataset file
 
-`ml dataset` writes `<out>/dataset.npz` and `metadata.json`.
-
-| Array | Content |
+| Array in `dataset.npz` | Content |
 |-------|---------|
-| `X_emg`, `X_imu`, `X_seq`, `X_seq_imu` | blocks (float32) |
+| `X_emg`, `X_imu`, `X_seq`, `X_seq_imu` | feature blocks (float32) |
 | `y` | class 0 to 6 |
-| `pid`, `session_id`, `phase` | subject, take and phase name per row |
-| `t_end_us` | window end on the master clock |
-| `groups` | id of each run of consecutive windows with the same label and phase, unique across takes |
-| `purity` | §3 |
+| `pid`, `session_id`, `phase` | subject, take and phase of each row |
+| `t_end_us` | end of the window on the master clock |
+| `groups` | number of the run of windows with the same label and phase |
+| `purity` | label purity (§3) |
 
-`metadata.json` holds feature names, class counts, subjects, sessions, rejection counters, the
-reference with source and chain, thresholds, `emg_norm` and rest statistics, the mains frequency,
-window settings, config hash, source paths and git commit. Datasets of the former builder
-(`X_feat`) are refused.
+`metadata.json` records everything needed to repeat the build. It holds the feature names, the
+settings with their hash, the reference and rest statistics, the mains frequency, the rejected
+windows and the source files.
+
+## Where it is in the code
+
+| Step | File |
+|------|------|
+| Windows and window labels | `ml/core/windows.py` |
+| Features and rest statistics | `ml/core/features.py` |
+| Assembly, shared with the stage `ml_windows` | `ml/core/dataset.py` |
+| Command and sidecars | `ml/datasets/` |
+
+A new feature is one entry in the registry of `ml/core/features.py`.
 
 ## See also
 
 [`ml02` EMG conditioning](ml02_emg_preprocessing.md),
 [`ml04` models and training](ml04_models_and_training.md),
 [`ml06` IMU and fusion](ml06_sensor_fusion.md),
-[`an05` §5](../analysis/an05_timing_and_onsets.md) (formulas of the features).
+[`an05`](../analysis/an05_timing_and_onsets.md) (§5, formulas).
 
-<!-- docs-reviewed: 2026-12-17 -->
+<!-- docs-reviewed: 2026-12-30 -->
