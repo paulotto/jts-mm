@@ -67,9 +67,8 @@ set the cameras to external trigger ([`op01`](../operations/op01_setup_checklist
 
 3. **Jaw array** (`imu_mount_mta`, 20 to 30 s). Hold the array in the hand and turn it in slow
    figure-eights about three axes. Keep its tags in view.
-4. **Head array** (`imu_mount_cra`, 20 to 30 s). A person wears the array on the forehead band and
-   moves the whole head about three axes. Nodding alone is not enough. Before a participant
-   arrives, the operator wears it.
+4. **Head array** (`imu_mount_cra`, 20 to 30 s). Do the same with the head array, also in the hand and
+   not on the head. Turns about a single axis are not enough.
 5. Press SPACE to start and to end each phase. The prompt names the phase that comes next.
 6. Read the report. The fit runs by itself at the end and prints one line per IMU. It worked when the
    line says `ok` with a residual (`RMS`) of at most 3°, and `axes 3/3`.

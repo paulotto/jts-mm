@@ -316,8 +316,8 @@ The recordings need about 220 kB/s, a quarter of what USB Full Speed can carry (
 | Stream | Rate | Frame | Load |
 |--------|------|-------|------|
 | sEMG | 4 kHz | 45 B | 180 kB/s |
-| Orientation, per IMU | 390 Hz requested, about 355 Hz delivered | 32 B | about 11 kB/s |
-| Acceleration, per IMU | 250 Hz requested, 232 to 244 Hz delivered | 22 B | about 5.5 kB/s |
+| Orientation, per IMU | 390 Hz requested, 350 to 399 Hz delivered | 32 B | about 11 kB/s |
+| Acceleration, per IMU | 250 Hz requested, 241 to 256 Hz delivered | 22 B | about 5.5 kB/s |
 | Trigger events | 40 Hz | 26 B | about 1 kB/s |
 
 The size of the ring buffers is in the [pipeline note](h05_sensor_pipeline_architecture.md) §4.

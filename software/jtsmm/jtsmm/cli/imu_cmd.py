@@ -382,8 +382,8 @@ def _record_then_maybe_fit(
     click.echo(
         "IMU mounting cal: optical + IMU only (ADS1299 off). "
         f"Plan '{plan.name}': {len(plan.all_phases)} SPACE phases "
-        "(imu_mount_mta handheld figure-eight, then imu_mount_cra whole-head tumble). "
-        "Keep tags visible; not nod-only."
+        "(imu_mount_mta, then imu_mount_cra: turn each array by hand in figure-eights). "
+        "Keep tags visible; turn about all three axes."
     )
 
     if not no_doctor and not skip_preflight and record_preflight_enabled(cfg):

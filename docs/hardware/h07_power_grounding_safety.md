@@ -293,7 +293,8 @@ The following targets were set for the design. Only the sEMG noise was measured 
 ## 7. Operator-visible interlocks
 
 The firmware rejects a trigger rate outside 1 to 200 Hz and a pulse that is not shorter than the
-period. Nothing blocks a recording when an electrode is off or the clock fit is poor. Check both
+period. The check before a take blocks the recording on a bad electrode contact, unless you override
+it. Nothing stops a running take when an electrode comes off or the clock fit is poor. Check both
 before a session ([`h03`](h03_emg_frontend.md) §6, [`h06`](h06_synchronization.md)).
 
 ## See also

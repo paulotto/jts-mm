@@ -498,7 +498,8 @@ which the jaw openers lead the jaw speed by 0 to 250 ms. In both takes this was 
 **Processing.** Delsys signals are resampled to the JTS-MM rate with an 8th-order zero-phase low-pass
 and a cubic spline. Both systems then run through the unchanged dataset chain
 ([an03 §2](an03_emg_processing.md)). The size of an sEMG signal depends on electrode and skin, so each
-system is normalized to its own largest activity over the reference contractions and tasks.
+system is normalized to its own largest activity over the reference contractions and tasks. The Delsys
+reference contractions were clenching, and opening as far as possible without resistance.
 
 **Profiles.** The normalized envelope of each cycle is resampled to 101 points. A cycle is dropped for a
 muscle when more than 10 % of its samples are masked. The mean profiles are compared by three measures. <!-- num-ok: method parameter -->
@@ -963,7 +964,9 @@ replayed through the recorder's own association code, with 10<!-- \numFaultSeeds
   exceed the 30 periods that the period counting bridges.
 - **Without the period counting,** 100 %<!-- \numFaultCadenceOffWrong --> of the frames of camera 0 go to a wrong trigger.
 
-The limits lie far above the conditions of the recordings. The start-up is not tested.
+Apart from bursts, the limits lie far above the conditions of the recordings. The longest gap of a recording,
+about 20 periods, occurs once per take when camera 0 starts, which is close to the limit for bursts. Later gaps
+span a few frames. The start-up itself is not tested.
 
 **IMU lag.** The jaw IMU lags the optics by 3.4 / 4.9 ms<!-- \numImuCamLagPOne \numImuCamLagPTwo -->, from the angular speeds. This is
 the IMU latency to quote. The lag of the fusion (§9.1) pools both IMUs and differs.

@@ -220,8 +220,9 @@ for any reason, the search finds something in this window by chance, and the res
 The analysis checks this by shifting the muscle signal in time, so that it no longer belongs to the movement,
 and repeating the search. In the dataset study the shifted signal gave leads that were even larger than
 the real ones, so the search window alone can produce such values. The result also depended on the rule
-that picks the start of the activity. Only one of the two rules gave a clear lead, and the study had
-asked for both beforehand. It therefore reports the lead as not confirmed.
+that picks the start of the activity. The plan contained the first rule. The second was added after
+the first results had been seen, and only one of the two gave a clear lead. The study therefore reports both
+and counts the lead as not confirmed.
 
 Read more in [timing and onsets](analysis/an05_timing_and_onsets.md).
 

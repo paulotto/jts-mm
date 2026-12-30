@@ -21,7 +21,7 @@ fluctuation at rest.
 
 | Null | Participants above the null | Median ratio | Cohort p |
 |---|---|---|---|
-| **`invivo`, pre-specified primary** | 11 of 13<!-- \numHingeAboveInvivo \numHingeTested --> | 1.18<!-- \numHingeRatio --> | 0.009<!-- \numHingeInvivoP --> |
+| **`invivo`, primary** | 11 of 13<!-- \numHingeAboveInvivo \numHingeTested --> | 1.18<!-- \numHingeRatio --> | 0.009<!-- \numHingeInvivoP --> |
 | `bench`, white noise | 13 of 13<!-- \numHingeAboveBench \numHingeTested --> | | |
 | `invivo_slow`, slow noise kept | 6 of 13<!-- \numHingeSlowAbove \numHingeSlowTested --> | | 0.55<!-- \numHingeSlowP --> |
 | `invivo_motion`, noise scaled up | 2 of 13<!-- \numHingeMotionAbove \numHingeMotionTested --> | | 0.99<!-- \numHingeMotionP --> |
@@ -114,7 +114,7 @@ $\boldsymbol\epsilon$ are the rotation and translation noise of the frame.
 
 | Null | Noise | Hinge fit | Status |
 |---|---|---|---|
-| `invivo` | rest residuals in 1-s blocks | best fit | pre-specified primary |
+| `invivo` | rest residuals in 1-s blocks | best fit | primary. Rest noise as planned, 1-s blocks added after results were seen (E28) |
 | `bench` | white, 0.182 mm and 0.126° in 3-D | best fit | pre-specified |
 | `invivo_slow` | rest residuals in 3-s blocks, down to about 0.3 Hz | best fit | sensitivity (D24) |
 | `invivo_motion` | rest residuals × 1.78<!-- \numHingeMotionScale --> | best fit | sensitivity (D24) |

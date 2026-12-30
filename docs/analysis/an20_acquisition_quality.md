@@ -33,8 +33,8 @@ right trigger?
 **Idea.** One trigger pulse starts one frame in both cameras. The pulse is time-stamped on the
 master clock, so a frame gets its time from its trigger. If a frame is lost and nobody notices,
 every later frame gets the time of the pulse before its own. The recorder therefore checks how far
-the camera's own clock advanced between two frames. An advance of two periods means that one frame
-is missing. This check is called the cadence step.
+the time stamp of the frames, set by the Pi, advanced between two frames. An advance of two periods
+means that one frame is missing. This check is called the cadence step.
 
 **Measure.** Each frame stores the number of its trigger. When this number rises by $k$ from one
 frame to the next, $k-1$ frames were lost. The drop rate is

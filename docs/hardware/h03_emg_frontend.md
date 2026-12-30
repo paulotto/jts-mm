@@ -310,9 +310,9 @@ The microcontroller reads the converter over SPI. The full pin map is in
 | /PWDN | GPIO8 | pull-up `R23` 10 kΩ |
 | START | GPIO9 | |
 
-SPI mode 1, registers at 500 kHz, data at 4 MHz. Each falling edge of /DRDY marks a new sample, and the
-firmware stamps this edge with the master clock. Reading one sample
-takes about 56 µs of the 250 µs between two samples ([`h06`](h06_synchronization.md)).
+SPI mode 1, registers at 500 kHz, data at 4 MHz. Each falling edge of /DRDY marks a new sample. The
+firmware polls this line and stamps the moment at which it sees the edge with the master clock. Reading
+one sample takes about 56 µs of the 250 µs between two samples ([`h06`](h06_synchronization.md)).
 
 ## 9. Power and reference
 

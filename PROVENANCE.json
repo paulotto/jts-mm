@@ -3,7 +3,7 @@
   "url": "https://github.com/paulotto/jts-mm",
   "version": "1.1.2",
   "release_date": "2026-12-30",
-  "source_commit": "d4e7699481032c29dd933eee9b7bac980f027bb8",
+  "source_commit": "52c3a7fe781f1c480a80757d72e7819e3948a697",
   "paper_export_commits": [
     "d00c7900603f086613f915b73a229eed98caf460",
     "d3f7fe286a8687324013dd7ee435b6c4d41fb4d9"
@@ -1543,7 +1543,7 @@
     }
   ],
   "change_logs": {
-    "experiments/dataset_study/change_log.md": 208,
+    "experiments/dataset_study/change_log.md": 209,
     "experiments/jtsmm_validation/change_log.md": 92
   },
   "note": "Each hashed file of the analysis code is the source file of the working repository, byte for byte ('identical'). 'code_hash' is the hash of those source files, which the snapshots and paper exports carry; 'public_code_hash' is what code_hash_command computes in this repository. The build fails unless they are equal."

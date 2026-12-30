@@ -73,7 +73,9 @@ as a step in the opening error after a still period, so an audit looked for such
 - **Steps.** No change of the error exceeded the noise threshold of its recording.
 - **Jumps between phases.** The error jumped by a median 0.62°<!-- \numDyncalJumpStill --> after
   stillness and by 0.31°<!-- \numDyncalJumpOther --> otherwise (p =
-  0.06<!-- \numDyncalJumpP -->, descriptive).
+  0.06<!-- \numDyncalJumpP -->), pooled over all transitions. The ICORR paper compares the participants, with
+  0.76°<!-- \numDyncalPpStill --> against 0.35°<!-- \numDyncalPpOther --> (p =
+  0.18<!-- \numDyncalPpP -->). Both are descriptive.
 - **Reading.** The larger jump depends on the assumed mounting, which a step inside the sensor would
   not. It fits a small mounting error that shows when the posture changes after rest.
 

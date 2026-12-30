@@ -33,7 +33,7 @@ about the time of a decision, which is why the latency is reported too.
 | Cohen's κ, MCC | agreement beyond chance |
 | AUROC, average precision | ranking quality, needs class probabilities |
 | Detection latency | time from a movement onset to its detection in ms, negative when early |
-| False activations | windows of the rest phase decoded as movement, as a share and per minute |
+| False activations | share of the rest windows decoded as movement, and changes from rest to a movement per minute |
 | `free_*` | balanced accuracy and macro-F1 in the `free_motion` phase |
 
 Values over folds are given as mean and SD.

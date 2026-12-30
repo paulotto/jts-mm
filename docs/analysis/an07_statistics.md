@@ -499,7 +499,9 @@ perfect hinge with their own noise. [an06](an06_uncertainty_and_validation.md) ย
 gives all values.
 
 For the cohort, the median ratio with its BCa interval and a one-sided signed-rank test of the log ratio (ยง4.3) are
-added per null. These rows are not adjusted, because the count alone decides. All results that rest on the palpated
+added per null, without adjustment. The plan set no threshold for the count. The test against the
+participant's own rest noise was added before it was computed (D24), and the JNER paper counts C1 as
+confirmed when this test is significant. All results that rest on the palpated
 condyles are repeated for participants with plausible condyle points.
 
 ## 15. Camera-free study
