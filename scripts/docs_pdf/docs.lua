@@ -159,8 +159,16 @@ function RawBlock(b)
   if t:match("^%s*<!%-%-") then return {} end
   local id = t:match('<a%s+[^>]*id%s*=%s*"([^"]+)"') or t:match('<a%s+[^>]*name%s*=%s*"([^"]+)"')
   if id then return pandoc.Para({pandoc.Span({}, {id = id})}) end
-  local src = t:match('<img[^>]-src%s*=%s*"([^"]+)"')
-  if src then return pandoc.Para({pandoc.Image({}, src)}) end
+  local imgs = pandoc.List()           -- all pictures of the block, a row keeps its widths (in %)
+  for tag in t:gmatch("<img[^>]*>") do
+    local src, pct = tag:match('src%s*=%s*"([^"]+)"'), tag:match('width%s*=%s*"(%d+%%)"')
+    if src then
+      if #imgs > 0 then imgs:insert(pandoc.Space()) end
+      imgs:insert(pandoc.Image({}, src, "", pct and {width = pct} or {}))
+    end
+  end
+  if #imgs == 1 then imgs[1].attributes.width = nil end
+  if #imgs > 0 then return pandoc.Para(imgs) end
   local summary = t:match("<summary>(.-)</summary>")
   if summary then return pandoc.Para({pandoc.Strong(pandoc.Str(summary))}) end
   local name = tag_of(t)
@@ -211,6 +219,24 @@ local function prefix_attr(el)
 end
 function Span(s) return prefix_attr(s) end
 function Div(d) return prefix_attr(d) end
+
+-- callouts of GitHub ("> [!WARNING]"): the marker becomes a bold title -----------------------------
+local CALLOUTS = { NOTE = "Note", TIP = "Tip", IMPORTANT = "Important", WARNING = "Warning",
+                   CAUTION = "Caution" }
+function BlockQuote(q)
+  local p = q.content[1]
+  if not p or p.t ~= "Para" or not p.content[1] or p.content[1].t ~= "Str" then return nil end
+  local title = CALLOUTS[p.content[1].text:match("^%[!(%u+)%]$") or ""]
+  if not title then return nil end
+  p.content:remove(1)
+  if p.content[1] and (p.content[1].t == "SoftBreak" or p.content[1].t == "LineBreak") then
+    p.content:remove(1)
+  end
+  p.content:insert(1, pandoc.Space())
+  p.content:insert(1, pandoc.Strong({pandoc.Str(title .. ".")}))
+  q.content[1] = p
+  return q
+end
 
 -- mermaid -------------------------------------------------------------------------------------
 local function lst_escape(s)          -- never close the environment early
@@ -510,6 +536,6 @@ return {
   {Meta = Meta},
   {Inlines = Inlines, RawBlock = RawBlock},
   {Table = Table, Image = Image, Math = Math},   -- tables measured before inline code is raw
-  {Code = Code, Link = Link, Span = Span, Div = Div, CodeBlock = CodeBlock},
+  {Code = Code, Link = Link, Span = Span, Div = Div, BlockQuote = BlockQuote, CodeBlock = CodeBlock},
   {Pandoc = Pandoc},
 }
