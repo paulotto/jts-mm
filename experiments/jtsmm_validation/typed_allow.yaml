@@ -35,7 +35,7 @@ allow:
   - {match: 'by about \\SI\{24\}\{ppm\}, or \\SI\{88\}\{ms\} per hour', file: content/2_related_work.tex, why: "literature values (Schulte2022, Table I and Discussion: its own measured drift; 2026-11-27, replaces the second-hand 10 ms in 60 to 80 s)"}
   - {match: 'merged by polling at \\SI\{50\}\{Hz\}', file: content/2_related_work.tex, why: "literature value (Suppelt2025, data polling in a 50 Hz cycle; from the table row cut on 2026-11-30)"}
   - {match: 'trueness \\SI\{10\.8\}\{\\micro\\meter\}, precision \\SI\{9\.7\}\{\\micro\\meter\}', file: content/2_related_work.tex, why: "Table I, literature (Nagy2023)"}
-  - {match: 'fiducials, 1--2 webcams\), \\SI\{30\}\{Hz\} & NRMSE in depth \\SI\{4\.27\}\{\\percent\} fused, \\SI\{14\.79\}\{\\percent\} not', file: content/2_related_work.tex, why: "Table I, literature (Mostashiri2018)"}
+  - {match: 'fiducials, 1--2 webcams\), \\SI\{30\}\{Hz\} & NRMSE in depth \\SI\{4\.27\}\{\\percent\} with two webcams, \\SI\{14\.79\}\{\\percent\} with one', file: content/2_related_work.tex, why: "Table I, literature (Mostashiri2018)"}
   - {match: '\\SI\{220\}\{Hz\}, sEMG \\SI\{2\}\{kHz\}', file: content/2_related_work.tex, why: "Table I, literature (Angst2024)"}
   - {match: 'sound at \\SI\{5\}\{kHz\} & bar length \\SI\{0\.03\}\{mm\} static, RMSE \\SI\{0\.16\}\{mm\} moving, skull frame \\SI\{0\.28\}\{mm\}', file: content/2_related_work.tex, why: "Table I, literature (Sun2026; the skull-frame value added in the review round of 2026-12-04)"}
   - {match: '\(\\textit\{Qualisys\}\) \\SI\{200\}\{Hz\} & precision \\SI\{182 \\pm 47\}\{\\micro\\meter\}', file: content/2_related_work.tex, why: "Table I, literature (Mueller2025d, the predecessor; published values)"}
@@ -76,12 +76,12 @@ allow:
   - {match: '\\SI\{40\}\{Hz\}', file: content/6_results.tex, why: "pose rate of the dataset chain (acquisition setting)"}
   - {match: '\\SI\{40\}\{Hz\}', file: content/7_discussion.tex, why: "pose rate (acquisition setting)"}
   - {match: '\(fiducials\) \\SI\{40\}\{Hz\}, sEMG \\SI\{4\}\{kSPS\}', file: content/2_related_work.tex, why: "Table I row of JTS-MM: acquisition settings"}
-  - {match: '^\\SI\{4\}\{kSPS\} with ', file: content/3_system_design.tex, why: "sEMG sampling rate of the recordings (acquisition setting)"}
+  - {match: '\\num\{4000\} samples per second \(\\SI\{4\}\{kSPS\}\) with|^\\SI\{4\}\{kSPS\}\) with ', file: content/3_system_design.tex, why: "sEMG sampling rate of the recordings (acquisition setting)"}
   - {match: 'system \(\\SI\{200\}\{Hz\}, three flat', file: content/5_methods.tex, why: "Qualisys capture rate of the reference recordings (acquisition setting)"}
 
   # -- protocol and audit parameters without a code constant ------------------------------------
   - {match: '\\SI\{99\.9\}\{\\percent\} of them', file: content/6_results.tex, why: "the percentile that defines the reported stamp spread (P99.9 macro next to it)"}
-  - {match: 'speeds near 100\\,mm/s, an unknown delay|of 5\\,ms misplaces the jaw by|^0\.5\\,mm, more than', file: content/0_abstract.tex, why: "worked example of eq. (1) in the abstract (v times delta t), not a result"}
+  - {match: 'an unnoticed delay of 5\\,ms misplaces a jaw moving at 100\\,mm/s by|^0\.5\\,mm\. We present', file: content/0_abstract.tex, why: "worked example of eq. (1) in the abstract (v times delta t), not a result"}
   - {match: 'instrument under 1000 euros', file: content/0_abstract.tex, why: "cost target R5 of the requirements (BOM 884 to 936 EUR, numBomTotalMin/Max)"}
   - {match: 'for less than \\SI\{1000\}\{\\euro\}', file: content/8_conclusion.tex, why: "cost target R5 of the requirements (BOM 884 to 936 EUR, numBomTotalMin/Max)"}
   - {match: 'digastric, \\SIrange\{20\}\{30\}\{mm\}', file: content/3_system_design.tex, why: "electrode spacing of the protocol (center to center, supplement S8 and the dataset paper), not a code constant"}
@@ -104,9 +104,9 @@ allow:
   - {match: 'where \\SI\{1\}\{\\degree\} moves the incisor, about \\SI\{100\}\{mm\} from|^\\SI\{1\.7\}\{mm\}\. With', file: content/6_results.tex, why: "worked example of eq. lever (100 mm x tan 1 deg)"}
 
   # -- added with the round of 2026-12-04 (reasons for the parameters) ------------------------
-  - {match: 'test recordings \(14 periods,$|^or 13 dropped frames\)', file: content/3_system_design.tex, why: "longest dropped-frame burst measured on the rig before the studies (p99 8, max 14 periods, i.e. 13 dropped frames), the reason for cadence_max_advance = 30 (comment in jtsmm/sync/clock_align.py); a bench measurement of the recorder, not a result of the pinned store"}
   - {match: 'first and last \\SI\{0\.5\}\{s\} of each task', file: content/5_methods.tex, why: "selection rule D0b of the plan (selection.movement_intervals), the trim at both ends of each phase"}
   - {match: 'lowers the scatter by at most \\SI\{6\}\{\\percent\}', file: content/5_methods.tex, why: "consequence of the adequacy ratio 3 of the validation plan (V9): 1 - sqrt(1 - 1/9) = 5.7 %, a derived bound, not a result"}
+  - {match: 'above the \\SI\{1\}\{ms\} tolerated by the', file: content/6_results.tex, why: "sync tolerance of the validation plan, section 4 (held-out lag, 1 ms), fixed at the freeze"}
   - {match: 'far below the \\SI\{0\.3\}\{mm\} and', file: content/6_results.tex, why: "pre-set tolerance of the VD19 sliding-window sensitivity (an14 3.7: an erratum only if a P2 headline error moves by more than 0.3 mm or 0.3 deg), fixed before the run"}
   - {match: '\\SI\{0\.3\}\{\\degree\} set beforehand', file: content/6_results.tex, why: "pre-set tolerance of the VD19 sliding-window sensitivity (an14 3.7), fixed before the run"}
   - {match: 'even in vivo \(\\SI\{182\}\{\\micro\\meter\} \\cite', file: content/3_system_design.tex, why: "published in vivo precision of the predecessor JTS (Mueller2025d, Table I), quoted as context for the metrological bound (validation plan, section 4: bench precision scale)"}

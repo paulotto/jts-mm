@@ -650,9 +650,9 @@ def kin_planes(req: ViewRequest) -> FigureSpec:
 def kin_planes_grid(req: ViewRequest) -> FigureSpec:
     """The main agreement picture (2026-11-05): incisor paths of JTS-MM (frames aligned,
     blue solid) and Qualisys (black dashed, drawn on top) in the sagittal and frontal plane
-    for the four movement tasks, both takes with equal weight: one row per take, a column
-    pair (sagittal, frontal) per task; one mm scale for all panels (two rows keep the figure
-    within 0.45 of a page at text width)."""
+    for the four movement tasks, both takes with equal weight: one column per task, a row
+    pair (sagittal, frontal) per take; one mm scale for all panels. Until 2026-12-30 one row
+    per take and eight columns, whose narrow cells made the paths hard to tell apart."""
     from biomech.viz.views.data import PLANES, _plane_panel, fit_equal
 
     fid, title = "val_kin_planes", "Incisor paths of both takes, both systems"
@@ -669,22 +669,13 @@ def kin_planes_grid(req: ViewRequest) -> FigureSpec:
     for pid in pids:
         a = arrs[pid]
         ph = np.asarray(a["phase"]).astype(str)
-        for j, task in enumerate(tasks):
-            for r, (pl, pl_lab) in enumerate(planes):
-                c = 2 * j + r
-                # every title on two lines, so the panels of a row start at one height
-                # (2026-12-11: "protr., sagittal" wrapped, "open, sagittal" did not); the
-                # full task names, and the titles in both rows (2026-12-11, second round)
-                head = f"{V.phase_label(task)},\n{pl_lab}"
-                pan = _plane_panel(head, pl)
+        for r, (pl, pl_lab) in enumerate(planes):
+            for c, task in enumerate(tasks):
+                # the full task names, and the titles in every row (2026-12-11)
+                pan = _plane_panel(f"{V.phase_label(task)}, {pl_lab}", pl)
                 # the incisor coordinates by their direction (2026-12-11); the caption names
-                # them incisor coordinates, the narrow cells leave no room for more
-                xl = ("Anterior" if pl == "sagittal" else "Left", MM)
-                if pid != pids[-1]:
-                    pan.hidden_labels["x"] = (pan.x.label, pan.x.unit)
-                    pan.x = Axis("", "")
-                else:
-                    pan.x = Axis(*xl)
+                # them incisor coordinates
+                pan.x = Axis("Anterior" if pl == "sagittal" else "Left", MM)
                 if c:
                     pan.hidden_labels["y"] = (pan.y.label, pan.y.unit)
                     pan.y = Axis("", "")
@@ -698,32 +689,33 @@ def kin_planes_grid(req: ViewRequest) -> FigureSpec:
                         "line", P[:, ix], P[:, iy], role=SYS[s_][1],
                         style={"width": 0.5, **({"dash": "dashed"} if s_ == "q" else {})},
                         label=SYS[s_][0] + (" (frames aligned)" if s_ == "s" else "")
-                        if (pid == pids[-1] and c == 0) else None))
+                        if (pid == pids[-1] and r == len(planes) - 1 and c == 0) else None))
                 grid.append(pan)
     # one mm scale; x limits per plane (the frontal paths are narrow), z limits common
     for r in range(len(planes)):
-        fit_equal([q for i, q in enumerate(grid) if i % 2 == r], same=True, min_span=12.0)
+        fit_equal([q for i, q in enumerate(grid) if (i // len(tasks)) % 2 == r], same=True,
+                  min_span=12.0)
     from biomech.viz import layout as L
 
     zs = [q.y.lim for q in grid if q.y.lim]
     zl = (min(z[0] for z in zs), max(z[1] for z in zs))
     zt, dec = L.linear_ticks(zl[0], zl[1], 3)
-    cols = 2 * len(tasks)
+    cols = len(tasks)
     for i, q in enumerate(grid):
         # the z range is common: tick labels in the first column only, so the panels can
         # use the width (the shared mm scale is limited by the narrowest cell)
         q.y.lim, q.y.ticks = zl, list(zt)
         q.y.ticklabels = [L.fmt_tick(v, dec) if i % cols == 0 else "" for v in zt]
     grid[len(grid) - cols].legend = "below"
-    spec = FigureSpec(fid, title, grid, rows=len(pids), cols=cols, width="text",
-                      height_in=1.8, sources=["ref_kinematics:arrays"],
+    spec = FigureSpec(fid, title, grid, rows=len(planes) * len(pids), cols=cols, width="text",
+                      height_in=1.1, sources=["ref_kinematics:arrays"],
                       perspective=f"{', '.join(_who(ctx, p) for p in pids)}, movement tasks",
                       meta={"equal_scale": "shared", "pids": pids, "legend_span": "figure"})
     who = " and ".join(_who(ctx, p) for p in pids)
     return attach(spec, CaptionSpec(
         "paths of the lower incisor in the maxillary frame for the four movement tasks, "
-        "sagittal and frontal plane (a column pair per task), both comparison takes with "
-        f"equal weight (rows: {who}); JTS-MM with its maxillary and mandibular frames aligned "
+        "sagittal and frontal plane (one column per task), both comparison takes with "
+        f"equal weight (a row pair each: {who}); JTS-MM with its maxillary and mandibular frames aligned "
         "to Qualisys' by constant offsets fitted on the other movement tasks; one mm scale "
         "for all panels (x anterior, y left, z superior)",
         [("blue solid line", "JTS-MM (frames aligned)"),

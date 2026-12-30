@@ -39,8 +39,8 @@ identifiers:
   - type: doi
     value: 10.5281/zenodo.24275719
     description: "Version 1.0.0"
-version: "1.1.1"
-date-released: "2026-12-12"
+version: "1.1.2"
+date-released: "2026-12-30"
 repository-code: "https://github.com/paulotto/jts-mm"
 keywords:
   - jaw tracking
@@ -53,8 +53,8 @@ license:
   - MIT
   - CERN-OHL-P-2.0
   - CC-BY-4.0
-# The latest archived release with its own DOI. To be replaced by the article on the system once
-# it is published.
+# This release (the version DOI arrives with the Zenodo archive, until then the DOI of all
+# versions). To be replaced by the article on the system once it is published.
 preferred-citation:
   type: software
   title: "JTS-MM: An open-source multimodal jaw tracking measurement system"
@@ -67,9 +67,9 @@ preferred-citation:
     - family-names: Stryk
       name-particle: von
       given-names: Oskar
-  version: "1.1.1"
+  version: "1.1.2"
   year: 2026
-  doi: 10.5281/zenodo.25127604
+  doi: 10.5281/zenodo.24275718
   publisher:
     name: Zenodo
   repository-code: "https://github.com/paulotto/jts-mm"

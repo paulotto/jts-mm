@@ -54,7 +54,7 @@ refers to this page, the last column to the section of the Sensors supplement wi
   without ranking, and the error budget explains their differences. *(Shortened in the public
   version: recording dates are not published.)*
 - **Store.** `data/analysis/jtsmm_validation/`. The paper reads the frozen snapshot v23 (run
-  r25, 2026-12-18, no value different from v22 of release v1.1.1), pinned in
+  r25, release v1.1.2, no value different from v22 of release v1.1.1), pinned in
   `paper_systems.yaml` and in the `cite:` block of the dataset study.
 - **Code.** `software/biomech/biomech/validation/` (`selection`, `sync`, `registration`,
   `anatomy`, `tip`, `quality`, `evaluate`, `landmarks`, `kinematics`, `agreement`, `fusion`,
@@ -80,9 +80,9 @@ correlation, TKEO = Teager–Kaiser energy operator.
 Each entry of the change log names the snapshot its results come from. `v1` (2026-10-22) is the
 record before the label-swap and still-window errata. `v16` to `v19` are the pins of the
 revision rounds (20 Nov to 9 Dec), `v21` (2026-12-09) brought the fusion with the hand-eye
-mounting, `v22` (2026-12-11) belongs to release v1.1.1, and `v23` (2026-12-18, same values) is
-the current pin. `paper_systems.yaml` keeps the earlier pins. *(Shortened in the public
-version: recording dates are not published.)*
+mounting, `v22` (2026-12-11) belongs to release v1.1.1, and `v23` (2026-12-18, same values) to
+release v1.1.2 and is the current pin. `paper_systems.yaml` keeps the earlier pins. *(Shortened
+in the public version: recording dates are not published.)*
 
 ## 0. Notation and conventions
 
@@ -1824,8 +1824,10 @@ Stages `ref_assoc`, `ref_assoc_cohort`, code `validation/assoc_faults.py`.
   or unassigned.
 - **Checks.** Without faults the replay reproduces the recorded assignment of every frame
   (`\numFaultCleanCorrect` (100 %)). Without the cadence step `\numFaultCadenceOffWrong` (100 %)
-  of cam0's frames go to a wrong trigger (cam0 delivers its first frames before the start-up
-  pause), as in the earlier evaluation. Synthetic streams in `tests/test_r8_j14_acquisition.py`.
+  of cam0's frames go to a wrong trigger (cam0 delivers two frames at the
+  start of a take and then none for about 20 periods, before the map of the timestamps holds the
+  four frames it needs, so its third frame gets the next trigger and the rest of the take stays
+  shifted), as in the earlier evaluation. Synthetic streams in `tests/test_r8_j14_acquisition.py`.
 - **Result** (`\numFaultTakes` (4) takes, `\numFaultSeeds` (10) seeds). No wrong assignment with
   up to `\numFaultDropTol` (50 %) extra drops, `\numFaultLossTol` (10 %) lost trigger events
   (their frames stay unassigned, by design) or trigger events `\numFaultDelayTol` (500 ms) late.
@@ -1975,8 +1977,9 @@ Recipes: `scripts/audit_recompute/recipes/val_review.py`, `val_agree`, `val_budg
 
 ## 11k. Other additions and errata
 
-The change log of the validation plan defines each of these, and the Sensors supplement reports
-their results (traceability table "Software and provenance").
+The change log of the validation plan defines each of these, and the
+[README of the study](../../experiments/jtsmm_validation/README.md#from-the-paper-to-the-code)
+maps them to their code.
 
 - **Stored diagnostics (VD24).** Values once quoted from audit scripts became stage results of
   `ref_diagnostics` (`validation/diagnostics.py`): frame timing and gaps, the mounting

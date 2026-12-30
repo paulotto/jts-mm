@@ -186,7 +186,8 @@ Up: [`dataset_study/`](../README.md). The results of the systems paper:
 # -- systems paper (IEEE Sensors Journal) ----------------------------------------------------
 
 # (export label, place in the paper, one line on what it shows); paper order, main text first.
-# Numbering as in the manuscript of 2026-12-11 (second check before submission); `--manuscript DIR` checks it
+# "release only": items that the supplement states in words since its condensed version of
+# 2026-12-30. Numbering as in that manuscript; `--manuscript DIR` checks it
 # against the manuscript's .aux files.
 RELEASE_SYSTEMS = [
     ("valTimebase", "Fig. 3",
@@ -211,76 +212,76 @@ RELEASE_SYSTEMS = [
     ("valSyncCombined", "Fig. S1",
      "Shared clock of JTS-MM and Qualisys from the pointer waved at the start and end of the "
      "take: pointer visibility in both systems and its angular speed after the clock fit."),
-    ("assocFaults", "Fig. S2",
+    ("assocFaults", "release only",
      "Frame-trigger association of the comparison and the dataset take of T1 and T2 replayed "
      "with injected faults, frames assigned to a wrong trigger and unassigned frames per fault "
      "level."),
-    ("valTableMethods", "Table S2",
+    ("valTableMethods", "release only",
      "Sensors, sampling rates and the affine clocks of Qualisys and Delsys with their "
      "held-out residuals."),
-    ("valBench", "Fig. S3",
+    ("valBench", "release only",
      "Step error of both systems on the 20-mm bench ladder per orientation and camera "
      "distance, with the slot residuals, and the static precision."),
-    ("valTableLadder", "Table S3",
+    ("valTableLadder", "Table S2",
      "Trueness, scale error, accuracy and static precision on the bench ladder per system, "
      "orientation and camera distance."),
-    ("valTableEmgBench", "Table S4",
+    ("valTableEmgBench", "Table S3",
      "The sEMG front end on the bench per channel, impedance scale against known resistors "
      "and noise with shorted inputs next to the in-vivo check."),
-    ("valMarkingCombined", "Fig. S4",
+    ("valMarkingCombined", "Fig. S2",
      "Point marking of JTS-MM against Qualisys, landmark distances, the error budget of teeth "
      "and condyles, and the frame errors from the marks and from motion."),
-    ("valTableMarking", "Table S5",
+    ("valTableMarking", "Table S4",
      "Point marking as RMS difference of the tooth distances, frame angle differences, the "
      "incisor offset at rest and the precision of the pointer tip."),
-    ("valLabelSwaps", "Fig. S5",
+    ("valLabelSwaps", "release only",
      "Marker label swaps of the motion-capture software, corrected before every result, with "
      "the label margin of each Qualisys body."),
-    ("valKinPlanesPaperGrid", "Fig. S6",
+    ("valKinPlanesPaperGrid", "Fig. S3",
      "Lower-incisor paths of both systems in the sagittal and the frontal plane for the four "
      "protocol tasks, frames aligned."),
-    ("valKinWaveformsSensors", "Fig. S7",
+    ("valKinWaveformsSensors", "Fig. S4",
      "Open-close cycles of both systems, frames aligned, with the mean difference, its 95 % "
      "band and the SPM clusters."),
-    ("valMotionAgreement", "Fig. S8",
+    ("valMotionAgreement", "release only",
      "Bias of cycle amplitude, incisor excursion and rotation excursion per task, with 95 % "
      "CIs, frames aligned."),
-    ("valTableSegmentsBoth", "Table S6",
+    ("valTableSegmentsBoth", "Table S5",
      "Jaw-in-head difference per movement task, RMS of the incisor distance and of the "
      "rotation angle, in own and aligned frames."),
-    ("valTableFeaturesBoth", "Table S7",
+    ("valTableFeaturesBoth", "Table S6",
      "Cycle-feature agreement in own and aligned frames, Bland-Altman bias with its 95 % CI, "
      "concordance and margin."),
-    ("valBudget", "Fig. S9",
+    ("valBudget", "Fig. S5",
      "Error budget of the motion difference to Qualisys, split in quadrature into a Qualisys "
      "and a JTS-MM part, for incisor, condyles and rotation at rest and in the tasks."),
-    ("valImuAlone", "Fig. S10",
+    ("valImuAlone", "Fig. S7",
      "Opening angle from the calibrated IMUs alone against Qualisys per movement task in "
      "recording order, next to the optics."),
-    ("valFusionDropout", "Fig. S11",
+    ("valFusionDropout", "Fig. S6",
      "Difference to Qualisys on simulated optical dropouts against the gap length, per "
      "estimator, rotation and incisor."),
-    ("valFusionSmoothingOpenClose", "Fig. S12",
+    ("valFusionSmoothingOpenClose", "Fig. S8",
      "Incisor of T1 over 4 s of open-close for the optics and the fused estimates, with the "
      "difference to Qualisys and its part above 6 Hz per task."),
-    ("valErrorsVsEffects", "Fig. S13",
+    ("valErrorsVsEffects", "Fig. S9",
      "Equivalence margins of the matching cycle features next to the effects in the data set, "
      "and their ratio."),
-    ("valSampling", "Fig. S14",
+    ("valSampling", "release only",
      "Peak velocities after 40-Hz optics and the data-set processing, and the opening-rate "
      "bandwidth of Qualisys."),
-    ("valEmgProfilesBothOpenCloseOverlayAll", "Fig. S15",
+    ("valEmgProfilesBothOpenCloseOverlayAll", "Fig. S10",
      "Open-close activation profiles of the six muscles, JTS-MM (data-set take) and Delsys "
      "(comparison take), with Pearson's r, CMC and SPM clusters."),
-    ("valTableEmgAgreement", "Table S9",
+    ("valTableEmgAgreement", "Table S8",
      "sEMG profile agreement of JTS-MM and Delsys in open-close and chewing, medians over the "
      "muscles."),
-    ("valEmgSide", "Fig. S16",
+    ("valEmgSide", "release only",
      "Side check of the JTS-MM electrode montage against the side-labelled Delsys sensors for "
      "masseter, temporalis and digastric."),
-    ("suppParts", "Fig. S17",
+    ("suppParts", "Fig. S11",
      "The 3D-printed parts of the system, rendered from the print geometry."),
-    ("suppBom", "Table S11",
+    ("suppBom", "Table S10",
      "Cost of one system by subsystem, summed from the line items of the bill of materials."),
 ]
 
@@ -301,14 +302,15 @@ SPDX-License-Identifier: CC-BY-4.0
 # Supplementary results of the systems paper
 
 This folder holds every result figure and table of the systems paper (IEEE Sensors Journal,
-JTS-MM against the commercial references Qualisys and Delsys), main text and supplement,
+JTS-MM against the commercial references Qualisys and Delsys), main text and supplement, and
+the figures behind checks that the supplement states in words (`release only` in the index),
 with the data behind each one and every number macro of the paper.
 `scripts/paper/build_supplementary_results.py` generates every file from the paper export, so
 nothing here is edited by hand.
 
 | File | Content |
 |---|---|
-| `index.csv` | One row per item with `item` (the paper's label), `figure` (PDF), `data` (CSV), `kind`, `paper` (place in the paper, `S` for the supplement), `sources` and `shows`. `sources` names the store tables of the analysis pipeline. |
+| `index.csv` | One row per item with `item` (the paper's label), `figure` (PDF), `data` (CSV), `kind`, `paper` (place in the paper, `S` for the supplement, `release only` for items shown here only), `sources` and `shows`. `sources` names the store tables of the analysis pipeline. |
 | `<item>.pdf` | The figure or table with its full caption. The line under the caption names the store tables, the snapshot and the code version it was exported from. |
 | `<item>.csv` | The data behind it. The first line is a provenance comment (`#`). Figures are in long format (`panel`, `series`, `kind`, `x`, `y`, ...), tables as printed. A file above {zip_mb:g} MB is stored as `<item>.csv.zip` with the CSV as its only member. |
 | `numbers.csv` | Every number macro of the paper set (`\\num<Key>` in the manuscript, which prints a subset), with the printed text, the unrounded value, the unit, the interval, n, and the source as store table, filter and column. The values cited from the requirements study are rows of it too: the five effect sizes of the dataset (`datasetMedian*`) and the required range of motion (`reqOpening`, `reqOpeningAngle`). |
@@ -642,6 +644,8 @@ def check_numbering(st: Study, manuscript: Path) -> list[str]:
             labels[m.group(1)] = m.group(2)
     bad = []
     for lab, place, _ in st.release:
+        if place == "release only":
+            continue
         kind = "Table" if place.startswith("Table") else "Fig."
         aux = st.main_aux.get(lab) or f"{'tab' if kind == 'Table' else 'fig'}:s-{lab}"
         got = labels.get(aux)

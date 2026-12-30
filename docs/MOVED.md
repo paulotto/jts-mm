@@ -71,8 +71,7 @@ version holds, are no longer part of the repository.
 | `experiments/jtsmm_validation/supplementary_results/valFusionSmoothingOpenCloseTotal.pdf` | the figure repeated panel (c) of `valFusionSmoothingOpenClose.pdf` in the same folder |
 | `experiments/jtsmm_validation/supplementary_results/valFusionSmoothingOpenCloseTotal.csv` | its values are the rows of panel (c) in `valFusionSmoothingOpenClose.csv` in the same folder |
 
-The revision of the documentation after version 1.1.1 removes two working notes of version
-1.1.1.
+Version 1.1.2 (revision of the documentation) removes two working notes of version 1.1.1.
 
 | Old path (1.1.1) | Why it was removed |
 |---|---|

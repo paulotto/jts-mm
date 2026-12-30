@@ -38,7 +38,7 @@ T1 is P1 and T2 is P2.
 | `captions_sensors.yaml` | Written captions of the exported items. |
 | `related_work.yaml` | The related-work table of jaw-motion trackers, each row quoted from its source. |
 | `typed_allow.yaml` | Numbers the manuscript may type instead of a macro, each with its reason (`biomech check-paper --strict --typed-allow`). |
-| `supplementary_results/` | Every result figure and table of the paper with its data and number macros, and the checksums of the snapshot. |
+| `supplementary_results/` | Every result figure and table of the paper and further checks, with their data and number macros, and the checksums of the snapshot. |
 | `Makefile` | `all`, `paper`, `gallery`, `verify`, `sync-paper`, `sync-paper-additional`, `check-all`, `status`, `integrity`, `paper-sensors-ga`. |
 
 The code is in `software/biomech/biomech/validation/` and the QTM `.mat` and Delsys CSV readers
@@ -96,6 +96,28 @@ The marker triangle of the pointer is nearly isosceles, so QTM can swap two of i
 body, rotated by about 180°. The reader corrects these label swaps (EV1) when a take is read
 (`io.reference.read_qtm_mat`, on by default, Qualisys data only). **For future recordings, use
 a pointer marker layout whose side lengths differ by at least 10 mm, or add a fourth marker.**
+
+## From the paper to the code
+
+Each analysis step of the paper, its code and its entries of the plan. Sections (§) are those of
+[`analysis_plan.md`](analysis_plan.md). [`change_log.md`](change_log.md) explains the deviations
+and added analyses (VD), the errata (EV) and the later entries (J). Files without a folder are in
+`software/biomech/biomech/validation/`, where `stages.py`, `stages_ref.py` and
+`stages_camerafree.py` define the stages. The audits after the freeze are scripts in
+`scripts/audit_recompute/`, each named after its entry.
+
+| Step | Files | Plan |
+|---|---|---|
+| Clock fit, registration, frame association | `sync.py`, `registration.py`, `evaluate.py`, `assoc_faults.py`, `software/biomech/biomech/qc/acquisition.py` | §2.1, §3, VD19, VD26 |
+| Pointer tip, landmarks, anatomical frames | `tip.py`, `landmarks.py`, `anatomy.py`, `scripts/bench/pivot_simultaneous_bench.py` | §2.3, VD4, VD46, EV1, EV2, EV4 |
+| Reference quality, kinematic agreement | `quality.py`, `kinematics.py`, `agreement.py`, `selection.py`, `sampling.py` | §2.2, §4, §5, VD2, VD3, VD5, VD7, VD9, VD12, VD13, VD43, VD45, EV6 to EV10, EV14 |
+| Error budget, lever arms, pose noise | `budget.py`, `scripts/audit_recompute/vd29_array_noise.py` to `vd35_tag_model.py` | VD22, VD29 to VD31, VD34, VD35, EV13 |
+| Bench trueness and precision, repeatability | `trueness.py`, `calrepeat.py` | §2.5, VD27, VD28 |
+| IMU and fusion | `fusion.py`, `lever.py`, `accel.py`, `evaluate.py`, `scripts/audit_recompute/vd44_gated_in_tasks.py`, `vd47_rest_wander.py` to `vd50_wide_calibration.py` | VD1, VD6, VD8, VD10, VD14 to VD18, VD42, VD44, VD47 to VD51, EV3 |
+| Camera-free estimate | `stages_camerafree.py` | VD20 |
+| Hinge test | `hinge.py`, `scripts/audit_recompute/vd32_hinge_floor.py` | VD21, VD32, VD36 |
+| sEMG agreement | `emg.py`, `emg_side.py` | §2.4, VD11, VD23, EV5, EV11, EV12 |
+| Time stamps, seeds, diagnostics, reporting | `diagnostics.py`, `software/biomech/biomech/viz/derived_systems.py` | VD24, VD25, VD33, VD37 to VD41 |
 
 ## See also
 

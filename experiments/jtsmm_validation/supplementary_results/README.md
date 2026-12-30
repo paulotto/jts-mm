@@ -7,14 +7,15 @@ SPDX-License-Identifier: CC-BY-4.0
 # Supplementary results of the systems paper
 
 This folder holds every result figure and table of the systems paper (IEEE Sensors Journal,
-JTS-MM against the commercial references Qualisys and Delsys), main text and supplement,
+JTS-MM against the commercial references Qualisys and Delsys), main text and supplement, and
+the figures behind checks that the supplement states in words (`release only` in the index),
 with the data behind each one and every number macro of the paper.
 `scripts/paper/build_supplementary_results.py` generates every file from the paper export, so
 nothing here is edited by hand.
 
 | File | Content |
 |---|---|
-| `index.csv` | One row per item with `item` (the paper's label), `figure` (PDF), `data` (CSV), `kind`, `paper` (place in the paper, `S` for the supplement), `sources` and `shows`. `sources` names the store tables of the analysis pipeline. |
+| `index.csv` | One row per item with `item` (the paper's label), `figure` (PDF), `data` (CSV), `kind`, `paper` (place in the paper, `S` for the supplement, `release only` for items shown here only), `sources` and `shows`. `sources` names the store tables of the analysis pipeline. |
 | `<item>.pdf` | The figure or table with its full caption. The line under the caption names the store tables, the snapshot and the code version it was exported from. |
 | `<item>.csv` | The data behind it. The first line is a provenance comment (`#`). Figures are in long format (`panel`, `series`, `kind`, `x`, `y`, ...), tables as printed. A file above 5 MB is stored as `<item>.csv.zip` with the CSV as its only member. |
 | `numbers.csv` | Every number macro of the paper set (`\num<Key>` in the manuscript, which prints a subset), with the printed text, the unrounded value, the unit, the interval, n, and the source as store table, filter and column. The values cited from the requirements study are rows of it too: the five effect sizes of the dataset (`datasetMedian*`) and the required range of motion (`reqOpening`, `reqOpeningAngle`). |

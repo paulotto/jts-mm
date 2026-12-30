@@ -305,7 +305,9 @@ def _rest_wander_panels(ctx: Any, pids: list[str]) -> list[Panel]:
                             label="Kalman smoother" if not out else None)]
         who = _who(ctx, pid)
         p = Panel(f"({'cd'[len(out)]}) Rest, {who}", Axis("Time", SEC),
-                  Axis("Anterior incisor", MM),
+                  # short: "Anterior incisor (mm)" is longer than the panel is high and ran
+                  # into the panel letter (2026-12-30); the caption names the incisor
+                  Axis("Anterior", MM),
                   # the estimator colour key of the systems paper (2026-12-11): the optics
                   # blue in both rest panels, the take is the panel
                   [Series("line", x=t, y=lp, role="estimator:optics",

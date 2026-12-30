@@ -7,6 +7,7 @@ SPDX-License-Identifier: CC-BY-4.0
 # JTS-MM: open-source multimodal jaw tracking system
 
 [![DOI](https://img.shields.io/badge/DOI-10.5281%2Fzenodo.24275718-blue)](https://doi.org/10.5281/zenodo.24275718)
+[![Tests](https://github.com/paulotto/jts-mm/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/paulotto/jts-mm/actions/workflows/tests.yml)
 ![Licences](https://img.shields.io/badge/licences-MIT%20%7C%20CERN--OHL--P--2.0%20%7C%20CC%20BY%204.0-blue)
 
 JTS-MM records jaw motion, masticatory muscle activity and inertial signals on one hardware
@@ -227,14 +228,16 @@ not shared ([details](docs/analysis/README.md#data-availability)).
 
 ## Versions and provenance
 
-This is release 1.1.1 (2026-12-12), built from commit `79c3824a` of the
-working repository. The revised manuscripts and the systems paper name the export commit
-`d00c7900` and the frozen snapshots (dataset `r25a`, analysis of record `r25`, validation `v23`), which carry the hash of the
-analysis code `c3f48cd492fe27e4`. The submitted versions of the JNER and ICORR papers cite earlier
-exports. This
+This is release 1.1.2 (2026-12-30), built from commit `63319158` of the
+working repository. The revised manuscripts and the systems paper name the commit their results
+were exported from (`d00c7900, d3f7fe28`, listed per paper in [`PROVENANCE.json`](PROVENANCE.json))
+and the frozen snapshots (dataset `r25a`, analysis of record `r25`, validation `v23`), which carry the hash of the analysis code
+`c3f48cd492fe27e4`. The submitted versions of the JNER and ICORR papers cite earlier
+exports. The Python packages keep version 1.1.1, because their analysis code is unchanged since
+that release. This
 repository computes `c3f48cd492fe27e4` with
 `python -c "from biomech import pipeline; print(pipeline.code_hash())"`.
-[`PROVENANCE.json`](PROVENANCE.json) records the commits. Every hashed file of the analysis code is
+Every hashed file of the analysis code is
 the source file byte for byte, so the two hashes are equal, and the build of a release fails
 otherwise. The repository holds the released states without the development history, and every
 release has a tag. Left out are the files that

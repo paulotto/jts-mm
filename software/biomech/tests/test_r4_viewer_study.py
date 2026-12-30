@@ -87,7 +87,7 @@ def test_paper_board_ids_unique_and_cached(vctx, monkeypatch):
     from biomech.viewer.pages import analysis as an
     from biomech.viewer.pages import paper as pb
 
-    vid = R.views("paper")[0].id
+    vid = "fig_kinematics"       # a figure; the first registered view depends on the import order
     monkeypatch.setattr(vctx, "paper_items", [vid, vid])
     monkeypatch.setattr(vctx, "paper_sets", [])
     an._CACHE.clear()

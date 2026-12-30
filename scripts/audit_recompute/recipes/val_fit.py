@@ -84,6 +84,8 @@ KEYS = ["emgProfileROpenClosePOne", "emgProfileROpenClosePTwo",
         "peakRatioOpenPOne", "peakRatioOpenPTwo",
         "dropoutOpticalHalfPOne", "dropoutOpticalHalfPTwo",
         "dropoutPositionHalfPOne", "dropoutPositionHalfPTwo",
+        "dropoutPositionCausalHalfPOne", "dropoutPositionCausalHalfPTwo",
+        "dropoutPositionCausalTwoPOne", "dropoutPositionCausalTwoPTwo",
         *[f"fusion{e}{q}{p}" for e in ("Optical", "Kalman", "Causal", "Head", "HeadCausal",
                                        "Position")
           for q in ("Incisor", "Rotation") for p in ("POne", "PTwo")],

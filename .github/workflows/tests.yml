@@ -5,8 +5,10 @@
 # Tests of the public repository, from a clean install.
 #
 # Every push and pull request: the Python packages on the oldest and the newest supported
-# Python, the firmware build with its host tests, and the licence check. Every Monday, or by
-# hand (Actions > tests > Run workflow): the slow end-to-end tests of biomech and ml as well.
+# Python, the firmware build with its host tests, and the licence check. The same runs on the
+# first day of every month, to notice when a new version of a dependency breaks a fresh install.
+# Only by hand (Actions > tests > Run workflow), for example before a release: the slow
+# end-to-end tests of biomech and ml as well.
 #
 # Not covered: tests that need the HAT, the cameras or the recordings, and the LuaLaTeX
 # export (its tests skip themselves without lualatex).
@@ -18,7 +20,7 @@ on:
     branches: [main]
   pull_request:
   schedule:
-    - cron: "17 3 * * 1"
+    - cron: "17 3 1 * *"
   workflow_dispatch:
 
 permissions:
@@ -114,7 +116,7 @@ jobs:
 
   slow:
     name: Slow and ML tests
-    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-24.04
     timeout-minutes: 350
     strategy:

@@ -164,7 +164,7 @@ valKinPlanesPaperGrid:
   panels: 16
   text: >-
     Lower incisor in the maxillary frame for the four protocol tasks in the sagittal and the
-    frontal plane, one column pair per task, rows T1 and T2. The axes give the anterior, left
+    frontal plane, one column per task. (a--h)~T1. (i--p)~T2. The axes give the anterior, left
     and vertical incisor coordinates on one mm scale. JTS-MM frames are aligned to
     \textit{Qualisys} by constant offsets fitted on the other tasks.
 

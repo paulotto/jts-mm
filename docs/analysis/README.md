@@ -285,7 +285,7 @@ table lists the codes that live inside one method.
 | G′5 | onset robustness | Specification curve of the EMG onsets over detectors, onset sources and rules. | none |
 | G′6 | Qualisys check of the hinge models | Hinge models fitted on Qualisys data of the two comparison takes (VD21). | none |
 
-**Validation study.** Plan decisions, deviations (VD) and errata (EV) of the validation study. The Sensors supplement cites every VD and EV code in its table of analysis steps.
+**Validation study.** Plan decisions, deviations (VD) and errata (EV) of the validation study. The [README of the study](../../experiments/jtsmm_validation/README.md#from-the-paper-to-the-code) maps every VD and EV code to the analysis step and its code.
 
 | Code | Plain name | Meaning | Cited by |
 |---|---|---|---|
@@ -302,71 +302,71 @@ table lists the codes that live inside one method.
 | V7 | pointer tip | Frozen decision that each system's own verified pointer tip is primary. | none |
 | V8 | reference-quality gate | Frozen decision that Qualisys frames with missing or gap-filled markers or large marker residuals are left out. | none |
 | V9 | error budget | Frozen decision on the reference-uncertainty budget and its adequacy. | none |
-| VD1 | fusion noise settings | Fusion noise settings from the structure function of the optical against IMU residual. | Sensors suppl. |
-| VD2 | displacement from the cycle start | Waveform agreement also as displacement from the cycle start. | Sensors suppl. |
-| VD3 | frames aligned | Agreement after removing constant frame offsets fitted on the other tasks (leave-one-task-out). | Sensors suppl. |
-| VD4 | landmark marking | Point-marking accuracy of each landmark against Qualisys. | Sensors suppl. |
-| VD5 | own frames and frames aligned | Both forms of the motion agreement are reported with equal weight. | Sensors suppl. |
-| VD6 | position fusion | Kalman filter of position, velocity and accelerometer bias corrected by the optics. | Sensors suppl. |
-| VD7 | free-motion alignment | Sensitivity with the frame offsets fitted once on free motion. | Sensors suppl. |
-| VD8 | fusion as a secondary result | The fusion becomes a secondary result, scored leave-one-task-out. | Sensors suppl. |
-| VD9 | sampling rate and filter chain | Peak speeds at 200 Hz against the 40 Hz chain of the dataset study. | Sensors suppl. |
-| VD10 | IMU alone | IMU orientation without optical correction, scored against Qualisys. | Sensors suppl. |
-| VD11 | muscles active in both systems | sEMG agreement only for muscle and task cells active in both systems. | Sensors suppl. |
-| VD12 | dataset filter chain | Motion agreement recomputed after the pose chain of the dataset study. | Sensors suppl. |
-| VD13 | equivalence margin | A bound-free equivalence margin per outcome next to the application bound. | Sensors suppl. |
-| VD14 | hand-eye mounting before each take | Each take uses the latest hand-eye IMU mounting recorded before it. | Sensors suppl. |
-| VD15 | IMU lever arm | Position of the IMU on its plate from the hand-eye sessions. | Sensors suppl. |
-| VD16 | smoothness | Stored incisor trajectories and a smoothness table per estimator. | Sensors suppl. |
-| VD17 | accelerometer against Qualisys | IMU acceleration against the Qualisys acceleration at the IMU site. | Sensors suppl. |
-| VD18 | jitter | Jitter as the RMS above 6 Hz of each estimator's difference to Qualisys. | Sensors suppl. |
-| VD19 | clock drift uncertainty | Standard error of the clock drift from a HAC estimator and a jackknife. | Sensors suppl. |
-| VD20 | camera-free estimators on the comparison takes | The camera-free estimators of the dataset study scored against Qualisys. | Sensors suppl. |
-| VD21 | hinge models on Qualisys | The hinge models of the dataset study fitted in both systems. | Sensors suppl. |
-| VD22 | error budget per participant | Observed difference split into a Qualisys part and a JTS-MM part. | Sensors suppl. |
-| VD23 | digastric side check | Shape correlation of JTS-MM and Delsys profiles per muscle pair. | Sensors suppl. |
-| VD24 | stored diagnostics | Values once quoted from audit scripts become stored tables. | Sensors suppl. |
-| VD25 | sign conventions | Kinematic differences are JTS-MM minus Qualisys, sEMG differences Delsys minus JTS-MM. | Sensors suppl. |
-| VD26 | injected faults | Frame-trigger association replayed with injected faults. | Sensors suppl. |
-| VD27 | calibration repeatability | Ten repeated pivot and hand-eye calibrations refitted. | Sensors suppl. |
-| VD28 | one camera | Bench ladder also evaluated with one camera, scale error with CI. | Sensors suppl. |
-| VD29 | lever arms and pose noise | Lever arms of the arrays, corner noise and Monte Carlo pose noise. | Sensors suppl. |
-| VD30 | viewing geometry of the tags | Incidence angle, tag size, residual and detection rate per take and array. | Sensors suppl. |
-| VD31 | Qualisys head cluster | Rotation noise of the Qualisys head cluster split by its long axis. | Sensors suppl. |
-| VD32 | hinge noise floor on Qualisys | Monte Carlo noise floor of the hinge residuals on Qualisys. | Sensors suppl. |
-| VD33 | Qualisys and Delsys by name | Exported text names Qualisys or Delsys instead of reference, and says difference instead of error. | Sensors suppl. |
-| VD34 | observed Qualisys scatter | Observed Qualisys orientation scatter against the Monte Carlo prediction. | Sensors suppl. |
-| VD35 | tag model from the takes | Tag corners re-estimated from each take and the comparison rerun. | Sensors suppl. |
-| VD36 | scaled hinge noise floor | VD32 repeated with the marker noise scaled by the VD34 ratio. | Sensors suppl. |
-| VD37 | backward IMU stamps | Share of IMU intervals that step backwards per take and stream. | Sensors suppl. |
-| VD38 | delivered IMU rate | Delivered IMU rate per take and stream. | Sensors suppl. |
-| VD39 | seed spread | Seeded computations repeated with 20 seeds. | Sensors suppl. |
-| VD40 | sEMG stamp scatter | Scatter of the sEMG time stamps per comparison take. | Sensors suppl. |
-| VD41 | one visible seed | Every seeded computation draws its own stream from the study seed 42. | Sensors suppl. |
-| VD42 | head IMU only and fused ranges of motion | Fusion of the head array alone, and fused cycle features. | Sensors suppl. |
-| VD43 | rest against motion | Difference at rest against motion and task-matched effect ratios. | Sensors suppl. |
-| VD44 | rejected frames in the held-out tasks | Share of camera frames the innovation gate rejected. | Sensors suppl. |
-| VD45 | head tilt against the head IMU | Head tilt between rest phases from the head IMU, JTS-MM and Qualisys. | Sensors suppl. |
-| VD46 | pivot calibration in both systems | The pivot recording of both systems at once, refitted. | Sensors suppl. |
-| VD47 | sources of the slow wander at rest | Incisor at rest with only the head or only the jaw pose varying. | Sensors suppl. |
-| VD48 | fusion at rest | Kalman smoother and causal filter evaluated on the rest phase. | Sensors suppl. |
-| VD49 | tag-line noise term | Kalman smoother with extra variance along each tag line (F2L), not adopted. | Sensors suppl. |
-| VD50 | head-IMU calibration for large head turns | Fusion with the hand-eye mounting held fixed, evaluated on large head turns. | Sensors suppl. |
-| VD51 | fusion with the hand-eye mounting | Every fusion estimator keeps the hand-eye IMU mounting fixed. | Sensors suppl. |
-| EV1 | label swaps | Swapped pointer markers in the Qualisys data corrected per run. | Sensors suppl. |
-| EV2 | shared still windows | Both systems digitize each landmark over their shared still windows. | Sensors suppl. |
-| EV3 | typed value of the position fusion | A hand-typed value corrected, in-text numbers generated from then on. | Sensors suppl. |
-| EV4 | median frame offsets | Frame offsets from motion are the median over the five folds. | Sensors suppl. |
-| EV5 | order of the MVC recordings | The Delsys MVC recording of T2 came before the JTS-MM one (wording). | Sensors suppl. |
-| EV6 | effective-sample-size interval | CI of a cycle-feature bias as a t-interval with the effective sample size. | Sensors suppl. |
-| EV7 | opening-rate spectrum | Spectrum from the unfiltered 200 Hz Qualisys opening angle minus the rest floor. | Sensors suppl. |
-| EV8 | per-participant values | In-text values per participant plus the mean instead of pooled medians. | Sensors suppl. |
-| EV9 | concordance with 1/n moments | Lin's CCC computed with 1/n moments. | Sensors suppl. |
-| EV10 | cycle-return fraction | Cycle-return fraction 0.2 as in the dataset study. | Sensors suppl. |
-| EV11 | EMG relevance parameters | Relevance parameters read from the study configuration. | Sensors suppl. |
-| EV12 | digastric sides | JTS-MM channel 3 is the right and channel 4 the left digastric. | Sensors suppl. |
-| EV13 | condyle row of the error budget | Observed condyle value is the RMS of left and right. | Sensors suppl. |
-| EV14 | waveform bands | Band of the waveform mean difference uses the EV6 interval. | Sensors suppl. |
+| VD1 | fusion noise settings | Fusion noise settings from the structure function of the optical against IMU residual. | study README |
+| VD2 | displacement from the cycle start | Waveform agreement also as displacement from the cycle start. | study README |
+| VD3 | frames aligned | Agreement after removing constant frame offsets fitted on the other tasks (leave-one-task-out). | study README |
+| VD4 | landmark marking | Point-marking accuracy of each landmark against Qualisys. | study README |
+| VD5 | own frames and frames aligned | Both forms of the motion agreement are reported with equal weight. | study README |
+| VD6 | position fusion | Kalman filter of position, velocity and accelerometer bias corrected by the optics. | study README |
+| VD7 | free-motion alignment | Sensitivity with the frame offsets fitted once on free motion. | study README |
+| VD8 | fusion as a secondary result | The fusion becomes a secondary result, scored leave-one-task-out. | study README |
+| VD9 | sampling rate and filter chain | Peak speeds at 200 Hz against the 40 Hz chain of the dataset study. | study README |
+| VD10 | IMU alone | IMU orientation without optical correction, scored against Qualisys. | study README |
+| VD11 | muscles active in both systems | sEMG agreement only for muscle and task cells active in both systems. | study README |
+| VD12 | dataset filter chain | Motion agreement recomputed after the pose chain of the dataset study. | study README |
+| VD13 | equivalence margin | A bound-free equivalence margin per outcome next to the application bound. | study README |
+| VD14 | hand-eye mounting before each take | Each take uses the latest hand-eye IMU mounting recorded before it. | study README |
+| VD15 | IMU lever arm | Position of the IMU on its plate from the hand-eye sessions. | study README |
+| VD16 | smoothness | Stored incisor trajectories and a smoothness table per estimator. | study README |
+| VD17 | accelerometer against Qualisys | IMU acceleration against the Qualisys acceleration at the IMU site. | study README |
+| VD18 | jitter | Jitter as the RMS above 6 Hz of each estimator's difference to Qualisys. | study README |
+| VD19 | clock drift uncertainty | Standard error of the clock drift from a HAC estimator and a jackknife. | study README |
+| VD20 | camera-free estimators on the comparison takes | The camera-free estimators of the dataset study scored against Qualisys. | study README |
+| VD21 | hinge models on Qualisys | The hinge models of the dataset study fitted in both systems. | study README |
+| VD22 | error budget per participant | Observed difference split into a Qualisys part and a JTS-MM part. | study README |
+| VD23 | digastric side check | Shape correlation of JTS-MM and Delsys profiles per muscle pair. | study README |
+| VD24 | stored diagnostics | Values once quoted from audit scripts become stored tables. | study README |
+| VD25 | sign conventions | Kinematic differences are JTS-MM minus Qualisys, sEMG differences Delsys minus JTS-MM. | study README |
+| VD26 | injected faults | Frame-trigger association replayed with injected faults. | study README |
+| VD27 | calibration repeatability | Ten repeated pivot and hand-eye calibrations refitted. | study README |
+| VD28 | one camera | Bench ladder also evaluated with one camera, scale error with CI. | study README |
+| VD29 | lever arms and pose noise | Lever arms of the arrays, corner noise and Monte Carlo pose noise. | study README |
+| VD30 | viewing geometry of the tags | Incidence angle, tag size, residual and detection rate per take and array. | study README |
+| VD31 | Qualisys head cluster | Rotation noise of the Qualisys head cluster split by its long axis. | study README |
+| VD32 | hinge noise floor on Qualisys | Monte Carlo noise floor of the hinge residuals on Qualisys. | study README |
+| VD33 | Qualisys and Delsys by name | Exported text names Qualisys or Delsys instead of reference, and says difference instead of error. | study README |
+| VD34 | observed Qualisys scatter | Observed Qualisys orientation scatter against the Monte Carlo prediction. | study README |
+| VD35 | tag model from the takes | Tag corners re-estimated from each take and the comparison rerun. | study README |
+| VD36 | scaled hinge noise floor | VD32 repeated with the marker noise scaled by the VD34 ratio. | study README |
+| VD37 | backward IMU stamps | Share of IMU intervals that step backwards per take and stream. | study README |
+| VD38 | delivered IMU rate | Delivered IMU rate per take and stream. | study README |
+| VD39 | seed spread | Seeded computations repeated with 20 seeds. | study README |
+| VD40 | sEMG stamp scatter | Scatter of the sEMG time stamps per comparison take. | study README |
+| VD41 | one visible seed | Every seeded computation draws its own stream from the study seed 42. | study README |
+| VD42 | head IMU only and fused ranges of motion | Fusion of the head array alone, and fused cycle features. | study README |
+| VD43 | rest against motion | Difference at rest against motion and task-matched effect ratios. | study README |
+| VD44 | rejected frames in the held-out tasks | Share of camera frames the innovation gate rejected. | study README |
+| VD45 | head tilt against the head IMU | Head tilt between rest phases from the head IMU, JTS-MM and Qualisys. | study README |
+| VD46 | pivot calibration in both systems | The pivot recording of both systems at once, refitted. | study README |
+| VD47 | sources of the slow wander at rest | Incisor at rest with only the head or only the jaw pose varying. | study README |
+| VD48 | fusion at rest | Kalman smoother and causal filter evaluated on the rest phase. | study README |
+| VD49 | tag-line noise term | Kalman smoother with extra variance along each tag line (F2L), not adopted. | study README |
+| VD50 | head-IMU calibration for large head turns | Fusion with the hand-eye mounting held fixed, evaluated on large head turns. | study README |
+| VD51 | fusion with the hand-eye mounting | Every fusion estimator keeps the hand-eye IMU mounting fixed. | study README |
+| EV1 | label swaps | Swapped pointer markers in the Qualisys data corrected per run. | study README |
+| EV2 | shared still windows | Both systems digitize each landmark over their shared still windows. | study README |
+| EV3 | typed value of the position fusion | A hand-typed value corrected, in-text numbers generated from then on. | study README |
+| EV4 | median frame offsets | Frame offsets from motion are the median over the five folds. | study README |
+| EV5 | order of the MVC recordings | The Delsys MVC recording of T2 came before the JTS-MM one (wording). | study README |
+| EV6 | effective-sample-size interval | CI of a cycle-feature bias as a t-interval with the effective sample size. | study README |
+| EV7 | opening-rate spectrum | Spectrum from the unfiltered 200 Hz Qualisys opening angle minus the rest floor. | study README |
+| EV8 | per-participant values | In-text values per participant plus the mean instead of pooled medians. | study README |
+| EV9 | concordance with 1/n moments | Lin's CCC computed with 1/n moments. | study README |
+| EV10 | cycle-return fraction | Cycle-return fraction 0.2 as in the dataset study. | study README |
+| EV11 | EMG relevance parameters | Relevance parameters read from the study configuration. | study README |
+| EV12 | digastric sides | JTS-MM channel 3 is the right and channel 4 the left digastric. | study README |
+| EV13 | condyle row of the error budget | Observed condyle value is the RMS of left and right. | study README |
+| EV14 | waveform bands | Band of the waveform mean difference uses the EV6 interval. | study README |
 
 **Dataset study decisions and fixes.** Amendments (A), bench checks (B), deviations (D), errata (E), added analyses (X) and work-plan entries (J). JNER Additional file 1 cites some of them in its table of analysis steps.
 
