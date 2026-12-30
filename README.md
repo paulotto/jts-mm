@@ -228,7 +228,7 @@ not shared ([details](docs/analysis/README.md#data-availability)).
 
 ## Versions and provenance
 
-This is release 1.1.2 (2026-12-30), built from commit `63319158` of the
+This is release 1.1.2 (2026-12-30), built from commit `db99588b` of the
 working repository. The revised manuscripts and the systems paper name the commit their results
 were exported from (`d00c7900, d3f7fe28`, listed per paper in [`PROVENANCE.json`](PROVENANCE.json))
 and the frozen snapshots (dataset `r25a`, analysis of record `r25`, validation `v23`), which carry the hash of the analysis code
@@ -246,18 +246,19 @@ plans, third-party datasheets and manufacturer 3D models.
 
 ## How to cite
 
-Cite the article that describes the part you use, and this repository for the system and the
-code ([`CITATION.cff`](CITATION.cff)). The system and its validation are described in the
-*IEEE Sensors Journal* article, the dataset study in the JNER article
-([preprint](https://doi.org/10.21203/rs.3.rs-11775000/v1)) and the camera-free jaw tracking in
-the ICORR 2027 paper (see [Papers](#papers)). Every release is archived on Zenodo.
-[10.5281/zenodo.24275718](https://doi.org/10.5281/zenodo.24275718) resolves to the latest
-version, and each version has its own DOI (1.1.1:
-[10.5281/zenodo.25127604](https://doi.org/10.5281/zenodo.25127604), 1.1.0:
-[10.5281/zenodo.25064216](https://doi.org/10.5281/zenodo.25064216), 1.0.2:
-[10.5281/zenodo.24283858](https://doi.org/10.5281/zenodo.24283858), 1.0.1:
-[10.5281/zenodo.24281877](https://doi.org/10.5281/zenodo.24281877), 1.0.0:
-[10.5281/zenodo.24275719](https://doi.org/10.5281/zenodo.24275719)). Cite the version you used.
+| You use | Please cite |
+|---|---|
+| the system or the code | the *IEEE Sensors Journal* article once it is published, and this release |
+| the results on jaw movement and muscle activity | the JNER article ([preprint](https://doi.org/10.21203/rs.3.rs-11775000/v1)) |
+| the camera-free jaw tracking | the ICORR 2027 paper |
+
+The full titles are under [Papers](#papers).
+
+**DOI of version 1.1.2:** [10.5281/zenodo.25791842](https://doi.org/10.5281/zenodo.25791842)
+
+If you used an older version, cite the DOI of that version. All of them are listed
+[on Zenodo](https://doi.org/10.5281/zenodo.24275718) and in [`CITATION.cff`](CITATION.cff).
+GitHub's "Cite this repository" button gives the reference in APA and BibTeX format.
 
 ## Licences
 

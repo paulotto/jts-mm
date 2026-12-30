@@ -25,6 +25,9 @@ identifiers:
     value: 10.5281/zenodo.24275718
     description: "All versions (resolves to the latest)"
   - type: doi
+    value: 10.5281/zenodo.25791842
+    description: "Version 1.1.2"
+  - type: doi
     value: 10.5281/zenodo.25127604
     description: "Version 1.1.1"
   - type: doi
@@ -53,8 +56,7 @@ license:
   - MIT
   - CERN-OHL-P-2.0
   - CC-BY-4.0
-# This release (the version DOI arrives with the Zenodo archive, until then the DOI of all
-# versions). To be replaced by the article on the system once it is published.
+# This release with its version DOI. To be replaced by the article on the system once it is published.
 preferred-citation:
   type: software
   title: "JTS-MM: An open-source multimodal jaw tracking measurement system"
@@ -69,7 +71,7 @@ preferred-citation:
       given-names: Oskar
   version: "1.1.2"
   year: 2026
-  doi: 10.5281/zenodo.24275718
+  doi: 10.5281/zenodo.25791842
   publisher:
     name: Zenodo
   repository-code: "https://github.com/paulotto/jts-mm"
