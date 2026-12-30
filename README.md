@@ -227,7 +227,7 @@ not shared ([details](docs/analysis/README.md#data-availability)).
 
 ## Versions and provenance
 
-This is release 1.1.1 (2026-12-12), built from commit `4038ddb2` of the
+This is release 1.1.1 (2026-12-12), built from commit `79c3824a` of the
 working repository. The revised manuscripts and the systems paper name the export commit
 `d00c7900` and the frozen snapshots (dataset `r25a`, analysis of record `r25`, validation `v23`), which carry the hash of the
 analysis code `c3f48cd492fe27e4`. The submitted versions of the JNER and ICORR papers cite earlier

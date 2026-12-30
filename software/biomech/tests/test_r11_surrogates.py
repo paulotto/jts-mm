@@ -3,13 +3,15 @@
 # SPDX-License-Identifier: MIT
 
 """(X6 code-quality rule "one surrogate engine"): the D23 chance null and the
-X3 chance level run on :mod:`biomech.timing.surrogates`; their values are byte-identical to
-the code before the refactor.
+X3 chance level run on :mod:`biomech.timing.surrogates`; their values are those of the code
+before the refactor.
 
 The reference digests below were computed from the pre-refactor code (commit d027a80,
 2026-10-30) on the self-contained generator :func:`_participant` (independent of
 ``testing.synth``, so later simulator changes cannot move them). A digest is the SHA-256 of
-the table written with full float precision.
+the table written with 10 significant digits: the last digits of a float depend on the
+processor (numpy has its own ``log10`` for AVX-512, for example). Until 2026-12-30 the digests
+covered 17 digits; the present ones were computed from tables that still matched those.
 """
 
 from __future__ import annotations
@@ -86,16 +88,16 @@ def _participant(seed: int = 3):
 
 
 def _digest(df: pd.DataFrame) -> str:
-    return hashlib.sha256(df.to_csv(index=False, float_format="%.17g").encode()).hexdigest()
+    return hashlib.sha256(df.to_csv(index=False, float_format="%.10g").encode()).hexdigest()
 
 
 # Pre-refactor values (see the module docstring).
-REF_LEAD_NULL = "63c5f3f29dd4471c96893e02e6acd862b09c229f4f74ccf9633ee23bf88b0270"
-REF_RELEASE_SUMMARY = "2c4f44a9be944509a994cb411b76528fd39287dbf8bd4886b6bb493ad2911d02"
+REF_LEAD_NULL = "eb0d5d162ab8e25ddf3eb81f74c2c986c5162856aa91f2b253cc6d25aae12c1f"
+REF_RELEASE_SUMMARY = "789394a5f8dad0a27863efa9f7ebb1df5f6e6ab3718c9c980722c711bb2bda2f"
 # The other per-participant timing tables (their pre-refactor columns): the detector set-up
 # moved into ``lead.build_detector`` and ``WindowOnsets`` gained options.
 REF_OTHER = {
-    "onsets": ("3ba67bdcc24fd7cf9ee6d3724abf548f51866252309564e6a86ac288b9e39d89",
+    "onsets": ("d84b25734d687165768b86c70a08ebd8ba138b7534c0009d5d11d1c7020378cc",
                ["pid", "task", "cycle", "side", "direction", "muscle", "detector", "rule",
                 "t_mech_us", "t_omega_us", "t_acc_us", "t_opt_us", "peak_vel_dps",
                 "t_onset_us", "t_decision_us", "lead_ms", "lead_omega_ms", "lead_acc_ms",
@@ -105,7 +107,7 @@ REF_OTHER = {
                 ["pid", "task", "direction", "muscle", "detector", "rule", "n", "lead_ms",
                  "lead_omega_ms", "lead_acc_ms", "lead_opt_ms", "causal_delay_ms",
                  "anticipation_ms", "n_total"]),
-    "ensemble": ("4d63ed0410cb5a0ccfe965ef463e18b1e7cb1dd98c13e49505d54646b5ac6c8d",
+    "ensemble": ("c38ebdf7d8ac26404cb32f04800d8ee51a0c28446e179b6a5ab538282ec9d022",
                  ["pid", "task", "direction", "role", "event", "n_cycles", "t_ms", "lead_ms",
                   "ci_lo_ms", "ci_hi_ms", "change_db", "boot_found"]),
     "release": ("06a0a6e7023b8f995b18590a0fe5634da94daf51a38233bda23538d6b98a1974",
@@ -132,19 +134,19 @@ def _tables():
     return tables
 
 
-def test_d23_null_byte_identical():
+def test_d23_null_unchanged():
     t = _tables()
     assert _digest(t["lead_null"]) == REF_LEAD_NULL
 
 
-def test_x3_chance_level_byte_identical():
+def test_x3_chance_level_unchanged():
     t = _tables()
     cols = ["pid", "task", "drop_db", "hold_s", "chance_detected_frac",
             "chance_anticipation_ms", "detected_frac", "anticipation_ms"]
     assert _digest(t["release_summary"][cols]) == REF_RELEASE_SUMMARY
 
 
-def test_other_timing_tables_byte_identical():
+def test_other_timing_tables_unchanged():
     t = _tables()
     for k, (ref, cols) in REF_OTHER.items():
         assert _digest(t[k][cols]) == ref, k
