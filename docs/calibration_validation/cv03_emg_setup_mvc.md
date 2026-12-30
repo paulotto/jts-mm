@@ -21,9 +21,9 @@ little on its own.
 The analysis gives each signal in percent of a reference, so 50 % means half of the strongest activity of
 this muscle in this session.
 
-$$
+```math
 a(t) = 100\,\% \cdot \frac{e(t)}{e_{\mathrm{ref}}}
-$$
+```
 
 Here $e(t)$ is the envelope of the channel, a smoothed amplitude, and $e_{\mathrm{ref}}$ the largest
 envelope of this channel in the reference contraction or in any task. The MVC take makes sure that a strong

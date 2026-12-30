@@ -40,9 +40,9 @@ The primary detector uses the Teager–Kaiser energy (TKEO). It grows with both 
 frequency of a signal, so a burst stands out more sharply from the background than in the plain
 amplitude. With $x[n]$ the cleaned EMG,
 
-$$
+```math
 \Psi[n] = x[n]^2 - x[n-1]\,x[n+1].
-$$
+```
 
 Two simpler detectors show how much a result depends on this choice.
 
@@ -53,7 +53,7 @@ Two simpler detectors show how much a result depends on this choice.
 | `envelope` | 50 ms moving RMS | start of the run + 25 ms |
 
 **Threshold.** It is the mean plus 3 standard deviations (SD) of the detector signal in the `rest`
-phase of the channel, $\eta = \bar s_\text{rest} + 3\,\mathrm{SD}(s_\text{rest})$. At least 0.5 s of
+phase of the channel, $\eta = \bar s_\text{rest} + 3\thinspace \mathrm{SD}(s_\text{rest})$. At least 0.5 s of
 valid rest is needed.
 
 **Accepted runs.** A run is a stretch above the threshold without masked samples.
@@ -89,16 +89,16 @@ cycle for opening and 0.1 s before the opening peak for closing.
 
 The pre-specified mechanical onset is the earlier of the first two,
 
-$$
+```math
 t_\text{mech} = \min(t_\omega,\ t_\text{acc}).
-$$
+```
 
 The relative acceleration removes the motion of the head from that of the jaw. Both IMU readings are
 turned into one world frame, gravity is subtracted, and the difference remains,
 
-$$
+```math
 a_\text{rel} = \bigl\lVert \mathbf R_z(\psi)\,(\mathbf R_\text{jaw}\mathbf f_\text{jaw} - g\,\mathbf e_z) - (\mathbf R_\text{head} \mathbf f_\text{head} - g\,\mathbf e_z) \bigr\rVert .
-$$
+```
 
 $\mathbf R$ is the orientation and $\mathbf f$ the accelerometer reading of each IMU. $\psi$ is the
 heading offset between them ([an04](an04_imu_processing.md)), $g$ gravity and $\mathbf e_z$ the
@@ -135,9 +135,9 @@ cause most of the change, and they move the two rules in opposite directions.
 come before the movement. An exoskeleton could use this head start. The lead is the mechanical onset
 minus the EMG onset,
 
-$$
+```math
 L = t_\text{mech} - t_\text{on},
-$$
+```
 
 and a positive lead means that the muscle comes first. The pre-specified test asks whether the
 digastrics lead opening (C2).
@@ -282,17 +282,17 @@ channel-cycles.
 the interquartile range (IQR). $\mathcal L_0$ are the observed leads and $\mathcal L_j$ those of the circular
 shift $j$ of 200. A negative $\lambda$ means locked.
 
-$$
+```math
 \lambda = \log\frac{\mathrm{IQR}(\mathcal L_0)}{\mathrm{median}_{j}\ \mathrm{IQR}(\mathcal L_j)}
-$$
+```
 
 **Part B, location.** Some detected bursts belong to the movement and some are unrelated. A mixture model
 separates the two groups and gives the position $\mu$ of the first group only, which is free of the window
 bias,
 
-$$
+```math
 f(l) = \pi\,\mathrm{TN}(l;\ \mu, \sigma) + (1 - \pi)\,f_\text{bg}(l).
-$$
+```
 
 $f$ is the density of the leads $l$ and $\pi$ the share of locked bursts. TN is a normal density with
 centre $\mu$ and width $\sigma$, cut off at the edges of the window. $f_\text{bg}$ is the density of the
@@ -330,9 +330,9 @@ onset and the coupling lag are defined below the table. The first four rows give
 search window is tried as the border between a weak and a strong part. The border that explains the data best is
 the onset (after Staude et al. 2001),
 
-$$
+```math
 \hat k = \arg\max_{k:\ s_2^2 > s_1^2}\ \tfrac12\bigl[\,n\log s_0^2 - n_1\log s_1^2(k) - n_2\log s_2^2(k)\,\bigr].
-$$
+```
 
 $s_0^2$, $s_1^2$ and $s_2^2$ are the mean squares of the EMG in the whole window, before $k$ and from $k$ on. $n$,
 $n_1$ and $n_2$ are the numbers of valid samples in these parts. The border stays 50 ms away from both ends of the
@@ -347,10 +347,10 @@ each other, and the shift with the highest correlation is the lag. Every cycle h
 would give a high correlation. The average cycle is therefore subtracted first, and only the differences between
 cycles count.
 
-$$
+```math
 \rho(\ell) = \mathrm{corr}\bigl(e[i],\ a[i+\ell]\bigr),\qquad
 \text{lag} = \Delta t\,\arg\max_{\lvert\ell\rvert\,\Delta t\,\le\,150\ \text{ms}} \rho(\ell)
-$$
+```
 
 $e$ is the rectified closer EMG (5 ms mean) and $a$ the closing acceleration, the negative second derivative of the
 opening angle. Both are on the 200 Hz grid with step $\Delta t$, pass the same zero-phase 15 Hz low-pass and have
@@ -364,24 +364,24 @@ participant's peak is therefore compared with those of 200 circular shifts of th
 In regular cycles both look alike. The cycle shuffle keeps the rhythm and breaks the tie to the single movement. The
 delay from the last fixed point of the cycle (the anchor) to the EMG event is exchanged between cycles,
 
-$$
+```math
 e^{\ast}_k = a_k + \bigl(e_{\pi(k)} - a_{\pi(k)}\bigr).
-$$
+```
 
 $e_k$ is the EMG event of cycle $k$, $a_k$ its anchor and $\pi$ a random order of the cycles (200 per participant).
 The anchor is the end of the previous cycle for opening, and the opening onset $t_\omega$ for closing. Two measures
 use it.
 
 - **Locking beyond the rhythm** compares the scatter of the leads with that after the shuffle,
-  $\log\bigl(\mathrm{IQR}(\mathcal L_0)/\mathrm{median}\,\mathrm{IQR}(\mathcal L^{\ast})\bigr)$. It is computed for the
+  $\log\bigl(\mathrm{IQR}(\mathcal L_0)/\mathrm{median}\thinspace \mathrm{IQR}(\mathcal L^{\ast})\bigr)$. It is computed for the
   closers before closing and averaged over the two tasks. A negative value means that the EMG follows the single
   movement more closely than the rhythm.
 - **Release slope** $b$ is the median slope over all pairs of cycles (Theil–Sen) of the delay anchor to closer
   release on the delay anchor to opening,
 
-$$
+```math
 b = \mathrm{median}_{i<j}\ \frac{y_j - y_i}{x_j - x_i},\qquad x_k = t_{\omega,k} - a_k,\quad y_k = t_{\text{release},k} - a_k .
-$$
+```
 
 A slope near 1 means that the release moves with the coming opening. A slope near 0 means that it stays tied to the
 end of the previous closing.
@@ -457,9 +457,9 @@ largest one. This keeps a hardly used axis from producing false labels (D16).
 no code labels the same recordings. If both agree, the labels do not hang on one definition. Cohen's κ
 measures the agreement beyond chance. It is 1 for full agreement and 0 for chance level,
 
-$$
+```math
 \kappa = \frac{p_o - p_e}{1 - p_e},
-$$
+```
 
 with the observed share of agreement $p_o$ and the share $p_e$ expected by chance.
 
@@ -501,16 +501,16 @@ EMG passes the causal chain (an03 §2.9) and is scaled to % of the channel refer
 is the average over the window, $W_i$ a sample, $d_i = W_{i+1} - W_i$ and $\vartheta$ the SD of the
 differences at rest.
 
-$$
+```math
 \begin{aligned}
 \mathrm{MAV} &= \overline{\lvert W_i\rvert}, &
 \mathrm{RMS} &= \sqrt{\overline{W_i^2}}, &
-\mathrm{WL} &= \overline{\lvert d_i\rvert},\\
-\mathrm{ZC} &= \overline{\mathbb 1[W_i W_{i+1} < 0 \wedge \lvert d_i\rvert \ge \vartheta]}, &
+\mathrm{WL} &= \overline{\lvert d_i\rvert},
+\\ \mathrm{ZC} &= \overline{\mathbb 1[W_i W_{i+1} < 0 \wedge \lvert d_i\rvert \ge \vartheta]}, &
 \mathrm{SSC} &= \overline{\mathbb 1[d_i d_{i+1} < 0 \wedge \max(\lvert d_i\rvert, \lvert d_{i+1}\rvert) \ge \vartheta]}, &
 \mathrm{WAMP} &= \overline{\mathbb 1[\lvert d_i\rvert \ge \vartheta]}.
 \end{aligned}
-$$
+```
 
 These are the mean absolute value, the RMS and the waveform length (used as logarithms), and the rates of zero
 crossings, slope sign changes and large steps (Willison amplitude). Five spectral features follow from the
@@ -528,9 +528,9 @@ needs a hand-eye calibration.
 **Scaling.** Each feature is standardized with the mean $\bar x_j$ and SD $s_j$ of the training data. It is then
 weighted so that EMG and IMU contribute the same variance, although they have different numbers of features,
 
-$$
+```math
 z_j = \frac{x_j - \bar x_j}{s_j}\sqrt{\frac{d}{B\,d_b}},
-$$
+```
 
 with $d$ features in total, $B$ blocks (EMG, IMU) and $d_b$ features in the block.
 
@@ -538,22 +538,22 @@ with $d$ features in total, $B$ blocks (EMG, IMU) and $d_b$ features in the bloc
 the gap to the nearest windows is as wide as possible. The kernel $K$ measures how similar two windows are,
 which allows curved borders,
 
-$$
+```math
 K(\mathbf z, \mathbf z') = \exp\bigl(-\gamma\lVert\mathbf z - \mathbf z'\rVert^2\bigr),\qquad
 \gamma = \frac{m}{d\,\mathrm{Var}(\mathbf Z)}.
-$$
+```
 
-$\mathbf Z$ are the scaled training windows. $C \in \{0.01, 0.1, 1, 10\}$ sets the penalty for errors and
-$m \in \{0.25, 1, 4\}$ the reach of the kernel. An inner three-fold search, grouped by participant, chooses
+$\mathbf Z$ are the scaled training windows. $C \in \lbrace 0.01, 0.1, 1, 10\rbrace$ sets the penalty for errors and
+$m \in \lbrace 0.25, 1, 4\rbrace$ the reach of the kernel. An inner three-fold search, grouped by participant, chooses
 both. Classes are weighted equally. Linear discriminant analysis (LDA) and a small neural network are compared.
 
 **Evaluation.** The main protocol trains on all other participants and tests on the one left out. The
 measure is the balanced accuracy, the average share of correct windows per class. Most windows are `REST`, and
 this measure keeps them from dominating,
 
-$$
+```math
 \mathrm{BA} = \frac{1}{\lvert\mathcal C\rvert}\sum_{c \in \mathcal C} \frac{\mathrm{TP}_c}{\mathrm{TP}_c + \mathrm{FN}_c},
-$$
+```
 
 with the classes $\mathcal C$ in the test data, true positives TP and false negatives FN.
 
@@ -562,9 +562,9 @@ to the features. LDA on EMG and IMU is then trained and tested again, 100 times.
 shifted runs that are as good as the real one. $\overline{\mathrm{BA}}$ is the cohort mean of the real run and
 $\overline{\mathrm{BA}}{}^{\ast}_b$ that of shift $b$.
 
-$$
+```math
 p = \frac{1 + \#\{b : \overline{\mathrm{BA}}{}^{\ast}_b \ge \overline{\mathrm{BA}}\}}{1 + 100}
-$$
+```
 
 **Does EMG help?** A Friedman test compares the feature sets. Two-sided Wilcoxon tests then compare EMG + IMU
 with each other set, with Holm correction.

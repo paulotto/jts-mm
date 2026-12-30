@@ -15,11 +15,11 @@ between both clocks fits. Small residuals mean that the frame times are steady.
 **Idea.** Two clocks that run evenly differ by a constant offset and a constant speed ratio. A line describes this. What remains is the jitter of the camera
 times. The line is fitted again and again over the last 30 frames ([`s06`](../../../docs/software/s06_time_synchronization.md)).
 
-$$
+```math
 r_f = T_{\mathrm{trigger}} - (a \cdot t_{\mathrm{sensor}} + b)
 \qquad
 \sigma_c(t) = \mathrm{RMS}(r)\ \text{in the window}
-$$
+```
 
 Here $T_{\mathrm{trigger}}$ is the master time of the trigger, $t_{\mathrm{sensor}}$ the camera time in µs, $a$ the speed ratio and $b$ the offset.
 Residuals start when the fit holds 8 frames.

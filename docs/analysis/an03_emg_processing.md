@@ -87,9 +87,9 @@ waves are subtracted, so the irregular muscle activity at the same frequencies s
 
 The fit runs per channel in blocks of 1 s at the real sample times.
 
-$$
+```math
 \tilde x_n=x_n-\hat h_n,\qquad x_n=\underbrace{\sum_{k=1}^{9}\sum_{m=0}^{M}P_m(\tau_n)\bigl[a_{km}\sin(2\pi kf_0t_n)+b_{km}\cos(2\pi kf_0t_n)\bigr]}_{h_n}+c_0+d\,(t_n-\bar t)+e_n
-$$
+```
 
 Here $f_0$ is the line frequency, $k$ the harmonic and $P_m$ the Legendre polynomial of order $m$
 on the block time $\tau\in[-1,1]$. Offset $c_0$ and slope $d$ are fitted but not subtracted. On a
@@ -98,9 +98,9 @@ on the block time $\tau\in[-1,1]$. Offset $c_0$ and slope $d$ are fitted but not
 **Robust weights.** An ordinary fit takes part of a muscle burst for hum and spreads the error over
 the whole block. Two reweighted passes prevent this. Each sample gets the weight
 
-$$
+```math
 w_n=\frac{1}{\max(\rho_n,\,Q_{10}(\rho))^2},
-$$
+```
 
 where $\rho_n$ is the 50 ms moving RMS of the previous residual and $Q_{10}$ its 10th percentile.
 
@@ -108,9 +108,9 @@ where $\rho_n$ is the 50 ms moving RMS of the previous residual and $Q_{10}$ its
 lets the amplitude vary within the block. It is chosen per block and channel by the Bayesian information
 criterion, which rewards a better fit and penalizes extra terms,
 
-$$
+```math
 \mathrm{BIC}_M=n\ln\frac{\mathrm{RSS}_M}{n}+q_M\ln n,\qquad q_M=2+18\,(M+1),
-$$
+```
 
 with $n$ samples in the block, nine harmonics and the weighted residual sum of squares
 $\mathrm{RSS}_M$. The order with the smallest value wins.
@@ -163,9 +163,9 @@ signal strength, the envelope. A window of 150 ms is a compromise between a calm
 Only valid samples enter the envelope $E_n$, so a masked stretch neither raises nor lowers it. It is then
 expressed in percent of the channel's reference.
 
-$$
+```math
 E_n=\sqrt{\frac{\sum_{j}v_{n+j}\,y_{n+j}^2}{\sum_{j}v_{n+j}}},\qquad e_n=100\,\frac{E_n}{R_c}\ [\%]
-$$
+```
 
 The sums run over the window, $v$ is 1 for a valid sample and 0 otherwise, and $R_c$ is the
 reference of channel $c$ (§2.7). $E_n$ is missing where less than half of the window is valid.
@@ -196,9 +196,9 @@ in that phase.
 Every channel is normalized to the largest activity recorded for it, in the reference contraction
 or in any task (normalization rule, D11).
 
-$$
+```math
 R_c=\max\bigl(\text{largest envelope in the reference contraction},\ \text{largest envelope in any task}\bigr)
-$$
+```
 
 The reason is that some reference contractions were not maximal. A percentage of a weak reference would
 overstate the activity in the tasks. In
@@ -276,9 +276,9 @@ confidence intervals and tests are defined in [an07](an07_statistics.md).
 participant belong together, since some people are more active everywhere. The model gives each participant an
 own level $u_p$ and estimates the effects of task and muscle on top of it. The `rest` phase is left out.
 
-$$
+```math
 \ln\bigl(\max(\text{median}_{pjm},\,0.1)\bigr)=\mu+\alpha_j+\gamma_m+(\alpha\gamma)_{jm}+u_p+\varepsilon_{pjm}
-$$
+```
 
 Here $p$ is the participant, $j$ the task and $m$ the muscle. $\mu$ is the overall level, $\alpha_j$ and
 $\gamma_m$ the effects of task and muscle, $(\alpha\gamma)_{jm}$ their interaction and $\varepsilon$ the
@@ -291,9 +291,9 @@ percentiles of the clench in µV. They set right ($R_m$) against left ($L_m$), a
 against mean temporalis ($\bar T$). Zero means balance, a positive value more activity on the right or in the
 masseter.
 
-$$
+```math
 \mathrm{asym}_m=100\,\frac{R_m-L_m}{R_m+L_m},\qquad \mathrm{AcI}=100\,\frac{\bar M-\bar T}{\bar M+\bar T}
-$$
+```
 
 A participant counts only if all four closers are amplitude-usable and reached their maximum in
 the clench.
@@ -303,9 +303,9 @@ activity $O_n$ and closer activity $C_n$ in a cycle. It is 0 % when they take tu
 equally active all the time. $O_n$ and $C_n$ are the means of the shape-usable channels, in %. The index is also
 given for the opening and the closing half.
 
-$$
+```math
 \mathrm{CCI}=200\,\frac{\sum_n\min(O_n,C_n)}{\sum_n(O_n+C_n)}\ [\%]
-$$
+```
 
 **Cycle waveforms.** Each valid cycle of open-close and chewing with at least 0.1 s of EMG is
 resampled to 101 points.
@@ -327,9 +327,9 @@ are descriptive.
 small value there is noise, not activation. Each muscle is therefore marked as **active** or **near rest** per participant and task. Near-rest
 values are marked in figures and tables, never dropped (activity rule, D19).
 
-$$
+```math
 \text{active}\iff Q_{95}(e)\ \ge\ \max\bigl(\mu_\text{rest}+3\,s_\text{rest},\ 5\,\%\bigr)
-$$
+```
 
 $Q_{95}(e)$ is the 95th percentile of the normalized envelope in the task, $\mu_\text{rest}$ and
 $s_\text{rest}$ are its mean and standard deviation at rest. In open-close, for example, the right
@@ -348,7 +348,7 @@ and 50 % overlap, which gives 2 Hz resolution. A segment with any masked sample 
 
 **Descriptors.** All use the bins from 20 to 450 Hz.
 
-- The mean frequency is $\mathrm{MNF}=\sum f\,P(f)\,/\sum P(f)$.
+- The mean frequency is $\mathrm{MNF}=\sum f\thinspace P(f)\thinspace /\sum P(f)$.
 - The median frequency (MDF) is the first bin at which half of the power is reached.
 - Band shares are the power in 20–50, 50–100, 100–200 and 200–450 Hz over the total.
 

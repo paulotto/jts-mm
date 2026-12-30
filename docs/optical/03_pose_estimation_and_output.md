@@ -51,9 +51,9 @@ a small tag a little away changes the image only slightly.
 All visible tags of a body are solved together. With the corners $\mathbf{X}_j$ in the body frame and
 their pixels $\mathbf{u}_j$, the tracker looks for the pose with the smallest reprojection error
 
-$$
+```math
 \min_{{}^{\text{cam}}T_{\text{body}}} \sum_j \left\| \pi\!\left({}^{\text{cam}}T_{\text{body}}\,\mathbf{X}_j\right) - \mathbf{u}_j \right\|^2
-$$
+```
 
 where $\pi$ projects a point into the image. OpenCV gives the start value (`SOLVEPNP_IPPE` for flat
 arrays, `SOLVEPNP_SQPNP` for others), and Levenberg–Marquardt refines it.
@@ -82,10 +82,10 @@ With several cameras the poses are then combined, the rotation as a mean and the
 
 ### 1.5 Convert camera frame pose to world frame
 
-$$
+```math
 {}^{\text{world}}T_{\text{body}} =
 {}^{\text{world}}T_{\text{cam}} \; {}^{\text{cam}}T_{\text{body}}
-$$
+```
 
 The first factor comes from the calibration. With one camera it is the identity, so the world frame is
 that camera.
@@ -100,20 +100,16 @@ the array is then laid over these points, which gives its pose. All recordings u
    $[R_i \mid t_i]$ (world to camera) projects a point by $P_i = K_i [R_i \mid t_i]$. Each view of a corner
    $\mathbf{X} = (X, Y, Z, 1)^T$ at pixel $(u_i, v_i)$ gives two linear equations,
 
-   $$
-   (u_i\,\mathbf{p}_{i3} - \mathbf{p}_{i1})\,\mathbf{X} = 0, \qquad (v_i\,\mathbf{p}_{i3} - \mathbf{p}_{i2})\,\mathbf{X} = 0
-   $$
+   $\displaystyle (u_i\thinspace \mathbf p_{i3} - \mathbf p_{i1})\thinspace \mathbf{X} = 0, \qquad (v_i\thinspace \mathbf p_{i3} - \mathbf p_{i2})\thinspace \mathbf{X} = 0$
 
-   with $\mathbf{p}_{ik}$ the $k$-th row of $P_i$. Two views give four equations for three unknowns. They
+   with $\mathbf p_{ik}$ the $k$-th row of $P_i$. Two views give four equations for three unknowns. They
    are solved by least squares (direct linear transform with a singular value decomposition).
 2. **Check the corners.** The point is projected back into each image. A view that misses by more than
    2.0 px is dropped. A corner with fewer than two views left is discarded.
 3. **Fit the array.** The Kabsch method finds the rotation $R$ and position $t$ that bring the corners
    $\mathbf{X}_j$ of the known array as close as possible to the measured points $\mathbf{x}_j$,
 
-   $$
-   \min_{R,t} \sum_j \left\| (R\,\mathbf{X}_j + t) - \mathbf{x}_j \right\|^2 .
-   $$
+   $\displaystyle \min_{R,t} \sum_j \left\Vert (R\thinspace \mathbf{X}_j + t) - \mathbf{x}_j \right\Vert^2 .$
 
    It needs at least three corners. Points farther off than three times the median error (at least 1 mm)
    are removed in up to two rounds, as long as four remain.
@@ -223,7 +219,7 @@ during the take. The limits are in
 ## 4. Coordinate systems and transforms
 
 ${}^{A}T_{B}$ is the pose of frame B in frame A. It also maps a point from B to A,
-$p_A = {}^{A}T_{B}\,p_B$.
+$p_A = {}^{A}T_{B}\thinspace p_B$.
 
 ### 4.1 Frames in the pipeline
 
@@ -249,9 +245,9 @@ $p_A = {}^{A}T_{B}\,p_B$.
 The head may move during a recording, so the pose of the jaw array alone is not the jaw motion. What counts
 is the jaw relative to the head. The analysis computes it in the frame of the upper jaw (Max),
 
-$$
+```math
 {}^{\text{Max}}T_{\text{MP}}(t) = {}^{\text{Max}}T_{\text{HP}}\;{}^{\text{world}}T_{\text{HP}}(t)^{-1}\;{}^{\text{world}}T_{\text{MP}}(t).
-$$
+```
 
 The world frame cancels in this product, so it does not matter where the cameras stand. The details are in
 [`an02`](../analysis/an02_frames_and_kinematics.md) §1. The JTS package can also read both file layouts

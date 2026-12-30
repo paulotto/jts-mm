@@ -91,9 +91,9 @@ difference of the clocks.
 The JTS-MM master clock $t_M$ is the reference. Each other instrument $X$ (Qualisys $Q$, Delsys $D$)
 has its own clock with an offset $\theta_X$ and a drift $\varepsilon_X$ per take.
 
-$$
+```math
 t_X = (1 + \varepsilon_X)\, t_M + \theta_X
-$$
+```
 
 Drift matters. A drift of 50 ppm adds 30 ms over 10 minutes, which is 3 mm at a jaw speed of
 100 mm/s. Every take therefore starts and ends with a synchronization sequence (§3.3).
@@ -149,14 +149,14 @@ yet. The angle by which a body has turned since the rest phase is the same numbe
 angle is computed from both recordings, and one curve is shifted in time until both agree. Because the
 whole curve is fitted and not a single event, the shift is found much finer than one camera frame.
 
-**Formula.** For the same rigid body the two systems measure $R_Q(t) = A\, R_J(t)\, B$ with unknown
+**Formula.** For the same rigid body the two systems measure $R_Q(t) = A\thinspace R_J(t)\thinspace B$ with unknown
 constant rotations $A$ (between the frames) and $B$ (between spheres and tags). The angle from a
 reference time $t_0$ does not depend on them, and neither does the angular speed
 $\lVert\omega\rVert$.
 
-$$
+```math
 \varphi(t) = \mathrm{angle}\!\left(R(t)\, R(t_0)^{\top}\right)
-$$
+```
 
 The same holds for the rotation of the jaw relative to the head,
 $R_{\mathrm{rel}} = R_{\mathrm{CRA}}^{\top} R_{\mathrm{MTA}}$ (CRA is the head array, MTA the jaw array).
@@ -173,27 +173,18 @@ $R_{\mathrm{rel}} = R_{\mathrm{CRA}}^{\top} R_{\mathrm{MTA}}$ (CRA is the head a
    check the wall clock or repeat the take.
 4. **Fine lag.** Minimize the squared difference between both angles.
 
-   $$
-   \hat\tau = \arg\min_\tau \sum_k \left[\varphi_J(t_k) - \bar\varphi_Q(t_k + \tau)\right]^2,
-   \qquad t_k = t_{\mathrm{trig},k} + \tfrac{1}{2}\tau_{\mathrm{exp}}
-   $$
+   $\displaystyle \hat\tau = \arg\min_\tau \sum_k \left[\varphi_J(t_k) - \bar\varphi_Q(t_k + \tau)\right]^2, \qquad t_k = t_{\mathrm{trig},k} + \tfrac{1}{2}\tau_{\mathrm{exp}}$
 
    The time $t_k$ is the middle of the exposure $\tau_{\mathrm{exp}}$. The Qualisys angle is averaged
    over the same exposure so that both signals carry the same blur.
 
-   $$
-   \bar\varphi_Q(t) = \frac{1}{\tau_{\mathrm{exp}}}
-   \int_{t-\tau_{\mathrm{exp}}/2}^{t+\tau_{\mathrm{exp}}/2} \varphi_Q(u)\, du
-   $$
+   $\displaystyle \bar\varphi_Q(t) = \frac{1}{\tau_{\mathrm{exp}}} \int_{t-\tau_{\mathrm{exp}}/2}^{t+\tau_{\mathrm{exp}}/2} \varphi_Q(u)\thinspace du$
 
    The search grid is 20 µs with a parabolic refinement.
 5. **Clock model.** The lags $\hat\tau_s$ and $\hat\tau_e$ at the times $t_s$ and $t_e$ of the two
    sequences give drift and offset. More than two sequences are fitted with a weighted line.
 
-   $$
-   \hat\varepsilon = \frac{\hat\tau_e - \hat\tau_s}{t_e - t_s}, \qquad
-   \hat\theta = \hat\tau_s - \hat\varepsilon\, t_s
-   $$
+   $\displaystyle \hat\varepsilon = \frac{\hat\tau_e - \hat\tau_s}{t_e - t_s}, \qquad \hat\theta = \hat\tau_s - \hat\varepsilon\thinspace t_s$
 
 6. **Plausibility.** The drift should stay below about 100 ppm. A lag change close to one camera
    frame (25 or 33 ms) is a frame matched to the wrong trigger and not drift.
@@ -214,7 +205,7 @@ timing error of JTS-MM would be hidden in the offset, so the next check is neede
 minus the lag of the JTS-MM IMU, both against Qualisys, must be constant and must not contain a whole
 camera frame. Compare the start and the end of the take as well.
 
-**Cross-check with impacts.** Fit $h(t) = v\,\max(t_i - t, 0) + h_0$ to the wand height around each
+**Cross-check with impacts.** Fit $h(t) = v\thinspace \max(t_i - t, 0) + h_0$ to the wand height around each
 impact time $t_i$, with the falling speed $v$ and the rest height $h_0$. For JTS-MM the model is averaged
 over the exposure. In the IMUs the impact is the start of the acceleration spike.
 
@@ -276,8 +267,8 @@ before the first session, after any drop, and at least once a year.
 
 | Method | How |
 |--------|-----|
-| CMM (best) | centre of each hole at a defined depth, all spacings $d^*_{ij}$ with uncertainty |
-| Gauge pins (good) | $d^*_{ij} = L_{\mathrm{over}} - d_{\mathrm{pin}}$, at least 3 times per pair, at the depth of the array |
+| CMM (best) | centre of each hole at a defined depth, all spacings $d^\ast_{ij}$ with uncertainty |
+| Gauge pins (good) | $d^\ast_{ij} = L_{\mathrm{over}} - d_{\mathrm{pin}}$, at least 3 times per pair, at the depth of the array |
 
 $L_{\mathrm{over}}$ is the outer distance over two pins of diameter $d_{\mathrm{pin}}$ in holes $i$ and
 $j$. Record the instrument and its uncertainty, the temperature, the table of spacings (CSV), a photo
@@ -302,9 +293,9 @@ The camera frame is not aligned with the ladder, but the distance between two ho
 frame. The error is therefore computed from distances. With the mean position $\bar p_i$ of the pin
 axis point in hole $i$, the error of each pair of holes is
 
-$$
+```math
 e_{ij} = \lVert \bar p_i - \bar p_j \rVert - d^*_{ij}
-$$
+```
 
 Report the mean (trueness), SD, RMS and maximum, the slope of measured against true distance, the
 dependence on position, the repeatability after new insertions, and the rotation between holes
@@ -413,7 +404,7 @@ jtsmm integrity check --strict <session_dir>
    and report the closure residual.
 4. Run the check of the frame link with the wand takes of B0 and B6.
 5. Evaluate Qualisys at the middle of each JTS-MM exposure with
-   $t_Q = (1 + \hat\varepsilon)\, t_M + \hat\theta$, after averaging over the exposure. Rotations are
+   $t_Q = (1 + \hat\varepsilon)\thinspace t_M + \hat\theta$, after averaging over the exposure. Rotations are
    interpolated on the sphere (SLERP).
 6. Report static and moving phases separately, with the clock uncertainty next to each result in
    motion.
@@ -429,9 +420,9 @@ registration must not look like tracking errors, so both systems share one set o
 frame. With $T_J$ from JTS-MM and $T_Q$ from Qualisys, the two differ only by the offsets of the spheres
 on the head array ($B_C$) and on the jaw array ($B_M$).
 
-$$
+```math
 T_Q = B_C^{-1}\, T_J\, B_M
-$$
+```
 
 1. Solve $B_C$ and $B_M$ from the static poses of block B1 and report the residuals.
 2. Digitize the six dental landmarks once with the dual pointer. Derive one set of anatomical frames and

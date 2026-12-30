@@ -265,7 +265,7 @@ The papers name the snapshot of the data, the code hash and the commit behind th
 | Snapshots | dataset `r25a`, analysis of record `r25`, validation `v23` |
 | Hash of the analysis code | `c3f48cd492fe27e4` |
 | Commits of the paper exports | `d00c7900, d3f7fe28` |
-| Commit this release was built from | `f92d95f9` |
+| Commit this release was built from | `d4e76994` |
 
 The commits belong to our working repository, which is not public.
 [`PROVENANCE.json`](PROVENANCE.json) lists the values per paper. The submitted versions of the

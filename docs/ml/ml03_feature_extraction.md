@@ -122,7 +122,7 @@ needed for this.
 |---|---|---|
 | Amplitude, log | `log_*` | $f - \mathrm{median}_{rest}(f)$ |
 | Amplitude, linear | `mav`, `rms`, `wl`, `dasdv` | $\log f - \mathrm{median}_{rest}(\log f)$ |
-| Count and spectrum | `zc`, `ssc`, `wamp`, `mnf`, `mdf`, `band_*` | $(f - \mathrm{mean}_{rest}) / \mathrm{SD}_{rest}$, SD at least 0.001 |
+| Count and spectrum | `zc`, `ssc`, `wamp`, `mnf`, `mdf`, `band_*` | $(f - m) / s$ with the mean $m$ and the SD $s$ at rest, $s$ at least 0.001 |
 
 Amplitude features then no longer depend on a constant gain. A take without a `rest` phase is an
 error in this mode. `emg_norm: mvc` keeps the features in percent of the reference. IMU features

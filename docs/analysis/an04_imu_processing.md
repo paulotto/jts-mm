@@ -41,8 +41,8 @@ stand for the IMU on that array.
 | $\mathbf X={}^{\mathrm{mta}}\mathbf R_{\mathrm{mp}}$ | mounting of the jaw IMU on the jaw array |
 | $\mathbf R_{\mathrm{opt}}(t)={}^{\mathrm{max}}\mathbf R_{\mathrm{mp}}$ | jaw orientation from the cameras |
 | $\mathbf R_{\mathrm{closed}}$, $\mathbf R_{\mathrm{ref}}$ | rotation of the closed reference pose ([an02](an02_frames_and_kinematics.md) §4) and of the rest reference pose (§7.1) |
-| $\operatorname{Log}$, $\operatorname{Exp}$ | rotation to rotation vector and back |
-| $\theta(\mathbf R)=[\operatorname{Log}\mathbf R]_y$ | opening angle, the $y$ component in the maxillary frame |
+| $\mathrm{Log}$, $\mathrm{Exp}$ | rotation to rotation vector and back |
+| $\theta(\mathbf R)=[\mathrm{Log}\thinspace \mathbf R]_y$ | opening angle, the $y$ component in the maxillary frame |
 
 ## 1. What was recorded
 
@@ -100,10 +100,10 @@ These are the mounting of each IMU and the heading offset between them. One shor
 the cameras as well, is enough to find them. The IMUs then predict the jaw orientation in all other
 tasks.
 
-$$
+```math
 {}^{\mathrm{max}}\hat{\mathbf R}_{\mathrm{mp}}(t) = \mathbf A\,\mathbf M(t)\,\mathbf X,\qquad
 \mathbf M(t)=\mathbf R_{\mathrm{cra}}(t)^\top\,\mathbf R_z(\psi)\,\mathbf R_{\mathrm{mta}}(t).
-$$
+```
 
 Read from right to left, the model goes from the jaw array to the jaw IMU, through the common
 vertical world to the head IMU, and into the maxillary frame. $\mathbf M(t)$ uses only the IMUs and
@@ -112,9 +112,9 @@ $\psi$.
 **Fit.** The free motion of about 15 s is used, evenly thinned to at most 800 frames. The three
 rotations (seven numbers) minimize the angle between the predicted and the optical orientation:
 
-$$
-\min_{\mathbf A,\,\psi,\,\mathbf X}\ \tfrac12\sum_i\bigl\lVert\operatorname{Log}\bigl(\hat{\mathbf R}_i^\top\mathbf R_{\mathrm{opt},i}\bigr)\bigr\rVert^2 .
-$$
+```math
+\min_{\mathbf A,\,\psi,\,\mathbf X}\ \tfrac12\sum_i\bigl\lVert\mathrm{Log}\bigl(\hat{\mathbf R}_i^\top\mathbf R_{\mathrm{opt},i}\bigr)\bigr\rVert^2 .
+```
 
 The cost has several local minima. The solver therefore starts from many points, a hand-eye solution
 for $\mathbf X$ (Park and Martin) and six random ones, each with eight headings. The four best starts
@@ -131,18 +131,18 @@ trust, the integrated turning, gravity, or a mix. All refer to the closed pose.
 
 **`quat`, the calibrated orientation.** It uses the prediction of §3. It is smooth but drifts slowly.
 
-$$
+```math
 \theta_{\mathrm{quat}}(t) = \theta\bigl(\hat{\mathbf R}(t)\,\mathbf R_{\mathrm{closed}}^\top\bigr).
-$$
+```
 
 **`tilt`, gravity only.** Both accelerometers see gravity when nothing moves. When the jaw opens, the
 gravity direction turns in the jaw IMU but not in the head IMU. The angle between the two directions
 about the $y$ axis is the opening. This has no drift and needs no heading. It is wrong as soon as
 other accelerations add to gravity.
 
-$$
+```math
 \theta_{\mathrm{tilt}} = -\angle_y\bigl(\mathbf A\,\hat{\mathbf f}_{\mathrm{cra}}\to\mathbf R_{\mathrm{closed}}\mathbf X^\top\hat{\mathbf f}_{\mathrm{mta}}\bigr),\qquad \hat{\mathbf f}=\mathbf f/\lVert\mathbf f\rVert .
-$$
+```
 
 It counts only while both IMUs are nearly still, that is when $\lVert\mathbf f\rVert$ is within 5 %
 of $g$.
@@ -150,9 +150,9 @@ of $g$.
 **`comp`, the complementary filter.** It follows the fast changes of `quat` and lets `tilt` pull the
 level back slowly. With the grid step $\Delta t$ and the time constant $\tau$ = 1 s,
 
-$$
+```math
 \theta[k] = \alpha\,\bigl(\theta[k-1] + \Delta\theta_{\mathrm{quat}}[k]\bigr) + (1-\alpha)\,\theta_{\mathrm{tilt}}[k],\qquad \alpha = \frac{\tau}{\tau + \Delta t}.
-$$
+```
 
 While the IMUs move, only the `quat` step is added.
 
@@ -168,9 +168,9 @@ Clinicians measure opening in millimetres between the incisors, but an IMU measu
 are closely linked in each person, because the condyles slide forward in a similar way at every
 opening. A small model per person converts one into the other:
 
-$$
+```math
 \widehat{O}(\theta) = a_1\,\theta + a_2\,\theta^2 .
-$$
+```
 
 The coefficients come from the optical open_close cycles ([an02](an02_frames_and_kinematics.md) §6).
 The model is applied to the peak IMU angle of each cycle in two ways.
@@ -208,10 +208,10 @@ an onset.
 turned into the IMU world with the IMU's own orientation, and gravity is subtracted. The jaw signal is
 then turned by $\psi$ into the head IMU's world, and the difference is taken:
 
-$$
+```math
 \mathbf a = \mathbf R\,\mathbf f - g\,\mathbf e_z,\qquad
 a_{\mathrm{rel}}=\lVert\mathbf R_z(\psi)\,\mathbf a_{\mathrm{mta}} - \mathbf a_{\mathrm{cra}}\rVert .
-$$
+```
 
 **Limits.** A tilt error of 1° leaves about 0.17 m/s² of gravity in the signal. This can look like an
 early onset. [s05](../software/s05_imu_processing.md) §3.1 compares the ways to remove gravity.
@@ -229,10 +229,10 @@ coherence measures at each frequency how well two signals agree, from 0 (unrelat
 spectrum is therefore weighted with the coherence $C$ between the IMU and the unsmoothed optical
 angular velocity (D12).
 
-$$
+```math
 P_{\mathrm{coh}}(f) = C'(f)\,P_{\mathrm{imu}}(f),\qquad
-C'(f) = \operatorname{clip}\Bigl(\frac{C(f) - 1/K}{1 - 1/K},\,0,\,1\Bigr).
-$$
+C'(f) = \mathrm{clip}\Bigl(\frac{C(f) - 1/K}{1 - 1/K},\,0,\,1\Bigr).
+```
 
 $P_{\mathrm{imu}}$ is the power spectrum of $\omega$ and $K$ the number of averaged segments. Even
 unrelated signals reach a mean coherence of about $1/K$, and the correction removes this.
@@ -301,9 +301,9 @@ acceleration ([an14](an14_system_validation.md) §11a).
 Errors that stay constant cancel when only the change since a rest pose is used. With $\mathbf M_c$
 the IMU product of §3 at that rest pose, the jaw rotation since then is
 
-$$
+```math
 \mathbf R(t) = \mathbf A\,\mathbf M(t)\,\mathbf M_c^\top\,\mathbf A^\top .
-$$
+```
 
 - **Jaw mounting.** $\mathbf X$ cancels completely.
 - **Head mounting.** An error of $\mathbf A$ only tilts the rotation axis. An error of a few degrees
@@ -323,9 +323,9 @@ matches the product $\mathbf T=\mathbf A^\top\mathbf R_{\mathrm{closed}}\mathbf 
 expect. The solution is closed-form. With
 $\mathbf B = \sum_t\mathbf R_{\mathrm{mta}}\mathbf T^\top\mathbf R_{\mathrm{cra}}^\top$ over the rest samples,
 
-$$
-\psi = \operatorname{atan2}\bigl(B_{01}-B_{10},\ B_{00}+B_{11}\bigr).
-$$
+```math
+\psi = \mathrm{atan2}\bigl(B_{01}-B_{10},\ B_{00}+B_{11}\bigr).
+```
 
 ### 7.5 IMU heading
 
@@ -334,9 +334,9 @@ again and again. With the right $\psi$ the IMUs report the same relative orienta
 wrong $\psi$ these orientations scatter as soon as the head is tilted differently. The method
 searches the $\psi$ with the least scatter $J$ around the mean orientation $\bar{\mathbf M}$:
 
-$$
+```math
 J(\psi) = \min_{\bar{\mathbf M}}\sum_t\lVert\mathbf M_t(\psi) - \bar{\mathbf M}\rVert_F^2 .
-$$
+```
 
 1. For each $\psi$ on a 10° grid, rest poses are detected (§7.6). The $\psi$ with the longest total
    rest time is the start value.
@@ -384,9 +384,9 @@ side becomes an error until the next reset.
 The simplest guess for the position lets the jaw rotate about the midpoint of the condyles, without
 any slide. With $\mathbf p_0$ and $\mathbf c_0$ the incisor and the condyle midpoint at rest,
 
-$$
+```math
 \hat{\mathbf p}(t) = \mathbf R(t)\,(\mathbf p_0 - \mathbf c_0) + \mathbf c_0 .
-$$
+```
 
 ### 7.9 Own and generic model
 
@@ -394,10 +394,10 @@ The condyles slide forward when the jaw opens, so the rotation says something ab
 A regression learns this relation from free motion with cameras and then predicts the slide
 $\hat{\boldsymbol\tau}(t)$ from the IMU rotation. The slide is added to $\hat{\mathbf p}(t)$ of §7.8.
 
-$$
+```math
 \hat{\boldsymbol\tau}=\mathbf F\,\mathbf C,\qquad
 \mathbf F = \bigl(\rho_x,\ \rho_y,\ \rho_z,\ \rho_x^2,\ \rho_y^2,\ \rho_z^2,\ \tanh(\dot\theta/h)\,\rho_y\bigr).
-$$
+```
 
 $\boldsymbol\rho$ is the rotation vector since rest in degrees. The last term lets the path differ
 between opening and closing, with $h$ = 20°/s. There is no constant term, because the slide is zero
@@ -427,9 +427,9 @@ the known position as a measurement.
 each axis, together with their uncertainty. Between rest poses it predicts with the measured
 acceleration $u$ over the step $\Delta$:
 
-$$
+```math
 \begin{pmatrix}p\\v\\b\end{pmatrix}_k=\begin{pmatrix}1 & \Delta & -\tfrac12\Delta^2\\ 0 & 1 & -\Delta\\ 0 & 0 & 1\end{pmatrix}\begin{pmatrix}p\\v\\b\end{pmatrix}_{k-1}+\begin{pmatrix}\tfrac12\Delta^2\\ \Delta\\ 0\end{pmatrix}u .
-$$
+```
 
 At a rest pose it corrects all three values, weighted by the uncertainties. A smoother then runs
 backwards and uses the later rest poses as well (`E5`). The forward filter alone is the real-time
@@ -441,7 +441,7 @@ has a fixed size (§8). Nothing is tuned to the result.
 
 - A tilt error of 1° leaves about 171 mm/s² of gravity in the signal, the same order as the jaw
   motion itself.
-- A constant error $\delta a$ grows to $\tfrac12\,\delta a\,T^2$ in position. For 1° and $T$ = 3 s
+- A constant error $\delta a$ grows to $\tfrac12\thinspace \delta a\thinspace T^2$ in position. For 1° and $T$ = 3 s
   between two rest poses this is about 0.8 m.
 - The bias state can only absorb an error that stays constant over several rest poses.
 

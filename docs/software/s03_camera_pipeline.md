@@ -82,9 +82,9 @@ This yields eight points in space for the two tags of an array. The shape of the
 the pose is the rotation and shift that puts the known shape onto the measured points. The
 least-squares solution is the Kabsch method:
 
-$$
+```math
 \min_{R,\,t} \sum_i \bigl\lVert p_i - (R\,m_i + t) \bigr\rVert^2
-$$
+```
 
 $m_i$ is corner $i$ on the array, $p_i$ the measured point, $R$ the rotation and $t$ the position of
 the array. The remaining distance is the fit residual. A large residual means that a corner was wrong.

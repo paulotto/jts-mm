@@ -99,9 +99,9 @@ cleaned first as in [an03](an03_emg_processing.md).
 **Signal-to-noise ratio.** With the reference level $A_\text{ref}$ and the resting level
 $A_\text{rest}$ of the envelope,
 
-$$
+```math
 \text{SNR} = 20\log_{10}\frac{A_\text{ref}}{A_\text{rest}}\ \text{dB}.
-$$
+```
 
 $A_\text{ref}$ is the 95th percentile of the envelope in the reference contraction, and
 $A_\text{rest}$ is the median envelope in the rest phase. An SNR of 6 dB means that the contraction
@@ -110,9 +110,9 @@ is twice as high as rest. Without a reference contraction the largest activity o
 **Mains share.** Mains hum sits at the line frequency $f_0$ (near 50 Hz) and its multiples. The
 mains share is the part of the signal power that lies there,
 
-$$
+```math
 S = \frac{\text{power within } \pm 1.5\ \text{Hz of } f_0, 2f_0, \dots, 9f_0}{\text{power from 20 to 450 Hz}} .
-$$
+```
 
 It is measured at rest with a Hann window, before and after cleaning. Below about 0.1 the channel is
 clean, and above about 0.5 the hum dominates ([s09](../software/s09_mains_removal.md)).
@@ -159,9 +159,9 @@ longer than normal is lost time. Coverage is the share of the task without such 
 
 **Formula.** For a phase from $t_0$ to $t_1$, with $g$ the intervals between neighbouring samples,
 
-$$
+```math
 \text{coverage} = 1 - \frac{\sum_{g>50\ \text{ms}} g}{t_1-t_0} .
-$$
+```
 
 The time before the first and after the last sample counts as an interval too, so a sensor that
 stops early is noticed. The value for the take is the mean over the phases, weighted by their
@@ -191,10 +191,10 @@ recorder makes this check before every take (`jtsmm emg check`) and stores it wi
 only at the sine wave of that frequency in the signal, with the amplitude $V$. A square wave
 contains such a sine wave that is $4/\pi$ times as high as the square wave itself, so
 
-$$
+```math
 \lvert Z\rvert = \frac{V}{\tfrac{4}{\pi}\, I} - R_\text{protect},
 \qquad R_\text{protect} = 0.2\ \text{k}\Omega .
-$$
+```
 
 $R_\text{protect}$ is the resistance on the board (2 × 100 Ω). $V$ comes from a least-squares fit of a
 sine and a cosine, together with an offset, a trend and the mains harmonics.

@@ -112,19 +112,19 @@ open.
 cameras, $B$ the same rotation measured by the chip. The mounting rotation $R_\mathrm{mount}$ turns
 chip axes into array axes and satisfies
 
-$$
+```math
 A \, R_\mathrm{mount} = R_\mathrm{mount} \, B
-$$
+```
 
 for all pairs. The method of Park and Martin solves this for 40 well-spread orientations. The
 orientation of the array then follows from the orientation of the chip as
 
-$$
+```math
 R_\mathrm{body} = R_\mathrm{chip} \, R_\mathrm{mount}^{\mathsf T}
-$$
+```
 
-With quaternions this is $q_\mathrm{body} = q_\mathrm{chip} \otimes q_\mathrm{mount}^{*}$. The
-acceleration stays in the chip axes, so $a_\mathrm{world} = R_\mathrm{chip}\, a_\mathrm{chip}$.
+With quaternions this is $q_\mathrm{body} = q_\mathrm{chip} \otimes q_\mathrm{mount}^{\ast}$. The
+acceleration stays in the chip axes, so $a_\mathrm{world} = R_\mathrm{chip}\thinspace a_\mathrm{chip}$.
 
 **In practice.** `jtsmm imu calibrate --mode record` records figure-eight motions of each array, and
 `--mode fit` computes the rotation. The report shows whether all three axes were covered. The result is
@@ -154,9 +154,9 @@ recordings therefore keep gravity, and the analysis chooses the orientation.
 
 **Formula.** With the camera orientation, the acceleration in the camera frame is
 
-$$
+```math
 a_W(t) = R_{WM}(t)\, R_{MS}\, \bigl(f_S(t) - b\bigr) - g\, \hat u_W
-$$
+```
 
 Here $f_S$ is the measured signal, $b$ its constant error (bias) and $\hat u_W$ the up direction in the
 camera frame. $R_{WM}$ is the orientation of the array from the cameras and $R_{MS}$ the mounting
@@ -181,9 +181,9 @@ size for a jaw rotation of 25°, and almost none for the head.
 **Idea.** The rotation of the jaw relative to the head is the jaw orientation with the head orientation
 taken out. A motion of the whole head then cancels.
 
-$$
+```math
 q_\mathrm{rel} = q_\mathrm{cra}^{*} \otimes q_\mathrm{mta}
-$$
+```
 
 $q_\mathrm{cra}$ and $q_\mathrm{mta}$ are the orientations of the head and jaw array, and the star
 reverses a rotation.

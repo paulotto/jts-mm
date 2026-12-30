@@ -43,10 +43,10 @@ A pose is the position and orientation of a rigid body, written as a 4×4 matrix
 | HP, MP, CT | head array, jaw array on the mouthpiece, and pointer (calibration tool) |
 | $R(T)$, $p(T)$ | rotation and translation part of a pose |
 | $\mathrm{Log}$, $\angle(R)$ | rotation vector of a rotation matrix, and its length as an angle |
-| $X$, $Y_b$ | world and body registration, $T_{Q,b} \approx X\,T_{S,b}\,Y_b$ |
+| $X$, $Y_b$ | world and body registration, $T_{Q,b} \approx X\thinspace T_{S,b}\thinspace Y_b$ |
 | $F_{\max}$, $F_{\mathrm{mand}}$ | maxillary and mandibular anatomical frames in the head and jaw array |
 | $M(t)$ | jaw-in-head motion, the mandibular pose in the maxillary frame |
-| $A$, $B$ | constant maxillary and mandibular frame alignment, $M_Q \approx A\,M_S\,B$ |
+| $A$, $B$ | constant maxillary and mandibular frame alignment, $M_Q \approx A\thinspace M_S\thinspace B$ |
 | $\sigma_{\mathrm{obs}}$, $\sigma_{\mathrm{ref}}$, $\sigma_{\mathrm{JTS}}$ | observed difference, Qualisys uncertainty (σ_Q in the paper), JTS-MM part |
 
 - **Sign.** Motion differences are JTS-MM minus Qualisys. sEMG differences are Delsys minus JTS-MM.
@@ -122,18 +122,18 @@ take, and only one shift and one rate make the two pointer motions coincide.
 A frame shows the scene averaged over its exposure. JTS-MM therefore stamps it at the middle of the
 exposure, half of 12 ms after the camera trigger, <!-- num-ok: method parameter -->
 
-$$
+```math
 t_S = t_{\mathrm{trig,cam0}} + \tfrac12\,t_{\exp}.
-$$
+```
 
 ### 3.2 Time model and sync windows
 
 The Qualisys time follows from the JTS-MM time by an offset $c$ and a drift $\alpha$ (γ in the
 paper), the small difference in speed of the two clocks,
 
-$$
+```math
 t_Q = t_S + c + \alpha\,(t_S - t_{\mathrm{ref}}).
-$$
+```
 
 $t_{\mathrm{ref}}$ is the mean time of the pointer frames. The start window lies in the first landmark
 hold and the end window in the last free motion. Each covers the time in which the pointer is visible,
@@ -158,7 +158,7 @@ frames get less weight, so single outliers do not steer the result.
 The Qualisys poses are interpolated by a spline $\hat T_Q$ that never bridges a gap. The residual of
 pointer frame $i$ holds the position and the rotation difference, each divided by its scatter,
 
-$$
+```math
 r_i =
 \begin{bmatrix}
 \big(p(X\,T_{S,\mathrm{CT}}(t_i)\,Y_{\mathrm{CT}}) - p(\hat T_{Q,\mathrm{CT}}(t_i'))\big)/\sigma_p \\[2pt]
@@ -166,32 +166,32 @@ r_i =
 \end{bmatrix},
 \qquad
 t_i' = t_i + c + \alpha\,(t_i - t_{\mathrm{ref}}),
-$$
+```
 
 and $(c, \alpha, X, Y_{\mathrm{CT}})$ minimise the Huber-weighted sum of squares. Given $X$, the
 registration $Y_b$ of the head and jaw arrays is the robust mean of
-$(X\,T_{S,b})^{-1}\,\hat T_{Q,b}$ over the sync windows.
+$(X\thinspace T_{S,b})^{-1}\thinspace \hat T_{Q,b}$ over the sync windows.
 
 The scales start at $\sigma_p$ = 0.3 mm and $\sigma_R$ = 0.15° and are re-estimated from round 2 of at most five. <!-- num-ok: method parameter -->
-The Huber constant is 2.5, and residuals beyond $10\,\sigma$ are rejected.
+The Huber constant is 2.5, and residuals beyond $10\thinspace \sigma$ are rejected.
 
 ### 3.5 Clock uncertainty
 
 How well do the data fix the clock? For each sync window $w$, one step gives the extra time shift that
 would explain the remaining residuals best. With the derivative $j_i$ of a residual with respect to time,
 
-$$
+```math
 \hat\delta_w = -\frac{\sum_i j_i^\top r_i}{\sum_i j_i^\top j_i},
 \qquad j_i = \frac{\partial r_i}{\partial t'} .
-$$
+```
 
 Neighbouring residuals resemble each other, so many frames hold less information than the same number of
 independent ones. The standard error (SE) accounts for this with the Newey–West method, also called HAC
 ([an07 §17.4](an07_statistics.md)). With two windows at $t_1$ and $t_2$, the SE of the drift is
 
-$$
+```math
 \mathrm{SE}_\alpha = \frac{\sqrt{\mathrm{SE}_1^2 + \mathrm{SE}_2^2}}{t_2 - t_1}.
-$$
+```
 
 **Result.** The drift was 13.5 / 12.2<!-- \numClockDriftPOne \numClockDriftPTwo --> ppm with an SE of
 4.6 / 4.4<!-- \numClockDriftSePOne \numClockDriftSePTwo --> ppm. The offset had an SE of
@@ -307,16 +307,16 @@ computes the poses again, and looks how far the jaw moves although nothing reall
 A distance $\Delta_{jk}$ (as deviation from its median) contains the noise of two markers, so one marker
 has per axis
 
-$$
+```math
 \hat\sigma_m = \frac{\mathrm{SD}\{\Delta_{jk}(t)\}_{j<k,\,t}}{\sqrt2}.
-$$
+```
 
 Each random draw $k$ disturbs the poses of the head and jaw array by $\Delta H_k$ and $\Delta J_k$, which
 changes the jaw-in-head motion to
 
-$$
+```math
 M_k = F_{\max}^{-1}\,\Delta H_k^{-1}\,(T_{Q,\mathrm{HP}}^{-1}T_{Q,\mathrm{MP}})\,\Delta J_k\,F_{\mathrm{mand}}.
-$$
+```
 
 $\sigma_{\mathrm{ref}}$ is the RMS displacement at the incisor, at the condyle points and in rotation
 over 200 draws and up to 100 frames per segment.
@@ -334,16 +334,16 @@ The jaw motion that matters is the motion of the lower jaw relative to the head.
 two array poses and from where the teeth sit in each array. Head movement and the choice of the world
 frame drop out. For system $s$ in its own anatomical frames,
 
-$$
+```math
 M_s = F_{\max,s}^{-1}\,T_{s,\mathrm{HP}}^{-1}\,T_{s,\mathrm{MP}}\,F_{\mathrm{mand},s},
 \qquad s \in \{S, Q\}.
-$$
+```
 
 [an02 §3](an02_frames_and_kinematics.md) defines the anatomical frames. At every JTS-MM frame time, three differences are taken.
 
 - **Incisor:** $e = p(M_S) - p(M_Q)$.
-- **Condyle points:** $M_S\,c_S - M_Q\,c_Q$ with the condyle point $c$ of each system.
-- **Rotation:** $\angle\big(R(M_S)\,R(M_Q)^\top\big)$.
+- **Condyle points:** $M_S\thinspace c_S - M_Q\thinspace c_Q$ with the condyle point $c$ of each system.
+- **Rotation:** $\angle\big(R(M_S)\thinspace R(M_Q)^\top\big)$.
 
 ### 6.2 Per-segment agreement
 
@@ -359,11 +359,11 @@ The difference between two instruments contains the errors of both. The budget a
 for JTS-MM after the Qualisys uncertainty of §5.4 is taken out. Independent errors add in their
 variances,
 
-$$
+```math
 \sigma_{\mathrm{obs}}^2 = \sigma_{\mathrm{JTS}}^2 + \sigma_{\mathrm{ref}}^2,
 \qquad
 \hat\sigma_{\mathrm{JTS}} = \sqrt{\sigma_{\mathrm{obs}}^2 - \sigma_{\mathrm{ref}}^2}.
-$$
+```
 
 $\sigma_{\mathrm{obs}}$ is the bias-removed RMS of a segment in own frames. The two condyles are pooled
 on both sides (EV13).
@@ -378,9 +378,9 @@ Two markings of the same tooth never hit exactly the same point. The marking dif
 shifts the anatomical frame by a constant amount, so it appears in every frame of the take. The alignment
 (VD3) removes exactly this constant part and leaves the difference in tracking,
 
-$$
+```math
 M_Q(t) \approx A\,M_S(t)\,B .
-$$
+```
 
 $A$ and $B$ are fitted with the residual and weights of §3.4 on all movement tasks except the one that is
 evaluated. A task thus never shapes its own alignment. Afterwards both systems carry the landmarks and
@@ -437,13 +437,13 @@ for that feature.
 
 For the $n$ cycles of a task with mean difference $\bar d$ (the bias) and SD $s_d$, the margin (VD13) is
 
-$$
+```math
 m = \lvert\bar d\rvert + t_{0.975,\nu}\,\frac{s_d}{\sqrt{n_{\mathrm{eff}}}},
 \qquad
 n_{\mathrm{eff}} = n\,\frac{1-\hat\rho_1}{1+\hat\rho_1},
 \qquad
 \nu = \max(n_{\mathrm{eff}}-1,\,1),
-$$
+```
 
 with the quantile $t_{0.975,\nu}$ of the $t$ distribution. Successive cycles share slow errors. The
 correlation $\hat\rho_1$ between neighbouring cycles, clipped to $[0, 0.99]$, therefore reduces $n$ to the
@@ -525,9 +525,9 @@ An array rests in the slots of a printed ladder with a nominal spacing of 20 mm<
 track it. The ladder stands along the camera axis or across it, near and far. With
 the mean position $\bar p_k$ in slot $k$ and its nominal position $s_k$, the error of a step is
 
-$$
+```math
 \varepsilon_k = \lVert\bar p_{k+1} - \bar p_k\rVert - (s_{k+1} - s_k).
-$$
+```
 
 - **Trueness** is the mean step error with a $t$-based CI.
 - **Precision** is the scatter within a slot. Separate 30 s takes give it per axis after a linear trend is removed. <!-- num-ok: method parameter -->
@@ -570,9 +570,9 @@ The IMU reports the orientation of its chip in a world frame of its own. Before 
 things must be known. These are how the chip sits on the array, how its world lies relative to the
 camera, and by how much its clock lags. The optical orientation of an array then follows from
 
-$$
+```math
 R_{\mathrm{opt}}(t) = \mathrm{Exp}\big(w\,(t - t_{\mathrm{ref}})\big)\;Z\;R_{\mathrm{imu}}(t + \lambda)\;X_{\mathrm{m}} ,
-$$
+```
 
 where $\mathrm{Exp}$ turns a rotation vector into a rotation. The mounting $X_{\mathrm{m}}$ is fixed by
 the hand-eye calibration before the take. The world alignment $Z$, the slow drift $w$ and the lag
@@ -600,25 +600,25 @@ less when the frame is noisy. The smoother then runs backward through the take, 
 the samples before and after it. That is only possible offline.
 
 **Prediction.** The IMU increment between two optical frames, seen in the array, is
-$D_{ab} = X_{\mathrm{m}}^\top R_{\mathrm{imu}}(t_a+\lambda)^\top R_{\mathrm{imu}}(t_b+\lambda)\,X_{\mathrm{m}}$. The state holds
+$D_{ab} = X_{\mathrm{m}}^\top R_{\mathrm{imu}}(t_a+\lambda)^\top R_{\mathrm{imu}}(t_b+\lambda)\thinspace X_{\mathrm{m}}$. The state holds
 the orientation $R$ and the drift rate $b$. Over the interval $\Delta t$ they and the covariance $P$ of their errors become
 
-$$
+```math
 R^- = \mathrm{Exp}(b\,\Delta t)\,R\,D_{ab},\qquad
 P^- = F P F^\top + Q,\qquad
 F = \begin{bmatrix} I & \Delta t\,I\\ 0 & I\end{bmatrix},\qquad
 Q = \begin{bmatrix}\big(q_\theta\Delta t + q_b\tfrac{\Delta t^3}{3}\big)I & q_b\tfrac{\Delta t^2}{2}I\\ q_b\tfrac{\Delta t^2}{2}I & q_b\Delta t\,I\end{bmatrix},
-$$
+```
 
 with the IMU noise $q_\theta$ and the random walk $q_b$ of the drift.
 
 **Correction.** The innovation $y$ is the rotation from the prediction to the optical frame. The gain
 $K$ decides how much of it is applied,
 
-$$
+```math
 y = \mathrm{Log}\big(R_{\mathrm{opt}}\,(R^-)^\top\big),\qquad
 K = P^- H^\top \big(H P^- H^\top + s_k\Sigma_{\mathrm{opt}}\big)^{-1},\qquad H = [\,I\ \ 0\,],
-$$
+```
 
 with the optical noise $\Sigma_{\mathrm{opt}}$ and the weight $s_k$ of the frame. A frame whose innovation is
 implausibly large for its uncertainty is not used (the gate above).
@@ -633,10 +633,10 @@ gravity, which is more than ten times larger than typical jaw accelerations. The
 the IMU orientation and turns the acceleration $u$ into the camera frame. Per axis it carries position,
 velocity and accelerometer bias,
 
-$$
+```math
 x_{k+1} = \begin{bmatrix}1 & \Delta t & -\tfrac12\Delta t^2\\ 0 & 1 & -\Delta t\\ 0 & 0 & 1\end{bmatrix} x_k
 + \begin{bmatrix}\tfrac12\Delta t^2\\ \Delta t\\ 0\end{bmatrix} u_k .
-$$
+```
 
 The optical position is the measurement. Its noise comes from the scatter at rest, and the process noise
 from the difference between IMU and optical acceleration on the training frames.
@@ -716,16 +716,16 @@ enough for this, because the pointer was waved about a point near its tip.
 
 $X$ is therefore refitted from the two pointer tips in the sync windows, which moves it by
 16 / 9 mm<!-- \numRegXSyncShiftPOne \numRegXSyncShiftPTwo -->. The body registration $Y_b$ is then the robust mean of
-$(X\,T_{S,b})^{-1}\,T_{Q,b}$ over all frames outside the sync windows. No landmark enters.
+$(X\thinspace T_{S,b})^{-1}\thinspace T_{Q,b}$ over all frames outside the sync windows. No landmark enters.
 
 ### 10.2 Point error with CIs
 
 A landmark $p_n$ is the median pointer tip over the part of its hold in which the pointer was still in
 both systems (EV2). Its difference along the Qualisys anatomical axes $F$ is
 
-$$
+```math
 e_n = F^\top\big(Y_b^{-1}\,p^S_n - p^Q_n\big).
-$$
+```
 
 The CI comes from a bootstrap that redraws short blocks of frames, because neighbouring frames are similar.
 
@@ -757,9 +757,9 @@ Could the IMUs replace the cameras for the opening angle (VD10)? Here they get n
 in the scored task, only the calibration of §9.1 from the other tasks. The opening angle is the part of the
 jaw rotation about the lateral axis $y$ since the system's own mean rest pose $\bar R_{\mathrm{rest}}$,
 
-$$
+```math
 \theta = \big[\mathrm{Log}\big(R(M)\,\bar R_{\mathrm{rest}}^\top\big)\big]_y .
-$$
+```
 
 **Result.** The difference to Qualisys is
 0.52 / 1.53°<!-- \numOpenImuQualisysRmsePOne \numOpenImuQualisysRmsePTwo --> RMS for the IMUs and
@@ -816,9 +816,9 @@ An IMU that sits off the centre of an array feels extra acceleration when the ar
 out it sits, the more it feels. This makes its position on the array, the lever arm $r$, measurable (VD15). The
 accelerometer comparison below needs it. While the array is turned by hand, the accelerometer reads
 
-$$
+```math
 f = R_{\mathrm{m}}^\top\,R_{wb}^\top\big(\ddot p_b + \ddot R_{wb}\,r - g_w\big) + b_f ,
-$$
+```
 
 with the mounting rotation $R_{\mathrm{m}}$, the optical pose $(R_{wb}, p_b)$, gravity $g_w$ and a sensor bias
 $b_f$. This is linear in $r$, $g_w$ and $b_f$ and is solved by least squares over all frames. Poses and
@@ -842,10 +842,10 @@ the slow wander that this low-pass cannot remove.
 The second derivative of the Qualisys position gives an independent acceleration at the site of the
 IMU (VD17). The accelerometer should read the same, plus gravity and its bias,
 
-$$
+```math
 f(t + \lambda) = R\,R_{Q,b}(t)^\top\big(\ddot p(t) - g_Q\big) + b_f,
 \qquad \lVert g_Q\rVert = 9806.65\ \mathrm{mm/s^2},
-$$
+```
 
 with $p(t)$ the IMU site carried by the Qualisys body and $R$ a constant rotation. $R$, $g_Q$, $b_f$ and
 the lag are fitted leave-one-task-out.
@@ -885,9 +885,9 @@ systems show is anatomy, and what only JTS-MM shows is tracking error.
 
 The incisor and both condyle points rotate about one axis from the start to the peak of each opening,
 
-$$
+```math
 \min_{n,s,\{\vartheta_i\}}\sum_{i,k}\big\lVert \mathrm{Rot}_{n}(\vartheta_i)(a_k - s) + s - b_{ik}\big\rVert^2 ,
-$$
+```
 
 with the axis direction $n$ through the point $s$, the angles $\vartheta_i$, and the point $k$ at the start
 ($a_k$) and in frame $i$ ($b_{ik}$). The axis is either free or fixed through the condyle points.
@@ -922,9 +922,9 @@ Were left and right electrodes swapped (VD23)? If the names are right, the left 
 the left Delsys sensor more than the right one. The check correlates the mean profiles $r$ of each JTS-MM side
 (first letter) with each Delsys side (second letter),
 
-$$
+```math
 \mathrm{SI} = \tfrac12\big[r(R,R) + r(L,L) - r(R,L) - r(L,R)\big] \in [-2, 2].
-$$
+```
 
 The side index is +2 when the sides are as named, −2 when they are swapped, and near 0 when the data
 cannot tell. Only laterotrusion is informative, because the two sides act differently there.

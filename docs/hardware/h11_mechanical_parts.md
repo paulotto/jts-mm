@@ -46,7 +46,9 @@ front teeth decides what works.
 **Why flat jaws slip off a front tooth.** A lower incisor is a wedge. Its outer face is tilted by 3°
 and its inner face by 33°. Two flat jaws that squeeze a wedge push themselves off it. Friction holds the part only if the friction coefficient $\mu$ is large enough.
 
-$$ \mu \ge \tan 33^\circ = 0.65 $$
+```math
+\mu \ge \tan 33^\circ = 0.65
+```
 
 The solution does not rely on friction. A stop on the biting edge takes the push-off force, and a pad
 lies on the 33° slope.

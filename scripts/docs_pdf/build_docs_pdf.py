@@ -353,12 +353,12 @@ def check_sources(files: list[str], iss: Issues) -> None:
                 if frag and full.endswith(".md") and full in anchors \
                         and frag not in anchors[full] and frag.lower() not in anchors[full]:
                     iss.add("links", "error", f"{f}:{no}: anchor not found: {tgt}")
-        # math delimiters GitHub does not render (\[ \] / \( \)): use $$ / $
+        # math delimiters GitHub does not render (\[ \] / \( \)): use a ```math block / $
         for no, ln in enumerate(plain, 1):
             if re.search(r"(^|[^\\])\\[\[(]", ln) and re.search(r"\\[\])]", ln) \
                     or ln.strip() in ("\\[", "\\]"):
                 iss.add("sources", "error", f"{f}:{no}: math in \\[ \\] or \\( \\) (not "
-                                            "rendered by GitHub or pandoc): use $$ / $")
+                                            "rendered by GitHub or pandoc): use a math block or $")
         # TODO markers (info)
         n_todo = len(re.findall(r"\bTODO\b|\bFIXME\b", _strip_code(text)))
         if n_todo:

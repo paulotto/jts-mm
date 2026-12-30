@@ -29,11 +29,11 @@ of the problem.
 Gravity is removed first with the orientation of the IMU. The two systems do not share a compass direction, so only distances
 from the start are compared.
 
-$$
+```math
 e(t)=\bigl|\,\|p_{\mathrm{IMU}}(t)-p_{\mathrm{IMU}}(t_0)\|-\|p_{\mathrm{opt}}(t)-p_{\mathrm{opt}}(t_0)\|\,\bigr|
-$$
+```
 
-Here $p$ is the position and $t_0$ the start. The same error is taken over windows of 0.5, 1 and 2 s. A curve $e\approx c\,t^{2}$ is
+Here $p$ is the position and $t_0$ the start. The same error is taken over windows of 0.5, 1 and 2 s. A curve $e\approx c\thinspace t^{2}$ is
 fitted to the open and close task.
 
 ### Orientation
@@ -41,11 +41,11 @@ fitted to the open and close task.
 **Idea.** Both systems tell how far the jaw has turned since the start. The error is the angle between these two rotations. Constant
 offsets drop out.
 
-$$
+```math
 q_{\Delta}(t)=\overline{q(t_0)}\otimes q(t)
 \qquad
 \theta(t)=\angle\!\bigl(q_{\Delta,\mathrm{IMU}}(t),\,q_{\Delta,\mathrm{opt}}(t)\bigr)
-$$
+```
 
 Here $q$ is the orientation as a quaternion, $\overline{q}$ its inverse and $\theta$ the error angle.
 

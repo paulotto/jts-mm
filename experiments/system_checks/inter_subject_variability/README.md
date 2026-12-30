@@ -14,10 +14,10 @@ compares the whole curves with statistical parametric mapping (SPM).
 
 **Idea of SPM.** Every cycle is stretched to the same length, 0 to 100 %. A test value is computed at each of the 101 points. Neighbouring
 points move together, so testing each one separately would find too many differences. SPM uses the smoothness of the curves to set one limit
-$F^*$ for the whole curve. Where the test value exceeds it, the curves differ (α = 0.05).
+$F^\ast$ for the whole curve. Where the test value exceeds it, the curves differ (α = 0.05).
 
 **Cycles.** A cycle runs from one maximum of the opening to the next. Peaks are at least 0.4 s apart and stand out by at least
-$0.25\,\sigma$, with $\sigma$ the SD of the opening. The EMG in %MVC ([`emg_properties`](../emg_properties/README.md)) is cut
+$0.25\thinspace \sigma$, with $\sigma$ the SD of the opening. The EMG in %MVC ([`emg_properties`](../emg_properties/README.md)) is cut
 at the same times. EMG cycles with masked edges are counted in `emg_incomplete_waves` and left out.
 
 | Evaluation | Unit | What it tells |

@@ -56,9 +56,9 @@ under `signals.emg` in [`biomech.yaml`](../../software/biomech/biomech/etc/biome
 
 The converter delivers 24-bit signed counts. One count is
 
-$$
+```math
 \mathrm{LSB} = \frac{V_\mathrm{ref}}{G \cdot 2^{23}}
-$$
+```
 
 with the reference voltage $V_\mathrm{ref} = 4.5$ V and the gain $G$. At gain 6 this is about 0.0894
 µV. The recorder stores the converted signal as `samples_uv` and the factors as
@@ -94,9 +94,9 @@ onsets in place. A live system cannot do this, because it would need the future.
 The cleaned signal swings around zero, so its mean says nothing about strength. The envelope is the
 moving RMS, the root of the mean square over a window $W$ of $N$ samples (150 ms):
 
-$$
+```math
 \mathrm{RMS}(n) = \sqrt{\frac{1}{N} \sum_{k \in W(n)} x_k^2}
-$$
+```
 
 A longer window gives a smoother but slower curve. The offline window is centred on each sample, the
 causal one ends there.

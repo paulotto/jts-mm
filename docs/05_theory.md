@@ -41,9 +41,9 @@ The Raspberry Pi has a clock of its own, which stamps events such as the start o
 clocks exchange short messages at the start and the end of a recording. From them follows a straight
 line that converts one time into the other,
 
-$$
+```math
 t_\text{master} = a\,t_\text{Pi} + b .
-$$
+```
 
 Here $b$ is the difference between the two starting points and $a$ is the ratio of the two speeds,
 which is very close to 1.
@@ -59,7 +59,7 @@ Read more in [synchronization](hardware/h06_synchronization.md) and
 
 A **pose** says where a rigid body is and how it is turned. It has six numbers, three for the position
 and three for the rotation. We write it as ${}^{A}T_{B}$, the pose of body $B$ seen from $A$.
-Poses can be chained, so ${}^{A}T_{C} = {}^{A}T_{B}\,{}^{B}T_{C}$.
+Poses can be chained, so ${}^{A}T_{C} = {}^{A}T_{B}\thinspace {}^{B}T_{C}$.
 
 The jaw and the head each carry a small plate with printed square tags. The tracker finds the pose
 of a plate in three steps.
@@ -73,9 +73,9 @@ of a plate in three steps.
    $R$ and the shift $t$ that bring the known corners $\mathbf X_j$ closest to the measured ones
    $\mathbf x_j$,
 
-$$
+```math
 \min_{R,\,t}\ \sum_j \lVert R\,\mathbf X_j + t - \mathbf x_j \rVert^2 .
-$$
+```
 
 Using many corners at once averages out part of the error of each one. The distance from the cameras
 is always the least certain direction, because the two lines cross at a small angle. A small error in
@@ -93,9 +93,9 @@ The cameras see the jaw move when it opens, but also when the person nods. Only 
 the lower jaw relative to the skull is of interest. The plate on the forehead moves with the skull,
 so its motion can be taken out,
 
-$$
+```math
 {}^{\text{head}}T_{\text{jaw}} = \left({}^{\text{camera}}T_{\text{head}}\right)^{-1}\ {}^{\text{camera}}T_{\text{jaw}} .
-$$
+```
 
 A plate can sit at any angle on a face, so its own axes mean nothing to a clinician. For this
 reason the examiner touches three upper teeth with a pointer, the front incisor and one molar on each
@@ -186,9 +186,9 @@ far larger than the muscle signal. Three measures help.
 **From signal to activity.** The cleaned signal swings around zero. Its strength over time is the
 **envelope**, the root mean square in a short moving window,
 
-$$
+```math
 E(t) = \sqrt{\text{mean of } x^2 \text{ in the window around } t}\,.
-$$
+```
 
 A longer window gives a smoother curve but blurs the moment at which the muscle starts.
 
@@ -230,9 +230,9 @@ Read more in [timing and onsets](analysis/an05_timing_and_onsets.md).
 **Against a reference.** JTS-MM was compared with an established motion capture system. The mean
 difference is the **bias**. The **limits of agreement** say how far single measurements differ,
 
-$$
+```math
 \text{bias} \pm 1.96 \times \text{standard deviation of the differences}.
-$$
+```
 
 About 95 % of the differences lie between them if the differences are normally distributed. A high
 correlation alone does not show agreement, because a system that always reads twice the true value also

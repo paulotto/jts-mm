@@ -79,9 +79,9 @@ frames per opening enter a fit, spread evenly.
 $\mathbf p_f$ and the position $\hat{\mathbf p}_f$ that the hinge model predicts, over all $F$
 frames:
 
-$$
+```math
 r_{\text{obs}} = \sqrt{\frac{1}{F}\sum_{f=1}^{F}\big\lVert \hat{\mathbf p}_f - \mathbf p_f\big\rVert^2}
-$$
+```
 
 ### How one null draw is made
 
@@ -92,22 +92,22 @@ $$
    starts at a filter edge.
 3. **Noise.** Every frame gets a small rotation and translation (table below).
 4. **Filter.** The padded motion is low-passed once, like the data. Then the opening is cut out.
-5. **Refit.** The hinge is fitted again, and its incisor residual is one draw $r^*_b$. Each null
+5. **Refit.** The hinge is fitted again, and its incisor residual is one draw $r^\ast_b$. Each null
    has 1000 draws.
 
 The ideal pose of step 1 and the noisy pose of step 3 are
 
-$$
+```math
 T^{\text{ideal}}_t = \begin{bmatrix} R(\theta_t) & \mathbf s - R(\theta_t)\mathbf s \\ 0 & 1 \end{bmatrix} T_0,\qquad
-R(\theta) = \operatorname{Exp}(\theta\,\hat{\mathbf n}),
-$$
+R(\theta) = \mathrm{Exp}(\theta\,\hat{\mathbf n}),
+```
 
-$$
-R'_t = \operatorname{Exp}(\boldsymbol\epsilon^{\mathrm{rot}}_t)\,R_t,\qquad
-\mathbf t'_t = \operatorname{Exp}(\boldsymbol\epsilon^{\mathrm{rot}}_t)\,\mathbf t_t + \boldsymbol\epsilon^{\mathrm{tr}}_t .
-$$
+```math
+R'_t = \mathrm{Exp}(\boldsymbol\epsilon^{\mathrm{rot}}_t)\,R_t,\qquad
+\mathbf t'_t = \mathrm{Exp}(\boldsymbol\epsilon^{\mathrm{rot}}_t)\,\mathbf t_t + \boldsymbol\epsilon^{\mathrm{tr}}_t .
+```
 
-$\operatorname{Exp}$ turns a rotation vector into a rotation matrix. The vectors
+$\mathrm{Exp}$ turns a rotation vector into a rotation matrix. The vectors
 $\boldsymbol\epsilon$ are the rotation and translation noise of the frame.
 
 ### The seven nulls
@@ -129,10 +129,10 @@ of JTS-MM. Each axis gets the value divided by $\sqrt3$.
 **Rest residuals.** They come from the unfiltered poses $(R_k, \mathbf t_k)$ of the rest phase, relative to the
 mean pose $(\bar R, \bar{\mathbf t})$:
 
-$$
+```math
 \delta R_k = R_k\bar R^{\top},\qquad
-\mathbf e_k = \big[\operatorname{rotvec}(\delta R_k),\ \ \mathbf t_k - \delta R_k\,\bar{\mathbf t}\big] .
-$$
+\mathbf e_k = \big[\mathrm{rotvec}(\delta R_k),\ \ \mathbf t_k - \delta R_k\,\bar{\mathbf t}\big] .
+```
 
 A centred running median of 1 s is subtracted, which removes swallowing and posture drift. Runs
 of tracked frames shorter than the median window are dropped. The simulation then draws whole
@@ -161,21 +161,21 @@ For the second question the axis is fixed by the left and right condyle points
 $\mathbf c_L$, $\mathbf c_R$ at the closed pose, averaged over the frames of the fit. Only the angles
 are fitted.
 
-$$
+```math
 \hat{\mathbf n}_{\text{TMJ}} = \frac{\mathbf c_L - \mathbf c_R}{\lVert\mathbf c_L - \mathbf c_R\rVert},\qquad
 \mathbf s_{\text{TMJ}} = \tfrac12(\mathbf c_L + \mathbf c_R)
-$$
+```
 
 ### Decision
 
 A participant is above the noise when the observed residual exceeds the 99th percentile
 $\hat q_{0.99}$ of the $N$ draws. The ratio and the Monte Carlo p value grade this decision:
 
-$$
+```math
 r_{\text{obs}} > \hat q_{0.99},\qquad
 \text{ratio} = \frac{r_{\text{obs}}}{\hat q_{0.99}},\qquad
 p_{\text{MC}} = \frac{1 + \#\{b : r^*_b \ge r_{\text{obs}}\}}{1 + N}
-$$
+```
 
 With 1000 draws the smallest possible p is 1/1001. The cohort result is the count of participants
 above the noise. A signed-rank test of $\log(r_{\text{obs}}/\hat q_{0.99})$ is reported next to it
@@ -266,12 +266,12 @@ as squares, and the reference part can be subtracted. The study with Qualisys sp
 difference into the reference part $\sigma_{\text{ref}}$ and the JTS-MM part
 $\sigma_{\text{JTS}}$.
 
-$$
+```math
 \sigma_{\text{obs}}^2 = \sigma_{\text{JTS}}^2 + \sigma_{\text{ref}}^2,\qquad
 \hat\sigma_{\text{JTS}} = \sqrt{\sigma_{\text{obs}}^2 - \sigma_{\text{ref}}^2}
-$$
+```
 
-- **Resolved.** The JTS-MM part is given only where $\sigma_{\text{ref}} < \sigma_{\text{obs}}$.
+- **Resolved.** The JTS-MM part is given only where $\sigma_{\text{ref}} \lt \sigma_{\text{obs}}$.
   Otherwise it stays empty, not zero.
 - **Adequate reference.** The reference counts as precise enough when
   $\sigma_{\text{obs}}/\sigma_{\text{ref}} \ge 3$.

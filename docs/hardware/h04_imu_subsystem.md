@@ -33,7 +33,9 @@ every movement of the head as well. A second IMU on the head feels the head move
 difference of the two orientations is the movement of the jaw. With a single IMU the head would
 have to stay perfectly still.
 
-$$ {}^{\mathrm{CRA}}\mathbf R_{\mathrm{MTA}} = \left({}^{W}\mathbf R_{\mathrm{CRA}}\right)^{\top}\; {}^{W}\mathbf R_{\mathrm{MTA}} $$
+```math
+{}^{\mathrm{CRA}}\mathbf R_{\mathrm{MTA}} = \left({}^{W}\mathbf R_{\mathrm{CRA}}\right)^{\top}\; {}^{W}\mathbf R_{\mathrm{MTA}}
+```
 
 Here ${}^{W}\mathbf R_{\mathrm{MTA}}$ and ${}^{W}\mathbf R_{\mathrm{CRA}}$ are the orientations of the jaw array
 (MTA, mandibular tracking array) and of the head array (CRA, cranial reference array) in a common
@@ -192,7 +194,9 @@ own schedule, and the reading over I²C takes time, so the arrival of the data i
 the time of this edge at once and reads the data afterwards. The IMU also reports how long before the
 edge each sample was taken, and this delay is subtracted.
 
-$$ t_{\mathrm{sample}} = t_{\mathrm{INT}} - d $$
+```math
+t_{\mathrm{sample}} = t_{\mathrm{INT}} - d
+```
 
 $t_{\mathrm{INT}}$ is the master-clock time of the falling edge and $d$ the delay reported by the
 BNO085, in steps of 100 µs.

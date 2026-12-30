@@ -30,9 +30,9 @@ the file that stores them. To run a calibration, follow
 The intrinsics describe one camera alone. They answer at which pixel a point in front of the camera
 appears. For a point $(X, Y, Z)$ in the camera frame
 
-$$
+```math
 u = f_x \frac{X}{Z} + c_x, \qquad v = f_y \frac{Y}{Z} + c_y
-$$
+```
 
 with the focal lengths $f_x, f_y$ and the image centre $c_x, c_y$, all in pixels. The four numbers form
 the camera matrix `K`. A real lens also bends straight lines, most at the image border. Five distortion
@@ -47,9 +47,9 @@ values stay valid until the lens is turned or refocused.
 The extrinsics say where each camera stands and looks. Both cameras see the board at the same moment.
 The board pose in each camera then gives the pose of `cam1` relative to `cam0`,
 
-$$
+```math
 {}^{\text{cam0}}T_{\text{cam1}} = {}^{\text{cam0}}T_{\text{board}}\;{}^{\text{board}}T_{\text{cam1}}.
-$$
+```
 
 Many snapshots are combined, and outliers are rejected. The result is wrong as soon as a camera moves,
 even slightly. The triangulated corners then no longer fit and the poses get worse.

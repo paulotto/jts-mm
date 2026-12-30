@@ -39,9 +39,9 @@ is missing. This check is called the cadence step.
 **Measure.** Each frame stores the number of its trigger. When this number rises by $k$ from one
 frame to the next, $k-1$ frames were lost. The drop rate is
 
-$$
+```math
 \text{drop rate} = \frac{\text{lost frames}}{\text{triggers in regular operation}} .
-$$
+```
 
 Gaps that end within 1 s of the first trigger belong to the start-up of the cameras and are counted
 separately.
@@ -69,9 +69,9 @@ shows how precise its time stamp is.
 **Formula.** The recorder fits the trigger time $t$ on the master clock to the camera time stamp
 $s$ over the last 30 frames, including the current frame $i$. The residual of the frame is
 
-$$
+```math
 r_i = t_i - (a_i\, s_i + b_i),
-$$
+```
 
 with slope $a_i$ and offset $b_i$ from least squares. The analysis repeats this fit offline.
 
@@ -99,9 +99,9 @@ coordinate frame, so the mounting of the IMU does not matter.
 **Formula.** With the rotation speeds $\omega_\text{cam}$ and $\omega_\text{imu}$ of the jaw array,
 the lag is
 
-$$
-\hat\tau = \arg\max_{\lvert\tau\rvert\le 100\ \text{ms}}\ \operatorname{corr}\big(\omega_\text{cam}(t),\ \omega_\text{imu}(t+\tau)\big),
-$$
+```math
+\hat\tau = \arg\max_{\lvert\tau\rvert\le 100\ \text{ms}}\ \mathrm{corr}\big(\omega_\text{cam}(t),\ \omega_\text{imu}(t+\tau)\big),
+```
 
 where corr is the Pearson correlation. A positive lag means that the IMU is later.
 
@@ -151,9 +151,9 @@ line. If the calibration is wrong, the corners miss their lines by many pixels.
 
 **Formula.** The test uses the symmetric epipolar distance in pixels,
 
-$$
+```math
 e = \tfrac12\,(d_0 + d_1),
-$$
+```
 
 where $d_0$ and $d_1$ are the distances of the corner from its epipolar line in the two images. The
 cross test computes the median of $e$ for every stored take with every stored calibration.
@@ -196,9 +196,9 @@ the sensitivity. This is repeated 50 times per take (Monte Carlo).
 **Formula.** The final camera pose is the mean of $n = 41$ snapshots of the calibration board. The
 error of a mean is the scatter of its parts divided by $\sqrt n$, so per axis
 
-$$
+```math
 \sigma = \frac{\text{RMS deviation of the snapshots}}{\sqrt3\,\sqrt n} .
-$$
+```
 
 The factor $\sqrt3$ spreads the total deviation over the three axes. The RMS deviation is 0.53° and
 8.5 mm. The snapshots belong to one session and are not independent, so this $\sigma$ is optimistic.

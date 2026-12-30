@@ -18,7 +18,9 @@ sensors.
 Most windows are rest. A decoder that always says rest would get most windows right and still be
 useless. The headline value therefore counts every class equally. For $K$ classes it is
 
-$$\mathrm{BA} = \frac{1}{K} \sum_{c=1}^{K} \frac{\text{correct windows of class } c}{\text{windows of class } c}$$
+```math
+\mathrm{BA} = \frac{1}{K} \sum_{c=1}^{K} \frac{\text{correct windows of class } c}{\text{windows of class } c}
+```
 
 A perfect decoder reaches 1. Guessing among seven classes gives about 0.14. The value says nothing
 about the time of a decision, which is why the latency is reported too.
@@ -113,7 +115,7 @@ leave-one-subject-out run, so differences are paired per person.
 | `muscle_ablation` | Which muscles matter? | the columns of one muscle group left out, with IMU |
 | `few_shot` | How much does calibration help? | refit with k windows per phase of the new person |
 
-**Late fusion.** The probabilities are joined as $w\,P_{emg} + (1-w)\,P_{imu}$. The weight is one of
+**Late fusion.** The probabilities are joined as $w\thinspace P_{emg} + (1-w)\thinspace P_{imu}$. The weight is one of
 0, 0.25, 0.5, 0.75 and 1 and maximizes the macro-F1 on held-out groups of the training rows. On a tie the
 smaller weight wins.
 

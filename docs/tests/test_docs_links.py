@@ -16,6 +16,8 @@
   study profile (``kinematics_accel`` records ``accel`` with gravity). Only
   the docs that describe the optional report itself may mention it.
 
+* Formulas must be written so that GitHub draws them (see docs/README_TEMPLATE.md).
+
 Run from anywhere: ``pytest -q docs/tests`` at the repo root.
 """
 
@@ -274,3 +276,45 @@ def test_quoted_cli_commands_exist():
                 elif sub and tree[cmd] and sub not in tree[cmd]:
                     hits.append(f"{rel}:{n}: {m.group(1)} (no subcommand '{sub}')")
     assert not hits, "commands that the CLI does not have:\n  " + "\n  ".join(hits)
+
+_ANY_BLOCK = re.compile(r"^([ >]*)```(\w*)[^\n]*\n(.*?)^[ >]*```[ ]*$", re.S | re.M)
+_INLINE_MATH = re.compile(r"(?<![\\$\w])\$(?=[^\s$])((?:[^$\n]|\n(?!\s*\n))*?[^\s\\$])\$(?![\w$])")
+
+def _math_problems(text: str) -> list[str]:
+    """Formulas that GitHub changes or refuses, although LaTeX accepts them."""
+    out = []
+    for m in _ANY_BLOCK.finditer(text):
+        if m[2] == "math":
+            if m[1]:
+                out.append(f"math block inside a list, use $\\displaystyle ...$: {m[3][:60]!r}")
+            if re.search(r"\\\\[ ]*\n", m[3]):
+                out.append(f"\\\\ at the end of a line, put it first in the next: {m[3][:60]!r}")
+            if "\\operatorname" in m[3]:
+                out.append(f"\\operatorname is refused, use \\mathrm: {m[3][:60]!r}")
+    prose = re.sub(r"<!--.*?-->|(`+)[^`\n]*\1", "", _ANY_BLOCK.sub("", text), flags=re.S)
+    if "$$" in prose:
+        out.append("$$ ... $$, use a ```math block")
+    for m in _INLINE_MATH.finditer(prose):
+        if len(re.findall(r"\}_[{\\]", m[1])) > 1:
+            out.append(f"indices after a brace turn into italics, use \\mathbf p_1: ${m[1][:60]}$")
+        if "\n" in m[1]:
+            out.append(f"formula in running text over two lines: ${m[1][:60]}$")
+        if re.search(r"\\[^A-Za-z\s]|[*<>]|\\operatorname", m[1]):
+            out.append(f"use \\thinspace, \\lbrace, \\Vert, \\ast, \\lt, \\mathrm: ${m[1][:60]}$")
+    return out
+
+def test_math_problems_examples():
+    bad = ["a\n\n$$\nx\n$$\n", r"$a\,b$", r"$\{a\}$", "$a^*$", "$a < \\bar b$",
+           "1. a\n\n   ```math\n   x\n   ```\n", "```math\na \\\\\nb\n```\n", r"$\operatorname{Log}$",
+           "$a =\n   b$", r"$\mathbf{p}_{1} - \mathbf{p}_{2}$"]
+    assert all(_math_problems(t) for t in bad)
+    assert not _math_problems("```math\na\\,\\{b\\}\n\\\\ c\n```\n\n$a\\thinspace b$, `$$` and 5 $\n")
+
+@pytest.mark.parametrize("doc", DOCS, ids=_rel)
+def test_formulas_render_on_github(doc: Path):
+    """GitHub drops the backslash before punctuation in $...$ and $$...$$ (thin spaces become
+    commas, set braces vanish), so the docs use ```math blocks and named commands."""
+    if re.search(r"analysis_plan|change_log", doc.name):    # records
+        return
+    problems = _math_problems(doc.read_text(encoding="utf-8"))
+    assert not problems, "\n".join(problems)

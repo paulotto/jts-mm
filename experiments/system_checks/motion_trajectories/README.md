@@ -14,7 +14,7 @@ also the input of [`inter_subject_variability`](../inter_subject_variability/REA
 
 1. **Path.** The position $p$ of the jaw array relative to the head array, in mm. When a JTS result (`jaw_motion.h5`) exists, its path is used
    instead.
-2. **Opening.** The distance from the rest position, $\|p - p_{\mathrm{rest}}\|$.
+2. **Opening.** The distance from the rest position, $\Vert p - p_{\mathrm{rest}}\Vert$.
 3. **Cycles.** Each runs from one maximum of the opening to the next and is stretched to 0 to 100 % (101 points).
 
 | Value | Meaning |

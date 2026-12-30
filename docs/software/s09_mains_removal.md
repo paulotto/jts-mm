@@ -50,9 +50,9 @@ Filtering repairs a recording only in part. Good electrode contact comes first.
 
 The signal is cut into blocks of 1 s. In each block the hum is modelled as
 
-$$
+```math
 h(t) = \sum_{k=1}^{K} \bigl( a_k \cos 2\pi k f_0 t + b_k \sin 2\pi k f_0 t \bigr)
-$$
+```
 
 $f_0$ is the measured line frequency, $k$ the harmonic, and $a_k$, $b_k$ set its strength and phase. The
 fit chooses them so that the squared difference to the signal is smallest (least squares). It also fits

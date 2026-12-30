@@ -36,9 +36,9 @@ coordinates seen from the camera, from the head or from the jaw. Poses translate
 and all analysis pages write them the same way. ${}^{A}T_{B}$ is the pose of frame $B$ in frame $A$.
 It maps point coordinates from $B$ to $A$ and chains from left to right:
 
-$$
+```math
 \mathbf p_A={}^{A}T_{B}\odot\mathbf p_B={}^{A}R_{B}\,\mathbf p_B+{}^{A}\mathbf t_{B},\qquad {}^{A}T_{C}={}^{A}T_{B}\,{}^{B}T_{C}.
-$$
+```
 
 In the analysis code this pose is called `T_a_b`, elsewhere in the project `T_a_from_b`.
 
@@ -57,19 +57,19 @@ In the analysis code this pose is called `T_a_b`, elsewhere in the project `T_a_
 
 **Rotation vectors.** Any rotation is a turn by one angle about one axis. The rotation vector holds
 both, because it points along the axis and its length is the angle.
-$\operatorname{Exp}(\phi\hat{\mathbf n})$ is the rotation by $\phi$ about the unit axis
-$\hat{\mathbf n}$. $\operatorname{Log}$ is its inverse with $\phi\in[0,\pi]$. The rotation since
+$\mathrm{Exp}(\phi\hat{\mathbf n})$ is the rotation by $\phi$ about the unit axis
+$\hat{\mathbf n}$. $\mathrm{Log}$ is its inverse with $\phi\in[0,\pi]$. The rotation since
 a reference pose is taken in the axes of the parent frame, so its components are anatomical:
 
-$$
-\mathbf r(t)=\operatorname{Log}\!\left(R(t)\,R_{\mathrm{ref}}^\top\right).
-$$
+```math
+\mathbf r(t)=\mathrm{Log}\!\left(R(t)\,R_{\mathrm{ref}}^\top\right).
+```
 
 **Angular velocity.** It is the central difference of the rotation in the same axes:
 
-$$
-\boldsymbol\omega_k=\frac{\operatorname{Log}\!\left(R_{k+1}R_{k-1}^\top\right)}{t_{k+1}-t_{k-1}} .
-$$
+```math
+\boldsymbol\omega_k=\frac{\mathrm{Log}\!\left(R_{k+1}R_{k-1}^\top\right)}{t_{k+1}-t_{k-1}} .
+```
 
 Untracked frames and time gaps above 2.5 sample intervals split the signal, and each piece is
 handled on its own.
@@ -82,9 +82,9 @@ How does the jaw move relative to the skull while the participant also moves the
 see both arrays in room coordinates. Undoing the head pose in every frame leaves only the motion of
 the jaw, and a constant transform then turns it into anatomical axes:
 
-$$
+```math
 {}^{\mathrm{Max}}T_{\mathrm{MP}}(t)={}^{\mathrm{Max}}T_{\mathrm{HP}}\;\big({}^{W}T_{\mathrm{HP}}(t)\big)^{-1}\;{}^{W}T_{\mathrm{MP}}(t).
-$$
+```
 
 ${}^{\mathrm{Max}}T_{\mathrm{HP}}$ is constant and comes from the upper teeth (§3). The chain has
 three steps.
@@ -98,7 +98,7 @@ three steps.
 
 The filter runs on each continuous segment. Segments shorter than 15 frames stay unfiltered.
 Rotations are filtered as rotation vectors about the mean rotation $\bar R$ of the segment (chordal
-mean, Markley et al. 2007), $\operatorname{Log}(\bar R^\top R(t))$, and mapped back.
+mean, Markley et al. 2007), $\mathrm{Log}(\bar R^\top R(t))$, and mapped back.
 
 **Limits.** Voluntary jaw motion is slow, so the low-pass removes mostly noise. It also weakens very
 fast movements, so peak speeds and accelerations are lower bounds. The head array sits on a strap,
@@ -138,9 +138,9 @@ The cameras see the markers of the pointer, not its tip. When the tip rests in a
 pointer is tilted around it, only one point of the pointer stays still, and that point is the tip.
 The tip offset $\mathbf d$ in the pointer frame and the fixed point $\mathbf c$ therefore satisfy
 
-$$
+```math
 R_i\,\mathbf d+\mathbf t_i=\mathbf c
-$$
+```
 
 for every pointer pose $[R_i,\mathbf t_i]$. At least three poses are needed, and least squares solves
 for both unknowns. Poses with an error above 4 mm are dropped, and a fit with an RMS error above 5 mm
@@ -151,11 +151,11 @@ is not trusted. The fit is weak when the pointer was tilted too little.
 
 A landmark is the median tip position in the frame of its array, over the central 60 % of the hold:
 
-$$
+```math
 \mathbf q_k=R_{\mathrm{body},k}^\top\left(\mathbf t_{\mathrm{tip},k}-\mathbf t_{\mathrm{body},k}\right),\qquad
-\mathbf p=\operatorname{median}_k\mathbf q_k,\qquad
-\mathrm{MAD}_{3D}=\operatorname{median}_k\lVert\mathbf q_k-\mathbf p\rVert .
-$$
+\mathbf p=\mathrm{median}_k\mathbf q_k,\qquad
+\mathrm{MAD}_{3D}=\mathrm{median}_k\lVert\mathbf q_k-\mathbf p\rVert .
+```
 
 At least five frames with both bodies tracked are needed. The deviation $\mathrm{MAD}_{3D}$ is
 stored as the digitization noise.
@@ -204,9 +204,9 @@ occlusal plane.
 | $\hat{\mathbf x}$, anterior | from the molar midpoint to $I^u$, made orthogonal to $\hat{\mathbf y}$ and normalized |
 | $\hat{\mathbf z}$, up | $\hat{\mathbf x}\times\hat{\mathbf y}$ |
 
-$$
+```math
 {}^{\mathrm{HP}}T_{\mathrm{Max}}=\begin{bmatrix}\hat{\mathbf x}&\hat{\mathbf y}&\hat{\mathbf z}&I^u\\0&0&0&1\end{bmatrix},\qquad {}^{\mathrm{Max}}T_{\mathrm{HP}}=({}^{\mathrm{HP}}T_{\mathrm{Max}})^{-1}.
-$$
+```
 
 **Checks.** The left condyle point must lie left of the right one, and both must lie behind and above
 the incisor. Swapped molar labels flip $\hat{\mathbf y}$ and $\hat{\mathbf z}$, which the last check
@@ -216,9 +216,9 @@ detects. Only s11 fails a check, the one for height.
 is therefore the $y$ component of the rotation vector since a reference pose (§0), and the total
 rotation is its length:
 
-$$
+```math
 \theta_y(t)=\frac{180}{\pi}\,r_y(t),\qquad \theta_{\mathrm{tot}}(t)=\frac{180}{\pi}\,\lVert\mathbf r(t)\rVert .
-$$
+```
 
 Positive $\theta_y$ means opening. It is not an Euler angle, but the two agree for a purely sagittal
 rotation. A misplaced tooth point tilts the frame and mixes opening with the other directions.
@@ -241,10 +241,10 @@ peak in the motion of the lower incisor $\mathbf x_I(t)$.
 
 1. **Range.** The range $\rho$ is the span between the 5th and 95th percentile of the signal in the
    phase. Missing samples are interpolated for the detection only.
-2. **Peaks.** A peak needs a prominence of at least $0.3\,\rho$ and a distance of at least 0.4 s to
+2. **Peaks.** A peak needs a prominence of at least $0.3\thinspace \rho$ and a distance of at least 0.4 s to
    the next one.
 3. **Bounds.** Start and end are the minima between neighbouring peaks, or the edge of the phase.
-4. **Small movements.** Candidates with an amplitude below $0.15\,\rho$ are dropped without a flag.
+4. **Small movements.** Candidates with an amplitude below $0.15\thinspace \rho$ are dropped without a flag.
 5. **Flags.** Cycles with one of these problems are kept in the table but not used.
 
 | Flag | Condition |
@@ -310,10 +310,10 @@ At rest the jaw hardly moves, so the fast fluctuation of its pose is measurement
 its noise model. With the mean pose $[\bar R,\bar{\mathbf t}]$ of the valid rest frames the rest
 residuals are
 
-$$
-\boldsymbol\epsilon^{\mathrm{rot}}_k=\operatorname{Log}(\delta R_k),\qquad
+```math
+\boldsymbol\epsilon^{\mathrm{rot}}_k=\mathrm{Log}(\delta R_k),\qquad
 \boldsymbol\epsilon^{\mathrm{tr}}_k=\mathbf t_k-\delta R_k\,\bar{\mathbf t},\qquad \delta R_k=R_k\bar R^\top ,
-$$
+```
 
 minus their running median over 41 frames (1 s). This removes slow movement such as swallowing and
 keeps the fast fluctuation.
@@ -329,15 +329,15 @@ For poses $T_1$ and $T_2$ the displacement $T_2T_1^{-1}=[R_D,\mathbf d]$ has the
 $\hat{\mathbf n}$, the angle $\phi$, the slide $\tau$ along the axis and the axis point
 $\mathbf s$ closest to the origin (Spoor and Veldpaus 1980):
 
-$$
-\phi\hat{\mathbf n}=\operatorname{Log}R_D,\qquad \tau=\hat{\mathbf n}\cdot\mathbf d,\qquad
+```math
+\phi\hat{\mathbf n}=\mathrm{Log}\thinspace R_D,\qquad \tau=\hat{\mathbf n}\cdot\mathbf d,\qquad
 \mathbf s=\tfrac12\left(\mathbf d-\tau\hat{\mathbf n}\right)+\tfrac12\cot\tfrac{\phi}{2}\;\hat{\mathbf n}\times\mathbf d .
-$$
+```
 
 - **Pairs.** Each opening is cut into steps of at least 5°, because the position error of the axis
   grows as the angle shrinks.
 - **Piercing point.** The axis is located by its intersection with the midsagittal plane $y=0$. It
-  is computed only for $\lvert n_y\rvert>0.5$.
+  is computed only for $\lvert n_y\rvert \gt 0.5$.
 - **Results.** Each opening gives the range of the piercing point and its mean distance to the
   condyle midpoint. The participant value is the median over the openings.
 
@@ -363,17 +363,17 @@ same point at frame $f$.
 **Fit of the axis.** The axis direction $\hat{\mathbf n}$ and the axis point $\mathbf s$ minimize the
 squared 3-D error of all points and frames with equal weights:
 
-$$
+```math
 \min_{\hat{\mathbf n},\,\mathbf s}\;\sum_{f}\sum_{k}\big\lVert R(\theta_f)(\mathbf A_{fk}-\mathbf s)+\mathbf s-\mathbf B_{fk}\big\rVert^2+\big(10^{-3}\,\mathbf s\cdot\hat{\mathbf n}\big)^2 .
-$$
+```
 
 The small last term picks the axis point closest to the origin. The best angle of each frame follows
 in closed form. With $\mathbf a^\perp_{fk}$ and $\mathbf b^\perp_{fk}$ the points relative to
 $\mathbf s$, projected onto the plane normal to the axis,
 
-$$
-\theta_f=\operatorname{atan2}\Big(\sum_k\hat{\mathbf n}\cdot(\mathbf a^\perp_{fk}\times\mathbf b^\perp_{fk}),\;\sum_k\mathbf a^\perp_{fk}\cdot\mathbf b^\perp_{fk}\Big).
-$$
+```math
+\theta_f=\mathrm{atan2}\Big(\sum_k\hat{\mathbf n}\cdot(\mathbf a^\perp_{fk}\times\mathbf b^\perp_{fk}),\;\sum_k\mathbf a^\perp_{fk}\cdot\mathbf b^\perp_{fk}\Big).
+```
 
 The solver is a trust-region method that starts from the axis through the condyle points.
 
@@ -384,9 +384,9 @@ anterior.
 **Result.** The misalignment is the root mean square (RMS) of the residual over all frames, at the
 incisor for the main outcome:
 
-$$
+```math
 \mathrm{RMS}=\sqrt{\tfrac{1}{F}\sum_f\lVert\hat{\mathbf B}_{f}-\mathbf B_{f}\rVert^2}.
-$$
+```
 
 It is 1.9<!-- \numReqHingeFit --> mm for the best-fit axis and 5.4<!-- \numReqHingeTmj --> mm for
 the axis through the condyle points. The compromise axis does better because it is
@@ -407,9 +407,9 @@ how. They give incisal opening and condyle displacement as functions of the open
 millimetres. Each participant gets a quadratic model that converts one into the other, fitted by least
 squares to all opening frames:
 
-$$
+```math
 \text{opening}\approx a_1\theta_y+a_2\theta_y^2 .
-$$
+```
 
 The same fit with one opening left out at a time allows a prediction out of sample (D26). It is used
 in [an04](an04_imu_processing.md) §4a.
@@ -463,7 +463,7 @@ Each participant gives one value per metric, taken from the `ok` cycles.
 |---|---|
 | median | opening, opening angle, deviation, condyle displacement, peak velocities, chewing amplitude and angle |
 | maximum | protrusion, retrusion, laterotrusion per side, largest opening, closing and chewing velocity |
-| derived | chewing frequency (1 / median duration), opening SD/mean, laterotrusion symmetry $100\,(L-R)/(L+R)$ in % |
+| derived | chewing frequency (1 / median duration), opening SD/mean, laterotrusion symmetry $100\thinspace (L-R)/(L+R)$ in % |
 
 **Dynamic limits** are a post hoc description from whole phases, not only from cycles (X7).
 

@@ -107,12 +107,12 @@ is known as the hand-eye problem.
 For two times $i$ and $j$, $A_{ij}$ is the turn of the array from the cameras, $B_{ij}$ the turn of the
 chip from the IMU, and $X$ the mounting rotation.
 
-$$
+```math
 A_{ij} X = X B_{ij}, \qquad
 A_{ij} = R_{\mathrm{opt},i}^{\top} R_{\mathrm{opt},j}, \qquad
 B_{ij} = R_{\mathrm{imu},i}^{\top} R_{\mathrm{imu},j}, \qquad
 X = R_{\mathrm{mount}}
-$$
+```
 
 1. The IMU orientations are interpolated to the times of the optical poses.
 2. Frames with poor tracking or jumps are removed. Turning rates of 10 to 80°/s are preferred.

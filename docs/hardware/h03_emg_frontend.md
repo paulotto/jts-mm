@@ -27,7 +27,9 @@ build the cables, see [`h03` cables](h03_emg_cable_assembly.md).
 
 > [!WARNING]
 > On this board revision the inputs of **channels 2, 4 and 6 are swapped**. Their raw signal has the
-> opposite sign (§2).
+> opposite sign (§2). This does not interfere with the processing of the EMG signal, because the envelope,
+> the onsets and the spectrum do not depend on the sign. It matters only when you compare the raw
+> waveforms of two channels.
 
 ## The idea
 
@@ -110,9 +112,9 @@ electrode voltage far more than the muscle does.
 
 The full scale is $\pm V_\mathrm{ref}/g$ and one step of the converter is
 
-$$
+```math
 \mathrm{LSB} = \frac{V_\mathrm{ref}}{g \cdot 2^{23}} .
-$$
+```
 
 Here $V_\mathrm{ref}$ = 4.5 V is the reference and $g$ the gain. The recorder converts the counts to µV
 with this formula, so a clean signal looks the same at every gain.
@@ -158,9 +160,9 @@ J_EMG_N1 pin ──[100 Ω, RNx]──┴── choke FLx 4→3 ──┴──�
 
 The two resistors $R$ and the capacitor $C$ form a low-pass filter with the corner frequency
 
-$$
+```math
 f_c = \frac{1}{2\pi \cdot 2R \cdot C} = \frac{1}{2\pi \cdot 200\ \Omega \cdot 4.7\ \mathrm{nF}} \approx 170\ \mathrm{kHz} .
-$$
+```
 
 This is far above the muscle signal and well below the 1.024 MHz at which the converter samples
 internally.
@@ -259,9 +261,9 @@ and the viewer marks the channel. The result of every sample is stored in `/emg/
 **Before a recording** `jtsmm emg check` measures the contact as an impedance. It sends an alternating
 current of 31.2 Hz with the amplitude $I$ and reads the voltage $V$ of this tone,
 
-$$
+```math
 |Z| \approx \frac{V}{I} - 0.2\ \mathrm{k\Omega} .
-$$
+```
 
 $|Z|$ is the impedance of the electrode contact, and 0.2 kΩ is the share of the two series resistors.
 The tone lies inside the muscle band, so it must never run during a recording. The configuration check

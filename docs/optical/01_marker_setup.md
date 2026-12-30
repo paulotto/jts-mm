@@ -96,12 +96,12 @@ right, bottom right, bottom left.
 The pose of a body follows from three known steps, from the world to the camera, to the tag and to the
 body.
 
-$$
+```math
 {}^{\text{world}}T_{\text{body}} =
 {}^{\text{world}}T_{\text{cam}}
 \; {}^{\text{cam}}T_{\text{tag}}
 \; ({}^{\text{body}}T_{\text{tag}})^{-1}
-$$
+```
 
 Here ${}^{A}T_{B}$ is the pose of frame B in frame A. The first factor comes from the camera
 calibration, the second from the image and the third from the configuration (`mounts_T_body_tag`, in mm).

@@ -9,6 +9,7 @@
             headsep=9mm, footskip=12mm]{geometry}
 \usepackage{fontspec}
 \usepackage{unicode-math}
+\AtBeginDocument{\providecommand{\lt}{<}\providecommand{\gt}{>}}   % names of MathJax (GitHub)
 \directlua{
   luaotfload.add_fallback("docsfallback", {
     "NotoSansSymbols2:mode=harf;",

@@ -101,7 +101,7 @@ announces the opening. The detector looks for this drop without any training (X3
 1. Take the RMS of each closer over the last 50 ms, in dB relative to its rest level, and average the
    closers. Call it $E(t)$.
 2. Take the baseline $B(t)$, the median of $E$ between 0.6 and 0.3 s ago.
-3. Report a release when $E(t) \le B(t) - 3\,\mathrm{dB}$ holds for 30 ms.
+3. Report a release when $E(t) \le B(t) - 3\thinspace \mathrm{dB}$ holds for 30 ms.
 4. Wait at least 0.3 s before the next one.
 
 A release is compared with the mechanical onset of each opening. The chance level comes from randomly

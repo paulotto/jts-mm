@@ -24,6 +24,17 @@ everything. Write for someone who has the repository but not the history of the 
   come the formula with its symbols, the meaning of the result and the cases in which it fails.
 - A term is explained where it first appears, or linked to the page that explains it.
 
+**Formulas.** GitHub changes some TeX before it draws it, although the PDF looks right.
+
+- Put a displayed formula into a code block with the language `math`. Inside a list, use
+  `$\displaystyle ...$` in a paragraph of its own, because GitHub shows math blocks in lists as code.
+- In running text, keep a formula on one line and use named commands, such as `\thinspace`, `\lbrace`,
+  `\Vert`, `\ast`, `\lt`. GitHub removes the backslash in front of punctuation, so `\,` becomes a comma.
+  Several indices after a closing brace can turn into italics. Write `\mathbf p_1`, not `\mathbf{p}_1`.
+- Write `\mathrm{median}`, not `\operatorname`. Start the next line with `\\`, do not end a line with it.
+
+The docs tests check these rules.
+
 ### The page
 
 | Element | Rule |

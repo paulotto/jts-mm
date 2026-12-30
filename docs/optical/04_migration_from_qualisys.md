@@ -45,7 +45,9 @@ Both systems report poses in millimetres and NaN where a body is not tracked. Th
 
 The poses of one body $b$ therefore differ by two constant transforms,
 
-$$T_{Q,b} \approx X\,T_{S,b}\,Y_b$$
+```math
+T_{Q,b} \approx X\,T_{S,b}\,Y_b
+```
 
 with $T_{S,b}$ the JTS-MM pose, $T_{Q,b}$ the Qualisys pose, $X$ between the world frames and $Y_b$ between the
 body frames. Raw poses of the two systems must never be compared directly.

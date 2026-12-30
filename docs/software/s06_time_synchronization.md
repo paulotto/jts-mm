@@ -30,9 +30,9 @@ when the Pi or a camera noted a time?
 runs slightly faster than the other (drift). Over a recording both are nearly constant, so a straight
 line converts one clock into the other.
 
-$$
+```math
 t_\mathrm{master} = a \, t_\mathrm{local} + b
-$$
+```
 
 $t_\mathrm{master}$ is the HAT time, $t_\mathrm{local}$ the Pi clock or the time stamp of a camera,
 $a$ the ratio of the rates (close to 1) and $b$ the offset.

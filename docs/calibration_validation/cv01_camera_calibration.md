@@ -33,9 +33,9 @@ position of one camera seen from the other.
 
 For a board point $X$ the camera model is
 
-$$
+```math
 p = \pi\left(K, d, \; R X + t\right)
-$$
+```
 
 with the pixel $p$, the camera matrix $K$ (focal lengths and image centre), the five distortion
 values $d$ (Brown–Conrady model), and the rotation $R$ and position $t$ of the board. The function
@@ -170,12 +170,10 @@ removes the outliers and averages the rest.
    (`capture.max_pnp_rms_px`) are dropped.
 2. Each snapshot seen by both cameras gives the pose of camera `cam_i` in the frame of `cam0`.
 
-   $$
-   T_{\mathrm{cam0} \leftarrow \mathrm{cam}_i} =
-   T_{\mathrm{cam0} \leftarrow \mathrm{board}} \; T_{\mathrm{board} \leftarrow \mathrm{cam}_i}
-   $$
+   $\displaystyle T_{0 \leftarrow i} = T_{0 \leftarrow \mathrm{board}}\thickspace T_{\mathrm{board} \leftarrow i}$
 
-   $T_{a \leftarrow b}$ is the 4 × 4 matrix that turns coordinates of frame $b$ into frame $a$.
+   $T_{a \leftarrow b}$ is the 4 × 4 matrix that turns coordinates of frame $b$ into frame $a$. The index 0
+   stands for `cam0` and $i$ for `cam_i`.
 3. The rotation medoid, which is the rotation closest to all others, and the median position serve as
    reference. Snapshots that deviate by more than max(floor, 3 × median deviation) are rejected.
 4. The remaining snapshots are averaged (chordal mean of the rotations, mean of the positions). There

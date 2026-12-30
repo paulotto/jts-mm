@@ -49,7 +49,9 @@ together with a jaw that starts to turn.
 The feature blocks are placed side by side, for example `emg+imu`. Every column is standardized on
 the training rows. Block $b$ is then weighted by
 
-$$\sqrt{D / (B \cdot d_b)}$$
+```math
+\sqrt{D / (B \cdot d_b)}
+```
 
 with $D$ columns in total, $B$ blocks and $d_b$ columns in block $b$. Each sensor then has the same
 total variance. Without the weight the 66 EMG columns would dominate the 25 IMU columns by their

@@ -298,6 +298,9 @@ local function write_file(path, text)
 end
 
 function CodeBlock(cb)
+  if cb.classes:includes("math") then          -- GitHub's block for a displayed formula
+    return pandoc.Para({Math(pandoc.Math("DisplayMath", cb.text))})
+  end
   local diagram = cb.classes:includes("mermaid")
   local latex
   if cb.text:match("[\128-\255]") then

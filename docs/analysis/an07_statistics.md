@@ -75,22 +75,22 @@ drawing new groups from the measured one, with repetition, and computing the res
 spread of these results gives the interval. The bias-corrected and accelerated (BCa) version also
 corrects for bias and skew.
 
-With $\hat\theta$ the result, $\hat\theta^*_b$ the result of resample $b=1,\dots,B$ and
+With $\hat\theta$ the result, $\hat\theta^\ast_b$ the result of resample $b=1,\dots,B$ and
 $\hat\theta_{(-i)}$ the result without participant $i$ (mean $\bar\theta_{(\cdot)}$), the bias
 correction and the acceleration are
 
-$$
+```math
 \hat z_0 = \Phi^{-1}\!\left(\frac{\#\{b:\hat\theta^*_b < \hat\theta\} + \#\{b:\hat\theta^*_b \le \hat\theta\}}{2B}\right),\qquad
 \hat a = \frac{\sum_i \left(\bar\theta_{(\cdot)} - \hat\theta_{(-i)}\right)^3}
               {6\left[\sum_i \left(\bar\theta_{(\cdot)} - \hat\theta_{(-i)}\right)^2\right]^{3/2}} .
-$$
+```
 
 The interval ends are the quantiles $Q_{\alpha_1}$ and $Q_{\alpha_2}$ of the resampled results, with
 
-$$
+```math
 \alpha_{1,2} = \Phi\!\left(\hat z_0 + \frac{\hat z_0 + z}{1 - \hat a(\hat z_0 + z)}\right),\qquad
 z = z_{0.025}\ \text{and}\ z_{0.975} .
-$$
+```
 
 **Mean.** 4000 random resamples with the study seed.
 
@@ -98,9 +98,9 @@ $$
 sample value, or the mean of two for even $n$. For odd $n$ and $k=(n+1)/2$, its probabilities follow
 from binomial counts:
 
-$$
+```math
 P(\tilde x^* \le u) = P\big(\mathrm{Bin}(n, F(u)) \ge k\big)
-$$
+```
 
 $F(u)$ is the share of sample values up to $u$. For even $n$ the two middle values are enumerated
 together.
@@ -141,9 +141,9 @@ Zeros are dropped, which leaves $n'$ values. A margin is tested by subtracting i
 - **Ties or zeros, other tests.** They use the normal approximation, with $t_g$ the size of tie
   group $g$ and no continuity correction:
 
-$$
+```math
 z = \frac{T^+ - n'(n'+1)/4}{\sqrt{\dfrac{n'(n'+1)(2n'+1)}{24} - \dfrac{\sum_g (t_g^3 - t_g)}{48}}}
-$$
+```
 
 **Limits.** The participants must be independent, and the differences symmetric if there is no effect. A
 small group can miss a real effect. Lead, decoding and event order need 5 participants, impedance needs 6.
@@ -158,17 +158,17 @@ lies between −1 and 1 and is positive when the values lie above 0.
 How large is the difference that the signed-rank test found? The estimate takes the mean of every pair
 of participant differences and reports the median of these means. The camera-free contrasts use it.
 
-$$
-\hat\Delta_{\mathrm{HL}} = \operatorname{median}\left\{\frac{d_i + d_j}{2} : 1 \le i \le j \le n\right\}
-$$
+```math
+\hat\Delta_{\mathrm{HL}} = \mathrm{median}\left\{\frac{d_i + d_j}{2} : 1 \le i \le j \le n\right\}
+```
 
 The interval contains every value that the exact test would not reject. With
 $W_{(1)} \le \dots \le W_{(M)}$ the sorted pairwise means and $c$ the largest value with
 $P(T^+ \le c) \le 0.025$, it is
 
-$$
+```math
 \left[W_{(c+1)},\ W_{(M-c)}\right],\qquad M = n(n+1)/2 .
-$$
+```
 
 It covers at least 95 % and exists from $n=6$ on.
 
@@ -180,11 +180,11 @@ What if no formula describes the result of pure chance? Then chance is simulated
 example as a perfect hinge plus noise. The p value is the share of simulations that look at least as
 extreme as the data. The data count as one more simulation, so p is never 0.
 
-With $T^*_b$ the simulated and $T_{\text{obs}}$ the observed statistic,
+With $T^\ast_b$ the simulated and $T_{\text{obs}}$ the observed statistic,
 
-$$
+```math
 p = \frac{1 + \#\{b : T^*_b \ge T_{\text{obs}}\}}{N + 1} .
-$$
+```
 
 The smallest possible value is $1/(N+1)$. The p value is only as good as the simulation behind it.
 
@@ -208,9 +208,9 @@ family at 5 %, whatever the dependence of the tests.
 
 With $m$ finite p values in ascending order,
 
-$$
+```math
 \tilde p_{(j)} = \max_{l \le j}\ \min\left\{1,\ (m - l + 1)\,p_{(l)}\right\} .
-$$
+```
 
 Missing p values stay missing and are not counted. The price is that weak effects are missed more often.
 
@@ -246,10 +246,10 @@ These measures describe the reference values and support no claim.
 deviation $s_p$. The first factor corrects for small groups. A value of 1 means that the means (female minus
 male) lie one standard deviation apart.
 
-$$
+```math
 g = \left(1 - \frac{3}{4(n_F + n_M) - 9}\right)\frac{\bar x_F - \bar x_M}{s_p},\qquad
 s_p = \sqrt{\frac{(n_F - 1)s_F^2 + (n_M - 1)s_M^2}{n_F + n_M - 2}}
-$$
+```
 
 **Age.** Spearman's rank correlation shows whether a value rises or falls with age. It is also used for
 decoding accuracy.
@@ -262,10 +262,10 @@ decoding accuracy.
 values in every task. The model gives each participant their own base level $u_i$, so that task and muscle effects
 are compared within people. For activation $y$, participant $i$, task $j$ and muscle $k$,
 
-$$
+```math
 \log y_{ijk} = \beta_0 + \tau_j + \gamma_k + (\tau\gamma)_{jk} + u_i + \varepsilon_{ijk},\qquad
 u_i \sim \mathcal N(0, \sigma_u^2),\ \varepsilon_{ijk} \sim \mathcal N(0, \sigma^2) .
-$$
+```
 
 $\tau$ and $\gamma$ are the effects of task and muscle, $\tau\gamma$ their interaction and $\varepsilon$ the
 remaining scatter. On the log scale an effect is a factor. Activation is floored at 0.1 %. The fit uses
@@ -298,11 +298,11 @@ between people with the scatter within a person. It is 1 when repeated cycles ag
 of measurement (SEM) gives the scatter in the unit of the value. The minimal detectable change
 ($\mathrm{MDC}_{95}$) is the smallest change that is more than this scatter.
 
-$$
+```math
 \mathrm{ICC}(3,1) = \frac{MS_R - MS_E}{MS_R + (k-1)MS_E},\qquad
 \mathrm{SEM} = s\sqrt{1 - \mathrm{ICC}},\qquad
 \mathrm{MDC}_{95} = 1.96\sqrt2\,\mathrm{SEM}
-$$
+```
 
 $MS_R$ is the mean square between participants, $MS_E$ the residual mean square and $s$ the standard deviation of
 all values. The first $k=8$ valid cycles count, for opening, opening angle, opening velocity, protrusion and
@@ -320,17 +320,17 @@ and between participants (D7). Treating all cycles as independent would make the
 Participant $i$ of $k$ has $m_i$ differences $d_{ij}$ with mean $\bar d_i$. $N$ is the number of all
 cycles and $\bar d$ their mean, the bias.
 
-$$
+```math
 MS_B = \frac{\sum_i m_i(\bar d_i - \bar d)^2}{k-1},\qquad
 MS_W = \frac{\sum_i\sum_j (d_{ij} - \bar d_i)^2}{N-k},\qquad
 D = \frac{N^2 - \sum_i m_i^2}{(k-1)N}
-$$
+```
 
-$$
+```math
 \hat\sigma_B^2 = \max\!\left(\frac{MS_B - MS_W}{D},\ 0\right),\qquad
 s = \sqrt{\hat\sigma_B^2 + MS_W},\qquad
 \text{limits} = \bar d \pm 1.96\,s
-$$
+```
 
 Intervals of the bias, the limits and the proportional bias come from resampled participants (§1.3). The
 proportional bias is the slope of the difference on the mean of both methods. It shows whether the error grows
@@ -338,17 +338,17 @@ with the size of the movement.
 
 **Largest absolute limit.** This is the difference that a user must expect:
 
-$$
+```math
 \theta = \lvert\bar d\rvert + 1.96\,s
-$$
+```
 
 Its interval uses the MOVER method (method of variance estimates recovery). The idea is to build the interval of a
 sum from the intervals of its parts, here $[l_\mu, u_\mu]$ of $\lvert\bar d\rvert$ and $[l_s, u_s]$ of $s$:
 
-$$
+```math
 \theta_L = \theta - \sqrt{(\lvert\bar d\rvert - l_\mu)^2 + 1.96^2(s - l_s)^2},\qquad
 \theta_U = \theta + \sqrt{(u_\mu - \lvert\bar d\rvert)^2 + 1.96^2(u_s - s)^2}
-$$
+```
 
 The bias has a *t* interval with $k-1$ degrees of freedom and the standard error
 $\sqrt{\hat\sigma_B^2\sum_i m_i^2/N^2 + MS_W/N}$. $l_\mu$ and $u_\mu$ are the smaller and the larger
@@ -356,11 +356,11 @@ absolute value of its ends, and $l_\mu=0$ if the interval contains 0.
 
 The variance splits into $c_1=MS_B/D$ and $c_2=(1-1/D)MS_W$ with $\nu_1=k-1$ and $\nu_2=N-k$ degrees of freedom:
 
-$$
+```math
 [l_r, u_r] = \left[\frac{c_r\nu_r}{\chi^2_{0.975,\nu_r}},\ \frac{c_r\nu_r}{\chi^2_{0.025,\nu_r}}\right],\qquad
 l_s^2 = s^2 - \sqrt{\textstyle\sum_r (c_r - l_r)^2},\qquad
 u_s^2 = s^2 + \sqrt{\textstyle\sum_r (u_r - c_r)^2}
-$$
+```
 
 A negative $l_s^2$ is set to 0. If $\hat\sigma_B^2=0$, only $MS_W$ is used. The bootstrap interval is kept as a
 sensitivity, because it is too narrow with few participants. In a simulation with 13 participants it covered 85 %
@@ -377,11 +377,11 @@ whole curve. The smoother the curves, the lower this threshold.
 
 For $n$ participants with the mean difference $\bar d(q)$ and its standard deviation $s_d(q)$ at point $q$,
 
-$$
+```math
 t(q) = \frac{\bar d(q)}{s_d(q)/\sqrt n},\qquad P\big(\max_q t(q) > t^*\big) = \alpha/2 .
-$$
+```
 
-The curves differ where $\lvert t(q)\rvert$ passes the threshold $t^*$. Each such stretch, a cluster, gets a p
+The curves differ where $\lvert t(q)\rvert$ passes the threshold $t^\ast$. Each such stretch, a cluster, gets a p
 value. A missing cluster does not prove that the curves are equal.
 
 Two tests are confirmatory. Each uses one mean curve per participant and needs 5 participants. Holm is applied to
@@ -402,10 +402,10 @@ the smallest cluster p values, and a test without a cluster counts as $p=1$. Cyc
 the scatter around the mean curve with the scatter around the grand mean. It is 1 for identical curves. For $m$
 curves of $n$ points, with $\bar Y_q$ the mean at point $q$ and $\bar Y$ the grand mean,
 
-$$
+```math
 \mathrm{CMC} = \sqrt{1 - \frac{\sum_j\sum_q (Y_{jq} - \bar Y_q)^2 / \big(n(m-1)\big)}
                            {\sum_j\sum_q (Y_{jq} - \bar Y)^2 / (mn - 1)}} .
-$$
+```
 
 It is undefined when the curves differ from each other more than they vary over the cycle.
 
@@ -415,9 +415,9 @@ It is undefined when the curves differ from each other more than they vary over 
 reasonable choice. The range of the cohort means $\mu_v$ over the variants $v$ is then compared with the standard
 deviation between participants in the primary variant:
 
-$$
+```math
 \text{relative spread} = \frac{\max_v \mu_v - \min_v \mu_v}{s_{\text{primary}}}
-$$
+```
 
 Above 1, the choice of method moves the result by more than one standard deviation between people. The curve covers
 mouth opening, EMG activation and the lead. The lead has 36 variants (3 detectors, 4 motion signals, 3 onset rules).
@@ -456,10 +456,10 @@ therefore gives a careful estimate, a lower bound and the largest participant.
 percentile. This is steadier than reading off one or two values. $I_x(a,b)$ is the regularized incomplete beta
 function and $p=0.95$:
 
-$$
+```math
 \hat Q_p = \sum_{i=1}^n w_i X_{(i)},\qquad
 w_i = I_{i/n}(a, b) - I_{(i-1)/n}(a, b),\quad a = p(n+1),\ b = (1-p)(n+1)
-$$
+```
 
 **Lower bound.** It is the sorted value $X_{(k)}$ with the largest $k$ for which
 $P(\mathrm{Bin}(n,0.95)\ge k)\ge0.95$. For 13 participants this is value 11<!-- \numReqLowerOrder -->, with a
@@ -555,9 +555,9 @@ same participant and muscle. It works on ranks $r$, so single extreme values hav
 
 For channel $c$ with participant $p$ and muscle $m$, the result to read is the slope $\beta_1$:
 
-$$
+```math
 r(y)_c = \beta_0 + \beta_1\,r(x)_c + \gamma_{p(c)} + \eta_{m(c)} + e_c
-$$
+```
 
 It has a two-sided *t* test and needs 6 channels. The change between the first and second take uses the signed-rank
 test on participant medians.
@@ -574,9 +574,9 @@ surrogates. A negative value means locked.
 **Location.** When does the locked activity start? Some detected onsets are random. The model splits the leads into a
 locked part with centre $\mu$ and a random background, fitted by maximum likelihood:
 
-$$
+```math
 f(\ell) = \pi\,\mathrm{TN}(\ell;\mu,\sigma) + (1-\pi)\,f_{bg}(\ell)
-$$
+```
 
 TN is a normal distribution cut to the search window, with $\sigma$ from 5 to 150 ms. The background $f_{bg}$ is the
 smoothed density of the surrogate leads (bandwidth 20 ms, 2 % uniform). A locked share $\pi$ below 0.1 or fewer than
@@ -590,9 +590,9 @@ all pairwise slopes of EMG time on motion time, which makes it robust against ou
 Do two labellings of the same frames agree more than by chance? With $p_o$ the share of equal labels and $p_e$ the share
 expected by chance,
 
-$$
+```math
 \kappa = \frac{p_o - p_e}{1 - p_e} .
-$$
+```
 
 A value of 1 is perfect agreement and 0 is chance level.
 
@@ -616,12 +616,12 @@ instead.
 With $d_j$ the difference (JTS-MM minus reference) of cycle $j$ in time order and $\hat\rho_1$ the correlation of
 successive differences, limited to 0 to 0.99,
 
-$$
+```math
 n_{\text{eff}} = n\,\frac{1 - \hat\rho_1}{1 + \hat\rho_1},\qquad
 \bar d \pm t_{0.975,\ \max(n_{\text{eff}} - 1,\ 1)}\ \frac{s_d}{\sqrt{n_{\text{eff}}}} .
-$$
+```
 
-The limits of agreement are $\bar d\pm1.96\,s_d$, with intervals from resampled cycles. At least 3 cycles are needed. Two
+The limits of agreement are $\bar d\pm1.96\thinspace s_d$, with intervals from resampled cycles. At least 3 cycles are needed. Two
 bootstraps of the bias are stored as sensitivities (§1.3).
 
 ### 17.2 Equivalence and the equivalence margin
@@ -646,16 +646,16 @@ are 1 at best and need 3 cycles. They look poor when the cycles hardly vary.
 
 Lin's CCC of the systems $a$ and $b$ uses variances and a covariance that divide by $n$:
 
-$$
+```math
 \rho_c = \frac{2 s_{ab}}{s_a^2 + s_b^2 + (\bar a - \bar b)^2}
-$$
+```
 
 The intraclass correlation has $k=2$ systems, with $MS_R$, $MS_C$ and $MS_E$ the mean squares of cycles, systems and
 residuals:
 
-$$
+```math
 \mathrm{ICC}(A,1) = \frac{MS_R - MS_E}{MS_R + (k-1)MS_E + \frac{k}{n}(MS_C - MS_E)}
-$$
+```
 
 ### 17.4 Clock standard errors
 
@@ -663,16 +663,16 @@ How precisely are the clocks of the two systems aligned? Errors of successive fr
 error would be too small. The Newey–West method adds the products of neighbouring errors, with less weight at larger
 distance. With $u_i$ the contribution of frame $i$ to the fit,
 
-$$
+```math
 \widehat{\mathrm{Var}}\Big(\sum_i u_i\Big) = \sum_i u_i^2 + 2\sum_{l=1}^{L}\Big(1 - \frac{l}{L+1}\Big)\sum_i u_i u_{i-l} .
-$$
+```
 
 The number of neighbours $L$ follows from the correlation $\hat\rho$ of successive $u$, limited to 0 to 0.97:
 
-$$
+```math
 L = \min\big(n - 1,\ \max(\lceil 1.1447(\hat\alpha n)^{1/3}\rceil,\ \lfloor 4(n/100)^{2/9}\rfloor)\big),\qquad
 \hat\alpha = \frac{4\hat\rho^2}{(1-\hat\rho)^2(1+\hat\rho)^2}
-$$
+```
 
 Clock offset and drift come from a line through the lags of all time windows, weighted by $1/\mathrm{SE}^2$.
 
